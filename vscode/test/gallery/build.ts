@@ -12,13 +12,13 @@ import { ThemeName, themeClass, themeCss } from "./theme";
 export const THEMES: ThemeName[] = ["dark", "light"];
 /** Side bar widths: a narrow one, and one dragged wider. */
 export const WIDTHS = [300, 450];
-export const VIEWS = ["stack", "change"] as const;
+export const VIEWS = ["chains", "stack", "change"] as const;
 export type View = (typeof VIEWS)[number];
 
-const TITLES: Record<View, string> = { stack: "Local stack", change: "Change" };
+const TITLES: Record<View, string> = { chains: "Review chains", stack: "Local stack", change: "Change" };
 
 /** The files a webview page loads (src/webview.ts), and the font codicon.css names. */
-export const PAGE_FILES = ["codicon.css", "codicon.ttf", "views.css", "common.js", "stack.js", "change.js"];
+export const PAGE_FILES = ["codicon.css", "codicon.ttf", "views.css", "common.js", "chains.js", "stack.js", "change.js"];
 /** The harness's own files, next to this module's source. */
 const HARNESS_FILES = ["frame.js", "index.js", "index.css", "shot.html"];
 
@@ -116,7 +116,7 @@ export function indexHtml(scenarios: readonly Scenario[]): string {
 </head>
 <body>
 <h1>ger for VS Code: webview gallery</h1>
-<p>The pages of <i>Local stack</i> and <i>Change</i> as the extension ships them, drawing the view model of each scenario in VS Code's Dark Modern and Light Modern colours, at two side bar widths. Under each frame: what its page posted to the extension (click, drag, right-click to see).</p>
+<p>The pages of <i>Review chains</i>, <i>Local stack</i> and <i>Change</i> as the extension ships them, drawing the view model of each scenario in VS Code's Dark Modern and Light Modern colours, at two side bar widths. Under each frame: what its page posted to the extension (click, drag, right-click to see).</p>
 <nav>${links.join("\n")}</nav>
 ${sections.join("\n")}
 </body>

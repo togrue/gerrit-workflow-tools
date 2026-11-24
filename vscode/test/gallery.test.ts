@@ -63,7 +63,7 @@ test("a frame loads the files the real page loads, in its order, behind the them
 });
 
 test("a view model cannot end the frame's script early, whatever a subject says", () => {
-  const nasty: Scenario = { format: 1, name: "a </title><script>", stack: null, change: { empty: "</script><script>alert(1)</script>" } };
+  const nasty: Scenario = { format: 1, name: "a </title><script>", chains: null, stack: null, change: { empty: "</script><script>alert(1)</script>" } };
   const html = frameHtml(frames([nasty])[0]);
   assert.equal(html.split("</script>").length - 1, 4, "the data, the stand-in and the page's two scripts");
   assert.doesNotMatch(html, /<title>[^<]*<\/title><script>/);
@@ -79,14 +79,14 @@ test("every built-in scenario is a snapshot file, and each has its own name", ()
   for (const scenario of all) {
     const { click: _click, ...snapshot } = scenario;
     assert.deepEqual(readSnapshot(JSON.stringify(scenario)), JSON.parse(JSON.stringify(snapshot)), scenario.name);
-    assert.ok(scenario.stack || scenario.change, `${scenario.name} shows something`);
+    assert.ok(scenario.chains || scenario.stack || scenario.change, `${scenario.name} shows something`);
   }
   assert.equal(new Set(slugs(all)).size, all.length);
   assert.equal(new Set(all.map((scenario) => scenario.name)).size, all.length);
 });
 
 test("a scenario's views each get a frame per theme; two scenarios of one name get files of their own", () => {
-  const one: Scenario = { format: 1, name: "From a report", stack: { info: [], rows: [], frozen: null, movable: 0 }, change: { empty: "Nothing" } };
+  const one: Scenario = { format: 1, name: "From a report", chains: null, stack: { info: [], rows: [], frozen: null, movable: 0 }, change: { empty: "Nothing" } };
   assert.deepEqual(
     frames([one, { ...one, stack: null }]).map((frame) => frame.file),
     [

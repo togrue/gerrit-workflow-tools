@@ -1,7 +1,8 @@
-// A snapshot: what the two webview views drew at one moment, as the view models their pages were
+// A snapshot: what the three webview views drew at one moment, as the view models their pages were
 // sent. The gallery (test/gallery) draws one per scenario, and a snapshot written from a running
 // extension replays there. One format for both, so it has one owner. No `vscode` import: unit-tested.
 
+import { ChainsVm } from "./chainRows";
 import { ChangeVm } from "./changeRows";
 import { StackVm } from "./stackRows";
 
@@ -11,6 +12,8 @@ export interface Snapshot {
   format: typeof SNAPSHOT_FORMAT;
   /** A few words that say what it shows. */
   name: string;
+  /** What *Review chains* drew; null when the snapshot is not about it (and in a file from before it was a webview). */
+  chains: ChainsVm | null;
   /** What *Local stack* drew; null when the snapshot is not about it. */
   stack: StackVm | null;
   /** What *Change* drew; null when the snapshot is not about it. */
@@ -20,8 +23,11 @@ export interface Snapshot {
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** A view's part of the file: an object, or null (also when the key is missing). */
-function view(file: Record<string, unknown>, key: "stack" | "change"): Record<string, unknown> | null {
+function view(file: Record<string, unknown>, key: "chains" | "stack" | "change"): Record<string, unknown> | null {
   const value = file[key] ?? null;
+  if (key === "chains" && Array.isArray(value)) {
+    return null; // a report from before Review chains was a webview: the rows of its tree, which no page draws
+  }
   if (value !== null && !isObject(value)) {
     throw new Error(`"${key}" must be a view model (an object) or null`);
   }
@@ -49,10 +55,14 @@ export function readSnapshot(text: string): Snapshot {
   if (typeof file.name !== "string" || !file.name.trim()) {
     throw new Error('"name" must say what the snapshot shows');
   }
-  const [stack, change] = [view(file, "stack"), view(file, "change")];
+  const [chains, stack, change] = [view(file, "chains"), view(file, "stack"), view(file, "change")];
+  // The Review chains page walks its rows unless it only says why there is nothing to show.
+  if (chains && !chains.welcome && !Array.isArray(chains.rows)) {
+    throw new Error('"chains" needs its "rows" list');
+  }
   // The Local stack page walks these two lists unless it only says why there is nothing to show.
   if (stack && !stack.waiting && !(Array.isArray(stack.rows) && Array.isArray(stack.info))) {
     throw new Error('"stack" needs its "rows" and "info" lists');
   }
-  return { format: SNAPSHOT_FORMAT, name: file.name.trim(), stack: stack as StackVm | null, change: change as ChangeVm | null };
+  return { format: SNAPSHOT_FORMAT, name: file.name.trim(), chains: chains as ChainsVm | null, stack: stack as StackVm | null, change: change as ChangeVm | null };
 }

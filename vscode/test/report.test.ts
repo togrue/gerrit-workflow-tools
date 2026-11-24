@@ -16,11 +16,11 @@ const versions = { extension: "1.2.3", editor: "1.95.0", os: "linux 6.8.0" };
 const input = (extra: Partial<ReportInput> = {}): ReportInput => ({ ...versions, state: "ready", events: "live", outOfDate: false, stack: null, change: null, chains: null, ...extra });
 
 test("a report says what it is first, then the versions, the state and the views: and nothing else", () => {
-  const report = JSON.parse(reportText(input({ stack: stackVm(stack([commit("One")]), undefined, never), change: changeVm(state()), chains: [] })));
+  const report = JSON.parse(reportText(input({ stack: stackVm(stack([commit("One")]), undefined, never), change: changeVm(state()), chains: { rows: [] } })));
   assert.deepEqual(Object.keys(report), ["about", "format", "name", "extension", "vscode", "os", "state", "events", "outOfDate", "chains", "stack", "change"]);
   assert.deepEqual(
     { ...report, stack: null, change: null },
-    { about: ABOUT, format: 1, name: "Report", extension: "1.2.3", vscode: "1.95.0", os: "linux 6.8.0", state: "ready", events: "live", outOfDate: false, chains: [], stack: null, change: null },
+    { about: ABOUT, format: 1, name: "Report", extension: "1.2.3", vscode: "1.95.0", os: "linux 6.8.0", state: "ready", events: "live", outOfDate: false, chains: { rows: [] }, stack: null, change: null },
   );
   assert.equal(report.stack.rows.length, 1);
   assert.notEqual(report.stack.rows[0].summary, "One");
@@ -28,7 +28,7 @@ test("a report says what it is first, then the versions, the state and the views
 
 test("a report of an extension that did not start is a snapshot without views", () => {
   const text = reportText(input({ state: "no-repo", events: null }));
-  assert.deepEqual(readSnapshot(text), { format: 1, name: "Report", stack: null, change: null });
+  assert.deepEqual(readSnapshot(text), { format: 1, name: "Report", chains: null, stack: null, change: null });
   assert.equal(JSON.parse(text).state, "no-repo");
 });
 

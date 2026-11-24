@@ -1,13 +1,14 @@
-// package.json (menus, keybindings, welcome texts) and the code that feeds it are coupled only by
-// strings: `viewItem =~ /regex/` against the contextValue a row gets, `ger.*` context keys against
-// `setContext`, command ids against what is registered. Nothing else notices when one side moves.
+// package.json (menus, keybindings) and the code that feeds it are coupled only by strings: a
+// `when` clause against the context object a webview row hands the menu, `ger.*` context keys
+// against `setContext`, command ids against what is registered. Nothing else notices when one side moves.
 
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { test } from "node:test";
 
-import { allRowContexts } from "../src/rows";
+import { ChainRowContext, allRowContexts, chainRows, walkRows } from "../src/chainRows";
+import { member, overview, reviewChain, section } from "./fixtures";
 
 const root = path.join(__dirname, "..", "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -27,106 +28,101 @@ interface Entry {
   key?: string;
 }
 const menus: Record<string, Entry[]> = manifest.contributes.menus;
-const itemMenu = menus["view/item/context"];
-const REGEX = /viewItem\s*=~\s*\/((?:\\.|[^/\\])+)\//g;
+const rowMenu = menus["webview/context"];
 
-/** The `viewItem` regexes of one alternative of a `when` clause. */
-function viewItemPatterns(clause: string): RegExp[] {
-  return [...clause.matchAll(REGEX)].map((m) => new RegExp(m[1]));
+type Context = Record<string, string | boolean>;
+
+/**
+ * Whether a `when` clause holds for a context object: the clauses the row menus use, terms
+ * joined by `&&`, each `key == value`, `key` or `!key`. Anything else fails the test.
+ */
+function holds(when: string, context: Context): boolean {
+  return when.split("&&").every((raw) => {
+    const term = raw.trim();
+    const compared = /^(\w+) == ([\w.-]+)$/.exec(term);
+    if (compared) {
+      return String(context[compared[1]]) === compared[2];
+    }
+    const bare = /^(!?)(\w+)$/.exec(term);
+    assert.ok(bare, `a when clause the row menus do not use: ${term}`);
+    return Boolean(context[bare[2]]) !== (bare[1] === "!");
+  });
 }
 
-/** The row contexts a menu entry can show on, looking at its `viewItem` tests only (each `||` alternative separately). */
-function matchedBy(when: string): Set<string> {
-  const matched = new Set<string>();
-  for (const alternative of when.split("||")) {
-    const patterns = viewItemPatterns(alternative);
-    if (!patterns.length) {
-      continue;
-    }
-    for (const value of allRowContexts()) {
-      if (patterns.every((pattern) => pattern.test(value))) {
-        matched.add(value);
-      }
-    }
+const chainContext = (row: ChainRowContext): Context => ({ webviewId: "ger.overview", ...row });
+const describe = (row: ChainRowContext) => `${row.webviewSection}${row.gerUrl ? " url" : ""}${row.gerLocal ? " local" : ""}`;
+
+/** The rows of Review chains (by `describe`) each command of the row menu is offered on. */
+function offered(): Map<string, Set<string>> {
+  const map = new Map<string, Set<string>>();
+  for (const entry of rowMenu.filter((e) => (e.when ?? "").startsWith("webviewId == ger.overview"))) {
+    const rows = map.get(entry.command ?? "") ?? new Set<string>();
+    allRowContexts()
+      .filter((row) => holds(entry.when ?? "", chainContext(row)))
+      .forEach((row) => rows.add(describe(row)));
+    map.set(entry.command ?? "", rows);
   }
-  return matched;
+  return map;
 }
 
-test("every viewItem pattern in the menus matches a row the views can produce", () => {
-  const dead: string[] = [];
-  for (const entry of itemMenu) {
-    for (const alternative of (entry.when ?? "").split("||")) {
-      const patterns = viewItemPatterns(alternative);
-      if (patterns.length && !allRowContexts().some((value) => patterns.every((p) => p.test(value)))) {
-        dead.push(`${entry.command}: ${alternative.trim()}`);
-      }
-    }
-  }
-  assert.deepEqual(dead, [], "these menu entries can never show: a contextValue changed, or the regex is wrong");
-});
-
-test("each row action is offered on exactly the rows it is meant for", () => {
-  const is = (value: string, kind: string) => new RegExp(`^ger\\.(${kind})`).test(value);
-  const local = (value: string) => /\.local\b/.test(value);
-  const expected: Record<string, (value: string) => boolean> = {
-    "ger.review": (v) => is(v, "change|chain") && !local(v),
-    "ger.checkout": (v) => is(v, "change|chain") && !local(v),
-    "ger.stack.edit": (v) => is(v, "change|chain") && local(v),
-    "ger.openInGerrit": (v) => is(v, "change|chain") && /\.url\b/.test(v),
-    "ger.agentBrief": (v) => is(v, "change"),
+test("each row action of Review chains is offered on exactly the rows it is meant for", () => {
+  const expected: Record<string, (row: ChainRowContext) => boolean> = {
+    "ger.review": (row) => !row.gerLocal,
+    "ger.checkout": (row) => !row.gerLocal,
+    "ger.stack.edit": (row) => row.gerLocal,
+    "ger.openInGerrit": (row) => row.gerUrl,
+    "ger.agentBrief": (row) => row.webviewSection === "change",
     // Every change has a Change-Id and a commit: the local one, else its current patch set's.
-    "ger.copyChangeId": (v) => is(v, "change|chain"),
-    "ger.copySha": (v) => is(v, "change|chain"),
+    "ger.copyChangeId": () => true,
+    "ger.copySha": () => true,
   };
-  const offered = new Map<string, Set<string>>();
-  for (const entry of itemMenu) {
-    const rows = offered.get(entry.command ?? "") ?? new Set<string>();
-    matchedBy(entry.when ?? "").forEach((value) => rows.add(value));
-    offered.set(entry.command ?? "", rows);
-  }
-  assert.deepEqual([...offered.keys()].filter((command) => !(command in expected)), [], "a row action without an expectation here");
+  const menu = offered();
+  assert.deepEqual([...menu.keys()].filter((command) => !(command in expected)), [], "a row action without an expectation here");
   for (const [command, wanted] of Object.entries(expected)) {
-    const shouldHave = allRowContexts().filter(wanted).sort();
-    assert.deepEqual([...(offered.get(command) ?? [])].sort(), shouldHave, command);
+    assert.deepEqual([...(menu.get(command) ?? [])].sort(), allRowContexts().filter(wanted).map(describe).sort(), command);
+  }
+  // A section, the headline or a line of ours hands no row context: the menu offers nothing there.
+  assert.ok(rowMenu.every((entry) => !holds(entry.when ?? "", { webviewId: "ger.overview" })));
+});
+
+test("a button on a row of Review chains runs a command its context menu offers there too", () => {
+  const chain = reviewChain("k", [member(1, "Base", { local: true }), member(2, "Top", { url: null })]);
+  const theirs = reviewChain("t", [member(3, "Theirs")]);
+  const rows = chainRows(overview([section("outgoing", [chain]), section("to-review", [theirs])]), { sort: "state", active: new Set(), expanded: {} });
+  const menu = offered();
+  const buttons = walkRows(rows, true).flatMap(({ row }) => (row.context ? row.actions.map((action) => [action.command, describe(row.context as ChainRowContext)]) : []));
+  assert.ok(buttons.length >= 4, "the rows have buttons");
+  for (const [command, row] of buttons) {
+    assert.ok(menu.get(command)?.has(row), `${command} on a ${row} row`);
   }
 });
 
-test("every row has some action", () => {
-  const matched = new Set<string>();
-  for (const entry of itemMenu) {
-    matchedBy(entry.when ?? "").forEach((value) => matched.add(value));
-  }
-  assert.deepEqual(
-    allRowContexts().filter((value) => !matched.has(value)),
-    [],
-    "a row nothing can be done with: its contextValue is not what the menus expect",
-  );
-});
-
-test("the stack's context menu reads only what its rows hand over", () => {
-  // media/stack.js builds each row's context object; a key a `when` clause reads must be in it.
+test("the context menus of the webviews read only what their rows hand over", () => {
+  // media/stack.js builds each commit row's context object; chainRows.ts each row's of Review chains.
   const page = fs.readFileSync(path.join(root, "media", "stack.js"), "utf8");
-  const handed = new Set([...page.matchAll(/^\s+(ger\w+|webviewSection):/gm)].map((m) => m[1]));
-  const read = new Set<string>();
-  for (const entry of menus["webview/context"]) {
-    assert.match(entry.when ?? "", /^webviewId == ger\.stack && webviewSection == commit\b/, entry.command);
-    for (const [key] of (entry.when ?? "").matchAll(/\bger[A-Z]\w*/g)) {
-      read.add(key);
-    }
+  const handed: Record<string, Set<string>> = {
+    "ger.stack": new Set([...page.matchAll(/^\s+(ger\w+|webviewSection):/gm)].map((m) => m[1])),
+    "ger.overview": new Set(Object.keys(allRowContexts()[0])),
+  };
+  for (const entry of rowMenu) {
+    const when = entry.when ?? "";
+    const view = /^webviewId == (ger\.stack(?= && webviewSection == commit\b)|ger\.overview)\b/.exec(when)?.[1];
+    assert.ok(view, `${entry.command}: a row menu entry names its view (and, in Local stack, its section) first: ${when}`);
+    const read = [...when.matchAll(/\b(ger[A-Z]\w*|webviewSection)\b/g)].map((m) => m[1]);
+    assert.deepEqual(read.filter((key) => !handed[view].has(key)), [], `${entry.command}: read by a menu, never set by a row`);
   }
-  assert.deepEqual([...read].filter((key) => !handed.has(key)).sort(), [], "read by a menu, never set by a row");
-  assert.ok(handed.has("webviewSection"));
+  assert.ok(handed["ger.stack"].has("webviewSection"));
 });
 
-test("the views that are webviews are declared so, and their pages are packaged", () => {
+test("the views are webviews, their pages are packaged, and none takes welcome text from the manifest", () => {
   const views: { id: string; type?: string }[] = manifest.contributes.views.ger;
-  assert.deepEqual(views.filter((view) => view.type === "webview").map((view) => view.id), ["ger.stack", "ger.change"]);
-  for (const file of ["common.js", "stack.js", "change.js", "views.css"]) {
+  assert.deepEqual(views.filter((view) => view.type === "webview").map((view) => view.id), ["ger.overview", "ger.stack", "ger.change"]);
+  for (const file of ["common.js", "chains.js", "stack.js", "change.js", "views.css"]) {
     assert.ok(fs.existsSync(path.join(root, "media", file)), file);
   }
-  // Tree views get their welcome text from the manifest; a webview draws its own (state.ts, waitingFor).
-  const welcomed = new Set(manifest.contributes.viewsWelcome.map((entry: Entry) => entry.view));
-  assert.deepEqual([...welcomed], ["ger.overview"]);
+  // VS Code draws a manifest's welcome text in tree views only: a webview says it itself (state.ts, welcome and waitingFor).
+  assert.equal(manifest.contributes.viewsWelcome, undefined);
+  assert.equal(menus["view/item/context"], undefined, "a tree row's menu: no view is a tree");
 });
 
 test("every command in a menu or keybinding is declared, and every declared command is registered", () => {
@@ -150,7 +146,6 @@ test("every command in a menu or keybinding is declared, and every declared comm
 test("every ger.* context key a when clause reads is set by the code", () => {
   const clauses: string[] = [
     ...Object.values(menus).flat().map((entry) => entry.when ?? ""),
-    ...manifest.contributes.viewsWelcome.map((entry: Entry & { when?: string }) => entry.when ?? ""),
     ...manifest.contributes.keybindings.map((entry: Entry) => entry.when ?? ""),
   ];
   const read = new Set<string>();
@@ -162,7 +157,7 @@ test("every ger.* context key a when clause reads is set by the code", () => {
     }
   }
   const set = new Set([...allSource.matchAll(/"setContext",\s*"(ger\.\w+)"/g)].map((m) => m[1]));
-  assert.deepEqual([...read].filter((key) => !set.has(key)).sort(), [], "read in package.json, never set: the menu or welcome text can never show");
+  assert.deepEqual([...read].filter((key) => !set.has(key)).sort(), [], "read in package.json, never set: the menu can never show");
   assert.deepEqual([...set].filter((key) => !read.has(key)).sort(), [], "set, never read in package.json");
 });
 

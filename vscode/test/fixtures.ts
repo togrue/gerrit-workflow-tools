@@ -5,7 +5,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { Attended, CiContent, CiFinding, Comment, CommentChain, Diff, Patchsets, Severity, ShownCommit, Stack, StackCommit } from "../src/api";
+import { Attended, Chain, CiContent, CiFinding, Comment, CommentChain, Diff, Member, Overview, Patchsets, Section, SectionName, Severity, ShownCommit, Stack, StackCommit } from "../src/api";
 import { ChangeState } from "../src/changeRows";
 
 /** What core says each attention reason weighs (`REASON_SEVERITY`); tests/test_attention_severity.py holds attention.json to it. */
@@ -138,4 +138,55 @@ export function content(collapse_warnings: boolean, findings: CiFinding[], extra
     findings,
     collapse_warnings,
   };
+}
+
+/** A change of a review chain, as Review chains gets it: `local` makes it a commit of the local stack. */
+export function member(number: number, subject: string, extra: Partial<Member> & { local?: boolean } = {}): Member {
+  const { local, ...rest } = extra;
+  return {
+    number,
+    change_id: `I${number}`,
+    subject,
+    verified: null,
+    code_review: null,
+    comments_unresolved: 0,
+    url: `https://g/c/${number}`,
+    local_sha: local ? `${number}`.padEnd(40, "a") : null,
+    sha: `${number}`.padEnd(40, "b"),
+    ...rest,
+    ...attended(rest.attention_reasons ?? [], rest.severity),
+  };
+}
+
+/** A review chain of `members`, base first; its top is the last one. */
+export function reviewChain(key: string, members: Member[], extra: Partial<Chain> = {}): Chain {
+  const top = members.at(-1) ?? member(1, "s");
+  return {
+    key,
+    top: { number: top.number, change_id: top.change_id, subject: top.subject, url: top.url },
+    project: "widget",
+    branch: "main",
+    owner: { name: "alice", email: null },
+    depth: members.length,
+    wait_age_seconds: 4 * 3600,
+    unreviewed_age_seconds: 3 * 86400,
+    last_activity: "2026-11-09T10:00:00Z",
+    verified: null,
+    code_review: null,
+    comments_unresolved: 0,
+    partial_chain: false,
+    members,
+    ...extra,
+    ...attended(extra.attention_reasons ?? [], extra.severity),
+  };
+}
+
+/** An inbox section of `chains`. */
+export function section(name: SectionName, chains: Chain[], summary: Record<string, number> = {}): Section {
+  return { name, query: name === "to-review" ? "reviewer:self is:open" : "owner:self is:open", summary, chains };
+}
+
+/** What `GET /overview` answers: `sections`, no headline unless given, and a local stack it does not matter here. */
+export function overview(sections: Section[], extra: Partial<Overview> = {}): Overview {
+  return { host: "g", sections, local: { error: { code: "GIT", message: "" } }, ...extra };
 }

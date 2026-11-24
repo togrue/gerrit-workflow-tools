@@ -6,22 +6,12 @@
 
 import { anonymize } from "./anonymize";
 import { EventsStatus } from "./api";
+import { ChainsVm } from "./chainRows";
 import { ChangeVm } from "./changeRows";
 import { Random } from "./fakes";
 import { SNAPSHOT_FORMAT, Snapshot } from "./snapshot";
 import { StackVm } from "./stackRows";
 import { GerState } from "./state";
-
-/** A row of Review chains as data: what the tree shows of it, and the rows under it. */
-export interface TreeRow {
-  label: string;
-  description: string;
-  /** The codicon in front, when it has one. */
-  icon: string | null;
-  /** What its context menu goes by (src/rows.ts). */
-  contextValue: string | null;
-  children: TreeRow[];
-}
 
 /** Where a report was taken; none of it comes from the repository. */
 export interface Versions {
@@ -41,9 +31,9 @@ export interface ReportInput extends Versions {
   /** The last refresh failed: the views show the answer before it. */
   outOfDate: boolean;
   /** What the views show, as they are: null for a view that shows nothing because the extension did not start. */
+  chains: ChainsVm | null;
   stack: StackVm | null;
   change: ChangeVm | null;
-  chains: TreeRow[] | null;
 }
 
 /** What a report says of itself, first, to whoever reads it before sharing it. */
@@ -58,13 +48,11 @@ export interface Report extends Snapshot {
   state: GerState;
   events: EventsStatus["state"] | null;
   outOfDate: boolean;
-  /** The rows of Review chains. */
-  chains: TreeRow[] | null;
 }
 
 /** The report of `input`, as the JSON text that is shown, copied and saved. Each call replaces names and ids by other ones. */
 export function reportText(input: ReportInput, random?: Random): string {
-  const views = anonymize({ stack: input.stack, change: input.change, chains: input.chains }, random);
+  const views = anonymize({ chains: input.chains, stack: input.stack, change: input.change }, random);
   const report: Report = {
     about: ABOUT,
     format: SNAPSHOT_FORMAT,
@@ -75,7 +63,7 @@ export function reportText(input: ReportInput, random?: Random): string {
     state: input.state,
     events: input.events,
     outOfDate: input.outOfDate,
-    chains: views.chains as TreeRow[] | null,
+    chains: views.chains as ChainsVm | null,
     stack: views.stack as StackVm | null,
     change: views.change as ChangeVm | null,
   };

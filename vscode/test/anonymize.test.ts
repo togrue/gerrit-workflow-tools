@@ -10,10 +10,11 @@ import { ICONS, anonymize } from "../src/anonymize";
 import { CommentChain, MoveConflict } from "../src/api";
 import { ChangeVm, changeVm } from "../src/changeRows";
 import { Random } from "../src/fakes";
-import { TreeRow, reportText } from "../src/report";
+import { ChainRow, ChainsVm, chainRows } from "../src/chainRows";
+import { reportText } from "../src/report";
 import { readSnapshot } from "../src/snapshot";
 import { StackVm, stackVm } from "../src/stackRows";
-import { chain, comment, commit, content, diff, finding, never, shown, stack, state } from "./fixtures";
+import { chain, comment, commit, content, diff, finding, member, never, overview, reviewChain, section, shown, stack, state } from "./fixtures";
 import { scenarios } from "./gallery/scenarios";
 
 /** The same numbers every run, so a test cannot fail by chance. */
@@ -38,20 +39,32 @@ function leaves(value: unknown, path = ""): [string, unknown][] {
   return [[path, value]];
 }
 
-/** Review chains as the end-to-end suite's fake Gerrit fills it, with `word` in every subject and name. */
-function tree(word: string, number: (n: number) => number): TreeRow[] {
-  const row = (label: string, description: string, icon: string | null, contextValue: string | null = null, children: TreeRow[] = []): TreeRow => ({ label, description, icon, contextValue, children });
-  return [
-    row(`CI failed on ${number(2)}: ${word} temporary experiment`, "", "target"),
-    row("Outgoing", "1 chain · 1 with failed CI · 1 with comments · oldest first", null, null, [
-      row(`${word} cleanup after experiment`, "● new activity · 2 changes · V-1 CR+2 💬2 · active 3d ago", "error", "ger.chain.url.local", [
-        row(`${word} cleanup after experiment`, `${number(3)} · V-1 CR+2 · in your stack`, "error", "ger.change.url.local"),
-        row(`${word} temporary experiment`, `${number(2)} · no votes`, "clock", "ger.change.url"),
-      ]),
-    ]),
-    row("To review", "1 chain", null, null, [row(`${word} retry in the uploader`, `${word}alice · 1 change · V+1 · waiting 12m · active 4h ago`, "eye", "ger.change.url")]),
-    row("Nothing needs you right now", "", "pass"),
-  ];
+/** Review chains as the end-to-end suite's fake Gerrit fills it, with `word` in every subject, name, project, branch, key and URL. */
+function tree(word: string, number: (n: number) => number): ChainsVm {
+  const url = (n: number) => `https://gerrit.${word}.example/c/${word}/+/${number(n)}`;
+  const where = { project: `${word}project`, branch: `${word}-main` };
+  const mine = reviewChain(
+    `${word}project~${word}-main~I${number(3)}`,
+    [
+      member(number(2), `${word} temporary experiment`, { url: url(2), attention_reasons: ["not-pushed"] }),
+      member(number(3), `${word} cleanup after experiment`, { url: url(3), local: true, verified: -1, code_review: 2, comments_unresolved: 2, attention_reasons: ["ci-failed"] }),
+    ],
+    { ...where, owner: { name: `${word}Bob`, email: `${word}@${word}.example` }, wait_age_seconds: 3 * 86400, verified: -1, code_review: 2, comments_unresolved: 2, attention_reasons: ["ci-failed"], local: true },
+  );
+  const theirs = reviewChain(`${word}project~${word}-main~I${number(4)}`, [member(number(4), `${word} retry in the uploader`, { url: url(4), verified: 1, attention_reasons: ["waiting-on-you"] })], {
+    ...where,
+    owner: { name: `${word}alice`, email: null },
+    unreviewed_age_seconds: 12 * 60,
+    verified: 1,
+    attention_reasons: [],
+  });
+  const headline = { section: "outgoing" as const, reason: "ci-failed", severity: "error" as const, chain: mine.key, number: number(2), subject: mine.members[0].subject, url: url(2), text: `CI failed on ${number(2)}: ${word} temporary experiment` };
+  const rows = chainRows(overview([section("to-review", [theirs]), section("outgoing", [mine], { ci_failures: 1, comments: 1 })], { headline }), {
+    sort: "oldest",
+    active: new Set([mine.key]),
+    expanded: { [`chain:outgoing/${mine.key}`]: true },
+  });
+  return { rows };
 }
 
 /**
@@ -139,12 +152,12 @@ const SECOND = () => secretViews("wkjy", "5be207", 6);
 
 test("every field of the view models is classified: a new one fails here until it is kept or replaced on purpose", () => {
   for (const scenario of scenarios()) {
-    assert.deepEqual(anonymize({ stack: scenario.stack, change: scenario.change, chains: null }).unclassified, [], `${scenario.name}: say in SHAPES (src/anonymize.ts) what becomes of each`);
+    assert.deepEqual(anonymize({ chains: scenario.chains, stack: scenario.stack, change: scenario.change }).unclassified, [], `${scenario.name}: say in SHAPES (src/anonymize.ts) what becomes of each`);
   }
   const { stack, noUpstream, change, chains } = FIRST();
   assert.deepEqual(anonymize({ stack, change, chains }).unclassified, []);
-  assert.deepEqual(anonymize({ stack: noUpstream, change: { problem: "x" }, chains: [] }).unclassified, []);
-  assert.deepEqual(anonymize({ stack: FIRST().rebasing, change: { problem: "x" }, chains: [] }).unclassified, []);
+  assert.deepEqual(anonymize({ stack: noUpstream, change: { problem: "x" }, chains: { rows: [] } }).unclassified, []);
+  assert.deepEqual(anonymize({ stack: FIRST().rebasing, change: { problem: "x" }, chains: { rows: [] } }).unclassified, []);
 });
 
 test("a stopped rebase keeps its banner and buttons; each conflicted file's row names the file as its path is replaced", () => {
@@ -197,9 +210,9 @@ test("what the scenarios show of ours is kept as it is: icons, tones, states, co
   const ours = /(^|\.)(icon|tone|kind|sync|syncIcon|syncTitle|marker|state|selected|value|disabled|stale|dim|merge|pinned|squash|movable|added|deleted|open|file|reply|held|resolved|resolving|draft|edit|discard|show|message|plain)$|^stack\.frozen$|waiting|head\.(text|detail)$|change\.notes|compare\.mode\.title|files\.(title|summary|note|tooltip)$|comments\.summary$|hint\.text$|loading\.readOnly$|message\.readOnly$|badges\[\]\.text$/;
   let compared = 0;
   for (const scenario of scenarios()) {
-    const before = { stack: scenario.stack, change: scenario.change };
-    const out = anonymize({ ...before, chains: null }, seeded(3));
-    const after = new Map(leaves({ stack: out.stack, change: out.change }).map(([path, value], index) => [`${index} ${path}`, value]));
+    const before = { chains: scenario.chains, stack: scenario.stack, change: scenario.change };
+    const out = anonymize(before, seeded(3));
+    const after = new Map(leaves({ chains: out.chains, stack: out.stack, change: out.change }).map(([path, value], index) => [`${index} ${path}`, value]));
     for (const [index, [path, value]] of leaves(JSON.parse(JSON.stringify(before))).entries()) {
       if (ours.test(path)) {
         assert.deepEqual(after.get(`${index} ${path}`), value, `${scenario.name}: ${path}`);
@@ -209,7 +222,7 @@ test("what the scenarios show of ours is kept as it is: icons, tones, states, co
   }
   assert.ok(compared > 1500, `the scenarios were compared: ${compared}`);
   const used = new Set(scenarios().flatMap((scenario) => leaves(scenario).filter(([path]) => /(icon|syncIcon)$/.test(path)).map(([, value]) => value)));
-  assert.deepEqual([...used].filter((icon) => !ICONS.includes(String(icon))), [], "an icon the anonymizer does not know is replaced: add it to ICONS");
+  assert.deepEqual([...used].filter((icon) => icon !== null && !ICONS.includes(String(icon))), [], "an icon the anonymizer does not know is replaced: add it to ICONS");
 });
 
 // --- Nothing of theirs is left -----------------------------------------------------------
@@ -218,7 +231,7 @@ test("nothing from the repository or Gerrit is in a report: no word, name, path,
   const { stack, noUpstream, change, chains, secrets } = FIRST();
   for (const views of [
     { stack, change, chains },
-    { stack: noUpstream, change: { problem: "ger show failed: zqxv is not in /home/zqxv/repo" } as ChangeVm, chains: [] },
+    { stack: noUpstream, change: { problem: "ger show failed: zqxv is not in /home/zqxv/repo" } as ChangeVm, chains: { rows: [] } },
     { stack: FIRST().rebasing, change: null, chains: null },
     { stack: null, change: { empty: "Loading 74211: zqxv subject…" } as ChangeVm, chains: null },
   ]) {
@@ -238,7 +251,7 @@ test("nothing from the repository or Gerrit is in a report: no word, name, path,
 test("nothing of the gallery's scenarios is left either: their subjects, people, files, branches, hosts, tools and numbers", () => {
   const theirs = /widget|routing|prefix|route|alice|arnold|bob|becker|carol|chen|dana|dietrich|example\.org|release|origin|main\b|pylint|pytest|flake8|makefile|\.py|\.png|change-48|(?<![0-9a-f])(48\d{3}|5512|981|1482|212)(?![0-9a-f])|registr|shim|radix|tie-break|3f9a2c1|fatal|refused/i;
   for (const scenario of scenarios()) {
-    const text = reportText({ extension: "1.2.3", editor: "1.95.0", os: "linux 6.8.0", state: "ready", events: null, outOfDate: false, stack: scenario.stack, change: scenario.change, chains: null }, seeded(5));
+    const text = reportText({ extension: "1.2.3", editor: "1.95.0", os: "linux 6.8.0", state: "ready", events: null, outOfDate: false, stack: scenario.stack, change: scenario.change, chains: scenario.chains }, seeded(5));
     assert.equal(theirs.exec(text)?.[0], undefined, scenario.name);
   }
 });
@@ -268,10 +281,10 @@ test("a report is a snapshot the gallery reads, with the rows, lines and lengths
   const read = readSnapshot(text);
   assert.equal(read.name, "Report");
   const before = leaves(JSON.parse(JSON.stringify({ stack, change, chains })));
-  const after = leaves({ stack: read.stack, change: read.change, chains: JSON.parse(text).chains });
+  const after = leaves({ stack: read.stack, change: read.change, chains: read.chains });
   assert.deepEqual(after.map(([path]) => path), before.map(([path]) => path), "the same fields, rows and lists");
   // Made up anew rather than filled to length: paths (roughly as long), URLs and ids; a note or a tooltip may have a path in it.
-  const reshaped = /\.(path|name|dir|url|id)$|files\.rows\[\]\.tooltip$|threads\[\]\.notes\[\]$|(findings|warnings)\[\]\.notes\[\]$|links\[\]\.tooltip$/;
+  const reshaped = /\.(path|name|dir|url|id|key|chain)$|files\.rows\[\]\.tooltip$|threads\[\]\.notes\[\]$|(findings|warnings)\[\]\.notes\[\]$|links\[\]\.tooltip$/;
   let texts = 0;
   for (const [index, [path, value]] of before.entries()) {
     const now = after[index][1];
@@ -318,7 +331,7 @@ test("a path keeps how many segments it has and roughly how long they are; no na
 
 test("within one report the same commit, change, person, file and line are the same everywhere", () => {
   const { stack, change, chains } = FIRST();
-  const out = anonymize({ stack, change, chains }, seeded(10)) as unknown as { stack: StackVm; change: ChangeVm; chains: TreeRow[] };
+  const out = anonymize({ stack, change, chains }, seeded(10)) as unknown as { stack: StackVm; change: ChangeVm; chains: ChainsVm };
   const [head, second, first] = out.stack.rows;
   for (const row of out.stack.rows) {
     assert.match(row.sha, /^[0-9a-f]{40}$/);
@@ -355,13 +368,25 @@ test("within one report the same commit, change, person, file and line are the s
   assert.equal(out.change.ci?.links[0].tooltip.split("\n")[1], "The log was cut: findings may be incomplete.");
   assert.equal(out.change.ci?.links[0].tooltip.split("\n")[0], out.change.ci?.links[0].url);
   // Review chains: the same change number under its chain as in the headline's row, our words around it kept.
-  const [, outgoing, toReview, nothing] = out.chains;
-  assert.equal(outgoing.description, "1 chain · 1 with failed CI · 1 with comments · oldest first");
-  assert.match(outgoing.children[0].description, /^● new activity · 2 changes · V-1 CR\+2 💬2 · active 3d ago$/);
-  assert.match(outgoing.children[0].children[0].description, /^\d{5} · V-1 CR\+2 · in your stack$/);
-  assert.equal(outgoing.children[0].children[0].label, outgoing.children[0].label, "a chain is named after its top change");
-  assert.match(toReview.children[0].description, /^[A-Za-z ]{9} · 1 change · V\+1 · waiting 12m · active 4h ago$/);
-  assert.deepEqual([outgoing.label, toReview.label, nothing.label, nothing.icon, toReview.children[0].contextValue], ["Outgoing", "To review", "Nothing needs you right now", "pass", "ger.change.url"]);
+  const [headline, outgoing, toReview] = out.chains.rows as [ChainRow, ChainRow, ChainRow];
+  assert.deepEqual(out.chains.rows.map((row) => row.kind), ["headline", "section", "section"], "with a headline there is no \"nothing needs you\" line");
+  assert.match(headline.label, /^[a-z ]+$/, "the headline has their subject in it: filler");
+  const [top, base] = outgoing.children?.[0].children ?? [];
+  assert.equal(outgoing.detail, "1 chain · 1 with failed CI · 1 with comments · oldest first");
+  assert.equal(outgoing.children?.[0].detail, "2 changes · active 3d ago");
+  assert.deepEqual([outgoing.children?.[0].active, outgoing.children?.[0].open, outgoing.children?.[0].context], [true, true, { webviewSection: "chain", gerUrl: true, gerLocal: true }]);
+  assert.match(top.detail, /^\d{5} · in your stack$/);
+  assert.equal(top.target?.number, Number(top.detail.split(" · ")[0]), "the number a command acts on is the one the row says");
+  assert.equal(base.target?.number, Number(base.detail));
+  assert.equal(top.target?.chain, outgoing.children?.[0].target?.chain, "one chain, one key");
+  assert.equal(top.label, outgoing.children?.[0].label, "a chain is named after its top change");
+  assert.deepEqual(top.badges.map((badge) => badge && [badge.text, badge.tone]), [["2", "warn"], ["+2", "good"], ["", "bad"]]);
+  assert.match(toReview.children?.[0].detail ?? "", /^[A-Za-z ]{9} · 1 change · waiting 12m · active 4h ago$/);
+  const tip = toReview.children?.[0].tooltip.split("\n") ?? [];
+  assert.deepEqual([tip.length, tip[2]], [3, "no open issues"], "our words stay");
+  assert.ok(!tip[0].includes("retry") && !tip[1].includes("project"), "the subject and where it is go");
+  assert.deepEqual([outgoing.label, toReview.label, toReview.children?.[0].icon, toReview.children?.[0].context], ["Outgoing", "To review", "eye", { webviewSection: "change", gerUrl: true, gerLocal: false }]);
+  assert.deepEqual(toReview.children?.[0].actions.map((action) => action.command), ["ger.review", "ger.checkout", "ger.openInGerrit"]);
 });
 
 test("a sentence with their words in it goes whole; a tooltip keeps the lines that are ours", () => {

@@ -20,39 +20,6 @@ import { gerCommandLine } from "../../src/launch";
 import { Camera, pictureName } from "./picture";
 import { Answer, ScriptedUi, lineDiff } from "./scriptedUi";
 
-type Provider<T> = vscode.TreeDataProvider<T>;
-
-function text(value: string | vscode.TreeItemLabel | boolean | undefined): string {
-  return typeof value === "string" ? value : typeof value === "object" ? value.label : "";
-}
-
-/** The tree as indented lines: `label — description  [contextValue]`. */
-async function dump<T>(provider: Provider<T>, node?: T, depth = 0): Promise<string[]> {
-  const lines: string[] = [];
-  for (const child of (await provider.getChildren(node)) ?? []) {
-    const item = await provider.getTreeItem(child);
-    const description = text(item.description);
-    const context = item.contextValue ? `  [${item.contextValue}]` : "";
-    lines.push(`${"  ".repeat(depth)}${text(item.label)}${description ? ` — ${description}` : ""}${context}`);
-    lines.push(...(await dump(provider, child, depth + 1)));
-  }
-  return lines;
-}
-
-async function find<T>(provider: Provider<T>, wanted: string | RegExp, node?: T): Promise<T | undefined> {
-  for (const child of (await provider.getChildren(node)) ?? []) {
-    const label = text((await provider.getTreeItem(child)).label);
-    if (typeof wanted === "string" ? label === wanted : wanted.test(label)) {
-      return child;
-    }
-    const below = await find(provider, wanted, child);
-    if (below) {
-      return below;
-    }
-  }
-  return undefined;
-}
-
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Whether `condition` came true within `ms`. */
@@ -138,7 +105,7 @@ export async function run(): Promise<void> {
         `status bar | ${status()}`,
         `state  | ${api.model.state}`,
         `events | ${api.events.events?.state ?? "(not said)"}`,
-        ...(await dump(api.overviewView)).map((line) => `chains | ${line}`),
+        ...api.overviewView.lines().map((line) => `chains | ${line}`),
         ...api.stackView.lines().map((line) => `stack  | ${line}`),
         `change | title: ${shown ? (api.changeView.heading ?? "(view not drawn)") : "(nothing shown)"}`,
         ...(await api.changeView.lines()).map((line) => `change | ${line}`),
@@ -232,10 +199,11 @@ export async function run(): Promise<void> {
       const shas = await Promise.all(summaries.map(async (summary) => (await stackRow(summary)).sha));
       await api.stackView.move(shas, gap());
     };
+    /** A row of Review chains, as a command from it gets it: what its context object names. */
     const chainRow = async (subject: string) => {
-      const row = await find(api.overviewView, subject);
-      assert.ok(row, `overview row "${subject}"`);
-      return row;
+      const row = api.overviewView.find(subject);
+      assert.ok(row?.target, `overview row "${subject}"`);
+      return row.target;
     };
     const chain = (first: RegExp): CommentChain => {
       const found = api.changeView.chains().find((c) => first.test(c.comments[0]?.message ?? ""));
@@ -304,7 +272,7 @@ export async function run(): Promise<void> {
       "A chain row stands for its top change, 103, which is in your stack: its local commit is on the clipboard.",
       exec("ger.copySha", await chainRow("Cleanup after experiment")),
     );
-    const mine = api.overviewView.getChildren(await chainRow("Cleanup after experiment"))[0]; // 103, the newest of the chain
+    const mine = api.overviewView.find("Cleanup after experiment")?.children?.[0].target; // 103, the newest of the chain
     await press(
       "Inline Edit Commit Here on change 103, a local commit in Review chains",
       "Your own commit is edited where it is: ger edit runs in the terminal, and the status bar says what to do once it stops (not a review checkout, not a notification).",
@@ -710,7 +678,8 @@ export async function run(): Promise<void> {
         await vscode.commands.executeCommand("ger.reportIssue");
         const report = JSON.parse(ui.copied);
         assert.equal(readSnapshot(ui.copied).stack?.rows.length, api.model.stack?.commits.length, "the report is a snapshot with Local stack's rows");
-        assert.ok(report.change.message.text && report.chains.length === 3 && report.state === "ready", "and with the Change view, Review chains and the state");
+        assert.equal(readSnapshot(ui.copied).chains?.rows.length, api.overviewView.vm().rows.length, "and with the rows of Review chains");
+        assert.ok(report.change.message.text && report.chains.rows.length === 3 && report.state === "ready", "and with the Change view, Review chains and the state");
         // Nothing of the fixture repository and the fake Gerrit: subjects, files, people, the project, CI's words, where it is.
         assert.equal(/Extract|routing|parser|Cleanup|experiment|uploader|\.txt|alice|testproj|Widget|pytest|ZeroDivision/i.exec(ui.copied)?.[0], undefined);
         assert.ok(!ui.copied.includes(repo) && !ui.copied.includes(path.basename(path.dirname(repo))) && !ui.copied.includes(os.userInfo().username));

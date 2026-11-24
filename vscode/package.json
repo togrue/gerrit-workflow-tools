@@ -107,7 +107,8 @@
       "ger": [
         {
           "id": "ger.overview",
-          "name": "Review chains"
+          "name": "Review chains",
+          "type": "webview"
         },
         {
           "id": "ger.stack",
@@ -121,48 +122,6 @@
         }
       ]
     },
-    "viewsWelcome": [
-      {
-        "view": "ger.overview",
-        "contents": "Open a folder with a Gerrit checkout to see your review chains and your local stack.\n[Open Folder](command:workbench.action.files.openFolder)",
-        "when": "workbenchState == empty"
-      },
-      {
-        "view": "ger.overview",
-        "contents": "None of the folders in this window is in a git checkout. Open the folder of a Gerrit checkout.\n[Open Folder](command:workbench.action.files.openFolder)",
-        "when": "workbenchState != empty && ger.state == no-repo"
-      },
-      {
-        "view": "ger.overview",
-        "contents": "ger starts once you trust this folder: it runs git and the program in **ger.executable** here, which a repository you do not trust could make run its own code.\n[Manage Workspace Trust](command:workbench.trust.manage)",
-        "when": "ger.state == untrusted"
-      },
-      {
-        "view": "ger.overview",
-        "contents": "Starting `ger serve`…\n[Show Log](command:ger.showLog)",
-        "when": "ger.state == starting"
-      },
-      {
-        "view": "ger.overview",
-        "contents": "The program that runs ger was not found. Install it (in a terminal, with uv or pipx), then press Retry.\n[Install ger](command:ger.installCli)\n[Retry](command:ger.refresh)\nAlready installed? Set **ger.executable** to how to run it (for example `uv run ger`, or the full path of the program).\n[Open Settings](command:workbench.action.openSettings?%5B%22ger.executable%22%5D)",
-        "when": "ger.state == no-executable"
-      },
-      {
-        "view": "ger.overview",
-        "contents": "This repository is not set up for Gerrit yet: ger needs its web address (`ger.webUrl`) and your credentials, and `ger setup` asks for them.\n[Run ger setup](command:ger.setup)\n[Retry](command:ger.refresh)",
-        "when": "ger.state == setup"
-      },
-      {
-        "view": "ger.overview",
-        "contents": "ger and this extension do not speak the same version of the `ger serve` API, so nothing can be shown. The line above says which one to update.\n[Install the Matching ger](command:ger.installCli)\n[Retry](command:ger.refresh)\n[Show Log](command:ger.showLog)",
-        "when": "ger.state == incompatible"
-      },
-      {
-        "view": "ger.overview",
-        "contents": "`ger serve` stopped or failed. The log says why.\n[Retry](command:ger.refresh)\n[Show Log](command:ger.showLog)",
-        "when": "ger.state == failed"
-      }
-    ],
     "commands": [
       { "command": "ger.refresh", "title": "Refresh from Gerrit", "category": "ger", "icon": "$(refresh)" },
       { "command": "ger.showLog", "title": "Show Log", "category": "ger" },
@@ -304,19 +263,14 @@
         { "command": "ger.openInGerrit", "when": "view == ger.change && ger.ready && ger.changeShown", "group": "1_open@2" },
         { "command": "ger.reviewDone", "when": "view == ger.change && ger.ready && ger.reviewOpen" }
       ],
-      "view/item/context": [
-        { "command": "ger.review", "when": "viewItem =~ /^ger\\.change(?!.*\\.local)/", "group": "inline@1" },
-        { "command": "ger.checkout", "when": "viewItem =~ /^ger\\.change(?!.*\\.local)/", "group": "inline@2" },
-        { "command": "ger.stack.edit", "when": "viewItem =~ /^ger\\.change.*\\.local/", "group": "inline@1" },
-        { "command": "ger.openInGerrit", "when": "viewItem =~ /^ger\\.(change|chain)/ && viewItem =~ /\\.url/", "group": "inline@5" },
-        { "command": "ger.review", "when": "viewItem =~ /^ger\\.chain(?!.*\\.local)/", "group": "0_open@1" },
-        { "command": "ger.checkout", "when": "viewItem =~ /^ger\\.chain(?!.*\\.local)/", "group": "0_open@2" },
-        { "command": "ger.stack.edit", "when": "viewItem =~ /^ger\\.chain.*\\.local/", "group": "0_open@1" },
-        { "command": "ger.agentBrief", "when": "viewItem =~ /^ger\\.change/", "group": "1_ger@1" },
-        { "command": "ger.copyChangeId", "when": "viewItem =~ /^ger\\.(change|chain)/", "group": "9_copy@1" },
-        { "command": "ger.copySha", "when": "viewItem =~ /^ger\\.(change|chain)/", "group": "9_copy@2" }
-      ],
       "webview/context": [
+        { "command": "ger.review", "when": "webviewId == ger.overview && webviewSection && !gerLocal", "group": "0_open@1" },
+        { "command": "ger.checkout", "when": "webviewId == ger.overview && webviewSection && !gerLocal", "group": "0_open@2" },
+        { "command": "ger.stack.edit", "when": "webviewId == ger.overview && webviewSection && gerLocal", "group": "0_open@1" },
+        { "command": "ger.openInGerrit", "when": "webviewId == ger.overview && webviewSection && gerUrl", "group": "0_open@3" },
+        { "command": "ger.agentBrief", "when": "webviewId == ger.overview && webviewSection == change", "group": "1_ger@1" },
+        { "command": "ger.copyChangeId", "when": "webviewId == ger.overview && webviewSection", "group": "9_copy@1" },
+        { "command": "ger.copySha", "when": "webviewId == ger.overview && webviewSection", "group": "9_copy@2" },
         { "command": "ger.stack.edit", "when": "webviewId == ger.stack && webviewSection == commit && !gerMulti", "group": "0_open@1" },
         { "command": "ger.openInGerrit", "when": "webviewId == ger.stack && webviewSection == commit && gerUrl && !gerMulti", "group": "0_open@2" },
         { "command": "ger.agentBrief", "when": "webviewId == ger.stack && webviewSection == commit && !gerMulti", "group": "1_ger@1" },
