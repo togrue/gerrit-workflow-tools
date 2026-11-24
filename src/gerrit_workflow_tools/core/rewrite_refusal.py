@@ -93,15 +93,16 @@ def uncommitted_changes_refusal(cwd: Path | str | None, changes: TrackedChanges 
     return None
 
 
-def history_rewrite_refusal(cwd: Path | str | None) -> str | None:
+def history_rewrite_refusal(cwd: Path | str | None, *, repo_dir: Path | None = None) -> str | None:
     """Why rewriting the local stack cannot start here, or ``None``: the one wording every rewrite shares.
 
     Git refuses an interactive rebase over a rebase underway or uncommitted changes to tracked
     files; asking first replaces git's bare refusal with what to do about it. A submodule change
     stash does not save is refused too: a staged one before git starts a rebase that would stop
-    on it, a file replacing one before the rebase deletes that file.
+    on it, a file replacing one before the rebase deletes that file. *repo_dir* is the git dir
+    when the caller already knows it (``run.worktree.repository_dir``).
     """
-    if refusal := rebase_refusal(cwd):
+    if refusal := rebase_refusal(cwd, repo_dir=repo_dir):
         return refusal
     changes = tracked_changes(cwd)
     return uncommitted_changes_refusal(cwd, changes) or submodule_refusal(cwd, changes=changes)

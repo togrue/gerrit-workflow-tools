@@ -94,9 +94,12 @@ def _now_utc(now: datetime | None) -> datetime:
     return (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
 
 
-def history_path(cwd: Path | str | None) -> Path | None:
-    """Path to ``.git/ger/attention-history.jsonl``, or ``None`` outside a git repo."""
-    repo_dir = git_dir(cwd)
+def history_path(cwd: Path | str | None, *, repo_dir: Path | None = None) -> Path | None:
+    """Path to ``.git/ger/attention-history.jsonl``, or ``None`` outside a git repo.
+
+    *repo_dir* is the git dir when the caller already knows it (``run.worktree.repository_dir``).
+    """
+    repo_dir = repo_dir if repo_dir is not None else git_dir(cwd)
     if repo_dir is None:
         return None
     return repo_dir / "ger" / _HISTORY_NAME
@@ -110,9 +113,10 @@ def append_cursor_history(
     action: CursorAction,
     sha: str | None = None,
     now: datetime | None = None,
+    repo_dir: Path | None = None,
 ) -> None:
     """Append one history event; keep at most :data:`_HISTORY_CAP` lines."""
-    path = history_path(cwd)
+    path = history_path(cwd, repo_dir=repo_dir)
     if path is None:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -195,13 +199,17 @@ def write_branch_cursor(
     action: CursorAction,
     sha: str | None = None,
     now: datetime | None = None,
+    repo_dir: Path | None = None,
 ) -> None:
-    """Persist branch cursor, repo last Change-Id, and a history line."""
+    """Persist branch cursor, repo last Change-Id, and a history line.
+
+    *repo_dir* is the git dir when the caller already knows it (``run.worktree.repository_dir``).
+    """
     when = _now_utc(now)
     stamp = format_iso_utc(when)
     set_attention_cursor_config(cwd, branch, change_id=change_id, touched_at=stamp)
     set_last_attention_change_id(cwd, change_id=change_id, touched_at=stamp)
-    append_cursor_history(cwd, branch=branch, change_id=change_id, action=action, sha=sha, now=when)
+    append_cursor_history(cwd, branch=branch, change_id=change_id, action=action, sha=sha, now=when, repo_dir=repo_dir)
 
 
 def clear_branch_cursor(
@@ -211,10 +219,11 @@ def clear_branch_cursor(
     change_id: str,
     action: Literal["clear-ttl", "clear-missing"],
     now: datetime | None = None,
+    repo_dir: Path | None = None,
 ) -> None:
     """Unset the branch cursor and record why."""
     set_attention_cursor_config(cwd, branch, change_id=None, touched_at=None)
-    append_cursor_history(cwd, branch=branch, change_id=change_id, action=action, now=now)
+    append_cursor_history(cwd, branch=branch, change_id=change_id, action=action, now=now, repo_dir=repo_dir)
 
 
 def resolve_edit_attention_target(
@@ -251,10 +260,12 @@ def prepare_usable_cursor(
     commits: Sequence[LogCommit],
     settings: Settings,
     now: datetime | None = None,
+    repo_dir: Path | None = None,
 ) -> PrepareCursorResult:
     """Load cursor for *branch*, applying TTL clear, missing clear, and lazy adopt.
 
-    Mutates storage when clearing or adopting.
+    Mutates storage when clearing or adopting. *repo_dir* is the git dir when the caller
+    already knows it (``run.worktree.repository_dir``).
     """
     when = _now_utc(now)
     notes: list[str] = []
@@ -262,7 +273,7 @@ def prepare_usable_cursor(
     ttl = parse_attention_cursor_ttl(settings.attention_cursor_ttl)
 
     if cursor is not None and when - cursor.touched_at > ttl:
-        clear_branch_cursor(cwd, branch, change_id=cursor.change_id, action="clear-ttl", now=when)
+        clear_branch_cursor(cwd, branch, change_id=cursor.change_id, action="clear-ttl", now=when, repo_dir=repo_dir)
         # Drop repo last too so lazy adopt does not revive an expired walk.
         set_last_attention_change_id(cwd, change_id=None)
         notes.append(f"attention cursor expired (TTL {settings.attention_cursor_ttl or '14d'}); cleared")
@@ -272,7 +283,9 @@ def prepare_usable_cursor(
 
     if cursor is not None:
         if find_commit_by_change_id(commits, cursor.change_id) is None:
-            clear_branch_cursor(cwd, branch, change_id=cursor.change_id, action="clear-missing", now=when)
+            clear_branch_cursor(
+                cwd, branch, change_id=cursor.change_id, action="clear-missing", now=when, repo_dir=repo_dir
+            )
             notes.append(f"attention cursor Change-Id {cursor.change_id} not in stack; cleared")
             cursor = None
         else:
@@ -280,7 +293,7 @@ def prepare_usable_cursor(
 
     last_id = settings.last_attention_change_id
     if last_id and find_commit_by_change_id(commits, last_id) is not None:
-        write_branch_cursor(cwd, branch, last_id, action="adopt", now=when)
+        write_branch_cursor(cwd, branch, last_id, action="adopt", now=when, repo_dir=repo_dir)
         notes.append(f"adopted attention cursor Change-Id {last_id} from last walk")
         return PrepareCursorResult(change_id=last_id, notes=tuple(notes))
 

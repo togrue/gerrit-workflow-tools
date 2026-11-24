@@ -24,9 +24,12 @@ from gerrit_workflow_tools.core.upstream_interactive import stdin_is_terminal
 from gerrit_workflow_tools.core.usage import UsageError
 
 
-def require_history_rewrite(cwd: Path) -> None:
-    """Refuse to start rewriting the local stack where git would refuse: one message per reason."""
-    if refusal := history_rewrite_refusal(cwd):
+def require_history_rewrite(cwd: Path, *, repo_dir: Path | None = None) -> None:
+    """Refuse to start rewriting the local stack where git would refuse: one message per reason.
+
+    *repo_dir* is the git dir when the caller already knows it (``run.worktree.repository_dir``).
+    """
+    if refusal := history_rewrite_refusal(cwd, repo_dir=repo_dir):
         raise UsageError(refusal)
 
 

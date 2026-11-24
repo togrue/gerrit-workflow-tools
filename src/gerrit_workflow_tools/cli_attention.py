@@ -149,6 +149,6 @@ def set_cursor_from_changeish(run: RunContext, changeish: str, *, branch: str | 
     if current is not None and current.change_id == change_id:
         print(f"attention cursor already at {change_id}")
         return 0
-    write_branch_cursor(run.cwd, branch, change_id, action="set", sha=target.sha)
+    write_branch_cursor(run.cwd, branch, change_id, action="set", sha=target.sha, repo_dir=run.worktree.repository_dir)
     print(f"attention cursor set to {change_id}")
     return 0

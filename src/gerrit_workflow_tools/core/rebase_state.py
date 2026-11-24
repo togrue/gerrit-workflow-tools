@@ -295,9 +295,12 @@ AM_UNDERWAY = "a `git am` is in progress; finish it (`git am --continue`) or `gi
 """What is underway while ``git am`` applies patches: every refusal over it starts so."""
 
 
-def rebase_refusal(cwd: Path | str | None) -> str | None:
-    """Why a command that moves branches cannot start during a rebase or a ``git am``, or ``None``."""
-    repo_dir = git_dir(cwd)
+def rebase_refusal(cwd: Path | str | None, *, repo_dir: Path | None = None) -> str | None:
+    """Why a command that moves branches cannot start during a rebase or a ``git am``, or ``None``.
+
+    *repo_dir* is the git dir when the caller already knows it (``run.worktree.repository_dir``).
+    """
+    repo_dir = repo_dir if repo_dir is not None else git_dir(cwd)
     if rebase_underway(repo_dir):
         return "a rebase is already in progress; run `git rebase --continue` or `git rebase --abort` first"
     if am_underway(repo_dir):

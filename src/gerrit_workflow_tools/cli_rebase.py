@@ -138,7 +138,7 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
     if args.onto_remote and args.rev:
         p.error("cannot combine --onto-remote with a REV argument")
 
-    require_history_rewrite(cwd)
+    require_history_rewrite(cwd, repo_dir=run.worktree.repository_dir)
     rdef = settings.rebase_defaults
     if args.no_onto_remote:
         use_onto_remote = False

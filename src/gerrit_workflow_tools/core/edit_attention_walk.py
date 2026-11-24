@@ -87,6 +87,7 @@ def resolve_edit_attention_commit(
             branch=branch_name,
             commits=stack_view.commits,
             settings=run.settings,
+            repo_dir=run.worktree.repository_dir,
         )
         notes.extend(prepared.notes)
         cursor_change_id = prepared.change_id
@@ -101,7 +102,9 @@ def resolve_edit_attention_commit(
         raise NoEditAttentionError(_NO_EDIT_ATTENTION)
 
     if update_cursor and target.change_id and branch is not None:
-        write_branch_cursor(run.cwd, branch, target.change_id, action=mode, sha=target.sha)
+        write_branch_cursor(
+            run.cwd, branch, target.change_id, action=mode, sha=target.sha, repo_dir=run.worktree.repository_dir
+        )
 
     return target, notes
 
