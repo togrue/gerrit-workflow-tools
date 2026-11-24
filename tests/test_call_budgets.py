@@ -30,11 +30,10 @@ from tests.fixtures import configure_gerrit_target
 from tests.test_serve import _gerrit, _get
 
 
-# Calibrated on cold ``ger log`` / ``ger show`` / ``ger fix`` / ``ger resolve`` (Aug 2026).
+# Ceilings calibrated on cold ``ger log`` / ``ger show`` / ``ger resolve`` (Aug 2026); ``ger fix`` and ``ger edit`` are exact.
 # Leave modest headroom for small refactors; fail hard on O(N) storms.
 _LOG_GIT_BUDGET = 6
 _SHOW_GIT_BUDGET = 9  # the shown commit is read once: resolution hands its row on
-_FIX_GIT_BUDGET = 10
 _RESOLVE_GIT_BUDGET = 10
 # One request of the editor's poll (`ger serve`: /overview, /stack), calibrated Nov 2026 at 6 each.
 _POLL_GIT_BUDGET = 8
@@ -310,8 +309,10 @@ def test_no_request_asks_gerrit_for_the_diffstat(stack_repo: Path, monkeypatch: 
     assert "SKIP_DIFFSTAT" in LOG_QUERY_OPTIONS  # what GET changes/<id> sends
 
 
-def _fix_twice(stack_repo: Path, monkeypatch: pytest.MonkeyPatch, store: ChangeStore, target: str) -> list[int]:
-    """Run ``ger fix TARGET`` cold, then warm; the Gerrit calls each run made."""
+def _fix_twice(
+    stack_repo: Path, monkeypatch: pytest.MonkeyPatch, store: ChangeStore, target: str, *, git_calls: int
+) -> list[int]:
+    """Run ``ger fix TARGET`` cold, then warm, each in exactly *git_calls* git calls; the Gerrit calls each run made."""
     made: list[int] = []
     for attempt in ("cold", "warm"):
         (stack_repo / "a.txt").write_text(f"fix budget {attempt}\n", encoding="utf-8")
@@ -320,9 +321,8 @@ def _fix_twice(stack_repo: Path, monkeypatch: pytest.MonkeyPatch, store: ChangeS
         with _count_git() as run:
             code, _out, err = run_cli(stack_repo, fix_main, [target], monkeypatch, gerrit=store)
         assert code == 0, err
-        assert run.call_count <= _FIX_GIT_BUDGET, (
-            f"git subprocesses={run.call_count} budget={_FIX_GIT_BUDGET}; "
-            f"args={[c.args[:4] for c in run.call_args_list]}"
+        assert run.call_count == git_calls, (
+            f"git subprocesses={run.call_count} budget={git_calls}; args={[c.args[:4] for c in run.call_args_list]}"
         )
         assert git_out("log", "-1", "--format=%s", cwd=stack_repo).startswith("fixup! ")
         made.append(len(store.calls) - before)
@@ -342,7 +342,10 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
     assert cid
     store = ChangeStore(build_details_by_change_id(rows))
 
-    made = _fix_twice(web_stack_repo, monkeypatch, store, cid if by_change_id else rows[1].sha)
+    # A SHA is verified as a commit first; a Change-Id is found among the stack's rows.
+    made = _fix_twice(
+        web_stack_repo, monkeypatch, store, cid if by_change_id else rows[1].sha, git_calls=8 if by_change_id else 9
+    )
 
     assert made == [1, 0], store.calls
     assert [call.method for call in store.calls] == ["query_changes"]
