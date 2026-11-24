@@ -6,7 +6,9 @@ Builds on :mod:`gerrit_workflow_tools.core.attention_cursor` (cursor storage) an
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from gerrit_workflow_tools.core.attention import (
     NoEditAttentionError,
@@ -36,21 +38,27 @@ __all__ = [
 ]
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.core.stack import Commit
+
+
+if TYPE_CHECKING:
+    from gerrit_workflow_tools.core.annotated_stack import AnnotatedStack
 
 
 _NO_EDIT_ATTENTION = "no commit needs edit attention (unresolved comments or build failed)"
 
 
-def load_edit_attention_stack(run: RunContext):
+def load_edit_attention_stack(run: RunContext, *, rows: Sequence[Commit] | None = None) -> AnnotatedStack:
     """Load the annotated first-parent stack for edit-attention targeting.
 
     Does not prompt for upstream; callers that need a configured upstream must
-    require it before calling.
+    require it before calling. *rows* are the local stack's commit rows when the caller has
+    read them already (``get_stack_snapshot``); they are annotated instead of read again.
     """
     from gerrit_workflow_tools.core.annotated_stack import load_annotated_stack
     from gerrit_workflow_tools.core.git_run import GitError
 
-    stack_view = load_annotated_stack(run, None)
+    stack_view = load_annotated_stack(run, None, rows=rows)
     if not stack_view.commits:
         raise GitError("no commits in stack")
     # A walk over unknown Gerrit state would report "nothing needs attention": not true, just unknown.
@@ -74,9 +82,13 @@ def resolve_edit_attention_commit(
     branch: str | None,
     after_change_id: str | None = None,
     update_cursor: bool = True,
+    stack_view: AnnotatedStack | None = None,
 ) -> tuple[LogCommit, list[str]]:
-    """Resolve an edit-attention target and optionally advance the attention cursor."""
-    stack_view = load_edit_attention_stack(run)
+    """Resolve an edit-attention target and optionally advance the attention cursor.
+
+    *stack_view* is the edit-attention stack when the caller has loaded it already.
+    """
+    stack_view = stack_view if stack_view is not None else load_edit_attention_stack(run)
     notes: list[str] = []
     cursor_change_id: str | None = None
     branch_name = branch or "HEAD"
@@ -148,9 +160,13 @@ def describe_cursor_status(run: RunContext, *, branch: str | None) -> CursorStat
     )
 
 
-def stack_log_commit(run: RunContext, sha: str) -> LogCommit | None:
-    """The annotated stack's row for *sha*, Gerrit state overlaid; ``None`` when it is not on the stack."""
-    return next((c for c in load_edit_attention_stack(run).commits if c.sha == sha), None)
+def stack_log_commit(run: RunContext, sha: str, *, stack_view: AnnotatedStack | None = None) -> LogCommit | None:
+    """The annotated stack's row for *sha*, Gerrit state overlaid; ``None`` when it is not on the stack.
+
+    *stack_view* is the edit-attention stack when the caller has loaded it already.
+    """
+    view = stack_view if stack_view is not None else load_edit_attention_stack(run)
+    return next((c for c in view.commits if c.sha == sha), None)
 
 
 def change_id_for_stack_sha(run: RunContext, sha: str) -> str | None:
@@ -173,6 +189,7 @@ def resolve_attention_query(
     from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError, resolve_stack_changeish
 
     after_change_id: str | None = None
+    stack_view: AnnotatedStack | None = None
     if after_changeish:
         after = resolve_stack_changeish(
             run.cwd,
@@ -181,7 +198,9 @@ def resolve_attention_query(
             branch=branch,
             require_in_stack=True,
         )
-        after_change_id = change_id_for_stack_sha(run, after.sha)
+        stack_view = load_edit_attention_stack(run)
+        matched = stack_log_commit(run, after.sha, stack_view=stack_view)
+        after_change_id = matched.change_id if matched else None
         if not after_change_id:
             raise ChangeResolutionError("REV has no Change-Id; cannot use --next-attention AFTER")
     return resolve_edit_attention_commit(
@@ -190,4 +209,5 @@ def resolve_attention_query(
         branch=branch,
         after_change_id=after_change_id,
         update_cursor=False,
+        stack_view=stack_view,
     )

@@ -199,7 +199,7 @@ def _project(service: GerritService) -> str:
 
 
 def _stack_rows(
-    run: RunContext, rev_range: str | None, *, first_parent: bool
+    run: RunContext, rev_range: str | None, *, first_parent: bool, read: Sequence[Commit] | None = None
 ) -> tuple[list[Commit], RebasingStack | None]:
     """The commit rows of *rev_range*; with none, the run's local stack, the rebasing one while a rebase is underway."""
     branch = run.repo.stack_branch
@@ -210,6 +210,8 @@ def _stack_rows(
         base = f"{branch}@{{upstream}}" if branch != "HEAD" else progress.onto or "@{upstream}"
         rebasing = load_rebasing_stack(run.cwd, base, progress, first_parent=first_parent)
         return list(rebasing.commits), rebasing
+    if read is not None and rev_range is None:
+        return list(read), None
     rows = commits_in_range(run.cwd, rev_range or resolve_rev_range(None, branch=branch), first_parent=first_parent)
     return rows, None
 
@@ -220,6 +222,7 @@ def load_annotated_stack(
     *,
     first_parent: bool = True,
     fetch_ci_pipelines: bool = False,
+    rows: Sequence[Commit] | None = None,
 ) -> AnnotatedStack:
     """Load *rev_range*, overlay Gerrit state, annotate attention, and derive notes.
 
@@ -230,13 +233,17 @@ def load_annotated_stack(
     Defaults to first-parent traversal, matching Gerrit's relation-chain semantics. Pass
     ``first_parent=False`` for ``--follow-merges``.
 
+    *rows* are the local stack's commit rows when the caller has read them already
+    (:func:`~gerrit_workflow_tools.core.stack.get_stack_snapshot`): with no *rev_range* they are
+    annotated instead of read again, unless a rebase is underway, whose stack is its own.
+
     Returns an empty stack when the range holds no commits — deciding whether that is an
     error is the caller's business. Raises :class:`GitError` for git failures and
     :class:`ValueError` when ``ger.webUrl`` is unset. A Gerrit that cannot be asked at all
     does not raise: see :attr:`AnnotatedStack.gerrit_unavailable`.
     """
     cwd, service = run.cwd, run.gerrit
-    rows, rebasing = _stack_rows(run, rev_range, first_parent=first_parent)
+    rows, rebasing = _stack_rows(run, rev_range, first_parent=first_parent, read=rows)
     if not rows:
         return AnnotatedStack(rebase=rebasing)
     on_target = _commits_on_target(run, rows, rev_range) if rev_range else frozenset()

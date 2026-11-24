@@ -353,9 +353,10 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
 # a reader that asks git again for what the run already knows shows up here.
 _EDIT_GIT_CALLS = {
     "walk": 13,
-    "rev": 16,
-    "reword": 20,
+    "rev": 15,
+    "reword": 17,
     "next": 23,
+    "next-after": 25,
 }
 
 
@@ -366,6 +367,7 @@ _EDIT_GIT_CALLS = {
         ("rev", ["HEAD~1"]),
         ("reword", ["--reword", "HEAD~1"]),
         ("next", ["--next"]),
+        ("next-after", ["--next", "HEAD~3"]),
     ],
 )
 def test_edit_git_calls(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch, case: str, argv: list[str]) -> None:

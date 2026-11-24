@@ -24,6 +24,7 @@ from gerrit_workflow_tools.core.gerrit.change_resolution import StackCommit, res
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.git_run import GitError
 from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.core.stack import StackSnapshot
 from gerrit_workflow_tools.core.upstream_interactive import require_branch_upstream
 
 
@@ -104,8 +105,13 @@ def show_revs_with_attention(
     return [resolved.sha]
 
 
-def resolve_in_stack(run: RunContext, rev: str, *, branch: str | None) -> StackCommit:
-    target = resolve_stack_changeish(run.cwd, rev, service=run.gerrit, branch=branch, require_in_stack=True)
+def resolve_in_stack(
+    run: RunContext, rev: str, *, branch: str | None, stack: StackSnapshot | None = None
+) -> StackCommit:
+    """*rev* resolved on the local stack, notes printed; *stack* is the snapshot when the caller read it already."""
+    target = resolve_stack_changeish(
+        run.cwd, rev, service=run.gerrit, branch=branch, require_in_stack=True, stack=stack
+    )
     print_stack_commit_notes(target)
     return target
 

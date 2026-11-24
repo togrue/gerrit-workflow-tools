@@ -30,7 +30,7 @@ from gerrit_workflow_tools.core.attention_cursor import (
     write_branch_cursor,
 )
 from gerrit_workflow_tools.core.edit_attention_walk import (
-    change_id_for_stack_sha,
+    load_edit_attention_stack,
     resolve_edit_attention_commit,
     resolve_first_edit_attention_sha,
     stack_log_commit,
@@ -173,6 +173,8 @@ class _EditTarget:
     so neither the closed-change check nor the messages ask again. ``None`` only for a REV the
     annotated stack does not hold."""
     cursor_action: CursorAction
+    stack_change_ids: frozenset[str]
+    """The Change-Ids of the stack the target was found in, read before the rebase."""
 
     @property
     def change_id(self) -> str | None:
@@ -190,36 +192,48 @@ def _resolve_target(
     branch: str | None,
     action: str,
 ) -> _EditTarget:
-    """Resolve the commit to stop on, with its annotated-stack row and the cursor move it earns."""
+    """Resolve the commit to stop on, with its annotated-stack row and the cursor move it earns.
+
+    The stack is read once. A REV is resolved on the local stack snapshot, whose rows the
+    annotated stack then overlays rather than reading them again.
+    """
     rev_arg = args.rev
     after_change_id: str | None = None
+    named: str | None = None
+    if rev_arg is not None:
+        snapshot = get_stack_snapshot(run.cwd, branch, settings=run.settings)
+        named = resolve_in_stack(run, rev_arg, branch=branch, stack=snapshot).sha
+        stack_view = load_edit_attention_stack(run, rows=snapshot.commits)
+    else:
+        stack_view = load_edit_attention_stack(run)
+    change_ids = frozenset(row.change_id for row in stack_view.rows if row.change_id)
 
-    if args.next_attention and rev_arg is not None:
-        after_target = resolve_in_stack(run, rev_arg, branch=branch)
-        after_change_id = change_id_for_stack_sha(run, after_target.sha)
+    if args.next_attention and named is not None:
+        after = stack_log_commit(run, named, stack_view=stack_view)
+        after_change_id = after.change_id if after else None
         if not after_change_id:
             raise GitError("REV has no Change-Id; cannot use --next AFTER")
-        rev_arg = None
+        named = None
 
     if args.first_attention_commit:
         mode: EditAttentionMode = "first"
     elif args.next_attention:
         mode = "next"
-    elif rev_arg is None:
+    elif named is None:
         mode = "resume"
     else:
-        target_res = resolve_in_stack(run, rev_arg, branch=branch)
-        return _EditTarget(sha=target_res.sha, row=stack_log_commit(run, target_res.sha), cursor_action="set")
+        row = stack_log_commit(run, named, stack_view=stack_view)
+        return _EditTarget(sha=named, row=row, cursor_action="set", stack_change_ids=change_ids)
 
     target, notes = resolve_edit_attention_commit(
-        run, mode=mode, branch=branch, after_change_id=after_change_id, update_cursor=False
+        run, mode=mode, branch=branch, after_change_id=after_change_id, update_cursor=False, stack_view=stack_view
     )
     for note in notes:
         print(note, file=sys.stderr)
     # Said before the editor opens: the walk chose this commit, not the user.
     why = attention_text(target) or "needs edit attention"
     print(f"{_VERBS[action]} {target.short_sha} {target.summary} ({_WALK[mode]}: {why})", file=sys.stderr)
-    return _EditTarget(sha=target.sha, row=target, cursor_action=mode)
+    return _EditTarget(sha=target.sha, row=target, cursor_action=mode, stack_change_ids=change_ids)
 
 
 _WALK_ON = "ger edit -n"
@@ -309,7 +323,6 @@ def _run_interactive_stack_rebase(
         raise UsageError(refusal)
     rebase_fork = rewrite_base(cwd, snapshot, pinned)
 
-    change_ids_before = _stack_change_ids(run, branch) if action == "reword" else set()
     env = {"GEDIT_FULL_SHA": full, "GEDIT_SHORT_SHA": short, "GEDIT_ACTION": action}
     if args.debug_log:
         env["GEDIT_DEBUG_LOG"] = "1"
@@ -333,8 +346,8 @@ def _run_interactive_stack_rebase(
         print(
             f"to get it back: git reset --keep {git_out('rev-parse', '--short', 'ORIG_HEAD', cwd=cwd)}", file=sys.stderr
         )
-    elif returncode == 0:
-        for lost in sorted(change_ids_before - _stack_change_ids(run, branch)):
+    elif returncode == 0 and action == "reword":
+        for lost in sorted(target.stack_change_ids - _stack_change_ids(run, branch)):
             print(
                 f"warning: Change-Id {lost} left the stack; the next push creates a new change. "
                 f"The old change stays open on Gerrit: put `Change-Id: {lost}` back with `ger reword {short}` "
