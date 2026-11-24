@@ -352,10 +352,10 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
 # one either reads what nothing in the run has read yet or changes the repository; pinned exactly so
 # a reader that asks git again for what the run already knows shows up here.
 _EDIT_GIT_CALLS = {
-    "walk": 14,
-    "rev": 17,
-    "reword": 21,
-    "next": 24,
+    "walk": 13,
+    "rev": 16,
+    "reword": 20,
+    "next": 23,
 }
 
 
