@@ -111,8 +111,9 @@
    * rows as shown, each with a `key` that survives a redraw. `open(row, keepFocus)` shows a row;
    * `context(row, rows)` is its `data-vscode-context`, `rows` being what a command on it acts on.
    * The page draws the list; `wire(list)` makes its `.row` elements (with `data-key`) answer.
+   * `multiple: false` keeps it to one row; `role` is the rows' ARIA role (a tree's are `treeitem`).
    */
-  function rowSelection({ rows, open, context }) {
+  function rowSelection({ rows, open, context, multiple = true, role = "option" }) {
     let selected = new Set();
     let focused = null;
     let anchor = null;
@@ -130,7 +131,7 @@
     function attributes(row) {
       return {
         classes: [selected.has(row.key) ? "selected" : "", focused === row.key ? "focused" : ""],
-        role: "option",
+        role,
         "aria-selected": selected.has(row.key) ? "true" : "false",
         "data-key": row.key,
         "data-vscode-context": contextOf(row),
@@ -160,7 +161,8 @@
       }
     }
 
-    function select(key, mode) {
+    function select(key, wanted) {
+      const mode = multiple ? wanted : "single";
       if (mode === "range" && anchor !== null) {
         const [from, to] = [indexOf(anchor), indexOf(key)].sort((a, b) => a - b);
         selected = new Set(rows().slice(from, to + 1).map((row) => row.key));
@@ -244,7 +246,7 @@
           Enter: () => focused !== null && show(focused, false, 0),
           Escape: () => focused !== null && select(focused, "single"),
         };
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+        if (multiple && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
           selected = new Set(rows().map((row) => row.key));
           refresh();
         } else if (!keys[event.key] || keys[event.key]() === false) {
@@ -254,7 +256,10 @@
       });
     }
 
-    return { attributes, keep, wire, select, selectedRows, rowOf, has: (key) => selected.has(key) };
+    /** Select the row `key` and show it, as the arrow keys do: for a page's own keys (a tree's Left and Right, type-to-find). */
+    const go = (key) => step(indexOf(key), false);
+
+    return { attributes, keep, wire, select, go, selectedRows, rowOf, has: (key) => selected.has(key), focused: () => focused };
   }
 
   window.ger = {
