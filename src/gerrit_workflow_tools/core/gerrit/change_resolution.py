@@ -40,7 +40,7 @@ from gerrit_workflow_tools.core.gerrit.stack_context import (
     resolve_stack_context,
 )
 from gerrit_workflow_tools.core.git_run import GitError, commit_sha_or_none
-from gerrit_workflow_tools.core.stack import StackSnapshot, get_stack_snapshot, read_commit_rows
+from gerrit_workflow_tools.core.stack import Commit, StackSnapshot, get_stack_snapshot, read_commit_rows
 
 
 if TYPE_CHECKING:
@@ -131,12 +131,13 @@ def resolve_changeish(
     selected = resolution.selected
     if resolution.local_sha is not None or selected is None:
         return resolution
-    sha = _local_stack_sha(cwd, selected.change_id, branch=branch, settings=settings)
-    if sha is None:
+    row = _local_stack_commit(cwd, selected.change_id, branch=branch, settings=settings)
+    if row is None:
         return resolution
+    sha = row.sha
     stack = _stack_context_or_none(cwd, branch, settings)
     if stack is None or (selected.project, selected.branch) == (stack.project, stack.push_branch):
-        resolution.local_sha = sha
+        resolution.local_sha, resolution.local_row = sha, row
         return resolution
     on_push_branch = [alt for alt in resolution.alternatives if alt.branch == stack.push_branch]
     number = on_push_branch[0].number if len(on_push_branch) == 1 else None
@@ -151,13 +152,15 @@ def _stack_context_or_none(cwd: Path | str | None, branch: str | None, settings:
         return None
 
 
-def _local_stack_sha(cwd: Path | str | None, change_id: str, *, branch: str | None, settings: Settings) -> str | None:
+def _local_stack_commit(
+    cwd: Path | str | None, change_id: str, *, branch: str | None, settings: Settings
+) -> Commit | None:
     """The **local stack** commit carrying *change_id*; ``None`` without one, or without a stack."""
     try:
         matches = get_stack_snapshot(cwd, branch, settings=settings).carrying(change_id)
     except (GitError, ConfigError):
         return None
-    return matches[0].sha if matches else None
+    return matches[0] if matches else None
 
 
 def _resolve_on_gerrit(
@@ -180,8 +183,9 @@ def _resolve_on_gerrit(
     change_id = parsed.change_id
     if parsed.kind == "git-rev":
         resolution.local_sha = local_commit_sha(cwd, parsed.rev or parsed.raw)
-        # The commit row, not just its message: `ger show` reads that very row next, from git's cache.
-        change_id = extract_valid_change_id(read_commit_rows(cwd, "-1", resolution.local_sha)[0].body)
+        # The commit row, not just its message: `ger show` shows that very row (Resolution.local_row).
+        resolution.local_row = read_commit_rows(cwd, "-1", resolution.local_sha)[0]
+        change_id = extract_valid_change_id(resolution.local_row.body)
         if not change_id:
             return resolution
 

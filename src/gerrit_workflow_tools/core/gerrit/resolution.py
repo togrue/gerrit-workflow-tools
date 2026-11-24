@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from gerrit_workflow_tools.core.changeish import ChangeishKind
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError, build_triplet
-from gerrit_workflow_tools.core.stack import abbreviated_sha
+from gerrit_workflow_tools.core.stack import Commit, abbreviated_sha
 
 
 SelectedReason = Literal["unique", "target-branch", "prefer-open", "explicit", "branch-mismatch"]
@@ -101,6 +101,9 @@ class Resolution:
     alternatives: list[SelectedChange] = field(default_factory=list)
     local_sha: str | None = None
     local_sibling: LocalSibling | None = None
+    local_row: Commit | None = field(default=None, compare=False, repr=False)
+    """The commit row of :attr:`local_sha` when resolving read it already, so a caller that shows
+    the commit does not read it again. Not part of the resolution: left out of JSON and equality."""
 
     def to_json_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {

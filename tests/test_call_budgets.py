@@ -33,7 +33,7 @@ from tests.test_serve import _gerrit, _get
 # Calibrated on cold ``ger log`` / ``ger show`` / ``ger fix`` / ``ger resolve`` (Aug 2026).
 # Leave modest headroom for small refactors; fail hard on O(N) storms.
 _LOG_GIT_BUDGET = 6
-_SHOW_GIT_BUDGET = 12
+_SHOW_GIT_BUDGET = 9  # the shown commit is read once: resolution hands its row on
 _FIX_GIT_BUDGET = 10
 _RESOLVE_GIT_BUDGET = 10
 # One request of the editor's poll (`ger serve`: /overview, /stack), calibrated Nov 2026 at 6 each.
@@ -355,8 +355,8 @@ _EDIT_GIT_CALLS = {
     "walk": 13,
     "rev": 15,
     "reword": 17,
-    "next": 23,
-    "next-after": 25,
+    "next": 22,
+    "next-after": 24,
 }
 
 
