@@ -14,6 +14,7 @@ from typing import Any
 from gerrit_workflow_tools.core.ci_http import CiHttp
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.core.settings_reuse import SettingsReuse
 from gerrit_workflow_tools.server import actions, diff_views, views
 from gerrit_workflow_tools.server.activity import Activity
 from gerrit_workflow_tools.server.request import Context, NoRoute, Request
@@ -81,10 +82,16 @@ class GerApi:
         self._gerrit = gerrit
         self._ci_http = ci_http
         self.activity = activity if activity is not None else Activity()
+        self._settings = SettingsReuse(self.cwd)
 
     def _context(self, *, refresh: bool) -> Context:
-        """A fresh run per request: the repository may have changed since the last one."""
-        run = RunContext.open(self.cwd, gerrit=self._gerrit, refresh=refresh)
+        """A fresh run per request: the repository may have changed since the last one.
+
+        Its **Settings** snapshot is the last one while no configuration file changed
+        (:class:`SettingsReuse`); ``refresh=1`` reads it again too.
+        """
+        settings = self._settings.current(reread=refresh)
+        run = RunContext.open(self.cwd, settings=settings, gerrit=self._gerrit, refresh=refresh)
         return Context(run=run, ci_http=self._ci_http, activity=self.activity)
 
     def handle_unlocked(

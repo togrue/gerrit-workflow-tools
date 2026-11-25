@@ -26,7 +26,9 @@ A process-wide memo stays allowed only when its key names something that cannot 
 there is nothing to invalidate: the tracked paths of a commit by its object id
 (`core/ci_paths.py`), cached Gerrit data under its own freshness rules (ADR-0001, ADR-0007). A hint that every use checks is
 allowed too: the address a host last answered on (`core/http_connect.py`) is tried first, and
-when it does not connect the addresses are raced anew.
+when it does not connect the addresses are raced anew. So is `ger serve`'s **Settings** snapshot,
+kept only while a stat shows every file it came from unchanged
+([ADR-0015](0015-serve-keeps-settings-while-their-files-are-unchanged.md)).
 
 ## Considered options
 
