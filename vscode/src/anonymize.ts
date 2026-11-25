@@ -431,6 +431,9 @@ const CHAIN_ROW: { [key: string]: Shape } = {
   detail: each(" · ", CHAIN_NOTE),
   icon: ICON,
   tone: TONE,
+  sync: ours(Object.keys(SYNC_ICONS)),
+  syncIcon: ICON,
+  syncTitle: ours(Object.values(SYNC_WORDS)),
   /** Reasons in our words; the project, branch and owner of a chain, and the query of a section, are filler. */
   tooltip: each(
     "\n",

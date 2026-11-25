@@ -101,9 +101,16 @@
         title: row.tooltip || undefined,
       },
       twist,
-      row.icon ? icon(row.icon, row.tone) : null,
+      // A commit of your stack: its sync icon, as Local stack draws it. Anyone else's change: an empty slot, so subjects line up.
+      row.syncIcon
+        ? h("span", { class: `codicon codicon-${row.syncIcon} sync sync-${row.sync}`, title: row.syncTitle })
+        : row.icon
+          ? icon(row.icon, row.tone)
+          : row.target
+            ? h("span", { class: "codicon" })
+            : null,
       h("span", { class: "label" }, row.label),
-      row.active ? icon("circle-filled", undefined, "New activity since you last looked") : null,
+      row.active ? h("span", { class: "codicon codicon-circle-filled activity", title: "New activity since you last looked" }) : null,
       h("span", { class: "detail" }, row.detail),
       row.actions.length ? h("span", { class: "actions" }, row.actions.map((action) => h("button", { class: `codicon codicon-${action.icon}`, title: action.title, "data-command": action.command }))) : null,
       row.target ? h("span", { class: "badges" }, slots.map((slot) => window.ger.badge(row.badges[slot], BADGE_KINDS[slot]))) : null,

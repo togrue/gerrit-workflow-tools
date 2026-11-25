@@ -362,8 +362,14 @@ function toReview(): Chain[] {
 
 const CI_FAILED: Headline = { section: "outgoing", reason: "ci-failed", severity: "error", chain: "widget~main~I104", number: 48103, subject: "Route by longest prefix", url: null, text: "CI failed on 48103: Route by longest prefix, with a radix tree…" };
 
+/** The commits of your stack that two changes of your chain are: one as on Gerrit, one only rebased since the push. */
+const MY_STACK = local([
+  commit("Refactor parser init", { sha: "48101".padEnd(40, "a") }),
+  commit("Extract command routing", { sha: "48102".padEnd(40, "a"), patchset_status: "newer", code_change: "rebased" }),
+]);
+
 function chainsOf(sections: Parameters<typeof overview>[0], extra: Parameters<typeof overview>[1] = {}, open: Record<string, boolean> = {}, active: string[] = []): ChainsVm {
-  return { rows: chainRows(overview(sections, extra), { sort: "state", active: new Set(active), expanded: open }) };
+  return { rows: chainRows(overview(sections, extra), { sort: "state", active: new Set(active), expanded: open, stack: MY_STACK }) };
 }
 
 function chainScenarios(): Scenario[] {

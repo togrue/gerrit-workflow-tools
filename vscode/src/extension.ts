@@ -13,7 +13,7 @@ import { EventFollower } from "./events";
 import { ShownCommitFollower } from "./follow";
 import { gerProgram, installGer, runInTerminal, versionSkewWarner } from "./launch";
 import { ChangeTarget, Model } from "./model";
-import { NoRepoView, OverviewView, headlineTarget } from "./overviewView";
+import { NoRepoView, OverviewView, chainsBadge, headlineTarget } from "./overviewView";
 import { Poller } from "./poller";
 import { push, rebaseOntoUpstream, rebaseStep } from "./rebase";
 import { RepoWatcher } from "./repoWatcher";
@@ -114,7 +114,6 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
   const changeView = new ChangeView(context.extensionUri, model, context.globalState);
 
   // Kept while hidden: the selection in a list, and a commit message you are still typing.
-  // Review chains also keeps its badge (chains to review) on the activity bar while it is not on screen.
   const kept = { webviewOptions: { retainContextWhenHidden: true } };
   const overviewPane = vscode.window.registerWebviewViewProvider("ger.overview", overviewView, kept);
   const stackPane = vscode.window.registerWebviewViewProvider("ger.stack", stackView, kept);
@@ -328,6 +327,7 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
   context.subscriptions.push(
     model,
     overviewPane,
+    chainsBadge(model),
     stackPane,
     changePane,
     threads,

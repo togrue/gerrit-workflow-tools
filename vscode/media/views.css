@@ -168,7 +168,7 @@ button.twist:hover {
 }
 
 /* New activity since you last looked: a small dot after the subject. */
-.list.tree .codicon-circle-filled {
+.list.tree .activity {
   width: 10px;
   font-size: 8px;
   color: var(--vscode-charts-blue);

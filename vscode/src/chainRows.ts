@@ -2,9 +2,9 @@
 // row per chain showing its top change, its changes under it, base last. The webview
 // (media/chains.js) draws it as a tree, the end-to-end suite prints it. Pure: no `vscode`, no I/O.
 
-import { Chain, Member, Overview, Section, Severity } from "./api";
-import { ChainSort, age, attentionIcon, plural, reasonWords, sortedChains } from "./format";
-import { Badge, Tone, badges } from "./stackRows";
+import { Chain, Member, Overview, Section, Stack } from "./api";
+import { ChainSort, age, plural, reasonWords, sortedChains } from "./format";
+import { Badge, SYNC_ICONS, SYNC_WORDS, Sync, Tone, badges, sync } from "./stackRows";
 import { WelcomeLine } from "./state";
 
 /** The titles of the two sections, by the name the service gives them. */
@@ -62,8 +62,16 @@ export interface ChainRow {
   label: string;
   /** Dimmer text after the label. */
   detail: string;
+  /** The icon in front of a row that is no change: the headline, a line of ours. */
   icon: string | null;
   tone: Tone | null;
+  /**
+   * A change that is a commit of your local stack (a chain row: its top change): how that commit
+   * relates to Gerrit, drawn as Local stack draws it. Null for anyone else's change: no icon.
+   */
+  sync: Sync | null;
+  syncIcon: string | null;
+  syncTitle: string | null;
   /** The hover text. */
   tooltip: string;
   /** Comments, review vote, CI vote (stackRows.ts, `badges`); none for a row that is no change. */
@@ -87,8 +95,6 @@ export interface ChainsVm {
   rows: ChainRow[];
 }
 
-const TONES: Record<Severity, Tone | null> = { error: "bad", warning: "warn", pending: null, ok: "good" };
-
 /** The buttons of a change row, as the tree had them inline: open it for review or to work on, or on Gerrit. */
 function rowActions(context: ChainRowContext): RowAction[] {
   const actions: RowAction[] = [];
@@ -106,7 +112,7 @@ function rowActions(context: ChainRowContext): RowAction[] {
 }
 
 function row(fields: Partial<ChainRow> & Pick<ChainRow, "key" | "kind" | "label">): ChainRow {
-  return { detail: "", icon: null, tone: null, tooltip: "", badges: [], active: false, children: null, open: false, target: null, context: null, actions: [], command: null, ...fields };
+  return { detail: "", icon: null, tone: null, sync: null, syncIcon: null, syncTitle: null, tooltip: "", badges: [], active: false, children: null, open: false, target: null, context: null, actions: [], command: null, ...fields };
 }
 
 /** The change a chain row stands for: its top one. */
@@ -131,18 +137,28 @@ interface Options {
   active: ReadonlySet<string>;
   /** Rows opened or closed by hand, by key; the others are as they start: sections open, chains closed. */
   expanded: Readonly<Record<string, boolean>>;
+  /** The local stack: the commits of the changes that are in it. */
+  stack?: Stack;
 }
 
-function memberRow(member: Member, chain: Chain, section: string): ChainRow {
+/** The sync icon of `member` as Local stack shows its commit; nothing when it is not a commit of the stack. */
+function localSync(member: Member | undefined, stack: Stack | undefined): Pick<ChainRow, "sync" | "syncIcon" | "syncTitle"> {
+  const commit = member?.local_sha ? stack?.commits.find((c) => c.sha === member.local_sha) : undefined;
+  if (!commit) {
+    return { sync: null, syncIcon: null, syncTitle: null };
+  }
+  const state = sync(commit);
+  return { sync: state, syncIcon: SYNC_ICONS[state], syncTitle: SYNC_WORDS[state] };
+}
+
+function memberRow(member: Member, chain: Chain, section: string, stack: Stack | undefined): ChainRow {
   const context: ChainRowContext = { webviewSection: "change", gerUrl: Boolean(member.url), gerLocal: member.local_sha !== null };
-  const { icon, severity } = attentionIcon(member);
   return row({
     key: `change:${section}/${chain.key}/${member.number}`,
     kind: "change",
     label: member.subject,
     detail: [String(member.number), member.local_sha ? "in your stack" : ""].filter(Boolean).join(" · "),
-    icon,
-    tone: TONES[severity],
+    ...localSync(member, stack),
     tooltip: reasonWords(member.attention_reasons) || "no open issues",
     badges: badges(member),
     target: { chain: chain.key, number: member.number },
@@ -157,9 +173,6 @@ function chainRow(chain: Chain, section: Section, options: Options): ChainRow {
   const top = chainTop(chain);
   const context: ChainRowContext = { webviewSection: single ? "change" : "chain", gerUrl: Boolean(chain.top.url), gerLocal: Boolean(top?.local_sha) };
   const active = options.active.has(chain.key);
-  // To review, a clean chain is what wants you; outgoing, a clean chain is waiting on others.
-  const clean = chain.severity === "ok";
-  const { icon, severity } = attentionIcon(chain);
   const tooltip = [
     chain.top.subject,
     `${chain.project} · ${chain.branch} · ${chain.owner.name}`,
@@ -173,13 +186,13 @@ function chainRow(chain: Chain, section: Section, options: Options): ChainRow {
     kind: "chain",
     label: chain.top.subject,
     detail: chainDetail(chain, section.name),
-    icon: section.name === "to-review" && clean ? "eye" : icon,
-    tone: section.name === "to-review" && clean ? null : TONES[severity],
+    // The chain stands for its top change, as everywhere else.
+    ...localSync(top, options.stack),
     tooltip: tooltip.filter(Boolean).join("\n"),
     badges: badges(chain),
     active,
     // Base first is push order; the list reads top-down like `git log`, newest first.
-    children: single ? null : [...chain.members].reverse().map((member) => memberRow(member, chain, section.name)),
+    children: single ? null : [...chain.members].reverse().map((member) => memberRow(member, chain, section.name, options.stack)),
     open: !single && (options.expanded[key] ?? false),
     target: top ? { chain: chain.key, number: top.number } : null,
     context,
@@ -260,7 +273,7 @@ export function chainLines(vm: ChainsVm): string[] {
   return walkRows(vm.rows, true).map(({ row, depth }) => {
     const right = row.badges.map(said).filter(Boolean).join(", ");
     const context = row.context ? `  {${[row.context.webviewSection, row.context.gerUrl ? "url" : "", row.context.gerLocal ? "local" : ""].filter(Boolean).join(" ")}}` : "";
-    const detail = [row.active ? "● new activity" : "", row.detail].filter(Boolean).join(" · ");
+    const detail = [row.active ? "● new activity" : "", row.detail, row.syncTitle ? row.syncTitle.split(":")[0] : ""].filter(Boolean).join(" · ");
     return `${"  ".repeat(depth)}${row.label}${detail ? ` — ${detail}` : ""}${right ? `  [${right}]` : ""}${context}`;
   });
 }

@@ -111,6 +111,11 @@
           "type": "webview"
         },
         {
+          "id": "ger.badge",
+          "name": "Chains to review",
+          "when": "false"
+        },
+        {
           "id": "ger.stack",
           "name": "Local stack",
           "type": "webview"

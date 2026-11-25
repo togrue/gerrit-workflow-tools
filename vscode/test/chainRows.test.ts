@@ -7,7 +7,8 @@ import { test } from "node:test";
 import { ChainRow, chainDetail, chainLines, chainRows, findRow, walkRows } from "../src/chainRows";
 import { IncompatibleServe } from "../src/compat";
 import { GerState, WELCOMED, welcome } from "../src/state";
-import { member, overview, reviewChain, section } from "./fixtures";
+import { SYNC_ICONS, stackVm } from "../src/stackRows";
+import { commit, member, never, overview, reviewChain, section, stack } from "./fixtures";
 
 const options = { sort: "state" as const, active: new Set<string>(), expanded: {} };
 
@@ -62,10 +63,20 @@ test("votes and comments are the Local stack's badges in their columns; the deta
   assert.equal(findRow(chainRows(answer, { ...options, sort: "newest" }), "Outgoing")?.detail, "1 chain · 1 with failed CI · 1 with comments · newest first");
 });
 
-test("the icon in front is the chain's most urgent thing; a clean chain to review wears the eye", () => {
-  const rows = chainRows(inbox().overview, options);
-  assert.deepEqual([findRow(rows, "Top")?.icon, findRow(rows, "Top")?.tone], ["error", "bad"]);
-  assert.deepEqual([findRow(rows, "Theirs")?.icon, findRow(rows, "Theirs")?.tone], ["eye", null]);
+test("in front of a change of your stack is Local stack's sync icon for its commit; anyone else's change has none", () => {
+  const ahead = commit("Base", { sha: "100".padEnd(40, "a"), patchset_status: "newer", code_change: "rebased" });
+  const rows = chainRows(inbox().overview, { ...options, stack: stack([ahead]) });
+  const base = findRow(findRow(rows, "Top")?.children ?? [], "Base");
+  assert.deepEqual([base?.sync, base?.syncIcon, base?.icon], ["rebased", SYNC_ICONS.rebased, null]);
+  assert.equal(base?.syncTitle, stackVm(stack([ahead]), undefined, never).rows[0].syncTitle, "the very words of its Local stack row");
+  for (const label of ["Top", "Theirs"]) {
+    assert.deepEqual([findRow(rows, label)?.sync, findRow(rows, label)?.icon], [null, null], label);
+  }
+  // A chain row is its top change: in your stack, its commit's icon.
+  const mine = reviewChain("mine", [member(100, "Base", { local: true })]);
+  assert.equal(findRow(chainRows(overview([section("outgoing", [mine])]), { ...options, stack: stack([ahead]) }), "Base")?.sync, "rebased");
+  // Not in the stack the model holds (it moved since): no icon rather than a guess.
+  assert.equal(findRow(chainRows(overview([section("outgoing", [mine])]), options), "Base")?.sync, null);
 });
 
 test("new activity is a mark on the chain, and its hover says so with the chain's reasons", () => {

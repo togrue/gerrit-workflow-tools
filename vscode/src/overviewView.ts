@@ -95,7 +95,7 @@ export class OverviewView extends WebView<ChainsVm> {
     const overview = this.model.overview;
     // No overview: what is missing and what to do. A failed refresh keeps the last overview, marked out of date.
     const why = overview ? undefined : welcome(this.model.state, { incompatible: this.model.incompatible });
-    return why ? { welcome: why, rows: [] } : { rows: chainRows(overview, { sort: this.sort, active: this.model.active, expanded: this.expanded }) };
+    return why ? { welcome: why, rows: [] } : { rows: chainRows(overview, { sort: this.sort, active: this.model.active, expanded: this.expanded, stack: this.model.stack }) };
   }
 
   /** The view as text: for the end-to-end suite. */
@@ -109,9 +109,8 @@ export class OverviewView extends WebView<ChainsVm> {
   }
 
   protected decorate(view: vscode.WebviewView): void {
-    const waiting = this.model.overview?.sections?.find((s) => s.name === "to-review")?.chains.length ?? 0;
+    // The badge is chainsBadge's: on this view it would show only once the view has been on screen.
     view.description = this.model.stale ? "out of date" : undefined;
-    view.badge = waiting ? { value: waiting, tooltip: `${plural(waiting, "chain")} to review` } : undefined;
   }
 
   /** What a command from a row acts on: the change it names (a chain row names its top change). */
@@ -152,4 +151,21 @@ export class NoRepoView extends WebView<ChainsVm> {
   protected receive(message: Message): unknown {
     return message.type === "command" ? vscode.commands.executeCommand(message.command as string, ...((message.args as unknown[] | undefined) ?? [])) : undefined;
   }
+}
+
+/**
+ * The number of chains to review, on the Gerrit icon of the activity bar from startup. A webview
+ * view exists only once it has been on screen, so its badge would not show before you open the
+ * side bar; a tree view's does, and VS Code shows it on the container even while the view is
+ * hidden. So the badge sits on `ger.badge`, a tree view that is never shown (`when: false`).
+ */
+export function chainsBadge(model: Model): vscode.Disposable {
+  const tree = vscode.window.createTreeView<never>("ger.badge", { treeDataProvider: { getChildren: () => [], getTreeItem: (item) => item } });
+  const update = () => {
+    const waiting = model.overview?.sections?.find((s) => s.name === "to-review")?.chains.length ?? 0;
+    tree.badge = waiting ? { value: waiting, tooltip: `${plural(waiting, "chain")} to review` } : undefined;
+  };
+  model.onDidChange(update);
+  update();
+  return tree;
 }

@@ -36,12 +36,10 @@ The log says so once; regaining focus, *Retry* and a changed `ger.executable` st
   review vote and CI vote, in the same columns as *Local stack*. Expand it for the chain's changes;
   what you opened or closed stays so. A dot after the subject marks new activity. Left and Right
   close and open a row, typing a few letters walks to the row that starts with them.
-- The icon in front is the most urgent thing about the chain or change: an error for failed CI or
-  a broken change (abandoned, merged drift, invalid or missing Change-Id), a comment bubble for
-  unresolved comments (the ones the Change view lists as open), a warning for a negative vote, a
-  newer patchset on Gerrit or a merge whose equivalence is unknown, a clock while it waits, a
-  check when nothing does. A *To review* chain with nothing wrong shows an eye. The status bar
-  uses the same icons for the headline.
+- A change that is a commit of your local stack (a chain: its top change) has *Local stack*'s
+  icon in front, the same one its row there has: how the commit relates to Gerrit (see below).
+  Anyone else's change has none. What else needs doing is in the badges and in the hover, which
+  names every reason (abandoned, work in progress, a merge that differs locally, …).
 - Changes that are commits of your local stack are marked *in your stack* and open as local commits.
 - The buttons on a change row: **Review Change** and **Check Out to Work On** for someone else's,
   **Edit Commit Here** for one in your stack, **Open in Gerrit**. The right-click menu has them too.

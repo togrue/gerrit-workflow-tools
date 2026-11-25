@@ -63,6 +63,8 @@ function tree(word: string, number: (n: number) => number): ChainsVm {
     sort: "oldest",
     active: new Set([mine.key]),
     expanded: { [`chain:outgoing/${mine.key}`]: true },
+    // The top change is a commit of your stack, ahead of Gerrit: it wears that commit's sync icon.
+    stack: stack([commit(`${word} cleanup after experiment`, { sha: mine.members[1].local_sha ?? "", patchset_status: "newer", code_change: "changed" })]),
   });
   return { rows };
 }
@@ -376,6 +378,8 @@ test("within one report the same commit, change, person, file and line are the s
   assert.equal(outgoing.children?.[0].detail, "2 changes · active 3d ago");
   assert.deepEqual([outgoing.children?.[0].active, outgoing.children?.[0].open, outgoing.children?.[0].context], [true, true, { webviewSection: "chain", gerUrl: true, gerLocal: true }]);
   assert.match(top.detail, /^\d{5} · in your stack$/);
+  assert.deepEqual([top.sync, top.syncIcon, top.syncTitle?.split(":")[0]], ["code-changed", "diff-modified", "its code changed since the last push"], "the sync icon and its words are ours");
+  assert.equal(base.sync, null, "not a commit of the stack: no sync icon");
   assert.equal(top.target?.number, Number(top.detail.split(" · ")[0]), "the number a command acts on is the one the row says");
   assert.equal(base.target?.number, Number(base.detail));
   assert.equal(top.target?.chain, outgoing.children?.[0].target?.chain, "one chain, one key");
@@ -385,7 +389,7 @@ test("within one report the same commit, change, person, file and line are the s
   const tip = toReview.children?.[0].tooltip.split("\n") ?? [];
   assert.deepEqual([tip.length, tip[2]], [3, "no open issues"], "our words stay");
   assert.ok(!tip[0].includes("retry") && !tip[1].includes("project"), "the subject and where it is go");
-  assert.deepEqual([outgoing.label, toReview.label, toReview.children?.[0].icon, toReview.children?.[0].context], ["Outgoing", "To review", "eye", { webviewSection: "change", gerUrl: true, gerLocal: false }]);
+  assert.deepEqual([outgoing.label, toReview.label, toReview.children?.[0].icon, toReview.children?.[0].context], ["Outgoing", "To review", null, { webviewSection: "change", gerUrl: true, gerLocal: false }]);
   assert.deepEqual(toReview.children?.[0].actions.map((action) => action.command), ["ger.review", "ger.checkout", "ger.openInGerrit"]);
 });
 

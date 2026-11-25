@@ -122,7 +122,15 @@ test("the views are webviews, their pages are packaged, and none takes welcome t
   }
   // VS Code draws a manifest's welcome text in tree views only: a webview says it itself (state.ts, welcome and waitingFor).
   assert.equal(manifest.contributes.viewsWelcome, undefined);
-  assert.equal(menus["view/item/context"], undefined, "a tree row's menu: no view is a tree");
+  assert.equal(menus["view/item/context"], undefined, "a tree row's menu: no view shows a tree");
+});
+
+test("the count of chains to review sits on a tree view that is never shown, and nowhere else", () => {
+  // A webview view's badge shows only once the view has been on screen; a hidden tree view's shows from startup.
+  const views: { id: string; type?: string; when?: string }[] = manifest.contributes.views.ger;
+  assert.deepEqual(views.filter((view) => view.type !== "webview"), [{ id: "ger.badge", name: "Chains to review", when: "false" }]);
+  assert.deepEqual([...allSource.matchAll(/\.badge = /g)].length, 1, "one place sets a badge");
+  assert.match(source("overviewView.ts"), /createTreeView<never>\("ger\.badge"/);
 });
 
 test("every command in a menu or keybinding is declared, and every declared command is registered", () => {
