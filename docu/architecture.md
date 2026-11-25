@@ -491,7 +491,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/rebase_state.py` | A rebase underway: whether one is, how far it got and why it stopped (`rebase_progress`, `RebaseProgress`, `RebaseStop`), the refusal it causes (`rebase_refusal`) and the one next step after a conflict (`conflict_next_step`) |
 | `core/rewrite_refusal.py` | Why rewriting the local stack, or a switch, cannot start: the one wording each rewrite shares (`history_rewrite_refusal`), its parts over what the index and work tree hold (`uncommitted_changes_refusal`, `submodule_refusal`), a target whose change Gerrit already closed (`closed_change_refusal`, for `ger edit` / `reword` / `fix`), a target a merge pins (`pinned_target_refusal`, same three), and a merge a rebase would leave out (`merge_replay_refusal`, every ger-started rebase) |
 | `core/rebasing_stack.py` | The **rebasing stack**: the local stack while a rebase is underway, each commit with its **rebase step** (`load_rebasing_stack`, `RebasingStack`, `RebaseStep`), and where the rebase stopped as `GET /stack` serves it, the stop `ger rebase --continue|--skip` refuses by (`stopped_rebase`) |
-| `core/call_trace.py` | git/Gerrit/CI call timing and response sizes for `--debug-log` |
+| `core/call_trace.py` | git/Gerrit/CI call timing and response sizes for `--debug-log`; `set_call_observer`, the hook `ger serve --profile` listens on |
 | `core/changeish.py` | The changeish grammar: what an input naming a commit or change looks like |
 | `core/change_id.py` | Change-Id footer: `parse_change_id_footer` (raw footer value), `validate_change_id_value`, `extract_valid_change_id`, `change_id_of_rev`, `classify_issues`, generate and fix |
 | `core/stack.py` | Local stack: `Commit` (the one commit-row type), `get_stack_snapshot` (the one stack loader), `read_commit_rows`, `read_commit_meta`, `read_rewrite_rows`, ranges, merge-base |
@@ -622,6 +622,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `server/diff_views.py` | Read endpoints about what a change changed: diff (a commit, a patchset, the **review delta**, Gerrit against local), patchsets, file |
 | `server/actions.py` | Endpoints that change something: review checkout, draft reply, hold, stack rewrite, reword and their undo |
 | `server/httpd.py` | HTTP transport: loopback, bearer token, JSON bodies, `failure_response` (failure to status) |
+| `server/profile.py` | `ServeProfile`: `ger serve --profile`, one JSON line per request (received, ran, answered) and per git, Gerrit or CI call it made |
 | `server/activity.py` | The **activity sequence** (`Activity`: raised, long-polled by `GET /activity`) and `follow_events`: the **event stream** wired to it, applied under the request lock |
 
 ---

@@ -141,12 +141,15 @@ class HttpGerritRest:
         req = Request(url, headers=headers, method=method, data=data)
         label = gerrit_request_label_from_url(method, url)
         t0 = time.perf_counter()
+        status: int | None = None
         body: bytes | None = None
         try:
             with urlopen(req, timeout=120) as resp:
                 body = resp.read()
+                status = getattr(resp, "status", None)
             raw = body.decode("utf-8", errors="replace")
         except HTTPError as e:
+            status = e.code
             if e.code == 401:
                 raise GerritUnavailableError(
                     f"Gerrit at {self.host} rejected the credentials (HTTP 401); "
@@ -159,7 +162,7 @@ class HttpGerritRest:
         except (URLError, OSError) as e:
             raise GerritUnavailableError(f"Gerrit unreachable at {self.host} ({_why_unreachable(e)})") from e
         finally:
-            record_call("gerrit", label, time.perf_counter() - t0, None if body is None else len(body))
+            record_call("gerrit", label, time.perf_counter() - t0, None if body is None else len(body), outcome=status)
 
         if not raw.strip():
             return {}

@@ -386,7 +386,7 @@ _ger_serve() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
     local prev="${COMP_WORDS[COMP_CWORD-1]}"
     if [[ "$cur" == -* ]]; then
-        __gwt_flags "$cur" -h --help --port --exit-with-stdin --debug-log
+        __gwt_flags "$cur" -h --help --port --exit-with-stdin --profile --debug-log
         return
     fi
 }

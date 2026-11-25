@@ -14,9 +14,10 @@ import select
 import socket
 import threading
 import time
+from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import SplitResult, parse_qs, unquote, urlsplit
 
 from gerrit_workflow_tools.cli_common import ExitCode, failure_exit
 from gerrit_workflow_tools.core.call_trace import (
@@ -28,6 +29,7 @@ from gerrit_workflow_tools.core.call_trace import (
 from gerrit_workflow_tools.core.reorder import ReorderRefusal
 from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError, ReviewRefusal, ReviewUsageError
 from gerrit_workflow_tools.server.api import GerApi
+from gerrit_workflow_tools.server.profile import RequestProfile, ServeProfile
 from gerrit_workflow_tools.server.request import BadRequest, NoRoute
 from gerrit_workflow_tools.server.views import error_json
 
@@ -100,11 +102,12 @@ class GerHttpServer(ThreadingHTTPServer):
 
     daemon_threads = True
 
-    def __init__(self, api: GerApi, *, token: str, port: int = 0) -> None:
+    def __init__(self, api: GerApi, *, token: str, port: int = 0, profile: ServeProfile | None = None) -> None:
         super().__init__((LOOPBACK, port), _Handler)
         self.api = api
         self.token = token
         self.api_lock = threading.Lock()
+        self.profile = profile
         self.tally = CallTally()
 
     @property
@@ -154,39 +157,60 @@ class _Handler(BaseHTTPRequestHandler):
         return parsed
 
     def _answer(self, method: str) -> None:
+        url = urlsplit(self.path)
+        profile = self.server.profile
+        record = profile.new_request(method, unquote(url.path), parse_qs(url.query)) if profile else None
+        answer = self._outcome(method, url, record)
+        if answer is not None:
+            status, payload, close = answer
+            size = self._send(status, payload, close=close)
+            if record is not None:
+                record.status, record.size = status, size
+        if profile is not None and record is not None:
+            record.dropped = answer is None
+            profile.answered(record)
+
+    def _outcome(
+        self, method: str, url: SplitResult, record: RequestProfile | None
+    ) -> tuple[int, dict[str, Any], bool] | None:
+        """Status, body and whether to close after; ``None`` when the caller left while it queued."""
         refusal = self._refusal()
         if refusal is not None:
-            self._send(refusal[0], {"error": {"code": "FORBIDDEN", "message": refusal[1]}}, close=True)
-            return
+            return refusal[0], {"error": {"code": "FORBIDDEN", "message": refusal[1]}}, True
         try:
-            url = urlsplit(self.path)
             body = self._body() if method == "POST" else {}
             unlocked = self.server.api.handle_unlocked(method, unquote(url.path), parse_qs(url.query))
             if unlocked is not None:
-                payload = unlocked
-            else:
-                asked = time.perf_counter()
-                with self.server.api_lock:
-                    if method == "GET" and self._caller_left():
-                        # Called off while it queued (the Change view moved on): nobody reads the answer.
-                        self.close_connection = True
-                        return
-                    started = time.perf_counter()
-                    reset_call_trace()
-                    try:
+                if record is not None:
+                    record.unlocked = True
+                return 200, unlocked, False
+            asked = time.perf_counter()
+            with self.server.api_lock:
+                if method == "GET" and self._caller_left():
+                    # Called off while it queued (the Change view moved on): nobody reads the answer.
+                    if record is not None:
+                        record.started = time.time()  # all of its time was queueing; it never ran
+                    self.close_connection = True
+                    return None
+                started = time.perf_counter()
+                reset_call_trace()
+                profile = self.server.profile
+                running = profile.running(record) if profile is not None and record is not None else nullcontext()
+                try:
+                    with running:
                         payload = self.server.api.handle(method, unquote(url.path), parse_qs(url.query), body)
-                    finally:
-                        _log_timing(
-                            self.server.tally,
-                            method,
-                            url.path,
-                            queued=started - asked,
-                            took=time.perf_counter() - started,
-                        )
-            status = 200
+                finally:
+                    _log_timing(
+                        self.server.tally,
+                        method,
+                        url.path,
+                        queued=started - asked,
+                        took=time.perf_counter() - started,
+                    )
+            return 200, payload, False
         except Exception as error:  # pylint: disable=broad-exception-caught
             status, payload = failure_response(error)
-        self._send(status, payload)
+            return status, payload, False
 
     def _caller_left(self) -> bool:
         """Whether the client closed the connection: it then reads as at end, with no next request."""
@@ -196,7 +220,8 @@ class _Handler(BaseHTTPRequestHandler):
         except OSError:
             return True
 
-    def _send(self, status: int, payload: dict[str, Any], *, close: bool = False) -> None:
+    def _send(self, status: int, payload: dict[str, Any], *, close: bool = False) -> int:
+        """Answer with *payload*; returns the body's size in bytes."""
         data = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -207,3 +232,4 @@ class _Handler(BaseHTTPRequestHandler):
             self.close_connection = True
         self.end_headers()
         self.wfile.write(data)
+        return len(data)
