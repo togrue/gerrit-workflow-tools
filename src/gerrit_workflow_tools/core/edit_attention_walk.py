@@ -18,8 +18,8 @@ from gerrit_workflow_tools.core.attention import (
 )
 from gerrit_workflow_tools.core.attention_cursor import (
     EditAttentionMode,
-    load_branch_cursor,
     prepare_usable_cursor,
+    read_cursor_state,
     resolve_edit_attention_target,
     write_branch_cursor,
 )
@@ -99,7 +99,7 @@ def resolve_edit_attention_commit(
             branch=branch_name,
             commits=stack_view.commits,
             settings=run.settings,
-            repo_dir=run.worktree.repository_dir,
+            common_dir=run.worktree.common_repository_dir,
         )
         notes.extend(prepared.notes)
         cursor_change_id = prepared.change_id
@@ -115,7 +115,12 @@ def resolve_edit_attention_commit(
 
     if update_cursor and target.change_id and branch is not None:
         write_branch_cursor(
-            run.cwd, branch, target.change_id, action=mode, sha=target.sha, repo_dir=run.worktree.repository_dir
+            run.cwd,
+            branch,
+            target.change_id,
+            action=mode,
+            sha=target.sha,
+            common_dir=run.worktree.common_repository_dir,
         )
 
     return target, notes
@@ -138,15 +143,12 @@ def describe_cursor_status(run: RunContext, *, branch: str | None) -> CursorStat
     """Build a :class:`CursorStatus` for the working branch (may load the stack)."""
     from gerrit_workflow_tools.core.attention_cursor import format_iso_utc
 
-    settings = run.settings
+    state = read_cursor_state(run.cwd, common_dir=run.worktree.common_repository_dir)
+    last_change_id = state.last.change_id if state.last is not None else None
     branch_name = branch or "HEAD"
-    cursor = load_branch_cursor(settings, branch_name)
+    cursor = state.branches.get(branch_name)
     if cursor is None:
-        return CursorStatus(
-            branch=branch_name,
-            change_id=None,
-            last_attention_change_id=settings.last_attention_change_id,
-        )
+        return CursorStatus(branch=branch_name, change_id=None, last_attention_change_id=last_change_id)
     stack_view = load_edit_attention_stack(run)
     found = find_commit_by_change_id(stack_view.commits, cursor.change_id)
     return CursorStatus(
@@ -156,7 +158,7 @@ def describe_cursor_status(run: RunContext, *, branch: str | None) -> CursorStat
         in_stack=found is not None,
         edit_attention=commit_needs_edit_attention(found) if found else False,
         short_sha=found.short_sha if found else None,
-        last_attention_change_id=settings.last_attention_change_id,
+        last_attention_change_id=last_change_id,
     )
 
 

@@ -30,7 +30,8 @@ from tests.fixtures import configure_gerrit_target
 from tests.test_serve import _gerrit, _get
 
 
-# Ceilings calibrated on cold ``ger log`` / ``ger show`` / ``ger resolve`` (Aug 2026); ``ger fix`` and ``ger edit`` are exact.
+# Ceilings calibrated on cold ``ger log`` / ``ger show`` / ``ger resolve`` (Aug 2026);
+# ``ger fix`` and ``ger edit`` are exact.
 # Leave modest headroom for small refactors; fail hard on O(N) storms.
 _LOG_GIT_BUDGET = 6
 _SHOW_GIT_BUDGET = 9  # the shown commit is read once: resolution hands its row on
@@ -353,13 +354,14 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
 
 # Exact git calls of ``ger edit`` on ``web_stack_repo`` (4 commits), the rebase itself included. Each
 # one either reads what nothing in the run has read yet or changes the repository; pinned exactly so
-# a reader that asks git again for what the run already knows shows up here.
+# a reader that asks git again for what the run already knows shows up here. The attention cursor
+# costs none: ger keeps it in a file of its own, not git config.
 _EDIT_GIT_CALLS = {
-    "walk": 13,
-    "rev": 15,
-    "reword": 17,
-    "next": 22,
-    "next-after": 24,
+    "walk": 9,
+    "rev": 11,
+    "reword": 13,
+    "next": 18,
+    "next-after": 20,
 }
 
 

@@ -216,19 +216,6 @@ class Settings:
         """``branch.<branch>.gerTarget`` override for the Gerrit destination branch, if set."""
         return self.get(f"branch.{branch}.gerTarget")
 
-    def branch_attention_cursor(self, branch: str) -> str | None:
-        """``branch.<branch>.gerAttentionCursor``: Change-Id walk position, if set."""
-        return self.get(f"branch.{branch}.gerAttentionCursor")
-
-    def branch_attention_cursor_at(self, branch: str) -> str | None:
-        """``branch.<branch>.gerAttentionCursorAt``: UTC timestamp for the cursor, if set."""
-        return self.get(f"branch.{branch}.gerAttentionCursorAt")
-
-    @property
-    def last_attention_change_id(self) -> str | None:
-        """``ger.lastAttentionChangeId``: repo-level last walk Change-Id (lazy adopt)."""
-        return self.get("ger.lastAttentionChangeId")
-
     @property
     def attention_cursor_ttl(self) -> str | None:
         """``ger.attentionCursorTtl`` raw value (e.g. ``14d``), or ``None`` for the default."""

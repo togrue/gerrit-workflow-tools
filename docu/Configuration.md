@@ -25,16 +25,14 @@ Git config drives defaults for Gerrit workflow tools. Values are read from repo 
 
 ---
 
-## Attention cursor (`ger.*` and branch-local)
+## Attention cursor
 
-Walk state for iterative edit-attention rework (`ger edit`, and read-only queries on `ger show` / `ger sha`). Identity is a **Change-Id**, not a SHA. History is append-only under `.git/ger/attention-history.jsonl` (not git config).
+Walk state for iterative edit-attention rework (`ger edit`, and read-only queries on `ger show` / `ger sha`). Identity is a **Change-Id**, not a SHA. It is not git config: ger alone writes it, to `.git/ger/attention-cursor.json` (each branch's cursor and when it was last touched, plus the last stop on any branch, for **lazy adopt** when a new branch has no cursor but that Change-Id is in its stack, e.g. after a Gerrit download). History is append-only next to it in `.git/ger/attention-history.jsonl`. Both live in the git dir all worktrees share. Inspect with `ger edit --cursor` / `--cursor-history`; move with `--set-cursor`.
+
+Keys left over from before (`branch.<name>.gerAttentionCursor[At]`, `ger.lastAttentionChangeId[At]`) are no longer read and can be removed with `git config --unset`.
 
 | Key | Effect |
 |-----|--------|
-| `branch.<name>.gerAttentionCursor` | Change-Id of the last attention-walk stop on that branch. |
-| `branch.<name>.gerAttentionCursorAt` | UTC timestamp (`…Z`) when the cursor was last written. |
-| `ger.lastAttentionChangeId` | Repo-level last walk Change-Id for **lazy adopt** when a new branch has no cursor but the Change-Id is in its stack (e.g. Gerrit download). |
-| `ger.lastAttentionChangeIdAt` | UTC timestamp for `ger.lastAttentionChangeId`. |
 | `ger.attentionCursorTtl` | Max age of a usable cursor (default `14d`; also accepts `7d`, `2w`, `48h`, …). On expiry the cursor is always cleared (no prompt); recover via `ger edit --cursor-history` and `--set-cursor`. |
 
 ---
@@ -112,7 +110,7 @@ Host-scoped (no clone required); inside a clone it is narrowed to that clone's p
 | Key | Effect |
 |-----|--------|
 | `ger.showAfterEdit` | Default `true`: `ger edit --next` and `ger edit --first-attention-commit` run `ger show` on the commit they stopped at, after that rebase exits 0. `false`: they only move. `ger edit REV` and `ger reword` never show. Show's attention exit does not replace a successful rebase; other show failures are returned as-is. |
-| `ger.attentionCursorTtl` | Max age of a usable attention cursor (default `14d`). See [Attention cursor](#attention-cursor-ger-and-branch-local). |
+| `ger.attentionCursorTtl` | Max age of a usable attention cursor (default `14d`). See [Attention cursor](#attention-cursor). |
 
 `ger config` shows these keys, and the rest of this page, in one screen. See [spec/commands/config.md](spec/commands/config.md).
 
@@ -154,9 +152,8 @@ capability (or is an administrator).
 |-----|--------|
 | `branch.<name>.gerTarget` | **Optional override** for the Gerrit **destination branch** (e.g. `main`, `dev`). When unset, `ger push`, `ger rebase`, and change resolution infer the destination from `@{upstream}` if its remote name matches `ger.remote` (default `origin`). When set, it wins for push, merge-base, `ger rebase --onto-remote`, and **triplet building** when resolving a bare Change-Id (see [Change identity](#change-identity-triplet-resolution)). The value must resolve to an existing ref—typically a local branch of that name or `refs/remotes/<remote>/<branch>` after `git fetch` on `ger.remote`. If the tool reports that the target is missing locally, fetch from the remote first; do not create a local branch literally named `origin/<branch>`—that is the remote-tracking name space, not a branch you should create by hand. |
 | `branch.<name>.gerReviewers` | Comma-separated accounts; merged into `ger push` ref options. |
-| `branch.<name>.gerAttentionCursor` / `…CursorAt` | See [Attention cursor](#attention-cursor-ger-and-branch-local). |
 
-Set via `git config` (or `set_branch_config` / attention-cursor helpers in `core/config_write.py`).
+Set via `git config` (or `set_branch_config` in `core/config_write.py`).
 
 ---
 

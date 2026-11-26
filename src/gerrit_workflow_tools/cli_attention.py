@@ -121,7 +121,7 @@ def print_cursor_status(run: RunContext, *, branch: str | None) -> int:
     if status.change_id is None:
         print(f"attention cursor: (none) on branch {status.branch}")
         if status.last_attention_change_id:
-            print(f"repo lastAttentionChangeId: {status.last_attention_change_id}")
+            print(f"last walk stop (any branch): {status.last_attention_change_id}")
         return 0
     print(f"attention cursor: {status.change_id}")
     print(f"  branch: {status.branch}")
@@ -133,8 +133,8 @@ def print_cursor_status(run: RunContext, *, branch: str | None) -> int:
     return 0
 
 
-def print_cursor_history(cwd: Path) -> int:
-    events = read_cursor_history(cwd, limit=50)
+def print_cursor_history(cwd: Path, *, common_dir: Path | None = None) -> int:
+    events = read_cursor_history(cwd, limit=50, common_dir=common_dir)
     if not events:
         print("attention cursor history: (empty)")
         return 0
@@ -151,10 +151,11 @@ def set_cursor_from_changeish(run: RunContext, changeish: str, *, branch: str | 
     change_id = change_id_for_stack_sha(run, target.sha)
     if not change_id:
         raise GitError("target commit has no Change-Id; cannot set attention cursor")
-    current = load_branch_cursor(run.settings, branch)
+    common_dir = run.worktree.common_repository_dir
+    current = load_branch_cursor(run.cwd, branch, common_dir=common_dir)
     if current is not None and current.change_id == change_id:
         print(f"attention cursor already at {change_id}")
         return 0
-    write_branch_cursor(run.cwd, branch, change_id, action="set", sha=target.sha, repo_dir=run.worktree.repository_dir)
+    write_branch_cursor(run.cwd, branch, change_id, action="set", sha=target.sha, common_dir=common_dir)
     print(f"attention cursor set to {change_id}")
     return 0

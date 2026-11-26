@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Worktree:
-    """The repository at a directory as one ``git rev-parse`` answered: toplevel, HEAD branch, git-dir.
+    """The repository at a directory as one ``git rev-parse`` answered: toplevel, HEAD branch, git dirs.
 
     A value, read when asked for (:meth:`from_cwd`), never remembered here. A run reads its
     own once (``run.worktree``); work that switches branches reads again after it does.
@@ -32,6 +32,8 @@ class Worktree:
     checked_out_branch: str | None
     """Named branch at HEAD, or ``None`` when detached (``abbrev-ref`` is ``HEAD``)."""
     git_dir: Path | None
+    common_dir: Path | None = None
+    """The git dir shared by all worktrees (``--git-common-dir``); ``git_dir`` itself in the main one."""
     cwd: Path | str | None = None
     """Where it was read; git runs here when a reader needs more than the snapshot."""
 
@@ -45,6 +47,7 @@ class Worktree:
             "--abbrev-ref",
             "HEAD",
             "--git-dir",
+            "--git-common-dir",
             cwd=cwd,
             check=False,
         )
@@ -54,10 +57,12 @@ class Worktree:
         top_raw = lines[0] if lines else ""
         abbrev = lines[1] if len(lines) > 1 else ""
         git_dir_raw = lines[2] if len(lines) > 2 else ""
+        common_raw = lines[3] if len(lines) > 3 else ""
         toplevel = Path(top_raw) if top_raw else None
         checked = abbrev if abbrev and abbrev != "HEAD" else None
         git_dir = Path(cwd_abs) / git_dir_raw if git_dir_raw else None
-        return cls(toplevel=toplevel, checked_out_branch=checked, git_dir=git_dir, cwd=cwd)
+        common_dir = Path(cwd_abs) / common_raw if common_raw else git_dir
+        return cls(toplevel=toplevel, checked_out_branch=checked, git_dir=git_dir, common_dir=common_dir, cwd=cwd)
 
     @property
     def branch(self) -> str | None:
@@ -75,6 +80,15 @@ class Worktree:
         if self.toplevel is not None:
             return self.git_dir
         p = git("rev-parse", "--git-dir", cwd=self.cwd, check=False)
+        raw = (p.stdout or "").strip()
+        return Path(abs_cwd(self.cwd)) / raw if p.returncode == 0 and raw else None
+
+    @property
+    def common_repository_dir(self) -> Path | None:
+        """The git dir all worktrees share (where the attention cursor lives), also when HEAD is unborn."""
+        if self.toplevel is not None:
+            return self.common_dir
+        p = git("rev-parse", "--git-common-dir", cwd=self.cwd, check=False)
         raw = (p.stdout or "").strip()
         return Path(abs_cwd(self.cwd)) / raw if p.returncode == 0 and raw else None
 
