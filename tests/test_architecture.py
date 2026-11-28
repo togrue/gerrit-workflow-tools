@@ -388,7 +388,7 @@ TOO_MANY_BASELINE = {
     "core/gerrit/change_view.py": 1,
     "core/gerrit_change_status.py": 1,
     "core/ready_calc.py": 1,
-    "core/review_chain.py": 6,
+    "core/review_chain.py": 2,
     "rebase_enricher.py": 2,
 }
 
