@@ -34,7 +34,7 @@ ger log [options] [REV_RANGE]
 | `--hyperlinks WHEN` | `always` \| `auto` \| `never`. When on, text URLs become a clickable `Open in gerrit` (OSC 8) and that compact link is shown by default. JSON always includes the raw `gerrit_url`. |
 | `--url`, `--show-url` | Gerrit web URL per line (forced on). Default: on when hyperlinks are on, otherwise `ger.logShowUrl`. |
 | `--show-change-id` | Show full Change-Id on an indented continuation line (default: `ger.logShowChangeId`) |
-| `-v`, `--verbose` | Add indented `CI:` pipeline lines and a `Reviewers:` line (`alice, bob (cc: carol)`; omitted when Gerrit lists nobody) below each commit; primary line unchanged. Repeat (`-vv`) to also show Change-Id. |
+| `-v`, `--verbose` | Add indented `CI:` pipeline lines and a `Reviewers:` line (`alice, bob (cc: carol)`; omitted when Gerrit lists nobody) below each commit, and every attention hint on the primary line instead of only the most important one. Repeat (`-vv`) to also show Change-Id. |
 | `--debug-log` | Log git commands to stderr (repeat for more detail) |
 | `--follow-merges` | Include merge commits in range (see shared helper in `cli_common`) |
 
@@ -46,7 +46,12 @@ Default: one primary line per commit, optional `# …` detail lines, trailing **
 
 **User guide (columns, tokens, examples):** [Reading-ger-log.md](../../Reading-ger-log.md). With hyperlinks on, each line gets a clickable `Open in gerrit` instead of the raw address. `--url` forces the URL column even when hyperlinks are off.
 
-Columns: patchset token (`p`/`n`/`o`/`-`), Verified, Code-Review, comment marker, attention hints, subject. Patchset tokens: [Reading-ger-log.md](../../Reading-ger-log.md#status-columns).
+Columns: commit label, patchset token (`p`/`n`/`o`/`-`), Verified, Code-Review, comment marker, subject, attention hint.
+The commit label is a **Change-Id prefix** (`I` + hex) that every command resolves back to that commit, when the
+default stack is shown outside a rebase; otherwise, and for a commit without a unique valid Change-Id, it is the
+SHA. All labels have one length: the longest short SHA, longer when the Change-Ids need it to differ.
+Only the most important attention hint is shown (most severe by `REASON_SEVERITY`, the first of equals);
+`-v` shows them all. Patchset tokens: [Reading-ger-log.md](../../Reading-ger-log.md#status-columns).
 
 **Summary example:** `summary: ready 2/6 · CI 1 · comments 1 · on-gerrit 4`
 

@@ -107,6 +107,11 @@ class StackSnapshot:
         want = change_id.lower()
         return [c for c in self.commits if c.valid_change_id and c.valid_change_id.lower() == want]
 
+    def carrying_prefix(self, prefix: str) -> list[Commit]:
+        """The stack commits whose footer starts with the **Change-Id prefix** *prefix*, case-insensitively."""
+        want = prefix.lower()
+        return [c for c in self.commits if c.valid_change_id and c.valid_change_id.lower().startswith(want)]
+
 
 def get_stack_snapshot(
     cwd: Path | str | None,

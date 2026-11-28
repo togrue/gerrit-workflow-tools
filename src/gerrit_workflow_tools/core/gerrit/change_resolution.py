@@ -75,6 +75,20 @@ def parse_changeish(s: str) -> Changeish:
     return parsed
 
 
+def _prefix_as_rev(parsed: Changeish, local_stack: Callable[[], StackSnapshot]) -> Changeish:
+    """A **Change-Id prefix** as a git rev: the stack commit whose Change-Id starts with it, else itself."""
+    if parsed.kind != "change-id-prefix":
+        return parsed
+    try:
+        matches = local_stack().carrying_prefix(parsed.raw)
+    except (GitError, ConfigError, ChangeResolutionError):
+        matches = []
+    if len(matches) > 1:
+        shorts = ", ".join(c.short_sha for c in matches)
+        raise ChangeAmbiguousError(f"ambiguous Change-Id prefix {parsed.raw} in stack ({shorts})", alternatives=[])
+    return replace(parsed, kind="git-rev", rev=matches[0].sha if matches else parsed.raw)
+
+
 def local_commit_sha(cwd: Path | str | None, rev: str) -> str:
     """Full SHA of the commit *rev* names; the one "cannot resolve" error every command shares."""
     sha = commit_sha_or_none(cwd, rev)
@@ -159,6 +173,7 @@ def _resolve_on_gerrit(
     """:func:`resolve_changeish` before the local stack is searched for a Gerrit-side changeish."""
     parsed = parse_changeish(ref)
     resolution = Resolution(input=parsed.raw, kind=parsed.kind)
+    parsed = _prefix_as_rev(parsed, lambda: get_stack_snapshot(cwd, branch, settings=settings))
 
     # A git rev and a bare Change-Id both go through Change-Id narrowing; they differ only in
     # where the Change-Id comes from. Everything else addresses one change directly.
@@ -254,8 +269,9 @@ def resolve_to_stack_sha(
     def local_stack() -> StackSnapshot:
         return stack if stack is not None else get_stack_snapshot(cwd, branch, settings=settings)
 
+    parsed = _prefix_as_rev(parsed, local_stack)
     if parsed.kind == "git-rev":
-        sha = local_commit_sha(cwd, parsed.raw)
+        sha = local_commit_sha(cwd, parsed.rev or parsed.raw)
         return _stack_commit(local_stack, parsed.raw, sha, require_in_stack=require_in_stack)
 
     if parsed.kind == "change-ref":

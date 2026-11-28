@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from gerrit_workflow_tools.core.attention import Attention
+from collections.abc import Sequence
+
+from gerrit_workflow_tools.core.attention import Attention, Severity, attention_severity
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.inbox import OUTGOING, TO_REVIEW
 
@@ -124,6 +126,17 @@ def attention_hints(commit: LogCommit) -> list[tuple[str, str]]:
     return hints
 
 
+def _hint_severity_rank(key: str) -> int:
+    """How urgent the hint *key* is, most urgent lowest: :data:`PRIVATE` and :data:`SUBMITTABLE` ask for nothing."""
+    return tuple(Severity).index(Severity.OK if key in (PRIVATE, SUBMITTABLE) else attention_severity([key]))
+
+
+def primary_attention_hint(commit: LogCommit) -> list[tuple[str, str]]:
+    """The one hint of :func:`attention_hints` that matters most: the most severe, the first of equals."""
+    hints = attention_hints(commit)
+    return [min(hints, key=lambda hint: _hint_severity_rank(hint[0]))] if hints else []
+
+
 def member_hints(reasons: tuple[str, ...], comments: int) -> list[tuple[str, str]]:
     """``ger inbox``'s hints for one **review chain** member as (reason, text), most urgent first."""
     hints: list[tuple[str, str]] = []
@@ -156,3 +169,24 @@ def attention_text(commit: LogCommit) -> str:
     if not parts and commit.submittable:
         return "submittable"
     return ", ".join(parts)
+
+
+# Git abbreviates a SHA to at least 7 characters; a Change-Id label is as long, ``I`` included.
+_MIN_LABEL_LEN = 7
+
+
+def log_labels(commits: Sequence[LogCommit], *, change_ids: bool) -> dict[str, str]:
+    """The first-column label per SHA: a **Change-Id prefix** when *change_ids*, else the SHA, all one length.
+
+    A prefix is as long as the longest short SHA, longer when needed to tell the commits' Change-Ids
+    apart, so each one resolves to its commit. A commit without a Change-Id, or sharing it with
+    another, shows its SHA instead, cut to that same length.
+    """
+    width = max([_MIN_LABEL_LEN, *(len(c.short_sha) for c in commits)])
+    ids = [c.change_id.lower() for c in commits if c.change_id] if change_ids else []
+    unique = {cid for cid in ids if ids.count(cid) == 1}
+    while width < 41 and len({cid[:width] for cid in unique}) < len(unique):
+        width += 1
+    return {
+        c.sha: c.change_id[:width] if c.change_id and c.change_id.lower() in unique else c.sha[:width] for c in commits
+    }

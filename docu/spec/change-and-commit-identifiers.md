@@ -51,6 +51,7 @@ no local commit, exactly as it does today for a Change-Id-only argument).
 |------|---------|----------------|------------|
 | **Git revision** | `HEAD`, `HEAD~2`, `a1b2c3d`, `feature/x`, `origin/main` | no (default) | local commit |
 | **Change-Id** | `I8f3c…` (`I` + 40 hex) | no (self-identifying) | Gerrit change(s) by footer id |
+| **Change-Id prefix** | `I8f3c2a1` (`I` + 4 to 39 hex), what `ger log`'s first column shows | no | the local stack commit whose Change-Id starts with it |
 | **Triplet** | `myproject~main~I8f3c…` | no (contains `~`) | exactly one Gerrit change |
 | **Change number** | `change:120045` | **yes** — `change:` | exactly one Gerrit change |
 | **Change ref** | `refs/changes/45/120045/3` | no (namespaced) | one Gerrit patch set |
@@ -98,7 +99,11 @@ it as follows.
    parse out the change number / patch set.
 3. Contains `~` → **triplet**.
 4. Matches `^[iI][0-9a-fA-F]{40}$` → **Change-Id**.
-5. Otherwise → **git revision** (default). Resolved with `git rev-parse` semantics.
+5. Matches `^[iI][0-9a-fA-F]{4,39}$` → **Change-Id prefix**: the one **local stack** commit whose
+   Change-Id starts with it (either case), which then resolves as that commit's git rev would. Two
+   such commits are an `ambiguous Change-Id prefix` error; none, and it is a git revision (a ref may
+   be called that). Nothing is sent to Gerrit to expand it.
+6. Otherwise → **git revision** (default). Resolved with `git rev-parse` semantics.
 
 ### 2.2 Disambiguation rules
 
@@ -277,7 +282,7 @@ object so an agent never has to scrape human text:
 }
 ```
 
-- `kind` — one of `git-rev`, `change-id`, `triplet`, `change-number`,
+- `kind` — one of `git-rev`, `change-id`, `change-id-prefix`, `triplet`, `change-number`,
   `change-ref`, `url`, `query`.
 - `selected_reason` — `unique`, `target-branch`, `prefer-open`, or `explicit`.
 - `ambiguous` — `true` whenever more than one Gerrit change matched the input,
