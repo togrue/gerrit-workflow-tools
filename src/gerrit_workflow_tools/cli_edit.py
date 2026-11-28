@@ -46,7 +46,7 @@ from gerrit_workflow_tools.core.rebase_state import (
 )
 from gerrit_workflow_tools.core.rewrite_refusal import closed_change_refusal, pinned_target_refusal
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import get_stack_snapshot, pinned_count, rewrite_base
+from gerrit_workflow_tools.core.stack import StackSnapshot, get_stack_snapshot, pinned_count, rewrite_base
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.rebase_run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase
 from gerrit_workflow_tools.render.status_fmt import attention_text
@@ -175,6 +175,8 @@ class _EditTarget:
     cursor_action: CursorAction
     stack_change_ids: frozenset[str]
     """The Change-Ids of the stack the target was found in, read before the rebase."""
+    snapshot: StackSnapshot
+    """The local stack the target was found in: where the rebase starts and what a merge pins."""
 
     @property
     def change_id(self) -> str | None:
@@ -194,18 +196,16 @@ def _resolve_target(
 ) -> _EditTarget:
     """Resolve the commit to stop on, with its annotated-stack row and the cursor move it earns.
 
-    The stack is read once. A REV is resolved on the local stack snapshot, whose rows the
-    annotated stack then overlays rather than reading them again.
+    The stack is read once: a REV is resolved on the local stack snapshot, the annotated stack
+    overlays its rows rather than reading them again, and the rebase starts from it.
     """
     rev_arg = args.rev
     after_change_id: str | None = None
     named: str | None = None
+    snapshot = get_stack_snapshot(run.cwd, branch, settings=run.settings)
     if rev_arg is not None:
-        snapshot = get_stack_snapshot(run.cwd, branch, settings=run.settings)
         named = resolve_in_stack(run, rev_arg, branch=branch, stack=snapshot).sha
-        stack_view = load_edit_attention_stack(run, rows=snapshot.commits)
-    else:
-        stack_view = load_edit_attention_stack(run)
+    stack_view = load_edit_attention_stack(run, rows=snapshot.commits)
     change_ids = frozenset(row.change_id for row in stack_view.rows if row.change_id)
 
     if args.next_attention and named is not None:
@@ -223,7 +223,7 @@ def _resolve_target(
         mode = "resume"
     else:
         row = stack_log_commit(run, named, stack_view=stack_view)
-        return _EditTarget(sha=named, row=row, cursor_action="set", stack_change_ids=change_ids)
+        return _EditTarget(sha=named, row=row, cursor_action="set", stack_change_ids=change_ids, snapshot=snapshot)
 
     target, notes = resolve_edit_attention_commit(
         run, mode=mode, branch=branch, after_change_id=after_change_id, update_cursor=False, stack_view=stack_view
@@ -233,7 +233,7 @@ def _resolve_target(
     # Said before the editor opens: the walk chose this commit, not the user.
     why = attention_text(target) or "needs edit attention"
     print(f"{_VERBS[action]} {target.short_sha} {target.summary} ({_WALK[mode]}: {why})", file=sys.stderr)
-    return _EditTarget(sha=target.sha, row=target, cursor_action=mode, stack_change_ids=change_ids)
+    return _EditTarget(sha=target.sha, row=target, cursor_action=mode, stack_change_ids=change_ids, snapshot=snapshot)
 
 
 _WALK_ON = "ger edit -n"
@@ -314,7 +314,7 @@ def _run_interactive_stack_rebase(
     full, cursor_change_id, cursor_action = target.sha, target.change_id, target.cursor_action
     short = target.row.short_sha if target.row else git_out("rev-parse", "--short", full, cwd=cwd)
     # Rewritten where it sits; a merge pins everything up to it, so the rebase starts from the newest one.
-    snapshot = get_stack_snapshot(cwd, branch, settings=settings)
+    snapshot = target.snapshot
     pinned = pinned_count(cwd, snapshot.commits)
     if refusal := pinned_target_refusal(cwd, snapshot, pinned, full, action=action):
         raise UsageError(refusal)

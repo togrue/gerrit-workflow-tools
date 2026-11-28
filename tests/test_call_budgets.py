@@ -345,7 +345,7 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
 
     # A SHA is verified as a commit first; a Change-Id is found among the stack's rows.
     made = _fix_twice(
-        web_stack_repo, monkeypatch, store, cid if by_change_id else rows[1].sha, git_calls=8 if by_change_id else 9
+        web_stack_repo, monkeypatch, store, cid if by_change_id else rows[1].sha, git_calls=9 if by_change_id else 10
     )
 
     assert made == [1, 0], store.calls
@@ -355,13 +355,15 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
 # Exact git calls of ``ger edit`` on ``web_stack_repo`` (4 commits), the rebase itself included. Each
 # one either reads what nothing in the run has read yet or changes the repository; pinned exactly so
 # a reader that asks git again for what the run already knows shows up here. The attention cursor
-# costs none: ger keeps it in a file of its own, not git config.
+# costs none: ger keeps it in a file of its own, not git config. A stack with a merge is rewritten
+# from that merge up, so each path asks which stack commits are merges (``rev-list``) and, before
+# the rebase, whether any is left below the base.
 _EDIT_GIT_CALLS = {
-    "walk": 9,
-    "rev": 11,
-    "reword": 13,
-    "next": 18,
-    "next-after": 20,
+    "walk": 12,
+    "rev": 13,
+    "reword": 15,
+    "next": 21,
+    "next-after": 22,
 }
 
 
