@@ -499,7 +499,7 @@ What ger push shows, asks and reports: the preview, the confirm loop with its pu
 | `cli/push/options_history.py` | Push-options history per Gerrit host and project, and Up/Down recall |
 | `cli/push/outcome.py` | What `ger push` reports once `git push` ran (git's own output, errors, what it assigned, what it set over REST), or why it refused |
 | `cli/push/preview.py` | What `ger push` shows before it pushes: commit list, boundary notice, status line, the dry run |
-| `cli/push/_reviewer_catalog.py` | Reviewer discovery and soft validation for the push prompt |
+| `cli/push/_reviewer_catalog.py` | The push prompt's background worker for reviewer discovery and soft validation: queue, rate limit, caches ([ADR-0006](adr/0006-push-prompt-gerrit-io-is-background.md)); what a validation answer means is `core/reviewers/validation.py` |
 
 ### Running git rebase from a command (`cli/rebase/`)
 
@@ -587,6 +587,7 @@ Reviewers: Gerrit accounts and names resolved to them, who a push asks for (bran
 | `core/reviewers/accounts.py` | `ReviewerAccount`, reviewer-name parsing and resolution to account ids, and who a push asks for |
 | `core/reviewers/after_push.py` | Post-push reviewer strategies and the reviewer marks a push preview reads |
 | `core/reviewers/completion.py` | Account search for completion UIs |
+| `core/reviewers/validation.py` | Soft reviewer validation: `reviewer_key`, `ReviewerStatus` from Gerrit's exact account search (`fetch_reviewer_status`), and the issues the push prompt shows (`validation_from_statuses`) |
 | `core/reviewers/_strategy.py` | Loading default-reviewer strategies from `.ger/reviewers/` |
 
 ### Reviewing others' changes (`core/review/`)
@@ -791,7 +792,7 @@ Output formatting shared by commands: commit rows, status words, comments, JSON 
 
 Concepts that still exist more than once, ranked by how far the copies have **drifted** — divergence is the cost, not line count. Each item names the exceptions that track it in [`tests/test_architecture.py`](../tests/test_architecture.py); fixing the item means deleting them. Resolve each drift to *one* stated behaviour, and record a choice that would otherwise be re-suggested as an ADR.
 
-1. **One reviewer normalizer.** Reviewer logic is spread over `core/reviewers/accounts.py`, `core/reviewers/completion.py`, `core/reviewers/after_push.py`, `core/reviewers/_strategy.py` and `cli/push/_reviewer_catalog.py`.
+1. **One reviewer normalizer.** Reviewer logic is spread over `core/reviewers/accounts.py`, `core/reviewers/completion.py`, `core/reviewers/after_push.py`, `core/reviewers/_strategy.py`, `core/reviewers/validation.py` and `cli/push/_reviewer_catalog.py`. First step taken: how the push prompt classifies Gerrit's answer about a typed reviewer, and its cache key (`reviewer_key`), moved out of `cli/push/_reviewer_catalog.py` into `core/reviewers/validation.py`; the prompt's worker keeps only the queue, rate limit and caches. Still open: `reviewer_key` and `core/reviewers/accounts.py`'s name parsing are two normalizations of a typed reviewer name.
 2. **Show resolution vs generic resolution.** `core/show.py` wraps `resolve_changeish` and builds a row for a remote-only change itself (through the service's `ChangeApi`, so the cache: every caller passes `changes`, which is now required), next to what `ger resolve` already exposes. `gerrit_show.resolve_range_endpoint_sha` re-implements `change_resolution.resolve_to_stack_sha`.
 3. **Flags defined per command.** A flag several commands take (`--branch`, `-y`, `--dry-run`, `--debug-log`, …) was written out in each, with its own help text, so the same flag drifted apart. Tracked by `test_a_flag_means_one_thing` and `test_help_text_style`.
 

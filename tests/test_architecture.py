@@ -434,7 +434,7 @@ INTERFACE_BASELINE: dict[str, int] = {
     "core/git": 54,  # COMMIT_MSG: owned here, shared with core/comments (owner decision 2026-12-03)
     "core/push": 29,
     "core/review": 60,
-    "core/reviewers": 26,
+    "core/reviewers": 30,
     "core/rewrite": 66,
     "core/stack": 70,
     "render": 76,
