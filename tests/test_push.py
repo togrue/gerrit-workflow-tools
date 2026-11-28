@@ -1268,7 +1268,7 @@ def test_glog_names_a_diverged_commit(stack_repo: Path, monkeypatch: pytest.Monk
     first = details[next(iter(details))]
     first["current_revision"], first["revisions"] = elsewhere, {elsewhere: {"_number": 2}}
     _code, out, _err = run_cli(stack_repo, log_main, [], monkeypatch, gerrit=ChangeStore(details))
-    line = next(line for line in out.splitlines() if line.startswith(rows[0].short_sha))
+    line = next(line for line in out.splitlines() if line.startswith((rows[0].change_id or "")[:7]))
     assert "diverged: Gerrit has a patchset you never had" in line
     assert "ahead of gerrit" not in line
 

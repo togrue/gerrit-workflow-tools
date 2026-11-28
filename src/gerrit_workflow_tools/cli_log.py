@@ -41,6 +41,7 @@ from gerrit_workflow_tools.core.rebasing_stack import RebaseStep, RebasingStack
 from gerrit_workflow_tools.core.upstream_moved import UpstreamMoved, merged_same, upstream_moved
 from gerrit_workflow_tools.render.ai_text import stack_ai_lines
 from gerrit_workflow_tools.render.commit_row import (
+    RowLayout,
     attention_column,
     continuation_indent,
     continuation_lines,
@@ -48,6 +49,7 @@ from gerrit_workflow_tools.render.commit_row import (
     oneline_line,
 )
 from gerrit_workflow_tools.render.show_json import log_commit_json, rebase_json, rebase_steps, upstream_json
+from gerrit_workflow_tools.render.status_fmt import log_labels
 from gerrit_workflow_tools.summary_highlight import SummaryHighlighter, build_summary_highlighter
 
 
@@ -162,8 +164,8 @@ def _build_parser() -> argparse.ArgumentParser:
         debug_log_help="Log git commands to stderr.",
         verbose_count=True,
         verbose_help=(
-            "Add indented CI pipeline lines below each commit (``-vv`` also shows Change-Id). "
-            "The primary line layout is unchanged. "
+            "Show every attention hint, not only the most important one, and add indented CI pipeline "
+            "lines below each commit (``-vv`` also shows Change-Id). "
             "Does not enable diagnostic logging; use ``--debug-log`` for that."
         ),
     )
@@ -184,18 +186,13 @@ def _compute_url_start_visible(  # pylint: disable=too-many-arguments
     show_url: bool,
     summary_highlighter: SummaryHighlighter | None,
     attn_col: int,
+    layout: RowLayout,
 ) -> int | None:
     """Compute visible column where URLs should start for compact one-line output."""
     if not show_url:
         return None
     widths = [
-        visible_len(
-            oneline_body(
-                c,
-                summary_highlighter=summary_highlighter,
-                attention_col=attn_col,
-            )
-        )
+        visible_len(oneline_body(c, summary_highlighter=summary_highlighter, attention_col=attn_col, layout=layout))
         for c in visible
         if c.gerrit_url
     ]
@@ -212,17 +209,17 @@ def _render_text_output(  # pylint: disable=too-many-arguments,too-many-locals
     show_change_id: bool,
     summary_highlighter: SummaryHighlighter | None,
     blocked: frozenset[str] = frozenset(),
+    change_ids: bool = False,
 ) -> None:
-    """Render text view for ``ger log``, with a plain-text line where the ready boundary falls."""
-    attn_col = attention_column(
-        visible,
-        summary_highlighter=summary_highlighter,
-    )
+    """Render text view for ``ger log``, with a plain-text line where the ready boundary falls.
+
+    The first column is a **Change-Id prefix** with *change_ids*, which the caller sets only when
+    *visible* is the local stack, the one a prefix is resolved against.
+    """
+    layout = RowLayout(labels=log_labels(visible, change_ids=change_ids), all_hints=verbose_level >= 1)
+    attn_col = attention_column(visible, summary_highlighter=summary_highlighter, layout=layout)
     url_start_visible = _compute_url_start_visible(
-        visible,
-        show_url=show_url,
-        summary_highlighter=summary_highlighter,
-        attn_col=attn_col,
+        visible, show_url=show_url, summary_highlighter=summary_highlighter, attn_col=attn_col, layout=layout
     )
 
     boundary = next((c.sha for c in visible if c.sha in blocked), None)
@@ -236,6 +233,7 @@ def _render_text_output(  # pylint: disable=too-many-arguments,too-many-locals
                 include_url=show_url,
                 attention_col=attn_col,
                 url_start_visible=url_start_visible,
+                layout=layout,
             )
         )
         detail_lines = continuation_lines(
@@ -244,7 +242,7 @@ def _render_text_output(  # pylint: disable=too-many-arguments,too-many-locals
             show_change_id=show_change_id,
         )
         if detail_lines:
-            ind = " " * continuation_indent(commit)
+            ind = " " * continuation_indent(commit, layout)
             for line in detail_lines:
                 print(f"{ind}{line}")
 
@@ -383,6 +381,7 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:  # pylint
             show_change_id=show_change_id,
             summary_highlighter=summary_highlighter,
             blocked=blocked,
+            change_ids=on_stack,
         )
         print()
         print(_format_summary_dashboard_line(_build_summary(commits), len(commits) - len(blocked), len(commits)))

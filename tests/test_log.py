@@ -77,7 +77,8 @@ def test_log_default_text_contains_commit_lines_and_summary(
     assert "summary:" in out
     assert "ready" in out and "/" in out
     for c in rows:
-        assert c.short_sha in out
+        assert c.change_id
+        assert f"{c.change_id[: len(c.short_sha)]}  " in out
         assert c.subject in out
 
 
@@ -94,7 +95,7 @@ def test_log_highlights_warning_pattern_in_summary(web_stack_repo: Path, monkeyp
 
 
 def test_log_full_text_uses_separate_detail_lines(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """``--verbose``: same primary row as default; ``CI:`` on continuation lines."""
+    """``--verbose``: the same row up to the hints, every hint instead of the most important; ``CI:`` below."""
     rows = stack_rows_mb_to_head(web_stack_repo)
     overrides: list[dict] = [{} for _ in rows]
     overrides[0] = {"verified": -1, "submittable": False}
@@ -112,7 +113,12 @@ def test_log_full_text_uses_separate_detail_lines(web_stack_repo: Path, monkeypa
     code, out, err = run_cli(web_stack_repo, log_main, [*base_args, "--verbose"], monkeypatch, gerrit=store)
     assert code == 0, err
     assert code_plain in (0, 1), err_plain
-    assert _primary_log_lines(out_plain) == _primary_log_lines(out)
+    assert [line.split("# ")[:2] for line in _primary_log_lines(out_plain)] == [
+        line.split("# ")[:2] for line in _primary_log_lines(out)
+    ]
+    assert "# 2 unresolved comments" in out_plain
+    assert "# 2 unresolved comments  " in out_plain
+    assert "# 2 unresolved comments, chain blocked" in out
     assert "v? " in out
     assert "cr? " in out
     assert "# submittable" in out

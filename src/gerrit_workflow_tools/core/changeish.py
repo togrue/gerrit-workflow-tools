@@ -27,6 +27,7 @@ from urllib.parse import unquote, urlparse
 ChangeishKind = Literal[
     "git-rev",
     "change-id",
+    "change-id-prefix",
     "triplet",
     "change-number",
     "change-ref",
@@ -38,6 +39,9 @@ ChangeishKind = Literal[
 # grammar, deliberately: this replaced four predicates that disagreed, one of which rejected
 # uppercase hex and so called a Change-Id valid for `ger push` invalid for `ger change-id`.
 CHANGE_ID_RE = re.compile(r"^[iI][0-9a-fA-F]{40}$")
+# A **Change-Id prefix** (``I`` plus 4 to 39 hex digits), what `ger log`'s first column shows: it
+# names the local stack commit whose Change-Id starts with it, else it is read as a git rev.
+_CHANGE_ID_PREFIX_RE = re.compile(r"^[iI][0-9a-fA-F]{4,39}$")
 
 _CHANGE_REF_RE = re.compile(r"^refs/changes/\d+/(\d+)/(\d+)$")
 _GERRIT_URL_CHANGE_RE = re.compile(r"/c/(?:(?P<project>.+)/)?\+/(?P<number>\d+)")
@@ -246,5 +250,8 @@ def parse(s: str) -> Changeish:
 
     if is_change_id(raw):
         return Changeish(raw=raw, kind="change-id", change_id=raw)
+
+    if _CHANGE_ID_PREFIX_RE.fullmatch(raw):
+        return Changeish(raw=raw, kind="change-id-prefix", rev=raw)
 
     return Changeish(raw=raw, kind="git-rev", rev=raw)

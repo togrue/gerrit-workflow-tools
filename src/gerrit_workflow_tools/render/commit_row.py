@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
 from gerrit_workflow_tools.cli_style import (
     ANSI_DIM,
     ANSI_DIM_GRAY,
@@ -28,6 +31,7 @@ from gerrit_workflow_tools.render.status_fmt import (
     code_review_token,
     comments_token,
     patchset_token,
+    primary_attention_hint,
     verified_token,
 )
 from gerrit_workflow_tools.summary_highlight import SummaryHighlighter
@@ -66,8 +70,21 @@ _CODE_REVIEW_COLOR: dict[str, str] = {
 }
 
 
-def _status_sha_column(short_sha: str) -> str:
-    return short_sha.ljust(_STATUS_SHA_COL_WIDTH)
+@dataclass(frozen=True)
+class RowLayout:
+    """How ``ger log`` lays out its rows: the first column's label per SHA, and whether every hint shows."""
+
+    labels: Mapping[str, str] = field(default_factory=dict)
+    """SHA → first-column label (``status_fmt.log_labels``); a commit not in it shows its short SHA."""
+    all_hints: bool = True
+    """Every attention hint, or only the most important one (:func:`primary_attention_hint`)."""
+
+
+DEFAULT_LAYOUT = RowLayout()
+
+
+def _status_sha_column(label: str) -> str:
+    return label.ljust(max(_STATUS_SHA_COL_WIDTH, len(label) + 1))
 
 
 def fmt_summary_strike(summary: str) -> str:
@@ -101,9 +118,9 @@ def fmt_comments(count: int) -> str:
     return color_text(tok, ANSI_YELLOW if count > 0 else ANSI_DIM)
 
 
-def primary_line_prefix(commit: LogCommit) -> str:
+def primary_line_prefix(commit: LogCommit, layout: RowLayout = DEFAULT_LAYOUT) -> str:
     """Text before the subject on the primary line (through ``  # ``)."""
-    sha = color_short_sha(_status_sha_column(commit.short_sha))
+    sha = color_short_sha(_status_sha_column(layout.labels.get(commit.sha, commit.short_sha)))
     push = fmt_patchset_column(commit)
     if commit.pushed:
         verified = fmt_verified(commit.verified)
@@ -116,9 +133,9 @@ def primary_line_prefix(commit: LogCommit) -> str:
     return f"{sha} {push} {verified} {cr} {comments} # "
 
 
-def continuation_indent(commit: LogCommit) -> int:
+def continuation_indent(commit: LogCommit, layout: RowLayout = DEFAULT_LAYOUT) -> int:
     """Column where the subject starts; continuation lines align using visible_len on the prefix."""
-    return visible_len(primary_line_prefix(commit))
+    return visible_len(primary_line_prefix(commit, layout))
 
 
 def _detail_label(text: str) -> str:
@@ -133,11 +150,12 @@ def primary_line(
     commit: LogCommit,
     *,
     summary_highlighter: SummaryHighlighter | None = None,
+    layout: RowLayout = DEFAULT_LAYOUT,
 ) -> str:
     summ = fmt_summary_strike(commit.summary) if commit.abandoned else commit.summary
     if summary_highlighter is not None and not commit.abandoned:
         summ = summary_highlighter.highlight(summ, sha=commit.sha)
-    return f"{primary_line_prefix(commit)}{summ}"
+    return f"{primary_line_prefix(commit, layout)}{summ}"
 
 
 def _ci_state_color(state: str, *, outdated: bool = False) -> str:
@@ -258,13 +276,17 @@ _HINT_COLOR: dict[str, str] = {
 """Colour per hint key; a terminal hint not listed (missing Change-Id, not-pushed, …) is yellow."""
 
 
-def attention_tokens(commit: LogCommit) -> list[tuple[str, str]]:
-    """Attention (text, ANSI-color) pairs for the trailing annotation column: :func:`attention_hints`, coloured."""
-    return [(text, _HINT_COLOR.get(key, ANSI_YELLOW)) for key, text in attention_hints(commit)]
+def attention_tokens(commit: LogCommit, *, all_hints: bool = True) -> list[tuple[str, str]]:
+    """Attention (text, ANSI-color) pairs for the trailing annotation column: :func:`attention_hints`, coloured.
+
+    Without *all_hints*, only the most important one (:func:`primary_attention_hint`).
+    """
+    hints = attention_hints(commit) if all_hints else primary_attention_hint(commit)
+    return [(text, _HINT_COLOR.get(key, ANSI_YELLOW)) for key, text in hints]
 
 
-def attention_suffix(commit: LogCommit) -> str:
-    tokens = attention_tokens(commit)
+def attention_suffix(commit: LogCommit, *, all_hints: bool = True) -> str:
+    tokens = attention_tokens(commit, all_hints=all_hints)
     if not tokens:
         return ""
     rendered: list[str] = [color_text("# ", ANSI_DIM)]
@@ -279,14 +301,10 @@ def attention_column(
     commits: list[LogCommit],
     *,
     summary_highlighter: SummaryHighlighter | None = None,
+    layout: RowLayout = DEFAULT_LAYOUT,
 ) -> int:
     widths = [
-        visible_len(
-            primary_line(
-                commit,
-                summary_highlighter=summary_highlighter,
-            )
-        )
+        visible_len(primary_line(commit, summary_highlighter=summary_highlighter, layout=layout))
         for commit in commits
         if attention_tokens(commit)
     ]
@@ -300,13 +318,11 @@ def oneline_body(
     *,
     summary_highlighter: SummaryHighlighter | None = None,
     attention_col: int = 0,
+    layout: RowLayout = DEFAULT_LAYOUT,
 ) -> str:
     """Oneline text through attention suffix; excludes Gerrit URL."""
-    base = primary_line(
-        commit,
-        summary_highlighter=summary_highlighter,
-    )
-    suffix = attention_suffix(commit)
+    base = primary_line(commit, summary_highlighter=summary_highlighter, layout=layout)
+    suffix = attention_suffix(commit, all_hints=layout.all_hints)
     if suffix:
         gap = max(2, attention_col - visible_len(base)) if attention_col else 2
         base = f"{base}{' ' * gap}{suffix}"
@@ -356,12 +372,9 @@ def oneline_line(
     include_url: bool,
     attention_col: int = 0,
     url_start_visible: int | None = None,
+    layout: RowLayout = DEFAULT_LAYOUT,
 ) -> str:
-    body = oneline_body(
-        commit,
-        summary_highlighter=summary_highlighter,
-        attention_col=attention_col,
-    )
+    body = oneline_body(commit, summary_highlighter=summary_highlighter, attention_col=attention_col, layout=layout)
     if include_url and commit.gerrit_url:
         url_text = color_text(format_link(commit.gerrit_url), ANSI_DIM)
         if url_start_visible is not None:

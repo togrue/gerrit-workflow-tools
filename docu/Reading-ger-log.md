@@ -26,16 +26,20 @@ Exit code **1** means at least one commit still needs your attention; **0** mean
 ## Line layout
 
 ```text
-<sha> <ps> <ver> <cr> <com> # <subject>                    # <attention hints>
+<id> <ps> <ver> <cr> <com> # <subject>                    # <attention hint>
 ```
+
+`<id>` is the start of the commit's Change-Id (`I3f9a1c`). Every command takes it as the commit:
+`ger show I3f9a1c`, `ger edit I3f9a1c`. It is the SHA instead for a commit without a Change-Id (or
+sharing one), with a `REV_RANGE`, and during a rebase. Both kinds have the same length.
 
 Example (columns spaced for readability; actual output aligns columns across rows):
 
 ```text
-a1b2c3d4 p  v+1 cr+2 com  # Add widget API               # submittable
-e5f6g7h8 n  v+1 cr0      # Fix edge case in parser        # not-pushed
-i9j0k1l2 p  v-1 cr+1 com  # Handle timeout                 # build failed, 1 unresolved comment
-m3n4o5p6 -       com      # WIP: experiment                # not-pushed
+I3f9a1c  p v+1 cr+2 com # Add widget API            # submittable
+I8b0e4d  n v+1 cr0      # Fix edge case in parser   # ahead of gerrit
+I51c7f0  p v-1 cr+1 com # Handle timeout            # build failed
+9c2d4e1  -              # No footer here            # missing Change-Id
 ```
 
 When the terminal supports OSC 8 hyperlinks (`--hyperlinks auto`, or `--hyperlinks always`), a clickable `Open in gerrit` appears at the end of the primary line. The label is short enough to keep on by default. Without hyperlinks, the raw address appears only with `--url` or `ger.logShowUrl`. JSON still includes the full `gerrit_url`. Use `--hyperlinks never` to keep a copyable URL (with `--url`) or to omit the link.
@@ -104,7 +108,9 @@ Use `ger show <ref>` for the full comment threads.
 
 ## Attention hints (trailing `# …`)
 
-Right-aligned annotations summarize what needs action. Omitted when nothing stands out.
+Right-aligned annotations summarize what needs action. Omitted when nothing stands out. Only the most
+important one is shown: the most severe (`error`, then `warning`, then `pending`), the first of equals as
+`ger log` orders them. `-v` shows every one, comma-separated.
 
 | Hint | Meaning |
 |------|---------|
@@ -164,7 +170,7 @@ Only non-zero categories after `ready` are shown.
 
 ## Verbose mode (`-v` / `-vv`)
 
-The **primary line is identical** to default `ger log` (including inline `Open in gerrit` when hyperlinks are on). Verbosity only adds indented continuation lines:
+The primary line is default `ger log`'s with **every** attention hint instead of the most important one. Verbosity also adds indented continuation lines:
 
 - `-v`: `CI:` row listing all CI pipelines (failed in red, successful in green), and a `Reviewers:` row naming who is on the change (`alice, bob (cc: carol)`)
 - `-vv`: the `-v` rows plus full `Change-Id:` line
