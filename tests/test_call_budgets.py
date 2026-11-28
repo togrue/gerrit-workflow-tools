@@ -394,6 +394,29 @@ def test_edit_git_calls(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch, c
     )
 
 
+# ``ger show --next-attention AFTER`` (and ``ger sha``) reads the stack once, like ``ger edit -n AFTER``.
+_SHOW_NEXT_AFTER_GIT_CALLS = 16
+
+
+def test_show_next_attention_after_git_calls(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    rows = stack_rows_mb_to_head(web_stack_repo)
+    store = ChangeStore(
+        build_details_by_change_id(rows, per_index_overrides=[{"unresolved_comment_count": 1}] * len(rows))
+    )
+
+    with _count_git() as run:
+        code, out, err = run_cli(
+            web_stack_repo, show_main, ["--next-attention", "HEAD~3", "--color=never"], monkeypatch, gerrit=store
+        )
+
+    assert code == 0, err
+    assert rows[1].sha[:7] in out
+    assert run.call_count == _SHOW_NEXT_AFTER_GIT_CALLS, (
+        f"git subprocesses={run.call_count}; counts={_git_subcommand_counts(run)}; "
+        f"args={[c.args[:4] for c in run.call_args_list]}"
+    )
+
+
 def test_log_warm_second_run_zero_rest_calls(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Warm ``ger log`` inside the trust window makes no new Gerrit calls."""
     rows = stack_rows_mb_to_head(web_stack_repo)

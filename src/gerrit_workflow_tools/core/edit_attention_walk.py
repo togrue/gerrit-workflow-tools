@@ -38,7 +38,7 @@ __all__ = [
 ]
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import Commit
+from gerrit_workflow_tools.core.stack import Commit, get_stack_snapshot
 
 
 if TYPE_CHECKING:
@@ -193,14 +193,17 @@ def resolve_attention_query(
     after_change_id: str | None = None
     stack_view: AnnotatedStack | None = None
     if after_changeish:
+        # One read of the local stack: AFTER resolves on it, and the annotated stack overlays it.
+        snapshot = get_stack_snapshot(run.cwd, branch, settings=run.settings)
         after = resolve_stack_changeish(
             run.cwd,
             after_changeish,
             service=run.gerrit,
             branch=branch,
             require_in_stack=True,
+            stack=snapshot,
         )
-        stack_view = load_edit_attention_stack(run)
+        stack_view = load_edit_attention_stack(run, rows=snapshot.commits)
         matched = stack_log_commit(run, after.sha, stack_view=stack_view)
         after_change_id = matched.change_id if matched else None
         if not after_change_id:
