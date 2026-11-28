@@ -60,9 +60,12 @@ reach it:
 ### Requests are serialised
 
 One request runs at a time, because a request may move the working tree (a reorder, a rebase
-step) under another that reads it. Each request opens its own run: a fresh **Settings**
-snapshot and a fresh read of the repository, so an answer always describes the repository as
-it is now. A slow request (first CI log fetch) delays the next one.
+step) under another that reads it. Each request opens its own run: a fresh read of the
+repository, so an answer always describes the repository as it is now. Its **Settings**
+snapshot is the previous request's while no configuration file changed — system, global,
+the repository's, and everything they include, checked with a `stat` before every request
+([ADR-0015](../../adr/0015-serve-keeps-settings-while-their-files-are-unchanged.md)); `refresh=1`
+reads it again too. A slow request (first CI log fetch) delays the next one.
 
 Gerrit data is served through the **trust window**, as for any command; add `refresh=1` to a
 request to bypass it, like `ger --refresh`. What a poll of `/overview` and `/stack` costs the

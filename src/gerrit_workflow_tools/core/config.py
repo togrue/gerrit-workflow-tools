@@ -31,7 +31,7 @@ from gerrit_workflow_tools.core.config_keys import (
     legacy_key,
     legacy_key_warning,
 )
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.config_listing import read_config_listing
 
 
 logger = logging.getLogger(__name__)
@@ -44,39 +44,6 @@ class ConfigError(ValueError):
     working; it exists so the CLI can tell "you have not configured this" apart from any
     other :class:`ValueError`, which would otherwise be reported as a config problem.
     """
-
-
-_SCOPE_BY_NAME = {scope.value: scope for scope in ConfigScope}
-
-
-def _parse_show_scope_line(raw: str) -> tuple[ConfigScope, str, str] | None:
-    """Parse one ``git config --list --show-scope`` line into scope, key, and value."""
-    if not raw.strip() or "\t" not in raw or "=" not in raw:
-        return None
-    scope_name, rest = raw.split("\t", 1)
-    scope = _SCOPE_BY_NAME.get(scope_name.strip().lower())
-    if scope is None or "=" not in rest:
-        return None
-    key, value = rest.split("=", 1)
-    return scope, key, value
-
-
-def _load_git_config(cwd: Path | str | None) -> tuple[dict[str, str], dict[str, ConfigScope]]:
-    """Parse effective ``git config --list --show-scope``; last value wins for each key."""
-    p = git("config", "--list", "--show-scope", cwd=cwd, check=False)
-    values: dict[str, str] = {}
-    scopes: dict[str, ConfigScope] = {}
-    if p.returncode != 0 or not p.stdout:
-        return values, scopes
-    for raw in p.stdout.splitlines():
-        parsed = _parse_show_scope_line(raw)
-        if parsed is None:
-            continue
-        scope, key, value = parsed
-        canon = canonical_cfg_key(key)
-        values[canon] = value
-        scopes[canon] = scope
-    return values, scopes
 
 
 @dataclass(frozen=True)
@@ -95,8 +62,8 @@ class Settings:
     @classmethod
     def from_cwd(cls, cwd: Path | str | None) -> Settings:
         """Read the effective configuration for *cwd* with one ``git config --list --show-scope``."""
-        values, scopes = _load_git_config(cwd)
-        return cls(values=values, scopes=scopes)
+        listing = read_config_listing(cwd)
+        return cls(values=listing.values, scopes=listing.scopes)
 
     @classmethod
     def from_map(

@@ -133,7 +133,7 @@ per-host Gerrit cache, so they give the same answers. Details:
 Enforced by [`tests/test_architecture.py`](../tests/test_architecture.py), which runs in the pre-commit hook:
 
 - `core/` imports only `core/`, and never prints or prompts.
-- The substrate (`core/git_run.py`, `core/config.py`, `core/config_keys.py`, `core/config_write.py`, `core/call_trace.py`, `core/changeish.py`, `core/change_id.py`) imports nothing above itself.
+- The substrate (`core/git_run.py`, `core/config.py`, `core/config_listing.py`, `core/config_keys.py`, `core/config_write.py`, `core/call_trace.py`, `core/changeish.py`, `core/change_id.py`) imports nothing above itself.
 - `render/` does not import `cli_*`.
 - A command module is imported only by `cli_ger.py` and `bash_completion_generator.py`.
 - No module imports another module's `_private` name.
@@ -190,7 +190,7 @@ flowchart LR
   git --> repo
 ```
 
-`config.py` holds **settings only**. A command builds one immutable `Settings` at its entry point (`init_cli_runtime`, or `Settings.from_cwd(cwd)`) from a single `git config --list --show-scope`, then passes it down; there is no process-wide cache and nothing to invalidate. Values answer with `get`; the winning file scope answers with `scope` (`local` / `global` / …). A key that moved to `ger.*` falls back to its old name (`config_keys.LEGACY_KEYS`) and logs one deprecation warning per key. Keys like `ger.webUrl`, `ger.remote`, `branch.*.gerTarget`, and `ger.stopPattern` drive downstream behavior. See [Configuration.md](Configuration.md).
+`config.py` holds **settings only**. A command builds one immutable `Settings` at its entry point (`init_cli_runtime`, or `Settings.from_cwd(cwd)`) from a single `git config --list --show-scope`, then passes it down; there is no process-wide cache and nothing to invalidate (`ger serve` keeps its snapshot across requests only while a stat shows its files unchanged: `SettingsReuse`). Values answer with `get`; the winning file scope answers with `scope` (`local` / `global` / …). A key that moved to `ger.*` falls back to its old name (`config_keys.LEGACY_KEYS`) and logs one deprecation warning per key. Keys like `ger.webUrl`, `ger.remote`, `branch.*.gerTarget`, and `ger.stopPattern` drive downstream behavior. See [Configuration.md](Configuration.md).
 
 `git_state.py` answers what the repository currently looks like — branch, HEAD, upstream, and the Gerrit push destination; `rebase_state.py`, one step above it, answers whether a rebase is underway and what that means for the next command. It may read settings; `config.py` never queries repository state, so the dependency runs one way.
 
@@ -428,7 +428,7 @@ flowchart LR
 
 The long-running caller core was kept terminal-free for. An endpoint is a command without a terminal: it parses a request, calls the core function the matching command calls, and returns the JSON that command prints with `--json` (`render/show_json.py`, `render/review_json.py`). `GerApi.handle` is transport-free, so tests drive endpoints without a socket.
 
-Each request gets a fresh `Context` over its own **run context**: a new `Settings` snapshot and a new read of the repository, because it changes between requests; nothing process-wide needs clearing ([ADR-0014](adr/0014-memos-live-on-the-run.md)). `refresh=1` is the run's refresh flag. Requests are serialised because a request may move the working tree under another. Failures map to HTTP statuses through `cli_common.failure_exit`, so the error code a client sees is the exit code's name. Contract: [spec/commands/serve.md](spec/commands/serve.md).
+Each request gets a fresh `Context` over its own **run context**: a new read of the repository, because it changes between requests; nothing process-wide needs clearing ([ADR-0014](adr/0014-memos-live-on-the-run.md)). Its `Settings` snapshot is the previous one while a stat shows every configuration file unchanged (`SettingsReuse`, [ADR-0015](adr/0015-serve-keeps-settings-while-their-files-are-unchanged.md)). `refresh=1` is the run's refresh flag. Requests are serialised because a request may move the working tree under another. Failures map to HTTP statuses through `cli_common.failure_exit`, so the error code a client sees is the exit code's name. Contract: [spec/commands/serve.md](spec/commands/serve.md).
 
 When it can, the service also follows Gerrit's **event stream** (`core/gerrit/event_stream.py`, over `core/gerrit/event_source.py`): one background reader applies each event to the Gerrit cache under the request lock (dropping that change's rows, ADR-0012) and raises the **activity sequence** (`server/activity.py`) that clients long-poll. Without it nothing changes but the sequence, which then never moves.
 
@@ -480,6 +480,8 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/usage.py` | `UsageError`: the command cannot run as asked (bad input, or a state it refuses to start from), exit `USAGE` |
 | `core/git_run.py` | Running git: the subprocess wrapper (`git`, `git_out`, `commit_sha_or_none`, `GitError`) |
 | `core/config.py` | `Settings`: one `git config --list --show-scope` snapshot (values + winning scope) |
+| `core/config_listing.py` | `read_config_listing`: running and parsing `git config --list` with scopes and origins, the one place ger asks git for its whole configuration |
+| `core/settings_reuse.py` | `SettingsReuse`: `ger serve`'s **Settings** snapshot, kept while a stat shows every file it came from unchanged ([ADR-0015](adr/0015-serve-keeps-settings-while-their-files-are-unchanged.md)) |
 | `core/config_keys.py` | The git config keys ger owns: `ConfigScope`, how git spells a key, built-in defaults, and `LEGACY_KEYS` (the `gerrit.*` / `inbox.*` names before `ger.*`) |
 | `core/config_write.py` | Write helpers for branch / attention-cursor git config keys |
 | `core/config_form.py` | Editable settings catalog for `ger config`: sections, defaults, resolution |
@@ -682,7 +684,8 @@ contract between engine and shell is worth keeping clean.
    and the conflict preview have no command.
 6. **State lives in git and the Gerrit cache, never in the process**
    ([ADR-0014](adr/0014-memos-live-on-the-run.md)). The service gets faster through memos keyed
-   by object id, reads off the request lock and pushed events
+   by object id, a snapshot checked against its files on every use
+   ([ADR-0015](adr/0015-serve-keeps-settings-while-their-files-are-unchanged.md)), reads off the request lock and pushed events
    ([commit-chain roadmap](plans/commit-chain-roadmap.md)), not through a model held in memory.
 7. **One stack-rewrite engine** with an operation log, as the
    [commit-chain roadmap](plans/commit-chain-roadmap.md) describes.
