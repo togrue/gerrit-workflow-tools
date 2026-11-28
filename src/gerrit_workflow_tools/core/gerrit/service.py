@@ -25,7 +25,7 @@ from gerrit_workflow_tools.core.gerrit.rest import (
     self_account_id as account_id_of_self,
 )
 from gerrit_workflow_tools.core.gerrit.stack_context import StackContext, build_triplet
-from gerrit_workflow_tools.core.review.chain import ReviewChain, assemble_review_chains
+from gerrit_workflow_tools.core.review.chain import ChainContext, ReviewChain, assemble_review_chains
 
 
 if TYPE_CHECKING:
@@ -284,9 +284,7 @@ class GerritService:
         return assemble_review_chains(
             rows,
             follow_up_rows,
-            web_base=self.web_base,
-            now=moment,
-            self_account_id=account_id,
+            ChainContext(self.web_base, moment, account_id),
             follow_up_unmatched=unmatched,
             turns=self.comments.turns_by_change(every, account_id, drafted),
         )
