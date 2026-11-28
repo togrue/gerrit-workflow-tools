@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -35,6 +36,10 @@ CursorAction = Literal["resume", "next", "first", "set", "adopt", "clear-ttl", "
 
 _HISTORY_NAME = "attention-history.jsonl"
 _CURSOR_NAME = "attention-cursor.json"
+# Windows refuses to replace a file another process has open; a ger run reading the cursor holds it
+# for well under a millisecond.
+_REPLACE_TRIES = 20
+_REPLACE_WAIT = 0.025
 _HISTORY_CAP = 200
 _DEFAULT_TTL = timedelta(days=14)
 _TTL_RE = re.compile(
@@ -162,7 +167,11 @@ def read_cursor_state(cwd: Path | str | None, *, common_dir: Path | None = None)
 
 
 def _write_cursor_state(cwd: Path | str | None, state: CursorState, *, common_dir: Path | None) -> None:
-    """Replace the cursor file whole, so a reader never sees half of it."""
+    """Replace the cursor file whole, so a reader never sees half of it.
+
+    Not locked: two runs writing at the same moment keep the later one's file, and the other
+    branch's walk starts over. Only ger writes here, and rarely two at once.
+    """
     path = cursor_path(cwd, common_dir=common_dir)
     if path is None:
         return
@@ -171,8 +180,22 @@ def _write_cursor_state(cwd: Path | str | None, state: CursorState, *, common_di
     if state.last is not None:
         data["last"] = _cursor_to_json(state.last)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    try:
+        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        _replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _replace(src: Path, dst: Path) -> None:
+    for attempt in range(_REPLACE_TRIES):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == _REPLACE_TRIES - 1:
+                raise
+            time.sleep(_REPLACE_WAIT)
 
 
 def append_cursor_history(

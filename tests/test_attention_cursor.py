@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+from gerrit_workflow_tools.core import attention_cursor
 from gerrit_workflow_tools.core.attention import (
     annotate_attention,
     next_commit_needing_edit_attention_after,
@@ -169,3 +173,37 @@ def test_clear_missing_when_change_id_absent(tmp_path: Path) -> None:
     assert result.change_id is None
     assert any("not in stack" in n for n in result.notes)
     assert any(e.action == "clear-missing" for e in read_cursor_history(repo))
+
+
+def test_cursor_write_waits_out_a_reader_holding_the_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows refuses to replace a file another process has open; the write retries."""
+    repo = _init_repo(tmp_path / "r")
+    real_replace = os.replace
+    refusals = iter([PermissionError("in use"), PermissionError("in use")])
+
+    def busy_replace(src: Any, dst: Any) -> None:
+        if (refusal := next(refusals, None)) is not None:
+            raise refusal
+        real_replace(src, dst)
+
+    monkeypatch.setattr(attention_cursor.os, "replace", busy_replace)
+    monkeypatch.setattr(attention_cursor.time, "sleep", lambda _s: None)
+    write_branch_cursor(repo, "main", "Iabc", action="set")
+    loaded = load_branch_cursor(repo, "main")
+    assert loaded is not None and loaded.change_id == "Iabc"
+    path = cursor_path(repo)
+    assert path is not None and [p.name for p in path.parent.iterdir() if p.suffix == ".tmp"] == []
+
+
+def test_failed_cursor_write_leaves_no_temp_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = _init_repo(tmp_path / "r")
+
+    def refuse(src: Any, dst: Any) -> None:
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(attention_cursor.os, "replace", refuse)
+    monkeypatch.setattr(attention_cursor.time, "sleep", lambda _s: None)
+    with pytest.raises(PermissionError):
+        write_branch_cursor(repo, "main", "Iabc", action="set")
+    path = cursor_path(repo)
+    assert path is not None and [p.name for p in path.parent.iterdir() if p.suffix == ".tmp"] == []
