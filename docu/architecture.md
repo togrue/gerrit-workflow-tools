@@ -69,7 +69,7 @@ flowchart TB
   end
 
   subgraph gerrit [Gerrit integration — core/gerrit/]
-    resolution[change_resolution.py · stack_context.py]
+    resolution[change_resolution.py · stack_resolution.py · stack_context.py]
     service[service.py]
     rest[rest.py]
     cache[cache/store.py · paths.py]
@@ -281,7 +281,7 @@ flowchart TB
   classify[core/stack/changeish.py · parse]
   stack_ctx[stack_context.resolve_stack_context]
   resolve[change_resolution.resolve_changeish]
-  stack_resolve[change_resolution.resolve_stack_changeish]
+  stack_resolve[stack_resolution.resolve_stack_changeish]
   rest[GerritRest queries]
   output[Resolution: local_sha + SelectedChange + note]
 
@@ -711,7 +711,7 @@ Talking to Gerrit: the `GerritRest` seam over HTTP, `GerritService` with its tru
 | Module | Owns |
 |--------|------|
 | `core/gerrit/change_queries.py` | Batched change queries over the seam: `OR` chunks under a URL budget, halving, per-ref fallback, freshness probe (`change_freshness_key`) |
-| `core/gerrit/change_resolution.py` | Changeish resolution: narrowing a changeish to one change, and to a local stack commit |
+| `core/gerrit/change_resolution.py` | Changeish resolution: narrowing a changeish to one change |
 | `core/gerrit/change_view.py` | `ChangeView`: one ChangeInfo payload parsed once (labels, revisions, parents, owner, votes, reviewers) |
 | `core/gerrit/changes.py` | `ChangeApi`: ChangeInfo payloads through the cache (`get_payloads` by id, `query` for a listing, `by_commit`: light request first, details only for what moved), footer lookups, reviewer writes |
 | `core/gerrit/comments.py` | `CommentApi`: inline comments for a change through the follow-up cache; which changes hold drafts of yours (`drafted_changes`, one `has:draft` query, `DraftedChanges` asked once per call; `draft_counts`); whose turn a change's unresolved chains are, your drafts counted (`turns`, `turns_by_change`) |
@@ -729,6 +729,7 @@ Talking to Gerrit: the `GerritRest` seam over HTTP, `GerritService` with its tru
 | `core/gerrit/service.py` | `GerritService`: cache-aware batching, trust window, `fetch_gerrit_data`, `fetch_review_chains` |
 | `core/gerrit/setup.py` | The Gerrit connection a first run sets up, checked before `ger setup` saves it: the web URL's form (`web_url_problem`) and the plain-http opt-in (`needs_insecure_opt_in`), a run on the values as they would be saved (`run_with`) and who its credentials sign in as (`signed_in`, `SignedIn`) |
 | `core/gerrit/stack_context.py` | `StackContext` (project, target and push branch of a stack), resolving it, triplets. Kept per run (`Repository.stack`), never per process |
+| `core/gerrit/stack_resolution.py` | A changeish to a commit of the **local stack**: `resolve_stack_changeish`, the path every stack-rewriting command takes |
 
 ### The Gerrit cache (`core/gerrit/cache/`)
 

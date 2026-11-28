@@ -46,7 +46,7 @@ from gerrit_workflow_tools.core.words import counted
 
 
 if TYPE_CHECKING:
-    from gerrit_workflow_tools.core.gerrit.change_resolution import StackCommit
+    from gerrit_workflow_tools.core.gerrit.stack_resolution import StackCommit
     from gerrit_workflow_tools.core.stack.annotated import AnnotatedStack
 
 
@@ -197,7 +197,8 @@ def resolve_attention_query(
 
     Does not update the attention cursor. *after_changeish* is optional for ``next``.
     """
-    from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError, resolve_stack_changeish
+    from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError
+    from gerrit_workflow_tools.core.gerrit.stack_resolution import resolve_stack_changeish
 
     after_change_id: str | None = None
     stack_view: AnnotatedStack | None = None
@@ -264,7 +265,7 @@ def resolve_edit_target(
     again, and the rebase starts from it. The cursor is not moved: the caller does, once the rebase
     reached the commit.
     """
-    from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_stack_changeish
+    from gerrit_workflow_tools.core.gerrit.stack_resolution import resolve_stack_changeish
     from gerrit_workflow_tools.core.git.run import GitError
 
     snapshot = get_stack_snapshot(run.cwd, branch, settings=run.settings)
