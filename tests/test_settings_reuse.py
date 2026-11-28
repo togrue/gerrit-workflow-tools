@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from gerrit_workflow_tools.core import settings_reuse
+from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.config_listing import ConfigListing, read_config_listing
 from gerrit_workflow_tools.core.git_run import git
 from gerrit_workflow_tools.core.settings_reuse import SettingsReuse
@@ -33,6 +34,15 @@ def config_reads(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
 def _no_racy_window(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every file here was just written; the racy window has its own test."""
     monkeypatch.setattr(settings_reuse, "RACY_SECONDS", 0.0)
+
+
+def _held(reuse: SettingsReuse) -> Settings:
+    """The snapshot once it is held. A read that finds files beyond the fixed ones (an include,
+    ``HEAD``) only learns them, so a first read is not always the one held."""
+    reuse.current()
+    held = reuse.current()
+    assert reuse.current() is held
+    return held
 
 
 def test_the_snapshot_is_kept_while_no_config_file_changes(stack_repo: Path, config_reads: list[Path]) -> None:
@@ -73,7 +83,7 @@ def test_an_included_file_is_watched_before_and_after_it_exists(stack_repo: Path
     included = stack_repo.parent / "extra.cfg"
     git("config", "include.path", "../../extra.cfg", cwd=stack_repo)  # relative to .git/config
     reuse = SettingsReuse(stack_repo)
-    assert reuse.current().get("ger.remote") is None
+    assert _held(reuse).get("ger.remote") is None
     included.write_text("[ger]\n\tremote = gerrit\n", encoding="utf-8")
     assert reuse.current().get("ger.remote") == "gerrit"
     included.write_text("[ger]\n\tremote = upstream\n", encoding="utf-8")  # in place, as an editor saves
@@ -84,7 +94,7 @@ def test_an_on_branch_include_follows_the_checked_out_branch(stack_repo: Path) -
     (stack_repo.parent / "main.cfg").write_text("[ger]\n\tremote = on-main\n", encoding="utf-8")
     git("config", "includeIf.onbranch:main.path", "../../main.cfg", cwd=stack_repo)
     reuse = SettingsReuse(stack_repo)
-    assert reuse.current().get("ger.remote") is None
+    assert _held(reuse).get("ger.remote") is None
     git("checkout", "-q", "main", cwd=stack_repo)
     assert reuse.current().get("ger.remote") == "on-main"
 
@@ -146,3 +156,22 @@ def test_a_relative_global_file_is_watched_where_git_reads_it(
     assert reuse.current().get("ger.inboxLimit") is None
     (stack_repo / "global.cfg").write_text("[ger]\n\tinboxLimit = 5\n", encoding="utf-8")
     assert reuse.current().get("ger.inboxLimit") == "5"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks need privileges on Windows")
+def test_an_include_through_a_symlinked_directory_is_watched_where_git_reads_it(
+    stack_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``link/../extra`` with ``link`` -> ``dotfiles/git`` is ``dotfiles/extra``, not ``extra`` beside ``link``."""
+    real = tmp_path / "dotfiles" / "git"
+    real.mkdir(parents=True)
+    (real / "global").write_text("[include]\n\tpath = ../extra\n", encoding="utf-8")
+    link = tmp_path / "config"
+    link.symlink_to(real, target_is_directory=True)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(link / "global"))
+    extra = tmp_path / "dotfiles" / "extra"
+    extra.write_text("[ger]\n\tremote = one\n", encoding="utf-8")
+    reuse = SettingsReuse(stack_repo)
+    assert _held(reuse).get("ger.remote") == "one"
+    extra.write_text("[ger]\n\tremote = second\n", encoding="utf-8")
+    assert reuse.current().get("ger.remote") == "second"

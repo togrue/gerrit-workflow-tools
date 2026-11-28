@@ -75,8 +75,8 @@ def _places(cwd: Path) -> _Places | None:
         return None
     top, git_dir, common = (Path(line) for line in lines)
     # A relative GIT_CONFIG_GLOBAL is read from the top level, where git works from.
-    fixed = {Path(os.path.normpath(top / os.path.expanduser(value))) for value in named}
-    fixed |= {Path(os.path.normpath(common / "config")), git_dir / "config.worktree"}
+    fixed = {top / os.path.expanduser(value) for value in named}
+    fixed |= {common / "config", git_dir / "config.worktree"}
     return _Places(top, git_dir, frozenset(fixed))
 
 
@@ -86,7 +86,9 @@ def _files(listing: ConfigListing, places: _Places) -> frozenset[Path] | None:
         return None
 
     def at(name: str, base: Path) -> Path:
-        return Path(os.path.normpath(base / os.path.expanduser(name)))
+        # Joined, never normalised: ``dir/../x`` is where git opens it only when the file system
+        # walks ``..`` after following a symlinked ``dir``, as stat does and normpath does not.
+        return base / os.path.expanduser(name)
 
     found = {at(name, places.toplevel) for name in listing.files}
     for source, target in listing.includes:
