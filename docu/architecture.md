@@ -69,7 +69,7 @@ flowchart TB
   end
 
   subgraph gerrit [Gerrit integration — core/gerrit/]
-    resolution[change_resolution.py · stack_context.py]
+    resolution[change_resolution.py · stack_resolution.py · stack_context.py]
     service[service.py]
     rest[rest.py]
     cache[cache.py · paths.py]
@@ -279,7 +279,7 @@ flowchart TB
   classify[core/changeish.py · parse]
   stack_ctx[stack_context.resolve_stack_context]
   resolve[change_resolution.resolve_changeish]
-  stack_resolve[change_resolution.resolve_stack_changeish]
+  stack_resolve[stack_resolution.resolve_stack_changeish]
   rest[GerritRest queries]
   output[Resolution: local_sha + SelectedChange + note]
 
@@ -599,7 +599,8 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/gerrit/event_source.py` | Where the **event stream** comes from: the `EventSource` seam, `SshEventSource` (the one place ssh runs), `discover_ssh_target` (host, port, user from what ger already knows) |
 | `core/gerrit/event_stream.py` | Following the **event stream**: `EventStream` (one reader, reconnect, capped backoff, `StreamStatus`), `parse_event`, and what an event means (`apply_event`: drop that change's cached rows, ADR-0012) |
 | `core/gerrit/change_view.py` | `ChangeView`: one ChangeInfo payload parsed once (labels, revisions, parents, owner, votes, reviewers) |
-| `core/gerrit/change_resolution.py` | Changeish resolution: narrowing a changeish to one change, and to a local stack commit |
+| `core/gerrit/change_resolution.py` | Changeish resolution: narrowing a changeish to one change |
+| `core/gerrit/stack_resolution.py` | A changeish to a commit of the **local stack**: `resolve_stack_changeish`, the path every stack-rewriting command takes |
 | `core/gerrit/direct_address.py` | `fetch_addressed_change`: the one ChangeInfo a triplet, change number, `refs/changes/…` ref, URL or query names; a 404 is "not found", any other Gerrit failure is Gerrit's |
 | `core/gerrit/narrowing.py` | Change-Id narrowing (spec §3.1): `narrow_matches`, `resolution_from_change_rows` — picking one of a Change-Id's changes by push branch, without contacting Gerrit |
 | `core/gerrit/resolution.py` | The resolution model: `Resolution`, `SelectedChange`, `ChangeAmbiguousError`, resolution notes |

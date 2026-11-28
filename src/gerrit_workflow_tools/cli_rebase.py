@@ -10,8 +10,8 @@ from gerrit_workflow_tools.cli_args import add_on_off_arg, add_verbose_and_debug
 from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.cli_notes import print_resolution_note
 from gerrit_workflow_tools.cli_terminal import stdin_is_terminal
-from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_stack_changeish
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
+from gerrit_workflow_tools.core.gerrit.stack_resolution import resolve_stack_changeish
 from gerrit_workflow_tools.core.rebase_state import RebaseAction, rebase_in_progress
 from gerrit_workflow_tools.core.remote_tip import resolve_rebase_onto_remote_ref
 from gerrit_workflow_tools.core.review_checkout import staged_review_refusal

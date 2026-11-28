@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from gerrit_workflow_tools.core.gerrit.change_resolution import (
     Resolution,
-    StackCommit,
     format_local_sibling_note,
     format_resolution_note,
 )
+from gerrit_workflow_tools.core.gerrit.stack_resolution import StackCommit
 from gerrit_workflow_tools.render.wrap import say
 
 
