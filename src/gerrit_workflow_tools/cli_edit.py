@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -35,6 +36,7 @@ from gerrit_workflow_tools.core.edit_attention_walk import (
     stack_log_commit,
 )
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
+from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.git_run import GitError, git_out
 from gerrit_workflow_tools.core.git_state import rebase_underway
 from gerrit_workflow_tools.core.rebase_state import (
@@ -45,7 +47,6 @@ from gerrit_workflow_tools.core.rebase_state import (
 from gerrit_workflow_tools.core.rewrite_refusal import closed_change_refusal, pinned_target_refusal
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack import get_stack_snapshot, pinned_count, rewrite_base
-from gerrit_workflow_tools.core.upstream_interactive import require_branch_upstream
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.rebase_run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase
 from gerrit_workflow_tools.render.status_fmt import attention_text
@@ -64,12 +65,6 @@ __all__ = [
 def _stack_change_ids(run: RunContext, branch: str | None) -> set[str]:
     stack = get_stack_snapshot(run.cwd, branch, settings=run.settings)
     return {commit.change_id for commit in stack.commits if commit.change_id}
-
-
-def _has_upstreams(run: RunContext, branch: str | None) -> bool:
-    if branch is not None and not require_branch_upstream(run.cwd, branch, settings=run.settings):
-        return False
-    return require_stack_upstream(run)
 
 
 def _build_parser(*, prog: str, description: str, default_action: Literal["edit", "reword"]) -> argparse.ArgumentParser:
@@ -168,18 +163,34 @@ def _validate_targeting_args(p: argparse.ArgumentParser, args: argparse.Namespac
         p.error("cannot use REV with --first-attention-commit")
 
 
+@dataclass(frozen=True)
+class _EditTarget:
+    """The commit ``ger edit`` stops on, as the annotated stack read it, and the cursor move it earns."""
+
+    sha: str
+    row: LogCommit | None
+    """Its annotated-stack row: short SHA, subject, Change-Id and the Gerrit status already overlaid,
+    so neither the closed-change check nor the messages ask again. ``None`` only for a REV the
+    annotated stack does not hold."""
+    cursor_action: CursorAction
+
+    @property
+    def change_id(self) -> str | None:
+        return self.row.change_id if self.row else None
+
+    @property
+    def statuses(self) -> tuple[str | None, ...]:
+        return (self.row.change_status if self.row else None,)
+
+
 def _resolve_target(
     run: RunContext,
     args: argparse.Namespace,
     *,
     branch: str | None,
     action: str,
-) -> tuple[str, str | None, CursorAction, tuple[str | None, ...]]:
-    """Resolve the SHA to stop on, plus the Change-Id and action for the cursor move it earns.
-
-    Last, the Gerrit status the annotated stack already overlaid on that commit, so the
-    closed-change check needs no request of its own.
-    """
+) -> _EditTarget:
+    """Resolve the commit to stop on, with its annotated-stack row and the cursor move it earns."""
     rev_arg = args.rev
     after_change_id: str | None = None
 
@@ -198,8 +209,7 @@ def _resolve_target(
         mode = "resume"
     else:
         target_res = resolve_in_stack(run, rev_arg, branch=branch)
-        row = stack_log_commit(run, target_res.sha)
-        return target_res.sha, row.change_id if row else None, "set", (row.change_status if row else None,)
+        return _EditTarget(sha=target_res.sha, row=stack_log_commit(run, target_res.sha), cursor_action="set")
 
     target, notes = resolve_edit_attention_commit(
         run, mode=mode, branch=branch, after_change_id=after_change_id, update_cursor=False
@@ -209,7 +219,7 @@ def _resolve_target(
     # Said before the editor opens: the walk chose this commit, not the user.
     why = attention_text(target) or "needs edit attention"
     print(f"{_VERBS[action]} {target.short_sha} {target.summary} ({_WALK[mode]}: {why})", file=sys.stderr)
-    return target.sha, target.change_id, mode, (target.change_status,)
+    return _EditTarget(sha=target.sha, row=target, cursor_action=mode)
 
 
 _WALK_ON = "ger edit -n"
@@ -262,7 +272,7 @@ def _run_interactive_stack_rebase(
         return print_cursor_history(cwd)
     if args.cursor and load_branch_cursor(settings, branch or "HEAD") is None:
         return print_cursor_status(run, branch=branch)
-    if not _has_upstreams(run, branch):
+    if not require_stack_upstream(run):
         return int(ExitCode.REFUSED)
     if args.cursor:
         return print_cursor_status(run, branch=branch)
@@ -284,8 +294,9 @@ def _run_interactive_stack_rebase(
         if continued != 0:
             return continued
     require_history_rewrite(cwd, repo_dir=repo_dir)
-    full, cursor_change_id, cursor_action, walked_status = _resolve_target(run, args, branch=branch, action=action)
-    short = git_out("rev-parse", "--short", full, cwd=cwd)
+    target = _resolve_target(run, args, branch=branch, action=action)
+    full, cursor_change_id, cursor_action = target.sha, target.change_id, target.cursor_action
+    short = target.row.short_sha if target.row else git_out("rev-parse", "--short", full, cwd=cwd)
     # Rewritten where it sits; a merge pins everything up to it, so the rebase starts from the newest one.
     snapshot = get_stack_snapshot(cwd, branch, settings=settings)
     pinned = pinned_count(cwd, snapshot.commits)
@@ -293,7 +304,7 @@ def _run_interactive_stack_rebase(
         raise UsageError(refusal)
     # Dropping a change Gerrit closed is just what to do with it; editing or rewording it is not.
     if action != "drop" and (
-        refusal := closed_change_refusal(run.gerrit, cursor_change_id, commit=short, statuses=walked_status)
+        refusal := closed_change_refusal(run.gerrit, cursor_change_id, commit=short, statuses=target.statuses)
     ):
         raise UsageError(refusal)
     rebase_fork = rewrite_base(cwd, snapshot, pinned)
@@ -314,7 +325,7 @@ def _run_interactive_stack_rebase(
     if cursor_change_id and branch is not None and (returncode == 0 or rebase_underway(repo_dir)):
         write_branch_cursor(cwd, branch, cursor_change_id, action=cursor_action, sha=full, repo_dir=repo_dir)
     if returncode == 0 and rebase_underway(repo_dir):
-        subject = git_out("log", "-1", "--format=%s", full, cwd=cwd)
+        subject = target.row.summary if target.row else git_out("log", "-1", "--format=%s", full, cwd=cwd)
         print(f"stopped at {short} {subject}", file=sys.stderr)
         print(f"next: {edit_stop_next_step(_WALK_ON)}", file=sys.stderr)
     elif returncode == 0 and action == "drop":

@@ -21,8 +21,8 @@ from gerrit_workflow_tools.cli_resolve import main as resolve_main
 from gerrit_workflow_tools.cli_show import main as show_main
 from gerrit_workflow_tools.core.gerrit.rest import LIGHT_QUERY_OPTIONS, LOG_QUERY_OPTIONS
 from gerrit_workflow_tools.core.git_run import _run_git, git, git_out
-from gerrit_workflow_tools.server.api import GerApi
 from gerrit_workflow_tools.core.rebase_state import rebase_in_progress
+from gerrit_workflow_tools.server.api import GerApi
 from tests.change_store import ChangeStore, RecordedCall
 from tests.cli_gerrit_mocks import at_older_patchsets, build_details_by_change_id, stack_rows_mb_to_head
 from tests.conftest import run_cli
@@ -352,10 +352,10 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
 # one either reads what nothing in the run has read yet or changes the repository; pinned exactly so
 # a reader that asks git again for what the run already knows shows up here.
 _EDIT_GIT_CALLS = {
-    "walk": 19,
-    "rev": 22,
-    "reword": 25,
-    "next": 29,
+    "walk": 14,
+    "rev": 17,
+    "reword": 21,
+    "next": 24,
 }
 
 
