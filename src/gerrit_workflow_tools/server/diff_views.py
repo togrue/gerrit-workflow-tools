@@ -68,9 +68,7 @@ def diff(ctx: Context, req: Request) -> dict[str, Any]:
     if wanted is not None:
         return commit_files(ctx, rev, patchset=wanted)
     branch = ctx.run.repo.working_branch
-    [target] = resolve_show_targets(
-        ctx.cwd, [rev], ctx.service.rest, settings=ctx.settings, branch=branch, changes=ctx.service.changes
-    )
+    [target] = resolve_show_targets(ctx.cwd, [rev], ctx.service, settings=ctx.settings, branch=branch)
     return commit_files(ctx, rev, sha=target.row.sha, subject=target.row.subject, is_local=target.is_local_commit)
 
 

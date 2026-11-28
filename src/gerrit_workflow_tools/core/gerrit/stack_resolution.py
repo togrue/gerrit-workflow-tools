@@ -26,13 +26,19 @@ from gerrit_workflow_tools.core.gerrit.change_resolution import (
     resolve_changeish,
     stack_context_or_none,
 )
+from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.resolution import local_sibling_note, shadowed_change_note
 from gerrit_workflow_tools.core.git_run import commit_sha_or_none
 from gerrit_workflow_tools.core.stack import StackSnapshot, get_stack_snapshot
 
 
 if TYPE_CHECKING:
+    from gerrit_workflow_tools.core.gerrit.changes import ChangeApi
     from gerrit_workflow_tools.core.gerrit.service import GerritService
+
+
+class ChangeNotInStackError(ChangeResolutionError):
+    """The changeish names a change, but no commit of the local stack carries it."""
 
 
 @dataclass(frozen=True)
@@ -79,6 +85,7 @@ def resolve_to_stack_sha(
     service: GerritService | None = None,
     require_in_stack: bool = False,
     stack: StackSnapshot | None = None,
+    changes: ChangeApi | None = None,
 ) -> StackCommit:
     """Resolve a changeish to a full SHA on the current local stack.
 
@@ -96,6 +103,9 @@ def resolve_to_stack_sha(
 
     *stack* is the local stack when the caller has loaded it already; else it is loaded here,
     and only on the paths that need it.
+
+    *changes* (the service's :class:`ChangeApi`) is set by a caller that wants Gerrit asked
+    through the cache, as ``ger show`` does; without it Gerrit is asked directly.
     """
 
     def local_stack() -> StackSnapshot:
@@ -124,7 +134,13 @@ def resolve_to_stack_sha(
         if service is None:
             raise ChangeResolutionError(f"cannot resolve {parsed.kind!r} to a stack commit without a Gerrit client")
         resolution = resolve_changeish(
-            parsed.raw, client=service.rest, cwd=cwd, settings=settings, branch=branch, explicit_target=True
+            parsed.raw,
+            client=service.rest,
+            cwd=cwd,
+            settings=settings,
+            branch=branch,
+            explicit_target=True,
+            changes=changes,
         )
         if resolution.selected is None:
             raise ChangeResolutionError(unresolved_change_message(parsed.raw))
@@ -134,7 +150,7 @@ def resolve_to_stack_sha(
     # no separate require_in_stack check.
     matches = local_stack().carrying(change_id)
     if not matches:
-        raise ChangeResolutionError(not_in_stack_message(parsed.raw))
+        raise ChangeNotInStackError(not_in_stack_message(parsed.raw))
     if len(matches) > 1:
         shorts = [c.short_sha for c in matches]
         raise ChangeAmbiguousError(
@@ -145,6 +161,36 @@ def resolve_to_stack_sha(
     if resolution is not None:
         return StackCommit(sha=sha, resolution=resolution, note=format_local_sibling_note(resolution))
     return StackCommit(sha=sha, note=_triplet_sibling_note(parsed, sha, cwd=cwd, branch=branch, settings=settings))
+
+
+def resolve_range_endpoint(
+    ref: str, *, cwd: Path | str, settings: Settings, branch: str | None, service: GerritService
+) -> str:
+    """Resolve a ``ger show`` range endpoint to a local commit SHA.
+
+    As :func:`resolve_to_stack_sha` (asking Gerrit through the cache), except that a change no
+    stack commit carries, normally a merged change below the stack, resolves to its current
+    patchset's commit when the repository has it. Only then is Gerrit asked about a Change-Id.
+    """
+    try:
+        return resolve_to_stack_sha(
+            ref, cwd=cwd, settings=settings, branch=branch, service=service, changes=service.changes
+        ).sha
+    except ChangeNotInStackError:
+        resolution = resolve_changeish(
+            ref.strip(),
+            client=service.rest,
+            cwd=cwd,
+            settings=settings,
+            branch=branch,
+            explicit_target=True,
+            changes=service.changes,
+        )
+        if resolution.selected is not None:
+            rev = ChangeView.from_payload(service.changes.get(resolution.selected.triplet)).current_revision
+            if rev is not None and (below := commit_sha_or_none(cwd, rev)) is not None:
+                return below
+        raise
 
 
 def _triplet_sibling_note(
