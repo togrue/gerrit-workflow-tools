@@ -63,7 +63,7 @@ flowchart TB
     status[annotated_stack.py · gerrit_change_status.py · attention.py · comment_chains.py]
     config[config.py · git_state.py · upstream.py]
     git[git_run.py]
-    reviewers[reviewer.py · reviewer_completion.py]
+    reviewers[reviewer.py · reviewer_completion.py · reviewer_validation.py]
     push_core[push.py · push_reviewers.py · gerrit_show.py]
     ci[ci_content_service.py · ci_jenkins.py · ci_http.py · ci_findings.py]
   end
@@ -336,7 +336,7 @@ sequenceDiagram
   end
 ```
 
-`core/push.py` returns a push plan or a push refusal and accepts a revised plan when reviewer options change. `execute` is the only call that runs `git push`. The confirm loop stays in the command ([ADR-0008](adr/0008-push-confirm-loop-stays-in-the-command.md)): it and the prompts it calls (`-i`, the options line, the Y/n/r question, the save-reviewers question) live in `push_confirm.py`, and what they show (commit list, boundary notice, status line) in `push_preview.py`. Push-specific UI lives in `push_input_line.py` (line editor state) and `push_input_prompt.py` (prompt-toolkit). Reviewer catalog/completion: `reviewer_catalog.py`, `core/reviewer_completion.py`. The refspec segments those lines edit are `refspec_option_segments` in `core/push_options.py`.
+`core/push.py` returns a push plan or a push refusal and accepts a revised plan when reviewer options change. `execute` is the only call that runs `git push`. The confirm loop stays in the command ([ADR-0008](adr/0008-push-confirm-loop-stays-in-the-command.md)): it and the prompts it calls (`-i`, the options line, the Y/n/r question, the save-reviewers question) live in `push_confirm.py`, and what they show (commit list, boundary notice, status line) in `push_preview.py`. Push-specific UI lives in `push_input_line.py` (line editor state) and `push_input_prompt.py` (prompt-toolkit). Reviewer catalog/completion: `reviewer_catalog.py`, `core/reviewer_completion.py`, `core/reviewer_validation.py`. The refspec segments those lines edit are `refspec_option_segments` in `core/push_options.py`.
 
 ---
 
@@ -575,6 +575,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/push_reviewers.py` | Post-push reviewer strategies and the reviewer marks a push preview reads |
 | `core/reviewer.py` | `ReviewerAccount`, reviewer-name parsing and resolution to account ids, and who a push asks for |
 | `core/reviewer_completion.py` | Account search for completion UIs |
+| `core/reviewer_validation.py` | Soft reviewer validation: `reviewer_key`, `ReviewerStatus` from Gerrit's exact account search (`fetch_reviewer_status`), and the issues and pending state the push prompt shows (`validation_from_statuses`) |
 | `core/reviewers_strategy.py` | Loading default-reviewer strategies from `.ger/reviewers/` |
 | `core/upstream.py` | Which upstream a branch has and should have (the suggestion, recent picks), and setting it |
 | `core/upstream_moved.py` | How far the upstream moved on past the local stack (`behind`), the one command that rebases onto it, and where that rebase would stop (simulated on every call); what `--drop-merged-equivalent` drops: `upstream_moved`, `UpstreamMoved`, `merged_with_same_code` |
@@ -639,7 +640,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `upstream_interactive.py` | Prompting for a missing upstream with `core/upstream.py`'s suggestion: `require_branch_upstream` up front, `ask_for_needed_upstream` from `run_cli_command` |
 | `registry_trust_prompt.py` | `settle_registry_trust`: before a command runs, asks whether untrusted project registries may run, or warns that they will not |
 | `push_options_history.py` | Push-options history per Gerrit host and project, and Up/Down recall |
-| `reviewer_catalog.py` | Reviewer discovery and soft validation for the push prompt |
+| `reviewer_catalog.py` | The push prompt's background worker for reviewer discovery and soft validation: queue, rate limit, caches ([ADR-0006](adr/0006-push-prompt-gerrit-io-is-background.md)); what a validation answer means is `core/reviewer_validation.py` |
 | `rebase_enricher.py` | `GIT_SEQUENCE_EDITOR`: annotate the rebase todo with Gerrit status |
 | `rebase_sequence_editor.py` | `GIT_SEQUENCE_EDITOR`: patch one `pick` line for `ger edit` |
 | `rebase_run.py` | Running `git rebase` from a command: `require_history_rewrite` before, `run_interactive_rebase` / `go_on_with_rebase` (refused first by `rebase_next_step.go_on_refusal`, of the stop `rebasing_stack.stopped_rebase` reads) and the conflict next step after; git's own advice kept off its stderr (`_git_rebase`, the one way a command runs a rebase the user sees) |
@@ -667,7 +668,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 
 Concepts that still exist more than once, ranked by how far the copies have **drifted** — divergence is the cost, not line count. Each item names the exceptions that track it in [`tests/test_architecture.py`](../tests/test_architecture.py); fixing the item means deleting them. Resolve each drift to *one* stated behaviour, and record a choice that would otherwise be re-suggested as an ADR.
 
-1. **One reviewer normalizer.** Reviewer logic is spread over `core/reviewer.py`, `core/reviewer_completion.py`, `core/push_reviewers.py`, `core/reviewers_strategy.py` and `reviewer_catalog.py`.
+1. **One reviewer normalizer.** Reviewer logic is spread over `core/reviewer.py`, `core/reviewer_completion.py`, `core/push_reviewers.py`, `core/reviewers_strategy.py`, `core/reviewer_validation.py` and `reviewer_catalog.py`. First step taken: how the push prompt classifies Gerrit's answer about a typed reviewer, and its cache key (`reviewer_key`), moved out of `reviewer_catalog.py` into `core/reviewer_validation.py`; the prompt's worker keeps only the queue, rate limit and caches. Still open: `reviewer_key` and `core/reviewer.py`'s name parsing are two normalizations of a typed reviewer name.
 2. **Show resolution vs generic resolution.** `core/gerrit_show.py` wraps `resolve_changeish` and builds a row for a remote-only change itself (through the service's `ChangeApi`, so the cache: every caller passes `changes`, which is now required), next to what `ger resolve` already exposes. `gerrit_show.resolve_range_endpoint_sha` re-implements `change_resolution.resolve_to_stack_sha`.
 3. **Flags defined per command.** A flag several commands take (`--branch`, `-y`, `--dry-run`, `--debug-log`, …) was written out in each, with its own help text, so the same flag drifted apart. Tracked by `test_a_flag_means_one_thing` and `test_help_text_style`.
 

@@ -23,11 +23,17 @@ from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionErro
 from gerrit_workflow_tools.core.reviewer import gerrit_credentials_configured
 from gerrit_workflow_tools.core.reviewer_completion import (
     ReviewerLookup,
-    account_query_exact_lookup,
     fetch_reviewer_slugs_for_prefix,
     fetch_suggested_reviewer_slugs,
     is_reviewer_login_token,
     slug_from_suggest_or_account_row,
+)
+from gerrit_workflow_tools.core.reviewer_validation import (
+    ReviewerStatus,
+    ReviewerValidation,
+    fetch_reviewer_status,
+    reviewer_key,
+    validation_from_statuses,
 )
 from gerrit_workflow_tools.push_input_line import KEYWORDS_HINT, PushLineState
 
@@ -36,18 +42,6 @@ _DEFAULT_STATUS_HINT = KEYWORDS_HINT
 _REQUEST_INTERVAL_SECONDS = 0.5
 
 _JobKind = Literal["warmup_plugin", "warmup_suggest", "complete", "validate"]
-
-
-@dataclass(frozen=True)
-class ReviewerValidationIssue:
-    reviewer: str
-    message: str
-
-
-@dataclass(frozen=True)
-class ReviewerValidation:
-    issues: list[ReviewerValidationIssue]
-    pending_checks: bool = False
 
 
 @dataclass(frozen=True)
@@ -79,7 +73,7 @@ class ReviewerCatalog:
         self._on_update = on_update
         self._candidates: list[str] = []
         self._candidate_seen: set[str] = set()
-        self._validation_cache: dict[str, Literal["ok", "unknown", "ambiguous"]] = {}
+        self._validation_cache: dict[str, ReviewerStatus] = {}
         self._prefix_completion_cache: dict[str, list[str]] = {}
 
         self._lock = threading.Lock()
@@ -122,22 +116,15 @@ class ReviewerCatalog:
         """Build a catalog; Gerrit REST warmup runs in the background."""
         if cwd is None:
             return cls(client=None, status_note=None, candidates=reviewer_seeds, change_ref=None)
-        if not _gerrit_creds_configured(settings):
-            return cls(
-                client=None,
-                status_note="Gerrit reviewer validation unavailable (missing ger.user + token/password).",
-                candidates=reviewer_seeds,
-                change_ref=None,
-            )
+        missing = None if gerrit_credentials_configured(settings) else "ger.user + token/password"
+        client: HttpGerritRest | None = None
         try:
-            client = HttpGerritRest.from_settings(settings)
+            client = None if missing else HttpGerritRest.from_settings(settings)
         except ValueError:
-            return cls(
-                client=None,
-                status_note="Gerrit reviewer validation unavailable (missing ger.webUrl).",
-                candidates=reviewer_seeds,
-                change_ref=None,
-            )
+            missing = "ger.webUrl"
+        if client is None:
+            note = f"Gerrit reviewer validation unavailable (missing {missing})."
+            return cls(client=None, status_note=note, candidates=reviewer_seeds, change_ref=None)
 
         try:
             stack = resolve_stack_context(cwd, settings=settings)
@@ -212,29 +199,16 @@ class ReviewerCatalog:
 
     def validate_state(self, state: PushLineState) -> ReviewerValidation:
         """Return soft validation from cache; enqueue at most one unresolved reviewer."""
-        if not state.reviewers:
-            return ReviewerValidation(issues=[])
-
         with self._lock:
-            pending = False
-            for reviewer in state.reviewers:
-                key = reviewer.strip().lower()
-                if not key:
-                    continue
-                if key not in self._validation_cache:
-                    pending = True
-            if pending and self._client is not None:
+            if self._client is not None:
                 for reviewer in state.reviewers:
-                    key = reviewer.strip().lower()
+                    key = reviewer_key(reviewer)
                     if not key or key in self._validation_cache:
                         continue
-                    if key in self._queued_validate or key in self._inflight_validate:
-                        break
-                    self._enqueue_validate_unlocked(key, reviewer.strip())
+                    if key not in self._queued_validate and key not in self._inflight_validate:
+                        self._enqueue_validate_unlocked(key, reviewer.strip())
                     break
-            pending_after = any(r.strip().lower() not in self._validation_cache for r in state.reviewers if r.strip())
-            issues_after = self._issues_from_cache_unlocked(state.reviewers)
-        return ReviewerValidation(issues=issues_after, pending_checks=pending_after)
+            return validation_from_statuses(state.reviewers, self._validation_cache)
 
     def default_toolbar_hint(self) -> str:
         if self.status_note:
@@ -250,14 +224,8 @@ class ReviewerCatalog:
                 self._submit_unlocked(_Job(kind="warmup_plugin", key="warmup_plugin", generation=0))
             if self._change_ref and not self._warmup_suggest_queued:
                 self._warmup_suggest_queued = True
-                self._submit_unlocked(
-                    _Job(
-                        kind="warmup_suggest",
-                        key="warmup_suggest",
-                        generation=0,
-                        token=self._change_ref,
-                    )
-                )
+                job = _Job(kind="warmup_suggest", key="warmup_suggest", generation=0, token=self._change_ref)
+                self._submit_unlocked(job)
 
     def _submit_unlocked(self, job: _Job) -> None:
         self._outstanding += 1
@@ -423,52 +391,9 @@ class ReviewerCatalog:
         with contextlib.suppress(Exception):
             cb()
 
-    def _issues_from_cache_unlocked(self, reviewers: list[str]) -> list[ReviewerValidationIssue]:
-        out: list[ReviewerValidationIssue] = []
-        for reviewer in reviewers:
-            key = reviewer.strip().lower()
-            if not key:
-                continue
-            status = self._validation_cache.get(key)
-            if status == "unknown":
-                out.append(
-                    ReviewerValidationIssue(
-                        reviewer=reviewer,
-                        message=f"Gerrit could not resolve reviewer `{reviewer}`.",
-                    )
-                )
-            elif status == "ambiguous":
-                out.append(
-                    ReviewerValidationIssue(
-                        reviewer=reviewer,
-                        message=f"Gerrit resolves reviewer `{reviewer}` ambiguously.",
-                    )
-                )
-        return out
-
-    def _resolve_reviewer_status(self, client: ReviewerLookup, reviewer: str) -> Literal["ok", "unknown", "ambiguous"]:
-        q = account_query_exact_lookup(reviewer)
+    def _resolve_reviewer_status(self, client: ReviewerLookup, reviewer: str) -> ReviewerStatus:
         try:
-            rows = client.query_accounts(q, n=8)
+            return fetch_reviewer_status(client, reviewer)
         except GerritApiError:
             self._disable_client("Gerrit reviewer validation unavailable (request failed).")
             return "ok"
-        if not rows:
-            return "unknown"
-        low = reviewer.strip().lower()
-        exact = 0
-        for row in rows:
-            slug = slug_from_suggest_or_account_row(row)
-            if slug and slug.lower() == low:
-                exact += 1
-        if exact > 1:
-            return "ambiguous"
-        if exact == 1:
-            return "ok"
-        if len(rows) > 1:
-            return "ambiguous"
-        return "ok"
-
-
-def _gerrit_creds_configured(settings: Settings) -> bool:
-    return gerrit_credentials_configured(settings)
