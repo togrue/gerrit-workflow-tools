@@ -2,11 +2,16 @@ from __future__ import annotations
 
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
+import pytest
+
+from gerrit_workflow_tools.cli.push import _reviewer_catalog as reviewer_catalog
 from gerrit_workflow_tools.cli.push._input_line import PushLineState
 from gerrit_workflow_tools.cli.push._input_prompt import _bottom_toolbar
 from gerrit_workflow_tools.cli.push._reviewer_catalog import _REQUEST_INTERVAL_SECONDS, ReviewerCatalog
+from gerrit_workflow_tools.core.config.settings import Settings
 
 
 class _FakeClient:
@@ -45,6 +50,27 @@ class _FakeClient:
         with self._lock:
             self.plugin_calls.append(project)
         return [{"username": "seed-from-plugin"}]
+
+
+def test_from_runtime_without_credentials_says_validation_is_unavailable(tmp_path: Path) -> None:
+    c = ReviewerCatalog.from_runtime(
+        cwd=tmp_path, settings=Settings.from_map({}), reviewer_seeds=["a"], change_ref=None
+    )
+    assert c.status_note == "Gerrit reviewer validation unavailable (missing ger.user + token/password)."
+    assert c._client is None
+    assert c.completion_candidates() == ["a"]
+
+
+def test_from_runtime_without_web_url_says_validation_is_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(reviewer_catalog, "gerrit_credentials_configured", lambda settings: True)
+    c = ReviewerCatalog.from_runtime(
+        cwd=tmp_path, settings=Settings.from_map({}), reviewer_seeds=["a"], change_ref=None
+    )
+    assert c.status_note == "Gerrit reviewer validation unavailable (missing ger.webUrl)."
+    assert c._client is None
+    assert c.completion_candidates() == ["a"]
 
 
 def test_catalog_completion_candidates_dedupe() -> None:
@@ -158,21 +184,21 @@ def test_stale_complete_generation_is_ignored() -> None:
         from gerrit_workflow_tools.cli.push._reviewer_catalog import _Job
 
         with c._lock:
-            c._complete_generation["ben"] = 2
-            c._complete_tokens["ben"] = "ben"
+            assert c._completions.request("ben", "ben") == 1
+            assert c._completions.request("ben", "ben") is None  # queued: generation 2, no second job
         # An older in-flight generation must not populate the cache.
         c._run_complete(client, _Job(kind="complete", key="ben", generation=1, token="ben"))
-        assert "ben" not in c._prefix_completion_cache
+        assert c._completions.get("ben") is None
         # Current generation still applies.
         c._run_complete(client, _Job(kind="complete", key="ben", generation=2, token="ben"))
-        assert c._prefix_completion_cache["ben"] == ["ben"]
+        assert c._completions.get("ben") == ["ben"]
     finally:
         c.close()
 
 
 def test_bottom_toolbar_shows_red_for_gerrit_reviewer_issue() -> None:
     c = ReviewerCatalog(client=None, candidates=[])
-    c._validation_cache["bad"] = "unknown"
+    c._statuses.statuses["bad"] = "unknown"
     toolbar = _bottom_toolbar("bad", c)
     assert toolbar is not None
     joined = "".join(fragment[1] for fragment in toolbar)
