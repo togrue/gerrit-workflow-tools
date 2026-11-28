@@ -90,7 +90,7 @@
           "default": false,
           "scope": "window",
           "order": 6,
-          "markdownDescription": "Start `ger serve` with `--debug-log`: the log (**ger: Show Log**) then says, for every request of the views, how long it took and which git and Gerrit calls it made, and holds Gerrit's response bodies. For finding out what the views cost; it is verbose. A change restarts `ger serve`."
+          "markdownDescription": "Start `ger serve` with `--debug-log`: the log (**ger: Show Log**) then says, for every request of the views, how long it took and which git and Gerrit calls it made, with the size of each answer, and about once a minute how many calls that minute had. For finding out what the views cost. A change restarts `ger serve`."
         }
       }
     },
