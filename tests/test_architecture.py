@@ -524,7 +524,6 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/cli/commands/config.py": 2,
     "src/gerrit_workflow_tools/cli/commands/edit.py": 3,
     "src/gerrit_workflow_tools/cli/commands/fix.py": 4,
-    "src/gerrit_workflow_tools/cli/commands/log.py": 1,
     "src/gerrit_workflow_tools/cli/commands/push.py": 1,
     "src/gerrit_workflow_tools/cli/commands/rebase.py": 3,
     "src/gerrit_workflow_tools/cli/commands/reply.py": 2,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from typing import Any
 
 from gerrit_workflow_tools.cli.args import (
     add_color_args,
@@ -16,9 +17,11 @@ from gerrit_workflow_tools.cli.args import (
 from gerrit_workflow_tools.cli.attention import require_stack_upstream
 from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, may_prompt, run_cli_command
 from gerrit_workflow_tools.cli.notes import print_note
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
+from gerrit_workflow_tools.core.gerrit.stack_context import StackContext
 from gerrit_workflow_tools.core.git.rev_range import resolve_rev_range
-from gerrit_workflow_tools.core.stack.annotated import load_stack_overview
+from gerrit_workflow_tools.core.stack.annotated import StackOverview, load_stack_overview
 from gerrit_workflow_tools.render.ai_text import stack_ai_lines
 from gerrit_workflow_tools.render.show_json import (
     log_commit_json,
@@ -37,7 +40,7 @@ from gerrit_workflow_tools.render.stack_log import (
 )
 from gerrit_workflow_tools.render.status_fmt import status_legend
 from gerrit_workflow_tools.render.style import is_hyperlink_enabled, terminal_width
-from gerrit_workflow_tools.render.summary_highlight import run_summary_highlighter
+from gerrit_workflow_tools.render.summary_highlight import SummaryHighlighter, run_summary_highlighter
 
 
 _EXAMPLES = """examples:
@@ -103,17 +106,10 @@ def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> 
     return run_cli_command(lambda: _run(argv, gerrit=gerrit))
 
 
-def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:  # noqa: C901
+def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
     run = init_cli_runtime(args, gerrit=gerrit)
-    settings = run.settings
-
-    gdef = settings.log_defaults
-    verbose_level = int(args.verbose)
-    show_url = bool(args.url) or gdef["show_url"] or is_hyperlink_enabled()
-    show_change_id = gdef["show_change_id"] if args.show_change_id is None else args.show_change_id
-    show_change_id = show_change_id or verbose_level >= 2
 
     branch = run.repo.stack_branch if args.rev_range else run.repo.require_stack_branch()
     rev_range = resolve_rev_range(args.rev_range, branch=branch)
@@ -121,55 +117,29 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:  # noqa: 
         return int(ExitCode.REFUSED)
 
     overview = load_stack_overview(
-        run, args.rev_range and rev_range, first_parent=not args.follow_merges, fetch_ci_pipelines=verbose_level >= 1
+        run,
+        args.rev_range and rev_range,
+        first_parent=not args.follow_merges,
+        fetch_ci_pipelines=int(args.verbose) >= 1,
     )
-    stack_view, progress, moved, blocked = overview.view, overview.progress, overview.moved, overview.blocked
+    stack_view, moved = overview.view, overview.moved
     if not stack_view.commits:
         print(f"nothing above {moved.name}" if moved is not None else f"no commits in {rev_range}")
         return int(ExitCode.OK)
 
-    if progress is not None:
-        print_note(rebase_note(progress, stack_view.rebase))
-    commits = stack_view.commits
-    notes_by_sha = stack_view.notes_by_sha
-    stack = run.repo.shown_stack
-    summary_highlighter = run_summary_highlighter(run, blocked=blocked)
-    for commit in commits:
-        print_note(notes_by_sha.get(commit.sha))
+    if overview.progress is not None:
+        print_note(rebase_note(overview.progress, stack_view.rebase))
+    summary_highlighter = run_summary_highlighter(run, blocked=overview.blocked)
+    for commit in stack_view.commits:
+        print_note(stack_view.notes_by_sha.get(commit.sha))
 
     out_fmt = output_format(args)
+    stack = run.repo.shown_stack
     if out_fmt == "json":
-        stack_payload = {
-            "project": stack.project,
-            "target_branch": stack.target_branch or None,
-            "push_branch": stack.push_branch or None,
-        }
-
-        commit_payload = [
-            {
-                **log_commit_json(c),
-                "abandoned": c.abandoned,
-                "rebase": step,
-                **({"resolution_note": notes_by_sha[c.sha]} if c.sha in notes_by_sha else {}),
-            }
-            for c, step in zip(commits, rebase_steps(stack_view), strict=True)
-        ]
-        rebase = rebase_json(stack_view, progress)
-        payload = {
-            "stack": stack_payload,
-            "rebase": rebase,
-            "upstream": upstream_json(moved),
-            "commits": commit_payload,
-            "next": next_steps_json(overview),
-        }
-        print(json.dumps(payload, indent=2))
-        if stack_view.gerrit_unavailable is not None:
-            raise stack_view.gerrit_unavailable
-        return int(ExitCode.OK)
-
-    if out_fmt == "ai":
+        print(json.dumps(_json_payload(overview, stack), indent=2))
+    elif out_fmt == "ai":
         lines = stack_ai_lines(
-            commits,
+            stack_view.commits,
             project=stack.project,
             branch=stack.push_branch,
             upload=overview.to_upload,
@@ -177,18 +147,60 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:  # noqa: 
         )
         print("\n".join(lines))
     else:
-        width = terminal_width()
-        on_stack = args.rev_range is None and progress is None  # the stack a Change-Id prefix resolves against
-        options = RowOptions(verbose_level, show_url, show_change_id, width, change_ids=on_stack)
-        for line in row_lines(commits, options, summary_highlighter=summary_highlighter, blocked=blocked):
-            print(line)
-        print()
-        print(summary_line(overview, width=width))
-        for line in footer_lines(next_steps(overview), width=width):
-            print(line)
+        on_stack = args.rev_range is None and overview.progress is None  # the stack a Change-Id prefix resolves against
+        _print_text(overview, _row_options(args, run.settings, change_ids=on_stack), summary_highlighter)
     if stack_view.gerrit_unavailable is not None:
         raise stack_view.gerrit_unavailable
     return int(ExitCode.OK)
+
+
+def _row_options(args: argparse.Namespace, settings: Settings, *, change_ids: bool) -> RowOptions:
+    """The text rows' columns: the flags first, the ``ger log`` defaults from git config after.
+    *change_ids*: the rows are the stack a Change-Id prefix resolves against."""
+    gdef = settings.log_defaults
+    verbose_level = int(args.verbose)
+    show_url = bool(args.url) or gdef["show_url"] or is_hyperlink_enabled()
+    show_change_id = gdef["show_change_id"] if args.show_change_id is None else args.show_change_id
+    show_change_id = show_change_id or verbose_level >= 2
+    return RowOptions(verbose_level, show_url, show_change_id, terminal_width(), change_ids=change_ids)
+
+
+def _json_payload(overview: StackOverview, stack: StackContext) -> dict[str, Any]:
+    """``ger log --format json``: the stack, its rebase, its upstream, its commits, the next steps."""
+    stack_view = overview.view
+    notes_by_sha = stack_view.notes_by_sha
+    commit_payload = [
+        {
+            **log_commit_json(c),
+            "abandoned": c.abandoned,
+            "rebase": step,
+            **({"resolution_note": notes_by_sha[c.sha]} if c.sha in notes_by_sha else {}),
+        }
+        for c, step in zip(stack_view.commits, rebase_steps(stack_view), strict=True)
+    ]
+    return {
+        "stack": {
+            "project": stack.project,
+            "target_branch": stack.target_branch or None,
+            "push_branch": stack.push_branch or None,
+        },
+        "rebase": rebase_json(stack_view, overview.progress),
+        "upstream": upstream_json(overview.moved),
+        "commits": commit_payload,
+        "next": next_steps_json(overview),
+    }
+
+
+def _print_text(overview: StackOverview, options: RowOptions, summary_highlighter: SummaryHighlighter) -> None:
+    """The default table: one row per commit, the summary line, the next steps."""
+    width = options.width
+    rows = row_lines(overview.view.commits, options, summary_highlighter=summary_highlighter, blocked=overview.blocked)
+    for line in rows:
+        print(line)
+    print()
+    print(summary_line(overview, width=width))
+    for line in footer_lines(next_steps(overview), width=width):
+        print(line)
 
 
 if __name__ == "__main__":
