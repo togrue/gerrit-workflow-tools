@@ -429,7 +429,8 @@ INTERFACE_BASELINE: dict[str, int] = {
     "core/comments": 39,
     "core/config": 19,
     "core/extensions": 6,
-    "core/gerrit": 68,  # Reachability: ger serve remembers a Gerrit away (owner decision 2026-12-04)
+    # Reachability (owner decision 2026-12-04); resolve_range_endpoint (proposed in PR #153)
+    "core/gerrit": 69,
     "core/gerrit/cache": 6,
     "core/git": 54,  # COMMIT_MSG: owned here, shared with core/comments (owner decision 2026-12-03)
     "core/push": 29,
@@ -548,7 +549,7 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/gerrit/stack_resolution.py": 3,
     "src/gerrit_workflow_tools/core/gerrit/event_stream.py": 1,
     "src/gerrit_workflow_tools/core/gerrit/service.py": 1,
-    "src/gerrit_workflow_tools/core/show.py": 5,
+    "src/gerrit_workflow_tools/core/show.py": 3,
     "src/gerrit_workflow_tools/core/git/run.py": 2,
     "src/gerrit_workflow_tools/core/http_connect.py": 1,
     "src/gerrit_workflow_tools/core/review/inbox.py": 1,

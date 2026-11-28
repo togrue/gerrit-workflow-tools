@@ -729,7 +729,7 @@ Talking to Gerrit: the `GerritRest` seam over HTTP, `GerritService` with its tru
 | `core/gerrit/service.py` | `GerritService`: cache-aware batching, trust window, `fetch_gerrit_data`, `fetch_review_chains` |
 | `core/gerrit/setup.py` | The Gerrit connection a first run sets up, checked before `ger setup` saves it: the web URL's form (`web_url_problem`) and the plain-http opt-in (`needs_insecure_opt_in`), a run on the values as they would be saved (`run_with`) and who its credentials sign in as (`signed_in`, `SignedIn`) |
 | `core/gerrit/stack_context.py` | `StackContext` (project, target and push branch of a stack), resolving it, triplets. Kept per run (`Repository.stack`), never per process |
-| `core/gerrit/stack_resolution.py` | A changeish to a commit of the **local stack**: `resolve_stack_changeish`, the path every stack-rewriting command takes |
+| `core/gerrit/stack_resolution.py` | A changeish to a commit of the **local stack**: `resolve_stack_changeish`, the path every stack-rewriting command takes; `resolve_range_endpoint` for a `ger show` range endpoint |
 
 ### The Gerrit cache (`core/gerrit/cache/`)
 
@@ -795,7 +795,7 @@ Output formatting shared by commands: commit rows, status words, comments, JSON 
 Concepts that still exist more than once, ranked by how far the copies have **drifted** — divergence is the cost, not line count. Each item names the exceptions that track it in [`tests/test_architecture.py`](../tests/test_architecture.py); fixing the item means deleting them. Resolve each drift to *one* stated behaviour, and record a choice that would otherwise be re-suggested as an ADR.
 
 1. **One reviewer normalizer.** Reviewer logic is spread over `core/reviewers/accounts.py`, `core/reviewers/completion.py`, `core/reviewers/after_push.py`, `core/reviewers/_strategy.py`, `core/reviewers/validation.py` and `cli/push/_reviewer_catalog.py`. First step taken: how the push prompt classifies Gerrit's answer about a typed reviewer, and its cache key (`reviewer_key`), moved out of `cli/push/_reviewer_catalog.py` into `core/reviewers/validation.py`; the prompt's worker keeps the queue, rate limit and warmup, and its per-key caches with their generation bookkeeping are `cli/push/_reviewer_job_caches.py`. Still open: `reviewer_key` and `core/reviewers/accounts.py`'s name parsing are two normalizations of a typed reviewer name.
-2. **Show resolution vs generic resolution.** `core/show.py` wraps `resolve_changeish` and builds a row for a remote-only change itself (through the service's `ChangeApi`, so the cache: every caller passes `changes`, which is now required), next to what `ger resolve` already exposes. `gerrit_show.resolve_range_endpoint_sha` re-implements `change_resolution.resolve_to_stack_sha`.
+2. **Show resolution vs generic resolution.** `core/show.py` wraps `resolve_changeish` and builds a row for a remote-only change itself (through the service's `ChangeApi`, so the cache: every caller passes `changes`, which is now required), next to what `ger resolve` already exposes.
 3. **Flags defined per command.** A flag several commands take (`--branch`, `-y`, `--dry-run`, `--debug-log`, …) was written out in each, with its own help text, so the same flag drifted apart. Tracked by `test_a_flag_means_one_thing` and `test_help_text_style`.
 
 ---

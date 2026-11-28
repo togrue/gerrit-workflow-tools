@@ -144,7 +144,7 @@ it as follows.
   | `Gerrit has no such change` | a change number, triplet, URL or `refs/changes/…` ref: Gerrit answered 404 |
   | `no Gerrit change has that Change-Id` | a Change-Id Gerrit has no change for |
   | `commit <sha> is not in the local stack` | `ger edit` / `reword` / `fix` / `push REV`: the commit exists, outside the stack |
-  | `no commit in the local stack has that Change-Id` | the same commands, for a Change-Id or change |
+  | `no commit in the local stack has that Change-Id` | the same commands, for a Change-Id or change; also a `ger show A..B` range endpoint that neither the stack nor a local current patchset provides |
   | `no commit has that Change-Id` | `ger sha`, which searches commits rather than the stack |
 - A **triplet**, **change number**, **change ref**, and **URL** each identify
   **exactly one** Gerrit change. No ambiguity is possible; if the change does not
