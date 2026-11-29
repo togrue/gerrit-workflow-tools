@@ -16,19 +16,20 @@ from gerrit_workflow_tools.core.attention import (
     next_commit_needing_edit_attention_after,
 )
 from gerrit_workflow_tools.core.attention_cursor import (
+    AttentionCursors,
     CursorState,
-    cursor_path,
-    load_branch_cursor,
     parse_attention_cursor_ttl,
     prepare_usable_cursor,
-    read_cursor_history,
-    read_cursor_state,
     resolve_edit_attention_target,
-    write_branch_cursor,
 )
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git_state import Worktree
+
+
+def _cursors(repo: Path) -> AttentionCursors:
+    return AttentionCursors.of(Worktree.from_cwd(repo))
 
 
 _COMMIT = LogCommit(
@@ -99,15 +100,15 @@ def _init_repo(path: Path) -> Path:
 
 def test_write_and_prepare_cursor_roundtrip(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path / "r")
-    write_branch_cursor(repo, "main", "Iabc", action="first", sha="deadbeef")
-    loaded = load_branch_cursor(repo, "main")
+    _cursors(repo).move("main", "Iabc", action="first", sha="deadbeef")
+    loaded = _cursors(repo).get("main")
     assert loaded is not None
     assert loaded.change_id == "Iabc"
-    state = read_cursor_state(repo)
+    state = _cursors(repo).state()
     assert state.last is not None and state.last.change_id == "Iabc"
     # ger owns the cursor: none of it lands in git config.
     assert "attention" not in git("config", "--local", "--list", cwd=repo).stdout.lower()
-    hist = read_cursor_history(repo)
+    hist = _cursors(repo).history()
     assert hist[-1].action == "first"
     assert hist[-1].change_id == "Iabc"
 
@@ -115,64 +116,64 @@ def test_write_and_prepare_cursor_roundtrip(tmp_path: Path) -> None:
 def test_ttl_clears_even_if_still_in_stack(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path / "r")
     old = datetime.now(timezone.utc) - timedelta(days=30)
-    write_branch_cursor(repo, "main", "Iabc", action="set", now=old)
+    _cursors(repo).move("main", "Iabc", action="set", now=old)
     git("config", "ger.attentionCursorTtl", "14d", cwd=repo)
     settings = Settings.from_cwd(repo)
     commit = _commit(change_id="Iabc", comments_unresolved=1)
     commits = _annotated(commit)
-    result = prepare_usable_cursor(repo, branch="main", commits=commits, settings=settings)
+    result = prepare_usable_cursor(_cursors(repo), branch="main", commits=commits, settings=settings)
     assert result.change_id is None
     assert any("expired" in n for n in result.notes)
-    hist = read_cursor_history(repo)
+    hist = _cursors(repo).history()
     assert any(e.action == "clear-ttl" for e in hist)
-    assert load_branch_cursor(repo, "main") is None
-    assert read_cursor_state(repo).last is None
+    assert _cursors(repo).get("main") is None
+    assert _cursors(repo).state().last is None
 
 
 def test_lazy_adopt_when_branch_cursor_empty(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path / "r")
     git("checkout", "-b", "feature", cwd=repo)
-    write_branch_cursor(repo, "main", "Iadopt", action="set", now=datetime(2020, 1, 1, tzinfo=timezone.utc))
+    _cursors(repo).move("main", "Iadopt", action="set", now=datetime(2020, 1, 1, tzinfo=timezone.utc))
     settings = Settings.from_cwd(repo)
     commits = _annotated(_commit(change_id="Iadopt", comments_unresolved=1))
-    result = prepare_usable_cursor(repo, branch="feature", commits=commits, settings=settings)
+    result = prepare_usable_cursor(_cursors(repo), branch="feature", commits=commits, settings=settings)
     assert result.change_id == "Iadopt"
     assert any("adopted" in n for n in result.notes)
-    assert load_branch_cursor(repo, "feature") is not None
+    assert _cursors(repo).get("feature") is not None
 
 
 def test_cursor_is_shared_by_linked_worktrees(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path / "r")
     linked = tmp_path / "linked"
     git("worktree", "add", "-b", "side", str(linked), cwd=repo)
-    write_branch_cursor(linked, "side", "Iside", action="set")
-    loaded = load_branch_cursor(repo, "side")
+    _cursors(linked).move("side", "Iside", action="set")
+    loaded = _cursors(repo).get("side")
     assert loaded is not None and loaded.change_id == "Iside"
-    assert read_cursor_history(repo)[-1].change_id == "Iside"
+    assert _cursors(repo).history()[-1].change_id == "Iside"
 
 
 def test_unreadable_cursor_file_starts_the_walk_over(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path / "r")
-    write_branch_cursor(repo, "main", "Iabc", action="set")
-    path = cursor_path(repo)
+    _cursors(repo).move("main", "Iabc", action="set")
+    path = _cursors(repo).path
     assert path is not None
     path.write_text("{not json", encoding="utf-8")
-    assert read_cursor_state(repo) == CursorState()
-    write_branch_cursor(repo, "main", "Inew", action="set")
-    loaded = load_branch_cursor(repo, "main")
+    assert _cursors(repo).state() == CursorState()
+    _cursors(repo).move("main", "Inew", action="set")
+    loaded = _cursors(repo).get("main")
     assert loaded is not None and loaded.change_id == "Inew"
 
 
 def test_clear_missing_when_change_id_absent(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path / "r")
-    write_branch_cursor(repo, "main", "Igone", action="set")
+    _cursors(repo).move("main", "Igone", action="set")
     settings = Settings.from_cwd(repo)
     commits = _annotated(_commit(change_id="Iother", comments_unresolved=1))
-    result = prepare_usable_cursor(repo, branch="main", commits=commits, settings=settings)
+    result = prepare_usable_cursor(_cursors(repo), branch="main", commits=commits, settings=settings)
     # lastAttentionChangeId is still Igone (not in stack) → no adopt
     assert result.change_id is None
     assert any("not in stack" in n for n in result.notes)
-    assert any(e.action == "clear-missing" for e in read_cursor_history(repo))
+    assert any(e.action == "clear-missing" for e in _cursors(repo).history())
 
 
 def test_cursor_write_waits_out_a_reader_holding_the_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -188,10 +189,10 @@ def test_cursor_write_waits_out_a_reader_holding_the_file(tmp_path: Path, monkey
 
     monkeypatch.setattr(attention_cursor.os, "replace", busy_replace)
     monkeypatch.setattr(attention_cursor.time, "sleep", lambda _s: None)
-    write_branch_cursor(repo, "main", "Iabc", action="set")
-    loaded = load_branch_cursor(repo, "main")
+    _cursors(repo).move("main", "Iabc", action="set")
+    loaded = _cursors(repo).get("main")
     assert loaded is not None and loaded.change_id == "Iabc"
-    path = cursor_path(repo)
+    path = _cursors(repo).path
     assert path is not None and [p.name for p in path.parent.iterdir() if p.suffix == ".tmp"] == []
 
 
@@ -204,6 +205,6 @@ def test_failed_cursor_write_leaves_no_temp_file(tmp_path: Path, monkeypatch: py
     monkeypatch.setattr(attention_cursor.os, "replace", refuse)
     monkeypatch.setattr(attention_cursor.time, "sleep", lambda _s: None)
     with pytest.raises(PermissionError):
-        write_branch_cursor(repo, "main", "Iabc", action="set")
-    path = cursor_path(repo)
+        _cursors(repo).move("main", "Iabc", action="set")
+    path = _cursors(repo).path
     assert path is not None and [p.name for p in path.parent.iterdir() if p.suffix == ".tmp"] == []

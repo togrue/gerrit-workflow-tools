@@ -15,14 +15,19 @@ from gerrit_workflow_tools.cli_edit import (
     resolve_first_edit_attention_sha,
 )
 from gerrit_workflow_tools.cli_rebase import main as grebase_main
-from gerrit_workflow_tools.core.attention_cursor import load_branch_cursor
+from gerrit_workflow_tools.core.attention_cursor import AttentionCursors
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git_state import Worktree
 from gerrit_workflow_tools.core.run_context import RunContext
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head
 from tests.conftest import run_cli
 from tests.helpers import write_rebase_head
+
+
+def _cursors(repo: Path) -> AttentionCursors:
+    return AttentionCursors.of(Worktree.from_cwd(repo))
 
 
 def _configure_repo(repo: Path) -> None:
@@ -113,7 +118,7 @@ def test_gedit_bare_resume_starts_at_oldest(web_stack_repo: Path, monkeypatch: p
     settings = Settings.from_cwd(web_stack_repo)
     branch = resolve_working_branch(web_stack_repo, settings=settings)
     assert branch is not None
-    cursor = load_branch_cursor(web_stack_repo, branch)
+    cursor = _cursors(web_stack_repo).get(branch)
     assert cursor is not None
     assert cursor.change_id == rows[0].change_id
 
@@ -158,7 +163,7 @@ def test_rebase_in_progress_is_refused_before_anything_moves(
 
     assert code == ExitCode.USAGE
     assert "git rebase --continue" in err
-    assert load_branch_cursor(web_stack_repo, "feature") is None
+    assert _cursors(web_stack_repo).get("feature") is None
 
 
 def test_cursor_stays_put_when_the_rebase_never_starts(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -175,7 +180,7 @@ def test_cursor_stays_put_when_the_rebase_never_starts(web_stack_repo: Path, mon
     code, _out, _err = run_cli(web_stack_repo, gedit_main, ["-n"], monkeypatch, gerrit=store)
 
     assert code == 128
-    assert load_branch_cursor(web_stack_repo, "feature") is None
+    assert _cursors(web_stack_repo).get("feature") is None
 
 
 def test_greword_warns_when_the_change_id_changes(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -366,7 +371,7 @@ def test_gedit_next_continues_a_stopped_rebase_then_stops_at_the_next_commit(
     assert "stopped at" in err
     assert rows[1].subject in err
     assert rebase_in_progress(stack_repo)
-    cursor = load_branch_cursor(stack_repo, "feature")
+    cursor = _cursors(stack_repo).get("feature")
     assert cursor is not None
     assert cursor.change_id == rows[1].change_id
 
@@ -402,7 +407,7 @@ def test_gedit_next_does_not_walk_when_continue_fails(stack_repo: Path, monkeypa
     assert "`ger edit -n` again" in err
     assert started == []
     assert rebase_in_progress(stack_repo)
-    cursor = load_branch_cursor(stack_repo, "feature")
+    cursor = _cursors(stack_repo).get("feature")
     assert cursor is not None
     assert cursor.change_id == rows[0].change_id
 

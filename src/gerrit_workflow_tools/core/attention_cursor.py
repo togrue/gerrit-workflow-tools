@@ -111,31 +111,11 @@ def _now_utc(now: datetime | None) -> datetime:
     return (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
 
 
-def _ger_dir(cwd: Path | str | None, common_dir: Path | None) -> Path | None:
-    common = common_dir if common_dir is not None else Worktree.from_cwd(cwd).common_repository_dir
-    return None if common is None else common / "ger"
-
-
-def history_path(cwd: Path | str | None, *, common_dir: Path | None = None) -> Path | None:
-    """Path to ``.git/ger/attention-history.jsonl``, or ``None`` outside a git repo.
-
-    *common_dir* is the shared git dir when the caller already knows it (``run.worktree.common_repository_dir``).
-    """
-    ger_dir = _ger_dir(cwd, common_dir)
-    return None if ger_dir is None else ger_dir / _HISTORY_NAME
-
-
-def cursor_path(cwd: Path | str | None, *, common_dir: Path | None = None) -> Path | None:
-    """Path to ``.git/ger/attention-cursor.json``, or ``None`` outside a git repo."""
-    ger_dir = _ger_dir(cwd, common_dir)
-    return None if ger_dir is None else ger_dir / _CURSOR_NAME
-
-
 def _cursor_from_json(raw: object) -> AttentionCursor | None:
     if not isinstance(raw, dict):
         return None
-    change_id = raw.get("change_id")
-    touched = parse_gerrit_time(raw.get("at")) if isinstance(raw.get("at"), str) else None
+    change_id, at = raw.get("change_id"), raw.get("at")
+    touched = parse_gerrit_time(at) if isinstance(at, str) else None
     if not isinstance(change_id, str) or not change_id or touched is None:
         return None
     return AttentionCursor(change_id=change_id, touched_at=touched)
@@ -145,185 +125,153 @@ def _cursor_to_json(cursor: AttentionCursor) -> dict[str, str]:
     return {"change_id": cursor.change_id, "at": format_iso_utc(cursor.touched_at)}
 
 
-def read_cursor_state(cwd: Path | str | None, *, common_dir: Path | None = None) -> CursorState:
-    """The stored cursors; empty when the file is missing or unreadable (the walk starts over)."""
-    path = cursor_path(cwd, common_dir=common_dir)
-    if path is None:
-        return CursorState()
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return CursorState()
+def _event_from_json(raw: object) -> CursorHistoryEvent | None:
     if not isinstance(raw, dict):
-        return CursorState()
-    branches_raw = raw.get("branches")
-    branches: dict[str, AttentionCursor] = {}
-    if isinstance(branches_raw, dict):
-        for name, value in branches_raw.items():
-            cursor = _cursor_from_json(value)
-            if isinstance(name, str) and cursor is not None:
-                branches[name] = cursor
-    return CursorState(branches=branches, last=_cursor_from_json(raw.get("last")))
+        return None
+    ts, branch, change_id, action, sha = (raw.get(k) for k in ("ts", "branch", "change_id", "action", "sha"))
+    if not (isinstance(ts, str) and isinstance(branch, str) and isinstance(change_id, str) and isinstance(action, str)):
+        return None
+    return CursorHistoryEvent(ts, branch, change_id, action, sha=sha if isinstance(sha, str) else None)
 
 
-def _write_cursor_state(cwd: Path | str | None, state: CursorState, *, common_dir: Path | None) -> None:
-    """Replace the cursor file whole, so a reader never sees half of it.
+def _read_text(path: Path) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return None
 
-    Not locked: two runs writing at the same moment keep the later one's file, and the other
-    branch's walk starts over. Only ger writes here, and rarely two at once.
+
+def _write_whole(path: Path, text: str) -> None:
+    """Replace *path* with *text* in one step, so a reader never sees half of it.
+
+    Not locked: two runs writing at the same moment keep the later one's file. Only ger writes
+    here, and rarely two at once.
     """
-    path = cursor_path(cwd, common_dir=common_dir)
-    if path is None:
-        return
     path.parent.mkdir(parents=True, exist_ok=True)
-    data: dict[str, object] = {"branches": {name: _cursor_to_json(c) for name, c in sorted(state.branches.items())}}
-    if state.last is not None:
-        data["last"] = _cursor_to_json(state.last)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     try:
-        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        _replace(tmp, path)
+        tmp.write_text(text, encoding="utf-8")
+        for attempt in range(_REPLACE_TRIES):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if attempt == _REPLACE_TRIES - 1:
+                    raise
+                time.sleep(_REPLACE_WAIT)
     finally:
         tmp.unlink(missing_ok=True)
 
 
-def _replace(src: Path, dst: Path) -> None:
-    for attempt in range(_REPLACE_TRIES):
-        try:
-            os.replace(src, dst)
-            return
-        except PermissionError:
-            if attempt == _REPLACE_TRIES - 1:
-                raise
-            time.sleep(_REPLACE_WAIT)
+@dataclass(frozen=True)
+class AttentionCursors:
+    """The attention cursors of one repository and their history, under ``.git/ger/``.
 
-
-def append_cursor_history(
-    cwd: Path | str | None,
-    *,
-    branch: str,
-    change_id: str,
-    action: CursorAction,
-    sha: str | None = None,
-    now: datetime | None = None,
-    common_dir: Path | None = None,
-) -> None:
-    """Append one history event; keep at most :data:`_HISTORY_CAP` lines."""
-    path = history_path(cwd, common_dir=common_dir)
-    if path is None:
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    event = {
-        "ts": format_iso_utc(_now_utc(now)),
-        "branch": branch,
-        "change_id": change_id,
-        "action": action,
-    }
-    if sha:
-        event["sha"] = sha
-    existing: list[str] = []
-    if path.exists():
-        try:
-            existing = path.read_text(encoding="utf-8").splitlines()
-        except OSError:
-            existing = []
-    existing.append(json.dumps(event, separators=(",", ":")))
-    if len(existing) > _HISTORY_CAP:
-        existing = existing[-_HISTORY_CAP:]
-    path.write_text("\n".join(existing) + "\n", encoding="utf-8")
-
-
-def read_cursor_history(
-    cwd: Path | str | None, *, limit: int = 50, common_dir: Path | None = None
-) -> list[CursorHistoryEvent]:
-    """Return the newest *limit* history events (oldest first within the window)."""
-    path = history_path(cwd, common_dir=common_dir)
-    if path is None or not path.exists():
-        return []
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return []
-    events: list[CursorHistoryEvent] = []
-    for line in lines:
-        if not line.strip():
-            continue
-        try:
-            raw = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        change_id = raw.get("change_id")
-        action = raw.get("action")
-        branch = raw.get("branch")
-        ts = raw.get("ts")
-        if not isinstance(change_id, str) or not isinstance(action, str):
-            continue
-        if not isinstance(branch, str) or not isinstance(ts, str):
-            continue
-        sha = raw.get("sha")
-        events.append(
-            CursorHistoryEvent(
-                ts=ts,
-                branch=branch,
-                change_id=change_id,
-                action=action,
-                sha=sha if isinstance(sha, str) else None,
-            )
-        )
-    if limit > 0:
-        events = events[-limit:]
-    return events
-
-
-def load_branch_cursor(
-    cwd: Path | str | None, branch: str, *, common_dir: Path | None = None
-) -> AttentionCursor | None:
-    """The stored cursor for *branch*, if any."""
-    return read_cursor_state(cwd, common_dir=common_dir).branches.get(branch)
-
-
-def write_branch_cursor(
-    cwd: Path | str | None,
-    branch: str,
-    change_id: str,
-    *,
-    action: CursorAction,
-    sha: str | None = None,
-    now: datetime | None = None,
-    common_dir: Path | None = None,
-) -> None:
-    """Persist branch cursor, repo last Change-Id, and a history line.
-
-    *common_dir* is the shared git dir when the caller already knows it (``run.worktree.common_repository_dir``).
+    They sit in the git dir all worktrees share, so a branch keeps its cursor in whichever
+    worktree it is checked out. Outside a repository (*ger_dir* ``None``) they read empty and
+    writes go nowhere.
     """
-    when = _now_utc(now)
-    cursor = AttentionCursor(change_id=change_id, touched_at=when)
-    state = read_cursor_state(cwd, common_dir=common_dir)
-    _write_cursor_state(
-        cwd, CursorState(branches={**state.branches, branch: cursor}, last=cursor), common_dir=common_dir
-    )
-    append_cursor_history(
-        cwd, branch=branch, change_id=change_id, action=action, sha=sha, now=when, common_dir=common_dir
-    )
 
+    ger_dir: Path | None
 
-def clear_branch_cursor(
-    cwd: Path | str | None,
-    branch: str,
-    *,
-    change_id: str,
-    action: Literal["clear-ttl", "clear-missing"],
-    now: datetime | None = None,
-    common_dir: Path | None = None,
-    drop_last: bool = False,
-) -> None:
-    """Unset the branch cursor (and the repo last one with *drop_last*) and record why."""
-    state = read_cursor_state(cwd, common_dir=common_dir)
-    branches = {name: c for name, c in state.branches.items() if name != branch}
-    _write_cursor_state(
-        cwd, CursorState(branches=branches, last=None if drop_last else state.last), common_dir=common_dir
-    )
-    append_cursor_history(cwd, branch=branch, change_id=change_id, action=action, now=now, common_dir=common_dir)
+    @classmethod
+    def of(cls, worktree: Worktree) -> AttentionCursors:
+        """The cursors of *worktree*'s repository (``run.worktree``, read once per run)."""
+        common = worktree.common_repository_dir
+        return cls(None if common is None else common / "ger")
+
+    @property
+    def path(self) -> Path | None:
+        return None if self.ger_dir is None else self.ger_dir / _CURSOR_NAME
+
+    @property
+    def history_path(self) -> Path | None:
+        return None if self.ger_dir is None else self.ger_dir / _HISTORY_NAME
+
+    def state(self) -> CursorState:
+        """Every stored cursor; empty when the file is missing or unreadable (the walk starts over)."""
+        text = None if self.path is None else _read_text(self.path)
+        try:
+            raw = json.loads(text) if text else None
+        except ValueError:
+            raw = None
+        if not isinstance(raw, dict):
+            return CursorState()
+        found = raw.get("branches")
+        branches = {
+            name: cursor
+            for name, value in (found.items() if isinstance(found, dict) else ())
+            if isinstance(name, str) and (cursor := _cursor_from_json(value)) is not None
+        }
+        return CursorState(branches=branches, last=_cursor_from_json(raw.get("last")))
+
+    def get(self, branch: str) -> AttentionCursor | None:
+        """The stored cursor for *branch*, if any."""
+        return self.state().branches.get(branch)
+
+    def move(
+        self,
+        branch: str,
+        change_id: str,
+        *,
+        action: CursorAction,
+        sha: str | None = None,
+        now: datetime | None = None,
+    ) -> None:
+        """Set *branch*'s cursor (and the repo's last one) to *change_id*, and record it."""
+        cursor = AttentionCursor(change_id=change_id, touched_at=_now_utc(now))
+        state = self.state()
+        self._save(CursorState(branches={**state.branches, branch: cursor}, last=cursor))
+        self._record(branch, change_id, action, sha=sha, when=cursor.touched_at)
+
+    def clear(
+        self,
+        branch: str,
+        *,
+        change_id: str,
+        action: Literal["clear-ttl", "clear-missing"],
+        now: datetime | None = None,
+        drop_last: bool = False,
+    ) -> None:
+        """Unset *branch*'s cursor (and the repo's last one with *drop_last*), and record why."""
+        state = self.state()
+        branches = {name: c for name, c in state.branches.items() if name != branch}
+        self._save(CursorState(branches=branches, last=None if drop_last else state.last))
+        self._record(branch, change_id, action, when=_now_utc(now))
+
+    def history(self, limit: int = 50) -> list[CursorHistoryEvent]:
+        """The newest *limit* history events, oldest first."""
+        text = None if self.history_path is None else _read_text(self.history_path)
+        events: list[CursorHistoryEvent] = []
+        for line in (text or "").splitlines():
+            try:
+                event = _event_from_json(json.loads(line)) if line.strip() else None
+            except ValueError:
+                event = None
+            if event is not None:
+                events.append(event)
+        return events[-limit:] if limit > 0 else events
+
+    def _save(self, state: CursorState) -> None:
+        if self.path is None:
+            return
+        data: dict[str, object] = {"branches": {name: _cursor_to_json(c) for name, c in sorted(state.branches.items())}}
+        if state.last is not None:
+            data["last"] = _cursor_to_json(state.last)
+        _write_whole(self.path, json.dumps(data, indent=2) + "\n")
+
+    def _record(
+        self, branch: str, change_id: str, action: CursorAction, *, when: datetime, sha: str | None = None
+    ) -> None:
+        """Append one history event, keeping at most :data:`_HISTORY_CAP` lines."""
+        if self.history_path is None:
+            return
+        event = {"ts": format_iso_utc(when), "branch": branch, "change_id": change_id, "action": action}
+        if sha:
+            event["sha"] = sha
+        lines = (_read_text(self.history_path) or "").splitlines()
+        lines.append(json.dumps(event, separators=(",", ":")))
+        _write_whole(self.history_path, "\n".join(lines[-_HISTORY_CAP:]) + "\n")
 
 
 def resolve_edit_attention_target(
@@ -354,46 +302,40 @@ def resolve_edit_attention_target(
 
 
 def prepare_usable_cursor(
-    cwd: Path | str | None,
+    cursors: AttentionCursors,
     *,
     branch: str,
     commits: Sequence[LogCommit],
     settings: Settings,
     now: datetime | None = None,
-    common_dir: Path | None = None,
 ) -> PrepareCursorResult:
     """Load cursor for *branch*, applying TTL clear, missing clear, and lazy adopt.
 
-    Mutates storage when clearing or adopting. *common_dir* is the shared git dir when the
-    caller already knows it (``run.worktree.common_repository_dir``); *settings* gives the TTL.
+    Mutates *cursors* when clearing or adopting; *settings* gives the TTL.
     """
     when = _now_utc(now)
-    notes: list[str] = []
-    state = read_cursor_state(cwd, common_dir=common_dir)
+    state = cursors.state()
     cursor = state.branches.get(branch)
     ttl = parse_attention_cursor_ttl(settings.attention_cursor_ttl)
 
     if cursor is not None and when - cursor.touched_at > ttl:
         # Drop repo last too so lazy adopt does not revive an expired walk.
-        clear_branch_cursor(
-            cwd, branch, change_id=cursor.change_id, action="clear-ttl", now=when, common_dir=common_dir, drop_last=True
-        )
-        notes.append(f"attention cursor expired (TTL {settings.attention_cursor_ttl or '14d'}); cleared")
-        return PrepareCursorResult(change_id=None, notes=tuple(notes))
+        cursors.clear(branch, change_id=cursor.change_id, action="clear-ttl", now=when, drop_last=True)
+        note = f"attention cursor expired (TTL {settings.attention_cursor_ttl or '14d'}); cleared"
+        return PrepareCursorResult(change_id=None, notes=(note,))
 
+    notes: tuple[str, ...] = ()
     if cursor is not None:
-        if find_commit_by_change_id(commits, cursor.change_id) is None:
-            clear_branch_cursor(
-                cwd, branch, change_id=cursor.change_id, action="clear-missing", now=when, common_dir=common_dir
-            )
-            notes.append(f"attention cursor Change-Id {cursor.change_id} not in stack; cleared")
-        else:
-            return PrepareCursorResult(change_id=cursor.change_id, notes=tuple(notes))
+        if find_commit_by_change_id(commits, cursor.change_id) is not None:
+            return PrepareCursorResult(change_id=cursor.change_id)
+        cursors.clear(branch, change_id=cursor.change_id, action="clear-missing", now=when)
+        notes = (f"attention cursor Change-Id {cursor.change_id} not in stack; cleared",)
 
     last_id = state.last.change_id if state.last is not None else None
     if last_id and find_commit_by_change_id(commits, last_id) is not None:
-        write_branch_cursor(cwd, branch, last_id, action="adopt", now=when, common_dir=common_dir)
-        notes.append(f"adopted attention cursor Change-Id {last_id} from last walk")
-        return PrepareCursorResult(change_id=last_id, notes=tuple(notes))
+        cursors.move(branch, last_id, action="adopt", now=when)
+        return PrepareCursorResult(
+            change_id=last_id, notes=(*notes, f"adopted attention cursor Change-Id {last_id} from last walk")
+        )
 
-    return PrepareCursorResult(change_id=None, notes=tuple(notes))
+    return PrepareCursorResult(change_id=None, notes=notes)

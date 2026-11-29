@@ -23,12 +23,7 @@ from gerrit_workflow_tools.cli_common import (
     init_cli_runtime,
     run_cli_command,
 )
-from gerrit_workflow_tools.core.attention_cursor import (
-    CursorAction,
-    EditAttentionMode,
-    load_branch_cursor,
-    write_branch_cursor,
-)
+from gerrit_workflow_tools.core.attention_cursor import AttentionCursors, CursorAction, EditAttentionMode
 from gerrit_workflow_tools.core.edit_attention_walk import (
     load_edit_attention_stack,
     resolve_edit_attention_commit,
@@ -282,11 +277,10 @@ def _run_interactive_stack_rebase(
 
     branch = run.repo.working_branch
 
-    # Shared by all worktrees, like the config: the attention cursor lives here.
-    common_dir = run.worktree.common_repository_dir
+    cursors = AttentionCursors.of(run.worktree)
     if args.cursor_history:
-        return print_cursor_history(cwd, common_dir=common_dir)
-    if args.cursor and load_branch_cursor(cwd, branch or "HEAD", common_dir=common_dir) is None:
+        return print_cursor_history(cursors)
+    if args.cursor and cursors.get(branch or "HEAD") is None:
         return print_cursor_status(run, branch=branch)
     if not require_stack_upstream(run):
         return int(ExitCode.REFUSED)
@@ -338,7 +332,7 @@ def _run_interactive_stack_rebase(
     )
     # A non-zero exit with a rebase underway is a conflict: the walk did reach this commit.
     if cursor_change_id and branch is not None and (returncode == 0 or rebase_underway(repo_dir)):
-        write_branch_cursor(cwd, branch, cursor_change_id, action=cursor_action, sha=full, common_dir=common_dir)
+        cursors.move(branch, cursor_change_id, action=cursor_action, sha=full)
     if returncode == 0 and rebase_underway(repo_dir):
         subject = target.row.summary if target.row else git_out("log", "-1", "--format=%s", full, cwd=cwd)
         print(f"stopped at {short} {subject}", file=sys.stderr)

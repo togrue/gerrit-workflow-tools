@@ -17,11 +17,10 @@ from gerrit_workflow_tools.core.attention import (
     first_commit_needing_edit_attention,
 )
 from gerrit_workflow_tools.core.attention_cursor import (
+    AttentionCursors,
     EditAttentionMode,
     prepare_usable_cursor,
-    read_cursor_state,
     resolve_edit_attention_target,
-    write_branch_cursor,
 )
 
 
@@ -95,11 +94,7 @@ def resolve_edit_attention_commit(
 
     if mode != "first":
         prepared = prepare_usable_cursor(
-            run.cwd,
-            branch=branch_name,
-            commits=stack_view.commits,
-            settings=run.settings,
-            common_dir=run.worktree.common_repository_dir,
+            AttentionCursors.of(run.worktree), branch=branch_name, commits=stack_view.commits, settings=run.settings
         )
         notes.extend(prepared.notes)
         cursor_change_id = prepared.change_id
@@ -114,14 +109,7 @@ def resolve_edit_attention_commit(
         raise NoEditAttentionError(_NO_EDIT_ATTENTION)
 
     if update_cursor and target.change_id and branch is not None:
-        write_branch_cursor(
-            run.cwd,
-            branch,
-            target.change_id,
-            action=mode,
-            sha=target.sha,
-            common_dir=run.worktree.common_repository_dir,
-        )
+        AttentionCursors.of(run.worktree).move(branch, target.change_id, action=mode, sha=target.sha)
 
     return target, notes
 
@@ -143,7 +131,7 @@ def describe_cursor_status(run: RunContext, *, branch: str | None) -> CursorStat
     """Build a :class:`CursorStatus` for the working branch (may load the stack)."""
     from gerrit_workflow_tools.core.attention_cursor import format_iso_utc
 
-    state = read_cursor_state(run.cwd, common_dir=run.worktree.common_repository_dir)
+    state = AttentionCursors.of(run.worktree).state()
     last_change_id = state.last.change_id if state.last is not None else None
     branch_name = branch or "HEAD"
     cursor = state.branches.get(branch_name)
