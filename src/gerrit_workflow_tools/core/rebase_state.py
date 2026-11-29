@@ -231,8 +231,10 @@ def rebase_progress(cwd: Path | str | None, *, repo_dir: Path | None = None) -> 
     settled = frozenset(sha for sha in (*done[:-1], *_rewritten(state / "rewritten-list"), onto, amend) if sha)
     # Detached while it runs, so HEAD names a commit: one git did not leave there was made by hand.
     moved = not applied and _state_word(repo_dir / "HEAD") not in settled
-    unmerged = unmerged_paths(cwd)
-    staged, unstaged = stop_changes(cwd) if applied else ((), ())
+    if applied:  # one `git status` says both what is unmerged and what the stop holds
+        unmerged, staged, unstaged = _stop_status(cwd)
+    else:
+        unmerged, staged, unstaged = unmerged_paths(cwd), (), ()
     return RebaseProgress(
         done=tuple(sha for sha in done[:-1] if sha),
         current=current,
@@ -318,6 +320,17 @@ def stop_changes(cwd: Path | str | None) -> tuple[tuple[str, ...], tuple[str, ..
     """Tracked files staged against ``HEAD``, and those whose work tree differs from the index, a
     submodule's state left out: what an edit stop holds that Continue amends in, and what it would
     not. One ``git status``, compared by content, the index not written."""
+    _unmerged, staged, unstaged = _stop_status(cwd)
+    return staged, unstaged
+
+
+_UNMERGED = frozenset({"DD", "AU", "UD", "UA", "DU", "AA", "UU"})
+"""``git status`` codes of an unmerged path (``git status --help``, short format)."""
+
+
+def _stop_status(cwd: Path | str | None) -> tuple[list[str], tuple[str, ...], tuple[str, ...]]:
+    """:func:`unmerged_paths` and :func:`stop_changes` from one ``git status``: a conflicted path,
+    a submodule's too, is listed whatever ``--ignore-submodules`` says, as ``--diff-filter=U`` lists it."""
     out = git(
         "--no-optional-locks",
         *("status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=no", "--ignore-submodules=all"),
@@ -326,9 +339,10 @@ def stop_changes(cwd: Path | str | None) -> tuple[tuple[str, ...], tuple[str, ..
     ).stdout
     # -z: each entry is ``XY path``, the path as is; X is the index against HEAD, Y the work tree against the index.
     entries = [(entry[0], entry[1], entry[3:]) for entry in (out or "").split("\0") if len(entry) > 3]
+    unmerged = [path for x, y, path in entries if x + y in _UNMERGED]
     staged = tuple(path for x, _y, path in entries if x not in " ?!")
     unstaged = tuple(path for _x, y, path in entries if y not in " ?!")
-    return staged, unstaged
+    return unmerged, staged, unstaged
 
 
 def _nothing_uncommitted(cwd: Path | str | None) -> bool:

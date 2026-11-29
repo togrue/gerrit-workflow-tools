@@ -21,7 +21,7 @@ from gerrit_workflow_tools.core.git_run import git, git_out
 from gerrit_workflow_tools.core.rebase_abort import abort_loss, keep_uncommitted
 from gerrit_workflow_tools.core.rebase_next_step import ABORT, go_on_refusal, stop_next_step, where_head_is
 from gerrit_workflow_tools.core.rebase_state import RebaseAction, RebaseProgress, RebaseStop
-from gerrit_workflow_tools.core.rebasing_stack import stopped_rebase
+from gerrit_workflow_tools.core.rebasing_stack import RebasingStack, stopped_rebase, stopped_rebase_stack
 from gerrit_workflow_tools.core.rewrite_outcome import (
     DroppedCommit,
     RewriteOutcome,
@@ -130,7 +130,7 @@ def run_interactive_rebase(
     env = {**env, "GIT_SEQUENCE_EDITOR": module_editor_command(f"gerrit_workflow_tools.{sequence_editor}")}
     squash = [] if autosquash is None else ["--autosquash" if autosquash else "--no-autosquash"]
     code = _git_rebase(run.cwd, "-i", *squash, base, env=env)
-    if not print_stop(run.cwd, walk_on) and code == 0:
+    if not print_stop(run.cwd, walk_on, repo_dir=run.worktree.repository_dir) and code == 0:
         previous = before[-1].short_sha if before else None  # HEAD before the rebase: the stack ends there
         print_outcome(rewrite_outcome(run, before), walk_on=walk_on, undo=undo, previous_head=previous)
     return code
@@ -148,7 +148,7 @@ def go_on_with_rebase(run: RunContext, action: RebaseAction, *, walk_on: str | N
     and an abort where the branch is back at.
     """
     cwd = run.cwd
-    progress = stopped_rebase(cwd)
+    progress = stopped_rebase(cwd, repo_dir=run.worktree.repository_dir)
     if refusal := go_on_refusal(cwd, action, progress, walk_on=walk_on):
         raise UsageError(refusal)
     assert progress is not None  # go_on_refusal refuses without one
@@ -158,13 +158,13 @@ def go_on_with_rebase(run: RunContext, action: RebaseAction, *, walk_on: str | N
     if action is RebaseAction.ABORT:
         return _abort(cwd, progress, env)
     code = _git_rebase(cwd, f"--{action.value}", env=env)
-    now = stopped_rebase(cwd)
+    now = stopped_rebase(cwd, repo_dir=run.worktree.repository_dir)
     said: list[str] = []
     if now is not None:
         skipped = action is RebaseAction.SKIP and progress.current and now.current != progress.current
         if skipped and progress.current and not progress.committed_by_hand:
             print_dropped(dropped_commit(run, progress.current), undo="cherry-pick", still_underway=True, said=said)
-        print_stop(cwd, walk_on, said=said)
+        print_stop(cwd, walk_on, said=said, repo_dir=run.worktree.repository_dir)
     elif code == 0 and before is not None:
         print_outcome(rewrite_outcome(run, before), walk_on=walk_on, undo="cherry-pick", said=said)
     # The stop or the finish leads; what was dropped and the next step follow it.
@@ -212,18 +212,29 @@ def _told(said: list[str] | None, line: str) -> None:
         said.append(line)
 
 
-def print_stop(cwd: Path, walk_on: str | None, *, said: list[str] | None = None) -> bool:
-    """Where the rebase underway stopped, and the next step; ``False``, and nothing said, when none is underway."""
-    if (progress := stopped_rebase(cwd)) is None:
+def print_stop(cwd: Path, walk_on: str | None, *, said: list[str] | None = None, repo_dir: Path | None = None) -> bool:
+    """Where the rebase underway stopped, and the next step; ``False``, and nothing said, when none is underway.
+
+    *repo_dir* is the git dir when the caller knows it (``run.worktree.repository_dir``).
+    """
+    if (stopped := stopped_rebase_stack(cwd, repo_dir=repo_dir)) is None:
         return False
+    progress = stopped.rebase if isinstance(stopped, RebasingStack) else stopped
     if progress.current:
         conflict = " (conflict)" if progress.stop is RebaseStop.CONFLICT else ""
         conflict = " (conflict, resolved by git rerere)" if progress.reused and not progress.unmerged else conflict
+        # The commit as it was, read with the rebasing stack; a rebase without a todo reads it here.
+        was = stopped.stopped_at if isinstance(stopped, RebasingStack) else None
         if progress.folding_into and (target := read_commit_rows(cwd, "--no-walk", progress.folding_into)):
-            fixup = git_out("log", "-1", "--format=%h", progress.current, cwd=cwd)
+            fixup = was.short_sha if was else git_out("log", "-1", "--format=%h", progress.current, cwd=cwd)
             _told(said, f"stopped while folding fixup {fixup} into {target[0].short_sha} {target[0].subject}{conflict}")
         else:
-            _told(said, f"stopped at {git_out('log', '-1', '--format=%h %s', progress.current, cwd=cwd)}{conflict}")
+            at = (
+                f"{was.short_sha} {was.subject}"
+                if was
+                else git_out("log", "-1", "--format=%h %s", progress.current, cwd=cwd)
+            )
+            _told(said, f"stopped at {at}{conflict}")
     _told(said, f"next: {stop_next_step(progress, walk_on=walk_on)}")
     return True
 

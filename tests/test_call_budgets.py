@@ -368,15 +368,16 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
 # from that merge up; which commits are merges, and the commit the rewrite starts from, come with the
 # stack's rows (their parents), so neither costs a call. The checked-out branch's upstream is read
 # from the config the run loaded: no ``show-ref`` and no ``@{upstream}``.
-# Past the rebase, ger says where it stopped and what was staged there, or what the rewrite did
-# (rev-parse, unmerged paths, two ``status``, the rebasing stack): 7 calls that buy the step outcome
-# and the closing lines. A reword rebases nothing: it recreates the commits above with ``commit-tree``.
+# Past the rebase, ger says where it stopped and what was staged there: one ``status`` (what is
+# unmerged, staged and not) and the rebasing stack (its ``log``, and a ``log --no-walk`` of the
+# stopped commit and the todo, which also names the commit in ``stopped at``). A reword rebases
+# nothing: it recreates the commits above with ``commit-tree``.
 _EDIT_GIT_CALLS = {
-    "walk": 14,
-    "rev": 15,
+    "walk": 10,
+    "rev": 11,
     "reword": 15,
-    "next": 22,
-    "next-after": 23,
+    "next": 18,
+    "next-after": 19,
 }
 
 
