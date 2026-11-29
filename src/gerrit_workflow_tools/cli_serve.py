@@ -27,6 +27,7 @@ from gerrit_workflow_tools.core.git_state import repo_toplevel
 from gerrit_workflow_tools.server.activity import Activity, follow_events
 from gerrit_workflow_tools.server.api import PREFIX, GerApi
 from gerrit_workflow_tools.server.httpd import GerHttpServer
+from gerrit_workflow_tools.server.profile import PROFILE_ENV, ServeProfile
 from gerrit_workflow_tools.server.views import error_json
 
 
@@ -51,8 +52,29 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Stop when stdin closes, so the service ends with the process that started it.",
     )
+    p.add_argument(
+        "--profile",
+        type=Path,
+        metavar="FILE",
+        default=None,
+        help=(
+            f"Append one JSON line per request and per git, Gerrit or CI call to FILE, for finding slow work "
+            f"(default: ${PROFILE_ENV} when set). Sum it up with scripts/serve_profile_report.py."
+        ),
+    )
     add_verbose_and_debug_log_args(p, debug_log_help="Log requests, git and Gerrit calls to stderr.")
     return p
+
+
+def _profile(parser: argparse.ArgumentParser, args: argparse.Namespace) -> ServeProfile | None:
+    """The profile ``--profile`` (or ``$GER_SERVE_PROFILE``) asks for, ``None`` when neither does."""
+    path = args.profile or (Path(os.environ[PROFILE_ENV]) if os.environ.get(PROFILE_ENV) else None)
+    if path is None:
+        return None
+    try:
+        return ServeProfile(path.expanduser())
+    except OSError as error:
+        parser.error(f"cannot write the profile to {path}: {error.strerror or error}")
 
 
 def _take_stdin() -> BinaryIO:
@@ -106,7 +128,12 @@ def _say(status: StreamStatus) -> None:
 
 
 def _start(
-    args: argparse.Namespace, *, gerrit: GerritRest | None, ci_http: CiHttp | None, events: EventSource | None
+    args: argparse.Namespace,
+    *,
+    profile: ServeProfile | None,
+    gerrit: GerritRest | None,
+    ci_http: CiHttp | None,
+    events: EventSource | None,
 ) -> tuple[GerHttpServer, EventStream, Path]:
     """The server, bound and ready, its event stream (not started yet), and the repository it serves.
 
@@ -124,6 +151,7 @@ def _start(
             GerApi(cwd, gerrit=gerrit, ci_http=ci_http, activity=activity),
             token=secrets.token_urlsafe(32),
             port=args.port,
+            profile=profile,
         )
         stream = follow_events(
             cwd, settings, activity=activity, lock=server.api_lock, gerrit=gerrit, source=events, say=_say
@@ -132,6 +160,8 @@ def _start(
             _say(stream.status)
         return server, stream, top
     except Exception as error:  # pylint: disable=broad-exception-caught
+        if profile is not None:
+            profile.close()
         if failure_exit(error) is not None:
             print(json.dumps({"error": error_json(error)}), flush=True)
         raise
@@ -140,8 +170,12 @@ def _start(
 def _run(
     argv: list[str] | None, *, gerrit: GerritRest | None, ci_http: CiHttp | None, events: EventSource | None
 ) -> int:
-    args = _build_parser().parse_args(argv)
-    server, stream, top = _start(args, gerrit=gerrit, ci_http=ci_http, events=events)
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    profile = _profile(parser, args)
+    if profile is not None:
+        profile.start(Path.cwd())  # before the runtime, so startup's own git calls show
+    server, stream, top = _start(args, profile=profile, gerrit=gerrit, ci_http=ci_http, events=events)
     try:
         hello = {"url": server.url, "api": PREFIX, "token": server.token, "repo": str(top), "pid": os.getpid()}
         print(json.dumps(hello), flush=True)
@@ -156,6 +190,8 @@ def _run(
         stream.stop()
         server.api.activity.close()
         server.server_close()
+        if server.profile is not None:
+            server.profile.close()
     return int(ExitCode.OK)
 
 

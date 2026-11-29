@@ -94,7 +94,9 @@ def _run_git(
             cmd, cwd=cwd, env=merged, input=input_text.encode("utf-8"), capture_output=capture, check=False
         )
         result = subprocess.CompletedProcess(raw.args, raw.returncode, _as_text(raw.stdout), _as_text(raw.stderr))
-    record_call("git", " ".join(cmd), time.perf_counter() - t0)
+    record_call(
+        "git", " ".join(cmd), time.perf_counter() - t0, outcome=result.returncode, size=len(result.stdout or "")
+    )
     return result
 
 

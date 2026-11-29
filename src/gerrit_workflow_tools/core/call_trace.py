@@ -1,4 +1,5 @@
-"""High-level git/Gerrit/CI call timing for ``--debug-log``, with the size of each HTTP response."""
+"""High-level git/Gerrit/CI call timing for ``--debug-log``, with the size of each HTTP response,
+and the hook ``ger serve --profile`` listens on."""
 
 from __future__ import annotations
 
@@ -26,6 +27,33 @@ class CallTraceEntry:
     """Bytes of the response body, for an HTTP call that got one."""
 
 
+@dataclass(frozen=True)
+class CallRecord:
+    """One finished call as an observer sees it: when it started, how long it took, how it ended.
+
+    *outcome* is git's exit code or the HTTP status (``None`` when no answer came back);
+    *size* the bytes of output or body read; *detail* what *label* leaves out (a CI path).
+    """
+
+    kind: str
+    label: str
+    started: float
+    seconds: float
+    outcome: int | None = None
+    size: int | None = None
+    detail: str | None = None
+
+
+CallObserver = Callable[[CallRecord], None]
+_observer: CallObserver | None = None
+
+
+def set_call_observer(observer: CallObserver | None) -> None:
+    """Hand every call from now on to *observer* (``None`` stops), whether or not tracing is on."""
+    global _observer  # pylint: disable=global-statement
+    _observer = observer
+
+
 def set_call_trace_enabled(enabled: bool) -> None:
     """Turn request tracing on or off for the current CLI run."""
 
@@ -41,12 +69,26 @@ def reset_call_trace() -> None:
     _records.clear()
 
 
-def record_call(kind: str, label: str, seconds: float, size: int | None = None) -> None:
-    """Record one traced call when tracing is enabled; *size* is the response body's bytes."""
+def record_call(
+    kind: str,
+    label: str,
+    seconds: float,
+    size: int | None = None,
+    *,
+    outcome: int | None = None,
+    detail: str | None = None,
+) -> None:
+    """Record one call that just finished: in the trace when tracing is on, and to the observer.
 
+    *size* is the bytes read: the response body, or git's output (which the trace leaves out).
+    """
+
+    observer = _observer
+    if observer is not None:
+        observer(CallRecord(kind, label, time.time() - seconds, seconds, outcome, size, detail))
     if not _ENABLED:
         return
-    _records.append((kind, label, seconds, size))
+    _records.append((kind, label, seconds, None if kind == "git" else size))
 
 
 def gerrit_request_label(

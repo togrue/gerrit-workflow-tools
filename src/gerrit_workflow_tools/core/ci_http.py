@@ -88,21 +88,29 @@ class UrllibCiHttp:
         logger.info("GET %s", url)
         req = Request(url, headers={"Accept": "*/*", "Accept-Encoding": "gzip", **(headers or {})}, method="GET")
         t0 = time.perf_counter()
+        status: int | None = None
         raw: bytes | None = None
         try:
             with urlopen(req, timeout=self.timeout) as resp:
                 gzipped = (resp.headers.get("Content-Encoding") or "").strip().lower() == "gzip"
                 raw = self._read(url, resp, max_bytes, gzipped=gzipped)
-                final = resp.geturl() or url
+                status, final = getattr(resp, "status", None), resp.geturl() or url
         except HTTPError as e:
+            status = e.code
             raise CiHttpError(f"HTTP {e.code} for {url}: {e.reason}", status=e.code) from e
         except URLError as e:
             raise CiHttpError(f"request to {url} failed: {e.reason!r}") from e
         except (OSError, zlib.error) as e:
             raise CiHttpError(f"request to {url} failed: {e}") from e
         finally:
+            parts = urlparse(url)
             record_call(
-                "ci", f"GET {urlparse(url).netloc}", time.perf_counter() - t0, None if raw is None else len(raw)
+                "ci",
+                f"GET {parts.netloc}",
+                time.perf_counter() - t0,
+                None if raw is None else len(raw),
+                outcome=status,
+                detail=parts.path,
             )
         truncated = len(raw) > max_bytes
         return HttpText(url=final, text=raw[:max_bytes].decode("utf-8", errors="replace"), truncated=truncated)

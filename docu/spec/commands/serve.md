@@ -20,7 +20,7 @@ same name and meaning here.
 ## Usage
 
 ```
-ger serve [--port N] [--exit-with-stdin] [--debug-log]
+ger serve [--port N] [--exit-with-stdin] [--profile FILE] [--debug-log]
 ```
 
 Run it in the repository it should report on. It prints **one JSON line** and then serves
@@ -45,7 +45,24 @@ until it is set (`ger setup`).
 |--------|---------|
 | `--port N` | Listen on port `N`. Default: any free port (read it from the JSON line). |
 | `--exit-with-stdin` | Stop when stdin closes, so the service ends with the process that started it. The service keeps that stdin to itself: the git processes it runs get an empty one. |
+| `--profile FILE` | Append a profile to `FILE`, one JSON line per request and per git, Gerrit or CI call ([Profiling](#profiling)). Without it, `$GER_SERVE_PROFILE` names the file when set, for a service an editor starts. |
 | `--debug-log` | Log requests, git and Gerrit calls to stderr. Each request gets one line with how long it ran and how long it queued behind the one before it ([Requests are serialised](#requests-are-serialised)), followed by its git and Gerrit calls with their times. The call lines are approximate when work overlaps: calls run in parallel inside a request (its comments and drafts) each show their own time, not a share of the request's; and a call a background thread makes meanwhile (following the event stream, loading the reviewer catalog) can be listed under the request running at that moment. The request's own line, its run and queue times, is exact. About once a minute, on the request that closes it, a line sums the minute: `calls in the last 61s: 4 request(s), git 24 call(s), 180ms, gerrit 3 call(s), 420ms (since start 12 min: …)`. No request, no line. |
+
+### Profiling
+
+`--profile FILE` records where the service spends its time, to decide what to batch, cache or
+read without a subprocess. It holds timings, counts, exit codes and sizes, never a body or a
+command's output, so it stays small enough to leave on for a working day: one line per request
+and one per call it made.
+
+| `ev` | Fields |
+|------|--------|
+| `start` | `t`, `pid`, `repo`, `platform`, `python` |
+| `req` | `id`, `method`, `path`, `query` (values cut at 80 characters); `received`, `answered` (epoch seconds); `queued_ms` (waiting for the request before it), `run_ms`, `total_ms`; `status`, `bytes` of the answer; per kind of call its count and time (`git` and `git_ms`, likewise for `gerrit` and `ci`). `unlocked` marks the `/activity` long-poll, `dropped` a request whose caller left while it queued. |
+| `call` | `req` (the request running then, `null` between requests: the event stream), `thread`, `kind` (`git`, `gerrit`, `ci`), `what` (the git command line, cut at 240 characters with `argc` its length; the Gerrit request, its query folded; the CI host, with `detail` the path), `t` (start, epoch seconds), `ms`, `rc` (git's exit code) or `status` (HTTP), `bytes` read |
+
+`python scripts/serve_profile_report.py FILE` sums one up: each endpoint's run and queue times
+and calls per request, then the git commands and HTTP requests that cost most in total.
 
 ### Access
 
