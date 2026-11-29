@@ -167,6 +167,46 @@ button.twist:hover {
   margin-right: -4px;
 }
 
+/* Chain progress: a chain's bar, after its number, and each change's dot, in front of its subject.
+   Best first: submittable, Code-Review +1, unresolved comments, failed CI or a negative vote, not
+   reviewed yet. Every state a change is in keeps a stretch of the bar. */
+.list.tree .progress {
+  display: flex;
+  flex: none;
+  gap: 1px;
+  width: 60px;
+  height: 8px;
+  margin: 0;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.list.tree .progress > span {
+  flex: 1;
+}
+.list.tree .mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0;
+  border-radius: 50%;
+}
+.progress-submittable {
+  background: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
+}
+.progress-approved {
+  background: color-mix(in srgb, var(--vscode-testing-iconPassed, var(--vscode-charts-green)) 45%, transparent);
+}
+.progress-comments {
+  background: var(--vscode-list-warningForeground, var(--vscode-charts-yellow));
+}
+.progress-blocked {
+  background: var(--vscode-list-errorForeground, var(--vscode-charts-red));
+}
+.progress-unreviewed {
+  background: var(--vscode-disabledForeground);
+  opacity: 0.6;
+}
+
 /* New activity since you last looked: a small dot after the subject. */
 .list.tree .activity {
   width: 10px;

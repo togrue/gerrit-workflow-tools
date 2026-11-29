@@ -110,7 +110,7 @@ Within *to review*, chains sort by **unreviewed age**, oldest first (longest wai
 | `--limit N` | At most N chains per section. N must be positive |
 | `--json` | Machine-readable output (see [JSON](#json)) |
 | `--ai`, `--format {human,ai}` | `ai`: one plain line per chain for a model to read (see [Output (`--ai`)](#output---ai)) |
-| `--url`, `--show-url` | Chain-top URL per entry (default: **on**) |
+| `--url`, `--show-url` | Chain-top URL below its row (default: **on**); left out when terminal hyperlinks are on, where `c<n>` is the link |
 | `--no-url` | Omit URLs from text output |
 | `--color WHEN` | `always` \| `auto` \| `never` |
 | `--hyperlinks WHEN` | `always` \| `auto` \| `never`. When on, the chain-top URL becomes a clickable `Open in gerrit` (OSC 8), same as `ger log`. JSON always includes the raw URL. |
@@ -122,63 +122,65 @@ Planned, not in this slice: `--since-last`, `--watch`, `--forget`, `--sort`, `--
 
 ## Output (text)
 
-One line per chain; indented lines only for members that individually need something. Status tokens are the **same vocabulary as `ger log`** — patchset column omitted, since a chain has no local commit to align with.
+The inbox is an overview to start from, not a to-do list: each chain shows how far it has come, and the order says what is next. A chain's row is its **entry point** and its **progress**, never a subject; the changes are named in a tree below it, base first. Rendered by `cli_inbox.py`.
 
 ```text
 project: myproject
 
-to review (3)
-c4321  5c  v+1 cr0       unrevi 3d  act 4h  alice   # feat: rate limiter
-  https://gerrit.example.com/c/myproject/+/4321
-c4400  1c  v+1 cr+1 com  unrevi 1d  act 1d  bob     # fix: retry backoff
-  https://gerrit.example.com/c/myproject/+/4400
-c4380  9c  v-1 cr0       unrevi 6d  act 6d  carol   # refactor: split scheduler
-  https://gerrit.example.com/c/myproject/+/4380
-   └ c4376  v-1      # build failed
-   └ c4379  cr0 com  # 2 unresolved comments
+━━ To review  2 chains
+  c4321  [====+++...] 1/3  alice  waiting 3d
+    ├ = c4319  feat: config plumbing
+    ├ + c4320  feat: token bucket
+    └ . c4321  feat: rate limiter
 
-summary: 3 chains · 15 changes · oldest unrevi 6d · CI 1 · comments 1
+  c4380  [~~~~~!!!!!] 0/2  carol  waiting 6d
+    ├ ! c4376  refactor: extract the clock  build failed
+    └ ~ c4380  refactor: split scheduler    2 unresolved comments
 
-outgoing (1)
-c4410  2c  v-1 cr0  act 2h  # feat: quota headers
-  https://gerrit.example.com/c/myproject/+/4410
-   └ c4409  v-1      # build failed
-
-summary: 1 chains · 2 changes · oldest act 2h · CI 1
+━━ Outgoing  1 chain · 1 needs you
+  c4410  [!!!!!.....] 0/2  idle 2h
+    ├ ! c4409  feat: quota headers  build failed
+    └ . c4410  feat: quota docs
 ```
 
-An *outgoing* line is yours: it has no `unrevi` clock and no owner.
+Shown without colour. In a colour terminal the bar is solid cells (`█`) in the progress colours and each member's mark is a `●` in its colour.
 
-| Column | Meaning |
-|--------|---------|
-| `c<n>` | Chain top's Gerrit change number |
-| `<n>c` | Chain depth (member count) |
-| `v…` / `cr…` / `com` | Worst label across members; `com` when any member has unresolved comments. Tokens: [Reading-ger-log.md](../../Reading-ger-log.md#status-columns) |
-| `unrevi` | Unreviewed age — how long the chain has waited for you |
-| `act` | Wait age — last activity on any member |
-| owner | Chain-top owner |
-| `# subject` | Chain top's subject, highlighted per `ger.warningPattern` |
-| URL | Gerrit page for the **chain top** (default on) |
+| Part | Meaning |
+|------|---------|
+| `━━ To review  2 chains` | The section and how many chains it holds; *outgoing* adds how many need you (failed CI, unresolved comments or a negative vote: `core.inbox.author_action`) |
+| `c<n>` | The chain top's change number: the entry point. With terminal hyperlinks on it opens the change in Gerrit, and so does every member's `c<n>` |
+| bar | The chain's **chain progress** (`core/chain_progress.py`): ten cells shared out over its changes by where each stands, best first. Every state a member is in keeps at least one cell |
+| `1/3` | How many of the chain's changes Gerrit would submit now, of all |
+| owner | Chain-top owner, cut at 18 characters (*to review* only) |
+| `waiting 3d` | Unreviewed age: how long the chain has waited for your review (*to review*). A chain whose every change you reviewed has none: `idle …` instead |
+| `idle 2h` | Wait age: time since the last activity on any member |
+| tree | Every member, base (`├`) to top (`└`): its mark, number, subject (highlighted per `ger.warningPattern`), and what holds it up (`build failed`, `2 unresolved comments`, `negative vote`) in its colour |
+| URL | Gerrit page for the chain top, below its row (default on); left out when hyperlinks are on, since `c<n>` is the link |
 
-**Indented member lines** appear for members with attention reasons — CI failure, unresolved comments, negative vote. A healthy chain stays one line plus its URL.
+Where each change stands (`member_progress`), first match wins:
+
+| Mark | Colour | Change |
+|------|--------|--------|
+| `=` | green | Submittable (Gerrit's `submittable`) |
+| `+` | light green | Code-Review +1 and nothing in the way |
+| `~` | yellow | Unresolved comments |
+| `!` | red | Failed CI or a negative vote |
+| `.` | grey | No review yet |
+
+**Order** is priority. *To review*: longest without your review first. *Outgoing*: failed CI, then unresolved comments, then a negative vote, then the latest activity.
 
 **Empty sections** print a dim `(nothing to review)` / `(no open chains of yours)` rather than vanishing, so the output shape is stable.
 
-`-v` lists every member, not only those with attention.
+`-v` also prints each member's URL below it when there are no hyperlinks.
 
 ### Colors
 
-Same palette as [`ger log`](log.md) / [Reading-ger-log.md](../../Reading-ger-log.md) for the same meaning. Color groups the line by semantics:
-
 | Group | Tokens | Color |
 |-------|--------|-------|
-| Identity | `c<n>`, heading, summary counts | cyan (SHA color) |
-| Status | `v…` / `cr…` / `com` | same as `ger log` (`v+1` green, `v-1` red, `cr+2` green, `cr-1` yellow, …) |
-| Waiting on you | unreviewed age, unresolved-comment notes | yellow |
-| CI / build | `build failed`, summary `CI` | red |
-| Context | depth `Nc`, `unrevi`/`act` labels, activity age, owner, `#`, URL, empty-section hint | dim |
-
-`--hyperlinks` shortens the chain-top URL the same way as `ger log`.
+| Identity | `c<n>`, heading | cyan (SHA color) |
+| Progress | bar cells, member marks and their notes | as in the table above |
+| Waiting on you | unreviewed age | yellow |
+| Context | `1/3`, owner, `waiting` / `idle`, URL, empty-section hint | dim |
 
 ---
 
@@ -212,7 +214,8 @@ A section line counts its chains and changes (`none` when empty). A chain line i
       "name": "to-review",
       "query": "is:open -is:wip -is:private -owner:self reviewer:self label:Verified+1 project:myproject",
       "summary": { "chains": 3, "changes": 15, "oldest_unreviewed_seconds": 518400,
-                   "oldest_wait_seconds": 518400, "ci_failures": 1, "comments": 1 },
+                   "oldest_wait_seconds": 518400, "ci_failures": 1, "comments": 1,
+                   "needs_author": 0 },
       "chains": [
         {
           "key": "gerrit.example.com~myproject~4321",
@@ -230,9 +233,12 @@ A section line counts its chains and changes (`none` when empty). A chain line i
           "attention_reasons": ["ci-failed", "unresolved-comments"],
           "severity": "error",
           "partial_chain": false,
+          "progress": { "submittable": 1, "approved": 0, "comments": 1,
+                        "blocked": 1, "unreviewed": 2 },
           "members": [
             { "number": 4317, "subject": "feat: config plumbing", "sha": "3f2a…", "verified": 1,
-              "code_review": 2, "comments_unresolved": 0, "attention_reasons": [], "severity": "ok" }
+              "code_review": 2, "comments_unresolved": 0, "attention_reasons": [], "severity": "ok",
+              "submittable": true, "progress": "submittable" }
           ]
         }
       ]
@@ -242,7 +248,7 @@ A section line counts its chains and changes (`none` when empty). A chain line i
 }
 ```
 
-A member's `sha` is the commit of its current patch set (`null` when Gerrit did not send it).
+A member's `sha` is the commit of its current patch set (`null` when Gerrit did not send it). `submittable` is Gerrit's: its submit requirements are met. `progress` is where the member stands (`submittable`, `approved`, `comments`, `blocked`, `unreviewed`: the marks of the text view), and a chain's `progress` counts its members by it, best first: the bar's cells. `needs_author` in `summary` counts the chains that wait on their author (failed CI, unresolved comments or a negative vote).
 
 `attention_reasons` reuses the vocabulary from `ger log` ([Reading-ger-log.md](../../Reading-ger-log.md#attention-hints-trailing--)) so one consumer handles both. Inbox members only emit `ci-failed`, `unresolved-comments`, and `review-issues` — there is no local patchset to align. `severity` is the most urgent of them, as `ger log --json` says it ([log](log.md#json-fields)).
 

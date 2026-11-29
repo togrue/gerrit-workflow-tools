@@ -96,7 +96,7 @@ test("a click draws the Change view at once from the Local stack row: what it ne
 });
 
 test("a Review chains row draws its votes and attention at once, and does not guess whether it is ready to submit", () => {
-  const member: Member = { number: 12, change_id: "I12", subject: "Add cache", verified: 1, code_review: null, comments_unresolved: 0, attention_reasons: [], severity: "ok", url: "https://g/c/12", local_sha: null, sha: "f".repeat(40) };
+  const member: Member = { number: 12, change_id: "I12", subject: "Add cache", verified: 1, code_review: null, comments_unresolved: 0, attention_reasons: [], severity: "ok", url: "https://g/c/12", local_sha: null, sha: "f".repeat(40), submittable: false, progress: "unreviewed" };
   const detail = new ChangeDetail();
   detail.select({ rev: "change:12", title: "12: Add cache", number: 12, local: false, known: memberStatus(member) }, false);
   const vm = drawn(detail, { version: "current" });
@@ -106,7 +106,7 @@ test("a Review chains row draws its votes and attention at once, and does not gu
 
 test("a Review chains member that is a commit of your stack is drawn from that commit, ahead of Gerrit as it is", () => {
   const mine = row("Add cache", { patchset_status: "newer", number: 12, attention_reasons: ["ahead-of-gerrit"] });
-  const member: Member = { number: 12, change_id: mine.change_id ?? "", subject: "Add cache", verified: 1, code_review: 2, comments_unresolved: 0, attention_reasons: [], severity: "ok", url: "https://g/c/12", local_sha: mine.sha, sha: "f".repeat(40) };
+  const member: Member = { number: 12, change_id: mine.change_id ?? "", subject: "Add cache", verified: 1, code_review: 2, comments_unresolved: 0, attention_reasons: [], severity: "ok", url: "https://g/c/12", local_sha: mine.sha, sha: "f".repeat(40), submittable: false, progress: "unreviewed" };
   const chain = { key: "k", members: [member] } as unknown as Parameters<typeof memberTarget>[1];
   const opened = memberTarget(member, chain, stack([mine]));
   assert.equal(opened.known, mine, "what ger serve says of the commit, not a guess from the row");
@@ -214,7 +214,7 @@ test("a /show failure stays shown when a late answer of another part comes", () 
 });
 
 test("answers out of order: the review delta before the commit fills in its hint, the rest still loading", () => {
-  const member: Member = { number: 12, change_id: "I12", subject: "Add cache", verified: 1, code_review: null, comments_unresolved: 0, attention_reasons: [], severity: "ok", url: "https://g/c/12", local_sha: null, sha: "f".repeat(40) };
+  const member: Member = { number: 12, change_id: "I12", subject: "Add cache", verified: 1, code_review: null, comments_unresolved: 0, attention_reasons: [], severity: "ok", url: "https://g/c/12", local_sha: null, sha: "f".repeat(40), submittable: false, progress: "unreviewed" };
   const detail = new ChangeDetail();
   const token = detail.select({ rev: "change:12", title: "12: Add cache", number: 12, local: false, known: memberStatus(member) }, false);
   const delta = { ...files("Add cache"), since: { patch_set: 1, current_patch_set: 2, up_to_date: false, identical: false, rebased: false } };
@@ -231,7 +231,7 @@ test("answers out of order: the review delta before the commit fills in its hint
 });
 
 test("while it is not known whether the change is ready to submit, the head wears a loading icon, not the green check", () => {
-  const member: Member = { number: 12, change_id: "I12", subject: "Add cache", verified: 1, code_review: null, comments_unresolved: 0, attention_reasons: [], severity: "ok", url: "https://g/c/12", local_sha: null, sha: "f".repeat(40) };
+  const member: Member = { number: 12, change_id: "I12", subject: "Add cache", verified: 1, code_review: null, comments_unresolved: 0, attention_reasons: [], severity: "ok", url: "https://g/c/12", local_sha: null, sha: "f".repeat(40), submittable: false, progress: "unreviewed" };
   const detail = new ChangeDetail();
   const token = detail.select({ rev: "change:12", title: "12: Add cache", number: 12, local: false, known: memberStatus(member) }, false);
   let head = drawn(detail, { version: "current" }).head;

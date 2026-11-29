@@ -199,10 +199,10 @@ export async function run(): Promise<void> {
       const shas = await Promise.all(summaries.map(async (summary) => (await stackRow(summary)).sha));
       await api.stackView.move(shas, gap());
     };
-    /** A row of Review chains, as a command from it gets it: what its context object names. */
-    const chainRow = async (subject: string) => {
-      const row = api.overviewView.find(subject);
-      assert.ok(row?.target, `overview row "${subject}"`);
+    /** A row of Review chains, as a command from it gets it: by its label, a chain's top change number or a change's subject. */
+    const chainRow = async (label: string) => {
+      const row = api.overviewView.find(label);
+      assert.ok(row?.target, `overview row "${label}"`);
       return row.target;
     };
     const chain = (first: RegExp): CommentChain => {
@@ -268,11 +268,11 @@ export async function run(): Promise<void> {
       exec("ger.checkout", theirs),
     );
     await press(
-      "Right-click the chain \"Cleanup after experiment\" › Copy SHA",
+      "Right-click the chain 103 › Copy SHA",
       "A chain row stands for its top change, 103, which is in your stack: its local commit is on the clipboard.",
-      exec("ger.copySha", await chainRow("Cleanup after experiment")),
+      exec("ger.copySha", await chainRow("103")),
     );
-    const mine = api.overviewView.find("Cleanup after experiment")?.children?.[0].target; // 103, the newest of the chain
+    const mine = api.overviewView.find("103")?.children?.[0].target; // 103, the newest of the chain
     await press(
       "Inline Edit Commit Here on change 103, a local commit in Review chains",
       "Your own commit is edited where it is: ger edit runs in the terminal, and the status bar says what to do once it stops (not a review checkout, not a notification).",

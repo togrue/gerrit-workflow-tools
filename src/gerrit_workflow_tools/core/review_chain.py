@@ -41,6 +41,8 @@ class ChainMember:  # pylint: disable=too-many-instance-attributes
     attention_reasons: tuple[str, ...]
     sha: str | None = None
     """The commit of the current patch set, when Gerrit sent it."""
+    submittable: bool = False
+    """Gerrit would submit it now: its submit requirements are met (``SUBMITTABLE``)."""
 
 
 @dataclass(frozen=True)
@@ -153,6 +155,7 @@ def _to_member(change: ChangeView, web_base: str) -> ChainMember | None:
         url=change.url(web_base),
         attention_reasons=member_attention_reasons(change),
         sha=change.current_revision,
+        submittable=change.submittable,
     )
 
 

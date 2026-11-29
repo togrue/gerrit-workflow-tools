@@ -1,4 +1,6 @@
-// "Review chains": the rows of src/chainRows.ts drawn as a tree. Selection and arrow-key walking
+// "Review chains": the rows of src/chainRows.ts drawn as a tree. A chain row is its top change's
+// number, the chain progress bar and its detail; a click on it opens the top change, the chevron
+// opens or closes it. Each change wears a dot in the colour of where it stands. Selection and arrow-key walking
 // are common.js's rowSelection (one row at a time); here are opening and closing rows (a click on
 // a section or a chain, Left and Right), type-to-find, the buttons on a row, and the context object
 // each row hands to VS Code's context menu (`webview/context` in package.json). While ger is not
@@ -39,9 +41,9 @@
     rows: () => visible().map((entry) => entry.row),
     multiple: false,
     role: "treeitem",
-    // A change shows in the Change view as you walk to it; a section or a chain opens on Enter, the headline runs.
+    // A change shows in the Change view as you walk to it, and so does a chain's top change; a section opens on Enter, the headline runs.
     open: (row, keepFocus) => {
-      if (row.target && !row.children) {
+      if (row.target) {
         post("open", { target: row.target, keepFocus });
       } else if (!keepFocus && row.children) {
         toggle(row);
@@ -109,7 +111,15 @@
           : row.target
             ? h("span", { class: "codicon" })
             : null,
+      row.mark ? h("span", { class: `mark progress-${row.mark}`, title: row.tooltip.split(" · ")[0] }) : null,
       h("span", { class: "label" }, row.label),
+      row.progress
+        ? h(
+            "span",
+            { class: "progress", "aria-hidden": "true" },
+            row.progress.flatMap((part) => Array.from({ length: part.cells }, () => h("span", { class: `progress-${part.state}` }))),
+          )
+        : null,
       row.active ? h("span", { class: "codicon codicon-circle-filled activity", title: "New activity since you last looked" }) : null,
       h("span", { class: "detail" }, row.detail),
       row.actions.length ? h("span", { class: "actions" }, row.actions.map((action) => h("button", { class: `codicon codicon-${action.icon}`, title: action.title, "data-command": action.command }))) : null,
@@ -177,7 +187,8 @@
       const button = event.target.closest("button");
       if (button) {
         post("command", { command: button.dataset.command, args: [{ chain: row.target.chain, number: row.target.number }] });
-      } else if (row.children) {
+      } else if (row.children && (!row.target || event.target.closest(".twist"))) {
+        // A section opens and closes anywhere; a chain by its chevron, as the rest of it opens its top change.
         toggle(row);
       } else if (row.command && !(event.detail > 1)) {
         post("command", { command: row.command });

@@ -6,6 +6,7 @@ from dataclasses import asdict
 from datetime import datetime
 
 from gerrit_workflow_tools.core.attention import Attention, attention_severity
+from gerrit_workflow_tools.core.chain_progress import chain_progress, member_progress
 from gerrit_workflow_tools.core.inbox import Headline, RebaseHeadline
 from gerrit_workflow_tools.core.rebase_state import RebaseStop
 from gerrit_workflow_tools.core.review_chain import ChainMember, ReviewChain, format_age
@@ -18,7 +19,7 @@ def iso_utc(moment: datetime | None) -> str | None:
 
 
 def member_json(member: ChainMember) -> dict[str, object]:
-    """One chain member: identity, current patch set, votes, unresolved comments, attention."""
+    """One chain member: identity, current patch set, votes, unresolved comments, attention, progress."""
     return {
         "number": member.number,
         "change_id": member.change_id,
@@ -28,13 +29,15 @@ def member_json(member: ChainMember) -> dict[str, object]:
         "comments_unresolved": member.comments_unresolved,
         "attention_reasons": list(member.attention_reasons),
         "severity": attention_severity(member.attention_reasons).value,
+        "submittable": member.submittable,
+        "progress": member_progress(member).value,
         "url": member.url,
         "sha": member.sha,
     }
 
 
 def chain_json(chain: ReviewChain) -> dict[str, object]:
-    """One review chain: its top, clocks, worst votes, and members base to top."""
+    """One review chain: its top, clocks, worst votes, chain progress, and members base to top."""
     return {
         "key": chain.key,
         "top": {
@@ -56,6 +59,7 @@ def chain_json(chain: ReviewChain) -> dict[str, object]:
         "attention_reasons": list(chain.attention_reasons),
         "severity": attention_severity(chain.attention_reasons).value,
         "partial_chain": chain.partial_chain,
+        "progress": {state.value: count for state, count in chain_progress(chain).items()},
         "members": [member_json(member) for member in chain.members],
     }
 

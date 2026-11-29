@@ -16,7 +16,7 @@ import { randomInt } from "node:crypto";
 
 import { AHEAD_WORDS, DISCARD, LOADING, MODES, MODE_ICONS, SIDE_WORDS, NOTHING_SHOWN, NOT_FILES, NO_CI_LINK, OUTDATED_WORDS, READ_ONLY, STOPPED_WORDS, YOURS } from "./changeRows";
 import { Names, Random } from "./fakes";
-import { ATTENTION_ICONS, FILE_STATES, REASON_WORDS } from "./format";
+import { ATTENTION_ICONS, FILE_STATES, PROGRESS_ORDER, PROGRESS_WORDS, REASON_WORDS } from "./format";
 import { SECTION_TITLES, TREE_WORDS } from "./chainRows";
 import { MARKER_WORDS, MERGE_WORDS, REBASE_ACTIONS, REBASE_WORDS, SYNC_ICONS, SYNC_WORDS } from "./stackRows";
 import { WELCOMED, welcome } from "./state";
@@ -403,9 +403,11 @@ const CHAIN_NOTE = ours(
     "in your stack",
     "newest first",
     "oldest first",
-    new RegExp(`${COUNT} (changes?|chains?|with failed CI|with comments)`),
+    new RegExp(`${COUNT} (changes?|chains?|needs? you|unresolved comments?)`),
+    new RegExp(`${COUNT}/${COUNT} submittable`),
+    reasons,
     // How long it waits: a duration, as the row shows it.
-    new RegExp(`waiting ${AGE}|active ${AGE} ago`),
+    new RegExp(`waiting ${AGE}|idle ${AGE}`),
   ],
   string((text, names) => (/^\d+$/.test(text) ? names.number(text) : names.person(text))),
 );
@@ -423,11 +425,15 @@ const LINKS = (welcomes: ReturnType<typeof welcome>[]) => {
 };
 const WELCOMES = WELCOMED.flatMap((state) => [welcome(state), welcome(state, { emptyWorkspace: true })]);
 
-/** A row of Review chains (chainRows.ts): its label is a subject, or the headline with one in it. */
+const PROGRESS = ours(PROGRESS_ORDER);
+/** A chain's or change's progress in our words (format.ts, `progressWords`, `PROGRESS_WORDS`). */
+const PROGRESS_LINE = new RegExp(`(${COUNT} (with )?)?(${Object.values(PROGRESS_WORDS).join("|").replace(/\+/g, "\\+")})`);
+
+/** A row of Review chains (chainRows.ts): its label is a subject, a chain's top change number, or the headline with a subject in it. */
 const CHAIN_ROW: { [key: string]: Shape } = {
   key: CHAIN_ROW_KEY,
   kind: ours(["headline", "info", "section", "chain", "change"]),
-  label: ours([...Object.values(SECTION_TITLES), ...Object.values(TREE_WORDS)]),
+  label: ours([...Object.values(SECTION_TITLES), ...Object.values(TREE_WORDS)], string((text, names) => (/^\d+$/.test(text) ? names.number(text) : names.text(text)))),
   detail: each(" · ", CHAIN_NOTE),
   icon: ICON,
   tone: TONE,
@@ -437,16 +443,20 @@ const CHAIN_ROW: { [key: string]: Shape } = {
   /** Reasons in our words; the project, branch and owner of a chain, and the query of a section, are filler. */
   tooltip: each(
     "\n",
-    ours([
+    each(" · ", ours([
       reasons,
+      PROGRESS_LINE,
+      VOTES,
       "no open issues",
       "The most important thing right now. Click to open it.",
       "New activity since you last looked.",
       "Commits of this chain are in your local stack.",
       "Part of this chain sits on an older patchset of its parent.",
-    ]),
+    ])),
   ),
   badges: [BADGE],
+  progress: [{ state: PROGRESS, count: KEEP, cells: KEEP }],
+  mark: PROGRESS,
   active: KEEP,
   open: KEEP,
   target: { chain: KEY, number: NUMBER },

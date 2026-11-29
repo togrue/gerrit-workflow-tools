@@ -5,7 +5,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { Attended, Chain, CiContent, CiFinding, Comment, CommentChain, Diff, Member, Overview, Patchsets, Section, SectionName, Severity, ShownCommit, Stack, StackCommit } from "../src/api";
+import { Attended, Chain, CiContent, CiFinding, Comment, CommentChain, Diff, Member, Overview, Patchsets, Progress, Section, SectionName, Severity, ShownCommit, Stack, StackCommit } from "../src/api";
 import { ChangeState } from "../src/changeRows";
 
 /** What core says each attention reason weighs (`REASON_SEVERITY`); tests/test_attention_severity.py holds attention.json to it. */
@@ -140,10 +140,27 @@ export function content(collapse_warnings: boolean, findings: CiFinding[], extra
   };
 }
 
+/** Where a change stands, as core/chain_progress.py says it, for fixtures that do not set it. */
+function progressOf(change: Partial<Member>): Progress {
+  const reasons = change.attention_reasons ?? [];
+  if (change.submittable) {
+    return "submittable";
+  }
+  if (change.comments_unresolved) {
+    return "comments";
+  }
+  if (reasons.includes("ci-failed") || reasons.includes("review-issues")) {
+    return "blocked";
+  }
+  return (change.code_review ?? 0) >= 1 ? "approved" : "unreviewed";
+}
+
 /** A change of a review chain, as Review chains gets it: `local` makes it a commit of the local stack. */
 export function member(number: number, subject: string, extra: Partial<Member> & { local?: boolean } = {}): Member {
   const { local, ...rest } = extra;
   return {
+    submittable: false,
+    progress: progressOf(rest),
     number,
     change_id: `I${number}`,
     subject,
@@ -168,6 +185,7 @@ export function reviewChain(key: string, members: Member[], extra: Partial<Chain
     branch: "main",
     owner: { name: "alice", email: null },
     depth: members.length,
+    progress: Object.fromEntries((["submittable", "approved", "comments", "blocked", "unreviewed"] as const).map((state) => [state, members.filter((m) => m.progress === state).length])) as Record<Progress, number>,
     wait_age_seconds: 4 * 3600,
     unreviewed_age_seconds: 3 * 86400,
     last_activity: "2026-11-09T10:00:00Z",
