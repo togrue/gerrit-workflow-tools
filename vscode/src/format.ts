@@ -196,16 +196,6 @@ export function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-export function chainDescription(chain: Chain, section: string): string {
-  const parts = [plural(chain.depth, "change"), votes(chain)];
-  if (section === "to-review") {
-    parts.unshift(chain.owner.name);
-    parts.push(`waiting ${age(chain.unreviewed_age_seconds)}`);
-  }
-  parts.push(`active ${age(chain.wait_age_seconds)} ago`);
-  return parts.join(" · ");
-}
-
 /** Last activity per chain, as remembered from the previous look. */
 export type Seen = Record<string, string>;
 

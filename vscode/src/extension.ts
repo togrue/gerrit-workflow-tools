@@ -11,10 +11,9 @@ import { CommentThreads, ThreadComment, closeComment, leaveCommentBox } from "./
 import { setting } from "./config";
 import { EventFollower } from "./events";
 import { ShownCommitFollower } from "./follow";
-import { plural } from "./format";
 import { gerProgram, installGer, runInTerminal, versionSkewWarner } from "./launch";
 import { ChangeTarget, Model } from "./model";
-import { OverviewView, headlineTarget } from "./overviewView";
+import { NoRepoView, OverviewView, chainsBadge, headlineTarget } from "./overviewView";
 import { Poller } from "./poller";
 import { push, rebaseOntoUpstream, rebaseStep } from "./rebase";
 import { RepoWatcher } from "./repoWatcher";
@@ -50,8 +49,8 @@ function activateWithoutRepo(context: vscode.ExtensionContext, log: vscode.Outpu
   for (const { command } of declared) {
     waiting.push(vscode.commands.registerCommand(command, works[command] ?? missing));
   }
-  const empty: vscode.TreeDataProvider<never> = { getChildren: () => [], getTreeItem: (node) => node };
-  waiting.push(vscode.window.registerTreeDataProvider("ger.overview", empty));
+  const chains = new NoRepoView(context.extensionUri);
+  waiting.push(vscode.window.registerWebviewViewProvider("ger.overview", chains));
   for (const view of WEBVIEWS) {
     waiting.push(vscode.window.registerWebviewViewProvider(view, staticView("Open a folder with a Gerrit checkout: Review chains says how.")));
   }
@@ -62,6 +61,8 @@ function activateWithoutRepo(context: vscode.ExtensionContext, log: vscode.Outpu
         // The placeholders make room for the real commands and views.
         waiting.forEach((item) => item.dispose());
         start(context, log, choice);
+      } else {
+        chains.render(); // a folder now, or none: what to open says so
       }
     }),
   );
@@ -108,24 +109,17 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
   const logLine = (line: string) => log.appendLine(line);
   const skew = versionSkewWarner(repo, context.extension.packageJSON, context.globalState, logLine);
   const model = new Model(new GerProcess(repo, gerProgram, logLine, skew, serveArgs), context.workspaceState, repo);
-  const overviewView = new OverviewView(model, context.workspaceState);
+  const overviewView = new OverviewView(context.extensionUri, model, context.workspaceState);
   const stackView = new StackView(context.extensionUri, model);
   const changeView = new ChangeView(context.extensionUri, model, context.globalState);
 
-  const overviewTree = vscode.window.createTreeView("ger.overview", { treeDataProvider: overviewView });
-  // Kept while hidden: the selection in the stack, and a commit message you are still typing.
+  // Kept while hidden: the selection in a list, and a commit message you are still typing.
   const kept = { webviewOptions: { retainContextWhenHidden: true } };
+  const overviewPane = vscode.window.registerWebviewViewProvider("ger.overview", overviewView, kept);
   const stackPane = vscode.window.registerWebviewViewProvider("ger.stack", stackView, kept);
   const changePane = vscode.window.registerWebviewViewProvider("ger.change", changeView, kept);
   const threads = new CommentThreads(model, changeView, (chain) => changeView.revealThread(chain));
 
-  model.onDidChange(() => {
-    const waiting = model.overview?.sections?.find((s) => s.name === "to-review")?.chains.length ?? 0;
-    overviewTree.description = model.stale ? "out of date" : undefined;
-    // Over the welcome text, which cannot say which versions: this can.
-    overviewTree.message = model.incompatible?.message;
-    overviewTree.badge = waiting ? { value: waiting, tooltip: `${plural(waiting, "chain")} to review` } : undefined;
-  });
   let pausedLogged = false;
   const follower = new ShownCommitFollower(model, changeView);
   const diffTabs = new DiffTabs(model, (line) => log.appendLine(line));
@@ -135,12 +129,12 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
     }
   });
 
-  /** The change a command acts on: its argument (a target, a tree node or a stack row), else the one shown. */
+  /** The change a command acts on: its argument (a target, a row of Review chains or of the stack), else the one shown. */
   const targetOf = (arg: unknown): ChangeTarget | undefined => {
     if (arg && typeof arg === "object" && "rev" in arg) {
       return arg as ChangeTarget;
     }
-    return OverviewView.target(arg as Parameters<typeof OverviewView.target>[0], model.stack) ?? stackView.target(arg as CommitArg) ?? changeView.target;
+    return OverviewView.target(arg, model) ?? stackView.target(arg as CommitArg) ?? changeView.target;
   };
   const threadOf = (arg: unknown): CommentChain | undefined => {
     const row = arg as ThreadArg | undefined;
@@ -164,6 +158,7 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
     }
   };
 
+  overviewView.onOpen = openChange;
   stackView.onOpen = openChange;
   threads.showHead = async () => {
     const head = model.stack?.commits.find((commit) => commit.is_head);
@@ -331,7 +326,8 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
     : undefined;
   context.subscriptions.push(
     model,
-    overviewTree,
+    overviewPane,
+    chainsBadge(model),
     stackPane,
     changePane,
     threads,

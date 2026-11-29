@@ -35,7 +35,7 @@ export abstract class WebView<Vm> implements vscode.WebviewViewProvider {
 
   constructor(
     private readonly extensionUri: vscode.Uri,
-    private readonly name: "stack" | "change",
+    private readonly name: "chains" | "stack" | "change",
   ) {}
 
   resolveWebviewView(view: vscode.WebviewView): void {

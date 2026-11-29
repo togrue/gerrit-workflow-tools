@@ -1,16 +1,17 @@
-// The gallery's built-in scenarios: the states of the two webview views that matter for layout,
-// each a snapshot (src/snapshot.ts). Every view model comes from the real `stackVm` / `changeVm`
-// on what `ger serve` would answer (test/fixtures.ts), so a scenario cannot show what the
-// extension would never draw.
+// The gallery's built-in scenarios: the states of the three webview views that matter for layout,
+// each a snapshot (src/snapshot.ts). Every view model comes from the real `chainRows` / `stackVm` /
+// `changeVm` on what `ger serve` would answer (test/fixtures.ts), so a scenario cannot show what
+// the extension would never draw.
 
 import { createHash } from "node:crypto";
 
-import { CommentChain, MoveConflict, RebaseAction, RebaseStop, ShownCommit, Stack, StackCommit } from "../../src/api";
+import { Chain, CommentChain, Headline, Member, MoveConflict, RebaseAction, RebaseStop, ShownCommit, Stack, StackCommit } from "../../src/api";
+import { ChainsVm, chainRows } from "../../src/chainRows";
 import { ChangeState, ChangeVm, changeVm } from "../../src/changeRows";
 import { SNAPSHOT_FORMAT, Snapshot } from "../../src/snapshot";
 import { StackVm, stackVm } from "../../src/stackRows";
-import { waitingFor } from "../../src/state";
-import { chain, comment, commit, content, diff, finding, never, patchsets, shown, stack, state } from "../fixtures";
+import { waitingFor, welcome } from "../../src/state";
+import { chain, comment, commit, content, diff, finding, member, never, overview, patchsets, reviewChain, section, shown, stack, state } from "../fixtures";
 
 /** A snapshot, and what to press once it is drawn: sections and comments the page only shows opened. */
 export interface Scenario extends Snapshot {
@@ -18,8 +19,8 @@ export interface Scenario extends Snapshot {
   click?: string[];
 }
 
-function scenario(name: string, views: { stack?: StackVm; change?: ChangeVm; click?: string[] }): Scenario {
-  return { format: SNAPSHOT_FORMAT, name, stack: views.stack ?? null, change: views.change ?? null, ...(views.click ? { click: views.click } : {}) };
+function scenario(name: string, views: { chains?: ChainsVm; stack?: StackVm; change?: ChangeVm; click?: string[] }): Scenario {
+  return { format: SNAPSHOT_FORMAT, name, chains: views.chains ?? null, stack: views.stack ?? null, change: views.change ?? null, ...(views.click ? { click: views.click } : {}) };
 }
 
 // --- What ger serve would answer -----------------------------------------------------
@@ -321,6 +322,68 @@ function changeScenarios(): Scenario[] {
   ];
 }
 
+// --- Review chains -------------------------------------------------------------------
+
+/** A change of somebody's chain, as Gerrit has it: a number and a page. */
+function change48(n: number, subject: string, extra: Parameters<typeof member>[2] = {}): Member {
+  return member(48000 + n, subject, { url: `https://gerrit.example.org/c/widget/+/${48000 + n}`, ...extra });
+}
+
+/** Your own chain of four, its newest first: CI failed on one, comments on another; the lower two are in your stack. */
+function myChain(): Chain {
+  const members = [
+    change48(101, "Refactor parser init", { verified: 1, code_review: 2, local: true }),
+    change48(102, "Extract command routing", { verified: 1, code_review: 2, comments_unresolved: 2, attention_reasons: ["unresolved-comments"], local: true }),
+    change48(103, "Route by longest prefix, with a radix tree for the registrations that overlap", { verified: -1, code_review: 1, attention_reasons: ["ci-failed"] }),
+    change48(104, "Cleanup after the experiment", { attention_reasons: ["awaiting-review", "no-reviewers"] }),
+  ];
+  return reviewChain("widget~main~I104", members, { project: "widget", owner: { name: "Dana Dietrich", email: null }, verified: -1, code_review: 1, comments_unresolved: 2, attention_reasons: ["ci-failed", "unresolved-comments"], local: true });
+}
+
+function toReview(): Chain[] {
+  return [
+    reviewChain("widget~main~I212", [change48(212, "Add retry to the uploader", { verified: 1, attention_reasons: ["waiting-on-you"] })], {
+      project: "widget",
+      owner: { name: "Alice Arnold", email: null },
+      unreviewed_age_seconds: 2 * 86400,
+      verified: 1,
+      attention_reasons: [],
+      severity: "ok",
+    }),
+    reviewChain("widget~main~I981", [change48(980, "Bump the shim"), change48(981, "Use the new shim everywhere", { code_review: -1, attention_reasons: ["review-issues"] })], {
+      project: "widget",
+      owner: { name: "Bob Becker", email: null },
+      code_review: -1,
+      attention_reasons: ["review-issues"],
+      partial_chain: true,
+    }),
+  ];
+}
+
+const CI_FAILED: Headline = { section: "outgoing", reason: "ci-failed", severity: "error", chain: "widget~main~I104", number: 48103, subject: "Route by longest prefix", url: null, text: "CI failed on 48103: Route by longest prefix, with a radix tree…" };
+
+/** The commits of your stack that two changes of your chain are: one as on Gerrit, one only rebased since the push. */
+const MY_STACK = local([
+  commit("Refactor parser init", { sha: "48101".padEnd(40, "a") }),
+  commit("Extract command routing", { sha: "48102".padEnd(40, "a"), patchset_status: "newer", code_change: "rebased" }),
+]);
+
+function chainsOf(sections: Parameters<typeof overview>[0], extra: Parameters<typeof overview>[1] = {}, open: Record<string, boolean> = {}, active: string[] = []): ChainsVm {
+  return { rows: chainRows(overview(sections, extra), { sort: "state", active: new Set(active), expanded: open, stack: MY_STACK }) };
+}
+
+function chainScenarios(): Scenario[] {
+  const mine = myChain();
+  return [
+    scenario("Review chains: your chain opened, two to review", {
+      chains: chainsOf([section("outgoing", [mine], { ci_failures: 1, comments: 1 }), section("to-review", toReview())], { headline: CI_FAILED }, { [`chain:outgoing/${mine.key}`]: true }, [mine.key]),
+    }),
+    scenario("Review chains: nothing needs you", { chains: chainsOf([section("outgoing", []), section("to-review", [])]) }),
+    scenario("Review chains: the inbox could not be read", { chains: chainsOf([], { error: { code: "GERRIT", message: "Gerrit unreachable: connect ECONNREFUSED gerrit.example.org:443" } }) }),
+    scenario("Review chains: ger is not found", { chains: { welcome: welcome("no-executable"), rows: [] } }),
+  ];
+}
+
 // --- Both views ----------------------------------------------------------------------
 
 function bothScenarios(): Scenario[] {
@@ -329,13 +392,13 @@ function bothScenarios(): Scenario[] {
   const noStack = stackVm(undefined, undefined, never);
   return [
     scenario("Both: a stack and its selected commit", { stack: syncStates(), change: commented() }),
-    scenario("Both: ger serve is starting", { stack: { ...noStack, waiting: waitingFor("starting", "Your local stack") }, change: { waiting: waitingFor("starting", "A change") } }),
-    scenario("Both: ger is not set up", { stack: { ...noStack, waiting: waitingFor("setup", "Your local stack") }, change: { waiting: waitingFor("setup", "A change") } }),
+    scenario("Both: ger serve is starting", { chains: { welcome: welcome("starting"), rows: [] }, stack: { ...noStack, waiting: waitingFor("starting", "Your local stack") }, change: { waiting: waitingFor("starting", "A change") } }),
+    scenario("Both: ger is not set up", { chains: { welcome: welcome("setup"), rows: [] }, stack: { ...noStack, waiting: waitingFor("setup", "Your local stack") }, change: { waiting: waitingFor("setup", "A change") } }),
     scenario("Both: nothing to show", { stack: noStack, change: { empty: nothing } }),
   ];
 }
 
 /** Every built-in scenario, in the order the gallery shows them. */
 export function scenarios(): Scenario[] {
-  return [...stackScenarios(), ...changeScenarios(), ...bothScenarios()];
+  return [...chainScenarios(), ...stackScenarios(), ...changeScenarios(), ...bothScenarios()];
 }

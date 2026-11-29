@@ -17,8 +17,9 @@ import { randomInt } from "node:crypto";
 import { AHEAD_WORDS, DISCARD, LOADING, MODES, MODE_ICONS, SIDE_WORDS, NOTHING_SHOWN, NOT_FILES, NO_CI_LINK, OUTDATED_WORDS, READ_ONLY, STOPPED_WORDS, YOURS } from "./changeRows";
 import { Names, Random } from "./fakes";
 import { ATTENTION_ICONS, FILE_STATES, REASON_WORDS } from "./format";
-import { SECTION_TITLES, TREE_WORDS, allRowContexts } from "./rows";
+import { SECTION_TITLES, TREE_WORDS } from "./chainRows";
 import { MARKER_WORDS, MERGE_WORDS, REBASE_ACTIONS, REBASE_WORDS, SYNC_ICONS, SYNC_WORDS } from "./stackRows";
+import { WELCOMED, welcome } from "./state";
 
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -113,11 +114,11 @@ function around(pattern: RegExp, rebuild: (names: Names, ...theirs: string[]) =>
 
 // --- Our own words ---------------------------------------------------------------------
 
-/** Every codicon a view model or a row of Review chains names. */
+/** Every codicon a view model names. */
 export const ICONS = [
   ...Object.values(SYNC_ICONS),
   ...ATTENTION_ICONS,
-  ...["beaker", "debug-continue", "edit", "eye", "flame", "git-branch", "history", "list-selection", "loading", "note", "person", "person-add", "target", "thumbsdown", "thumbsup"],
+  ...["beaker", "cloud-download", "debug-continue", "edit", "eye", "flame", "git-branch", "history", "link-external", "list-selection", "loading", "note", "person", "person-add", "target", "thumbsdown", "thumbsup"],
   ...Object.values(MODE_ICONS),
 ];
 const ICON = ours(ICONS);
@@ -396,39 +397,86 @@ const CHANGE: Shape = {
   },
 };
 
-/** One part of a Review chains row's description: ours, else a change number or the owner's name. */
+/** One part of a Review chains row's detail: ours, else a change number or the owner's name. */
 const CHAIN_NOTE = ours(
   [
-    "● new activity",
     "in your stack",
     "newest first",
     "oldest first",
-    VOTES,
     new RegExp(`${COUNT} (changes?|chains?|with failed CI|with comments)`),
-    // How long it waits: a duration, as the tree shows it.
+    // How long it waits: a duration, as the row shows it.
     new RegExp(`waiting ${AGE}|active ${AGE} ago`),
   ],
   string((text, names) => (/^\d+$/.test(text) ? names.number(text) : names.person(text))),
 );
 
-/** A row of Review chains (report.ts, TreeRow): its label is a subject, or the headline with one in it. */
-const TREE_ROW: { [key: string]: Shape } = {
-  label: ours([...Object.values(SECTION_TITLES), ...Object.values(TREE_WORDS)]),
-  description: each(" · ", CHAIN_NOTE),
-  icon: ICON,
-  contextValue: ours(allRowContexts()),
-};
-TREE_ROW.children = [TREE_ROW];
+/** A change number: it becomes what the same number in a row's detail becomes. */
+const NUMBER: Leaf = (value, names) => (typeof value === "number" && Number.isInteger(value) && value > 0 ? Number(names.number(String(value))) : deny(value, names));
 
-const SHAPES = { stack: STACK, change: CHANGE, chains: [TREE_ROW] as Shape };
+/** A row's key: ours for a section, the headline and a line of ours; else it names a chain, which becomes a made-up key. */
+const CHAIN_ROW_KEY = ours([/headline|section:(to-review|outgoing)|info:(to-review|outgoing|error|nothing)/], KEY);
+
+/** A link of the welcome (state.ts, `welcome`), or a row's button. */
+const LINKS = (welcomes: ReturnType<typeof welcome>[]) => {
+  const links = welcomes.flatMap((lines) => (lines ?? []).flatMap((line) => line.links));
+  return [{ label: ours(links.map((link) => link.label)), command: ours(links.map((link) => link.command)), args: [ours(links.flatMap((link) => (link.args ?? []).map(String)))] }] as Shape;
+};
+const WELCOMES = WELCOMED.flatMap((state) => [welcome(state), welcome(state, { emptyWorkspace: true })]);
+
+/** A row of Review chains (chainRows.ts): its label is a subject, or the headline with one in it. */
+const CHAIN_ROW: { [key: string]: Shape } = {
+  key: CHAIN_ROW_KEY,
+  kind: ours(["headline", "info", "section", "chain", "change"]),
+  label: ours([...Object.values(SECTION_TITLES), ...Object.values(TREE_WORDS)]),
+  detail: each(" · ", CHAIN_NOTE),
+  icon: ICON,
+  tone: TONE,
+  sync: ours(Object.keys(SYNC_ICONS)),
+  syncIcon: ICON,
+  syncTitle: ours(Object.values(SYNC_WORDS)),
+  /** Reasons in our words; the project, branch and owner of a chain, and the query of a section, are filler. */
+  tooltip: each(
+    "\n",
+    ours([
+      reasons,
+      "no open issues",
+      "The most important thing right now. Click to open it.",
+      "New activity since you last looked.",
+      "Commits of this chain are in your local stack.",
+      "Part of this chain sits on an older patchset of its parent.",
+    ]),
+  ),
+  badges: [BADGE],
+  active: KEEP,
+  open: KEEP,
+  target: { chain: KEY, number: NUMBER },
+  context: { webviewSection: ours(["chain", "change"]), gerUrl: KEEP, gerLocal: KEEP },
+  actions: [
+    {
+      command: ours(["ger.stack.edit", "ger.review", "ger.checkout", "ger.openInGerrit"]),
+      icon: ICON,
+      title: ours(["Edit Commit Here", "Review Change", "Check Out to Work On", "Open in Gerrit"]),
+    },
+  ],
+  command: ours(["ger.openHeadline"]),
+};
+CHAIN_ROW.children = [CHAIN_ROW];
+
+const CHAINS: Shape = {
+  /** Our sentences; the refusal of an API version it cannot use names versions only, and is filler like any other. */
+  welcome: [{ text: ours(WELCOMES.flatMap((lines) => (lines ?? []).map((line) => line.text))), links: LINKS(WELCOMES) }],
+  rows: [CHAIN_ROW],
+};
+
+const SHAPES = { chains: CHAINS, stack: STACK, change: CHANGE };
 
 // --- The walk --------------------------------------------------------------------------
 
 /** What the views showed, with nothing of the repository or of Gerrit left in it. */
 export interface Anonymized {
+  chains: unknown;
   stack: unknown;
   change: unknown;
-  chains: unknown;
   /**
    * Fields SHAPES does not name, as `change.files.rows[].mode`: they were replaced. For the test
    * that makes a new field a decision; not for a report, as a key may be data.
@@ -437,11 +485,11 @@ export interface Anonymized {
 }
 
 /**
- * `views` (the view models of Local stack and Change, the rows of Review chains; null for one that
- * is not there) as a report may carry them. One call is one report: the same original becomes the
+ * `views` (the view models of Review chains, Local stack and Change; null for one that is not
+ * there) as a report may carry them. One call is one report: the same original becomes the
  * same replacement within it, and something else in the next.
  */
-export function anonymize(views: { stack: unknown; change: unknown; chains: unknown }, random: Random = randomInt): Anonymized {
+export function anonymize(views: { chains: unknown; stack: unknown; change: unknown }, random: Random = randomInt): Anonymized {
   const names = new Names(random);
   const unclassified = new Set<string>();
   const walk = (value: unknown, shape: Shape, path: string, parent: Json): unknown => {
@@ -474,9 +522,9 @@ export function anonymize(views: { stack: unknown; change: unknown; chains: unkn
     return out;
   };
   return {
+    chains: walk(views.chains, SHAPES.chains, "chains", {}),
     stack: walk(views.stack, SHAPES.stack, "stack", {}),
     change: walk(views.change, SHAPES.change, "change", {}),
-    chains: walk(views.chains, SHAPES.chains, "chains", {}),
     unclassified: [...unclassified].sort(),
   };
 }

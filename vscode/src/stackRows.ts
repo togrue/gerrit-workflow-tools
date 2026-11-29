@@ -84,17 +84,23 @@ export function reviewerWords(reviewers: readonly Reviewer[] | undefined): strin
   return `Reviewers: ${[assigned || "none", copied ? `(cc: ${copied})` : ""].filter(Boolean).join(" ")}`;
 }
 
+/** What badges are drawn from: a commit of the stack, or a change or chain of Review chains, which say less. */
+export type Voted = Pick<CommitStatus, "verified" | "code_review" | "comments_unresolved" | "attention_reasons"> &
+  Partial<Pick<CommitStatus, "ci_failures" | "last_pushed_votes" | "reviewers">>;
+
 /**
- * Comments, review vote, CI vote, in that order; a slot with nothing to say is null. The Change view shows them too.
- * The review slot without a vote says when nobody is assigned to review (core's `no-reviewers`).
+ * Comments, review vote, CI vote, in that order; a slot with nothing to say is null. The Change view
+ * and Review chains show them too. The review slot without a vote says when nobody is assigned to
+ * review (core's `no-reviewers`).
  */
-export function badges(commit: CommitStatus): (Badge | null)[] {
+export function badges(commit: Voted): (Badge | null)[] {
   const last = commit.last_pushed_votes;
   const stale = Boolean(last && (last.verified !== null || last.code_review !== null));
   const note = stale ? " on the last pushed patchset; Gerrit may not keep it for this code" : "";
   const review = stale ? (last?.code_review ?? null) : commit.code_review;
   const verified = stale ? (last?.verified ?? null) : commit.verified;
-  const failed = commit.ci_failures.length > 0 || (verified !== null && verified < 0);
+  const failures = commit.ci_failures ?? [];
+  const failed = failures.length > 0 || (verified !== null && verified < 0);
   const count = commit.comments_unresolved;
   const who = reviewerWords(commit.reviewers);
   return [
@@ -133,7 +139,7 @@ export function badges(commit: CommitStatus): (Badge | null)[] {
           icon: "error",
           tone: "bad",
           text: "",
-          title: `CI failed${commit.ci_failures.length ? `: ${commit.ci_failures.join(", ")}` : ""}${note}`,
+          title: `CI failed${failures.length ? `: ${failures.join(", ")}` : ""}${note}`,
           stale,
         }
       : verified

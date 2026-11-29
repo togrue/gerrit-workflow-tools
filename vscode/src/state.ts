@@ -1,5 +1,6 @@
-// What the Gerrit views can show, as the `ger.state` context key their welcome texts follow
-// (package.json, viewsWelcome). No `vscode` import: unit-tested.
+// What the Gerrit views can show, as the `ger.state` context key the menus follow, and what each
+// view says while it cannot show its content: Review chains says what is missing and what to do
+// (`welcome`), the other two point to it (`waitingFor`). No `vscode` import: unit-tested.
 
 import { GerApiError } from "./api";
 import { IncompatibleServe } from "./compat";
@@ -44,12 +45,90 @@ export function staleReason(error: unknown): string {
   return error instanceof GerApiError && error.code === "GERRIT" ? `Gerrit unreachable: ${message}` : message;
 }
 
+/** A button that runs a command. */
+export interface Link {
+  label: string;
+  command: string;
+  args?: unknown[];
+}
+
 /** What a webview view shows in place of its content while ger is not running. */
 export interface Waiting {
   text: string;
   /** A button under the text. */
-  link?: { label: string; command: string };
+  link?: Link;
 }
+
+/**
+ * One paragraph of what Review chains says while ger is not running, and the buttons under it.
+ * `**bold**` and `` `code` `` in `text` are drawn so.
+ */
+export interface WelcomeLine {
+  text: string;
+  links: Link[];
+}
+
+const RETRY: Link = { label: "Retry", command: "ger.refresh" };
+const SHOW_LOG: Link = { label: "Show Log", command: "ger.showLog" };
+const OPEN_FOLDER: Link = { label: "Open Folder", command: "workbench.action.files.openFolder" };
+const line = (text: string, ...links: Link[]): WelcomeLine => ({ text, links });
+
+/**
+ * What Review chains says in `state` instead of its rows: why ger is not running, and the next
+ * step. Undefined when ger runs. `emptyWorkspace`: no folder is open at all (`no-repo` says so
+ * then); `incompatible`: the refusal, said first, which names the versions.
+ */
+export function welcome(state: GerState, options: { emptyWorkspace?: boolean; incompatible?: IncompatibleServe } = {}): WelcomeLine[] | undefined {
+  switch (state) {
+    case "ready":
+      return undefined;
+    case "no-repo":
+      return options.emptyWorkspace
+        ? [line("Open a folder with a Gerrit checkout to see your review chains and your local stack.", OPEN_FOLDER)]
+        : [line("None of the folders in this window is in a git checkout. Open the folder of a Gerrit checkout.", OPEN_FOLDER)];
+    case "untrusted":
+      return [
+        line(
+          "ger starts once you trust this folder: it runs git and the program in **ger.executable** here, which a repository you do not trust could make run its own code.",
+          { label: "Manage Workspace Trust", command: "workbench.trust.manage" },
+        ),
+      ];
+    case "starting":
+      return [line("Starting `ger serve`…", SHOW_LOG)];
+    case "no-executable":
+      return [
+        line("The program that runs ger was not found. Install it (in a terminal, with uv or pipx), then press Retry.", { label: "Install ger", command: "ger.installCli" }, RETRY),
+        line("Already installed? Set **ger.executable** to how to run it (for example `uv run ger`, or the full path of the program).", {
+          label: "Open Settings",
+          command: "workbench.action.openSettings",
+          args: ["ger.executable"],
+        }),
+      ];
+    case "setup":
+      return [
+        line(
+          "This repository is not set up for Gerrit yet: ger needs its web address (`ger.webUrl`) and your credentials, and `ger setup` asks for them.",
+          { label: "Run ger setup", command: "ger.setup" },
+          RETRY,
+        ),
+      ];
+    case "incompatible":
+      return [
+        ...(options.incompatible ? [line(options.incompatible.message)] : []),
+        line(
+          "ger and this extension do not speak the same version of the `ger serve` API, so nothing can be shown. The line above says which one to update.",
+          { label: "Install the Matching ger", command: "ger.installCli" },
+          RETRY,
+          SHOW_LOG,
+        ),
+      ];
+    case "failed":
+      return [line("`ger serve` stopped or failed. The log says why.", RETRY, SHOW_LOG)];
+  }
+}
+
+/** Every state Review chains has a welcome for: all but `ready`. */
+export const WELCOMED: readonly GerState[] = ["no-repo", "untrusted", "starting", "no-executable", "setup", "incompatible", "failed"];
 
 /**
  * Why `what` (a view's content, as a noun phrase) is not shown in `state`; undefined when it is.

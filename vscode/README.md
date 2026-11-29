@@ -32,15 +32,17 @@ The log says so once; regaining focus, *Retry* and a changed `ger.executable` st
 **Review chains** (activity bar → Gerrit)
 
 - *Outgoing*: your open chains. *To review*: chains waiting on you.
-- One row per chain, showing its top change, worst votes, unresolved comments and age. Expand
-  it for the chain's changes. A `●` marks new activity.
-- The icon in front is the most urgent thing about the chain or change: an error for failed CI or
-  a broken change (abandoned, merged drift, invalid or missing Change-Id), a comment bubble for
-  unresolved comments (the ones the Change view lists as open), a warning for a negative vote, a
-  newer patchset on Gerrit or a merge whose equivalence is unknown, a clock while it waits, a
-  check when nothing does. A *To review* chain with nothing wrong shows an eye. The status bar
-  uses the same icons for the headline.
+- One row per chain, showing its top change and age, and on the right its unresolved comments,
+  review vote and CI vote, in the same columns as *Local stack*. Expand it for the chain's changes;
+  what you opened or closed stays so. A dot after the subject marks new activity. Left and Right
+  close and open a row, typing a few letters walks to the row that starts with them.
+- A change that is a commit of your local stack (a chain: its top change) has *Local stack*'s
+  icon in front, the same one its row there has: how the commit relates to Gerrit (see below).
+  Anyone else's change has none. What else needs doing is in the badges and in the hover, which
+  names every reason (abandoned, work in progress, a merge that differs locally, …).
 - Changes that are commits of your local stack are marked *in your stack* and open as local commits.
+- The buttons on a change row: **Review Change** and **Check Out to Work On** for someone else's,
+  **Edit Commit Here** for one in your stack, **Open in Gerrit**. The right-click menu has them too.
 - Right-click a change (or a chain, for its top change) › **Copy Change-Id** or **Copy SHA**: the
   local commit for a change in your stack, else the commit of its current patch set.
 - **Sort Chains…** (title bar): *By chain state* — the order `ger inbox` gives, what needs you
@@ -354,7 +356,7 @@ and nothing leaves your machine without you:
 
 What a report contains:
 
-- The rows of *Review chains* and the view models of *Local stack* and *Change*: the same rows, icons,
+- The view models of *Review chains*, *Local stack* and *Change*: the same rows, icons,
   states and badges, with
   - **kept**: booleans; counts (unresolved comments, lines added and removed, files, chains, votes, the
     number of a patchset, ages such as `waiting 3d`); icons, tones and states; and sentences that are the
@@ -405,9 +407,9 @@ Both files are in the `.vsix`, and so in every ger release that carries the exte
 cd vscode
 npm install
 npm run compile     # or: npm run watch
-npm test            # unit tests of the pure parts (formatting, activity, reorder math, the view models of the two webview views) and of package.json against the code (menus, row contexts, commands)
+npm test            # unit tests of the pure parts (formatting, activity, reorder math, the view models of the three webview views, their pages on a stand-in DOM) and of package.json against the code (menus, row contexts, commands)
 npm run e2e         # the extension inside a real VS Code, against a fixture repo and a fake Gerrit
-npm run gallery     # the two webview views in a browser page: every layout state, dark and light, two widths
+npm run gallery     # the three webview views in a browser page: every layout state, dark and light, two widths
 ```
 
 `npm run e2e` starts your installed VS Code (or `VSCODE_EXE`) with a throwaway profile, opens
@@ -415,13 +417,13 @@ a generated four-commit repository, and has the extension start the real `ger se
 test suite's fake Gerrit (`test/e2e/fake_ger.py`). Your git config and ger's cache and config
 are kept out. Needs `uv`.
 
-*Local stack* and *Change* are webview views: `src/stackRows.ts` and `src/changeRows.ts` build
-what they show as plain data, the pages in `media/` (`stack.js`, `change.js`, `views.css`) only
+The three views are webview views: `src/chainRows.ts`, `src/stackRows.ts` and `src/changeRows.ts` build
+what they show as plain data, the pages in `media/` (`chains.js`, `stack.js`, `change.js`, `views.css`) only
 draw it and send back what you did. They use VS Code's icon font, which `npm install` copies
 from `@vscode/codicons` into `media/` (a webview cannot reach the editor's own copy), together
 with its two licences ([Third-party notices](#third-party-notices)).
 
-The suite presses every button in turn. For the two webview views it calls what their pages
+The suite presses every button in turn. For the webview views it calls what their pages
 send (a drop at a line, a button on a comment) and prints their view models as text; how the
 pages look and feel is not covered by it. Everything the extension says or does outside its
 views (notifications, dialogs, pickers, input boxes, the status bar, terminals, the clipboard,
@@ -436,7 +438,7 @@ changed step against its **Expect** line, then accept it with `npm run e2e -- --
 
 **Pictures of the real thing.** `GER_E2E_PNG=<dir> npm run e2e` also writes a picture of the VS Code
 window on start and after every press, `<step>-<button>.png` (1400 × 900, the Gerrit side bar 420
-pixels wide, no chat panel). This is how a coding agent looks at the native tree view, the webview
+pixels wide, no chat panel). This is how a coding agent looks at the webview
 views in place, the status bar and the editor together; the gallery is quicker for the webview
 views alone. The run's transcript is written beside them, `transcript.md`. It is off by default: it
 makes the run about 20 seconds slower. The pictures are taken
@@ -447,7 +449,7 @@ Linux into `~/.cache/ger-vscode-test`, where the run finds it; `GER_E2E_VSCODE_V
 downloads that version instead, as CI does for pull requests. `GER_E2E_TIMEOUT_SECONDS` (default
 300) is how long VS Code may take for the suite.
 
-**The gallery** is for how the two webview views look, without starting VS Code. `npm run gallery`
+**The gallery** is for how the webview views look, without starting VS Code. `npm run gallery`
 writes `out/gallery/index.html` and prints its path: open it in a browser. It runs the pages of
 `media/` as they ship, each in an iframe 300 and 450 pixels wide, in VS Code's Dark Modern and Light
 Modern colours. What stands in for VS Code is in `test/gallery/`: `theme.ts` has the `--vscode-*`
@@ -456,11 +458,11 @@ variables and a webview's default styles (a variable the pages use and it does n
 model, and what the page posts (a click, a drop, the context a right-click would hand to the menu)
 is listed under the frame.
 
-- The scenarios (`test/gallery/scenarios.ts`) call `stackVm()` and `changeVm()` on what `ger serve`
+- The scenarios (`test/gallery/scenarios.ts`) call `chainRows()`, `stackVm()` and `changeVm()` on what `ger serve`
   would answer, built from the fixtures the unit tests use (`test/fixtures.ts`). A new state of a
   view gets a scenario there.
 - `npm run gallery -- report.json` adds snapshot files as scenarios, in front of the built-in
-  ones. A snapshot is `{ "format": 1, "name": "…", "stack": <StackVm or null>, "change": <ChangeVm or null> }`,
+  ones. A snapshot is `{ "format": 1, "name": "…", "chains": <ChainsVm or null>, "stack": <StackVm or null>, "change": <ChangeVm or null> }`,
   other keys ignored (`src/snapshot.ts`). The report of **ger: Report Issue…** is one: this is how a
   reported layout is looked at.
 - `npm run gallery -- --png <dir>` also writes a picture of each frame,
@@ -485,7 +487,7 @@ printed.
 | `src/format.ts` | Words, ages, urgency, activity tracking. Pure, unit-tested. |
 | `src/model.ts` | The shared state the views read; refresh; what you have seen. |
 | `src/overviewView.ts`, `src/stackView.ts`, `src/changeView.ts` | The three views. |
-| `src/rows.ts` | The `contextValue` of every tree row, which the menus in `package.json` match with `viewItem =~ /…/`. Pinned against them by `test/package.test.ts`. |
+| `src/chainRows.ts`, `src/stackRows.ts`, `src/changeRows.ts` | What the three views show, as plain data. `chainRows.ts` also names the context object a row of *Review chains* hands its menu (`webview/context`), which `test/package.test.ts` checks the menus against. |
 | `src/comments.ts` | Editor comment threads, stepping, draft replies. |
 | `src/statusBar.ts` | The status bar item: the headline (a rebase underway, when core says so) and the activity bell. |
 | `src/follow.ts` | The Change view following its commit through rewrites and amends. |
@@ -495,12 +497,12 @@ printed.
 | `src/upstream.ts` | Giving the branch an upstream. |
 | `src/agent.ts` | Handing a runbook to a coding agent. |
 | `src/config.ts`, `src/launch.ts`, `src/commandLine.ts` | The `ger.*` settings; how ger is started, as a process or in a terminal; installing ger, and the warning when its version is not the extension's. |
-| `src/workspace.ts`, `src/state.ts` | Which checkout is served; the state the views' welcome texts follow (`ger.state`). |
+| `src/workspace.ts`, `src/state.ts` | Which checkout is served; the state the views follow (`ger.state`), and what *Review chains* says in each (`welcome`). |
 | `src/ui.ts` | Everything said to the user or done outside the views; the e2e suite scripts it. |
 | `src/poller.ts` | Background refresh from Gerrit: on a timer while focused, and on regaining focus. |
 | `src/gitWatch.ts`, `src/repoWatcher.ts` | The views following local git: what to watch (pure, unit-tested), the debounce, the watcher. |
 | `src/extension.ts` | Wiring: views and commands. |
-| `src/snapshot.ts` | The snapshot file: the view models of the two webview views at one moment. Read by the gallery. No `vscode` import, unit-tested. |
+| `src/snapshot.ts` | The snapshot file: the view models of the webview views at one moment. Read by the gallery. No `vscode` import, unit-tested. |
 | `src/anonymize.ts`, `src/fakes.ts` | What becomes of every field of the view models in a report: kept, or replaced (default-deny); and the made-up words, names, paths and ids that replace. No `vscode` import, unit-tested. |
 | `src/report.ts` | The report of an issue: the anonymized views and the versions, as a snapshot file; the link to a new issue. No `vscode` import, unit-tested. |
 | `src/reportIssue.ts` | ger: Report Issue…: shows the report, then copies it for a GitHub issue or saves it. |

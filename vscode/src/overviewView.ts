@@ -1,53 +1,59 @@
-// "Review chains": the headline, then both inbox sections. A chain row shows its top change;
-// expanding it lists the chain's changes, base first.
+// "Review chains": the headline, then both inbox sections. A webview (media/chains.js) draws the
+// rows of chainRows.ts as a tree; this is what its clicks and context menu do, and what is kept
+// across sessions: the order of the chains, and which rows you opened or closed.
 
 import * as vscode from "vscode";
 
-import { Chain, Headline, Member, Section, Stack } from "./api";
+import { Chain, Member, Overview } from "./api";
 import { memberTarget } from "./changeLoad";
-import { CHAIN_SORTS, ChainSort, chainDescription, plural, reasonWords, sortedChains, votes } from "./format";
-import { attentionThemeIcon, icon } from "./icons";
+import { ChainRow, ChainsVm, RowTarget, chainLines, chainRows, findRow, walkRows } from "./chainRows";
+import { CHAIN_SORTS, ChainSort, plural } from "./format";
 import { ChangeTarget, Model } from "./model";
-import { SECTION_TITLES, TREE_WORDS, changeRowContext } from "./rows";
+import { welcome } from "./state";
 import { feedback, ui } from "./ui";
-
-type Node =
-  | { kind: "headline"; headline: Headline }
-  | { kind: "section"; section: Section }
-  | { kind: "chain"; chain: Chain; section: Section }
-  | { kind: "member"; member: Member; chain: Chain }
-  | { kind: "info"; text: string; detail?: string; icon?: vscode.ThemeIcon };
+import { Message, WebView } from "./webview";
 
 const SORT_KEY = "ger.chainSort";
+const EXPANDED_KEY = "ger.chainsExpanded";
 
-/** The change a chain row stands for: its top one. */
-function chainTop(chain: Chain): Member | undefined {
-  return chain.members.find((m) => m.number === chain.top.number) ?? chain.members.at(-1);
-}
-
-/** The change a headline points at, found again in the overview it came from. */
-export function headlineTarget(model: Model): ChangeTarget | undefined {
-  const headline = model.overview?.headline;
-  for (const section of model.overview?.sections ?? []) {
-    for (const chain of section.chains) {
-      const member = chain.members.find((m) => m.number === headline?.number);
-      if (headline && chain.key === headline.chain && member) {
-        return memberTarget(member, chain, model.stack);
-      }
+/** The change of `overview` that `target` names, and its chain. */
+function found(overview: Overview | undefined, target: RowTarget): { member: Member; chain: Chain } | undefined {
+  for (const section of overview?.sections ?? []) {
+    const chain = section.chains.find((c) => c.key === target.chain);
+    const member = chain?.members.find((m) => m.number === target.number);
+    if (chain && member) {
+      return { member, chain };
     }
   }
   return undefined;
 }
 
-export class OverviewView implements vscode.TreeDataProvider<Node> {
-  private readonly changed = new vscode.EventEmitter<void>();
-  readonly onDidChangeTreeData = this.changed.event;
+/** The change a headline points at, found again in the overview it came from. */
+export function headlineTarget(model: Model): ChangeTarget | undefined {
+  const headline = model.overview?.headline;
+  if (!headline || headline.section === "local") {
+    return undefined;
+  }
+  const hit = found(model.overview, { chain: headline.chain, number: headline.number });
+  return hit ? memberTarget(hit.member, hit.chain, model.stack) : undefined;
+}
+
+/** Whether `arg` is what a row of Review chains hands a command: its context object, or its target. */
+function isRowTarget(arg: unknown): arg is RowTarget {
+  return typeof arg === "object" && arg !== null && typeof (arg as RowTarget).chain === "string" && typeof (arg as RowTarget).number === "number";
+}
+
+export class OverviewView extends WebView<ChainsVm> {
+  /** Runs when a change row is chosen: `preserveFocus` while you walk the rows with the arrow keys. */
+  onOpen: (target: ChangeTarget, preserveFocus: boolean) => unknown = () => undefined;
 
   constructor(
+    extensionUri: vscode.Uri,
     private readonly model: Model,
     private readonly memento: vscode.Memento,
   ) {
-    model.onDidChange(() => this.changed.fire());
+    super(extensionUri, "chains");
+    model.onDidChange(() => this.render());
   }
 
   /** How the chains of each section are ordered; remembered per workspace. */
@@ -68,142 +74,98 @@ export class OverviewView implements vscode.TreeDataProvider<Node> {
     const picked = await ui().pick(items, { title: "Sort review chains", placeHolder: "Applies to both sections" });
     if (picked && picked.sort !== current) {
       await this.memento.update(SORT_KEY, picked.sort);
-      this.changed.fire();
+      this.render();
       feedback(`Chains sorted ${picked.label.charAt(0).toLowerCase()}${picked.label.slice(1)}`);
     }
   }
 
-  getChildren(node?: Node): Node[] {
-    if (!node) {
-      return this.roots();
-    }
-    if (node.kind === "section") {
-      const chains = sortedChains(node.section.chains, this.sort);
-      return chains.length
-        ? chains.map((chain) => ({ kind: "chain", chain, section: node.section }))
-        : [{ kind: "info", text: node.section.name === "to-review" ? TREE_WORDS.nothingToReview : TREE_WORDS.noChanges }];
-    }
-    if (node.kind === "chain" && node.chain.members.length > 1) {
-      // Base first is push order; the list reads top-down like `git log`, newest first.
-      return [...node.chain.members].reverse().map((member) => ({ kind: "member", member, chain: node.chain }));
-    }
-    return [];
+  /** Rows opened or closed by hand, by key; remembered per workspace, as a tree view remembers them. */
+  private get expanded(): Record<string, boolean> {
+    return this.memento.get<Record<string, boolean>>(EXPANDED_KEY, {});
   }
 
-  private roots(): Node[] {
+  /** Remember that the row `key` is open or closed; rows no longer shown are forgotten. */
+  private async remember(key: string, open: boolean): Promise<void> {
+    const shown = new Set(walkRows(this.vm().rows, true).map(({ row }) => row.key));
+    const kept = Object.entries(this.expanded).filter(([k]) => k !== key && shown.has(k));
+    await this.memento.update(EXPANDED_KEY, Object.fromEntries([...kept, [key, open]]));
+  }
+
+  vm(): ChainsVm {
     const overview = this.model.overview;
-    if (!overview) {
-      return []; // the welcome text for the model's state says why, and what to do
-    }
-    const nodes: Node[] = [];
-    if (overview.headline) {
-      // A rebase underway still leads when the inbox cannot be read.
-      nodes.push({ kind: "headline", headline: overview.headline });
-    }
-    if (overview.error) {
-      return nodes.concat({ kind: "info", text: overview.error.message, icon: icon("error", "list.errorForeground") });
-    }
-    if (!overview.headline) {
-      nodes.push({ kind: "info", text: TREE_WORDS.nothingNeedsYou, icon: icon("pass", "testing.iconPassed") });
-    }
-    // Your own chains first: failed CI and comments there are yours to fix.
-    const order = ["outgoing", "to-review"];
-    const sections = [...(overview.sections ?? [])].sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
-    return nodes.concat(sections.map((section) => ({ kind: "section", section })));
+    // No overview: what is missing and what to do. A failed refresh keeps the last overview, marked out of date.
+    const why = overview ? undefined : welcome(this.model.state, { incompatible: this.model.incompatible });
+    return why ? { welcome: why, rows: [] } : { rows: chainRows(overview, { sort: this.sort, active: this.model.active, expanded: this.expanded, stack: this.model.stack }) };
   }
 
-  getTreeItem(node: Node): vscode.TreeItem {
-    switch (node.kind) {
-      case "headline": {
-        const item = new vscode.TreeItem(node.headline.text);
-        item.iconPath = icon("target", node.headline.severity === "error" ? "list.errorForeground" : "list.warningForeground");
-        item.tooltip = "The most important thing right now. Click to open it.";
-        item.command = { command: "ger.openHeadline", title: "Open" };
-        return item;
+  /** The view as text: for the end-to-end suite. */
+  lines(): string[] {
+    return chainLines(this.vm());
+  }
+
+  /** The row labelled `label`, closed ones too: for the end-to-end suite. */
+  find(label: string | RegExp): ChainRow | undefined {
+    return findRow(this.vm().rows, label);
+  }
+
+  protected decorate(view: vscode.WebviewView): void {
+    // The badge is chainsBadge's: on this view it would show only once the view has been on screen.
+    view.description = this.model.stale ? "out of date" : undefined;
+  }
+
+  /** What a command from a row acts on: the change it names (a chain row names its top change). */
+  static target(arg: unknown, model: Model): ChangeTarget | undefined {
+    if (!isRowTarget(arg)) {
+      return undefined;
+    }
+    const hit = found(model.overview, arg);
+    return hit ? memberTarget(hit.member, hit.chain, model.stack) : undefined;
+  }
+
+  protected receive(message: Message): unknown {
+    switch (message.type) {
+      case "open": {
+        const target = OverviewView.target(message.target, this.model);
+        return target ? this.onOpen(target, message.keepFocus === true) : undefined;
       }
-      case "section": {
-        const { name, chains, summary } = node.section;
-        const item = new vscode.TreeItem(SECTION_TITLES[name] ?? name, vscode.TreeItemCollapsibleState.Expanded);
-        const notes = [plural(chains.length, "chain")];
-        if (summary.ci_failures) {
-          notes.push(`${summary.ci_failures} with failed CI`);
-        }
-        if (summary.comments) {
-          notes.push(`${summary.comments} with comments`);
-        }
-        if (this.sort !== "state") {
-          notes.push(this.sort === "newest" ? "newest first" : "oldest first");
-        }
-        item.description = notes.join(" · ");
-        item.tooltip = node.section.query;
-        return item;
-      }
-      case "chain":
-        return this.chainItem(node.chain, node.section);
-      case "member":
-        return this.memberItem(node.member, node.chain);
-      case "info": {
-        const item = new vscode.TreeItem(node.text);
-        item.description = node.detail;
-        item.iconPath = node.icon;
-        return item;
-      }
+      case "expand":
+        return typeof message.key === "string" ? this.remember(message.key, message.open === true) : undefined;
+      case "command":
+        return vscode.commands.executeCommand(message.command as string, ...((message.args as unknown[] | undefined) ?? []));
+      default:
+        return undefined;
     }
+  }
+}
+
+/** Review chains while no folder is in a git checkout: what to open. */
+export class NoRepoView extends WebView<ChainsVm> {
+  constructor(extensionUri: vscode.Uri) {
+    super(extensionUri, "chains");
   }
 
-  private chainItem(chain: Chain, section: Section): vscode.TreeItem {
-    const active = this.model.active.has(chain.key);
-    const single = chain.members.length === 1;
-    const item = new vscode.TreeItem(
-      chain.top.subject,
-      single ? vscode.TreeItemCollapsibleState.None : vscode.TreeItemCollapsibleState.Collapsed,
-    );
-    item.id = `${section.name}/${chain.key}`;
-    if (single) {
-      // Nothing to expand: the row is the change.
-      item.command = { command: "ger.openChange", title: "Show Change", arguments: [memberTarget(chain.members[0], chain, this.model.stack)] };
-    }
-    item.description = `${active ? "● new activity · " : ""}${chainDescription(chain, section.name)}`;
-    // To review, a clean chain is what wants you; outgoing, a clean chain is waiting on others.
-    const clean = chain.severity === "ok";
-    item.iconPath = section.name === "to-review" && clean ? icon("eye") : attentionThemeIcon(chain);
-    const lines = [
-      `**${chain.top.subject}**`,
-      `${chain.project} · ${chain.branch} · ${chain.owner.name}`,
-      reasonWords(chain.attention_reasons) || "no open issues",
-    ];
-    if (chain.local) {
-      lines.push("Commits of this chain are in your local stack.");
-    }
-    if (chain.partial_chain) {
-      lines.push("Part of this chain sits on an older patchset of its parent.");
-    }
-    item.tooltip = new vscode.MarkdownString(lines.join("\n\n"));
-    const top = chainTop(chain);
-    item.contextValue = changeRowContext({ kind: single ? "change" : "chain", url: Boolean(chain.top.url), local: Boolean(top?.local_sha) });
-    return item;
+  vm(): ChainsVm {
+    return { welcome: welcome("no-repo", { emptyWorkspace: !vscode.workspace.workspaceFolders?.length }), rows: [] };
   }
 
-  private memberItem(member: Member, chain: Chain): vscode.TreeItem {
-    const item = new vscode.TreeItem(member.subject);
-    item.id = `${chain.key}/${member.number}`;
-    item.description = `${member.number} · ${votes(member)}${member.local_sha ? " · in your stack" : ""}`;
-    item.iconPath = attentionThemeIcon(member);
-    item.tooltip = reasonWords(member.attention_reasons) || "no open issues";
-    item.contextValue = changeRowContext({ kind: "change", url: Boolean(member.url), local: member.local_sha !== null });
-    item.command = { command: "ger.openChange", title: "Show Change", arguments: [memberTarget(member, chain, this.model.stack)] };
-    return item;
+  protected receive(message: Message): unknown {
+    return message.type === "command" ? vscode.commands.executeCommand(message.command as string, ...((message.args as unknown[] | undefined) ?? [])) : undefined;
   }
+}
 
-  /** What a context-menu command on `node` acts on; `stack` is the local stack it was drawn with. */
-  static target(node: Node | undefined, stack: Stack | undefined): ChangeTarget | undefined {
-    if (node?.kind === "member") {
-      return memberTarget(node.member, node.chain, stack);
-    }
-    if (node?.kind === "chain") {
-      const top = chainTop(node.chain);
-      return top ? memberTarget(top, node.chain, stack) : undefined;
-    }
-    return undefined;
-  }
+/**
+ * The number of chains to review, on the Gerrit icon of the activity bar from startup. A webview
+ * view exists only once it has been on screen, so its badge would not show before you open the
+ * side bar; a tree view's does, and VS Code shows it on the container even while the view is
+ * hidden. So the badge sits on `ger.badge`, a tree view that is never shown (`when: false`).
+ */
+export function chainsBadge(model: Model): vscode.Disposable {
+  const tree = vscode.window.createTreeView<never>("ger.badge", { treeDataProvider: { getChildren: () => [], getTreeItem: (item) => item } });
+  const update = () => {
+    const waiting = model.overview?.sections?.find((s) => s.name === "to-review")?.chains.length ?? 0;
+    tree.badge = waiting ? { value: waiting, tooltip: `${plural(waiting, "chain")} to review` } : undefined;
+  };
+  model.onDidChange(update);
+  update();
+  return tree;
 }

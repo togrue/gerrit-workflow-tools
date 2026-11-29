@@ -8,7 +8,7 @@ import { ChangeView } from "./changeView";
 import { EventFollower } from "./events";
 import { Model } from "./model";
 import { OverviewView } from "./overviewView";
-import { TreeRow, Versions, issueUrl, reportText } from "./report";
+import { Versions, issueUrl, reportText } from "./report";
 import { StackView } from "./stackView";
 import { GerState } from "./state";
 import { feedback, ui } from "./ui";
@@ -31,22 +31,6 @@ interface Manifest {
 const COPY = "Copy and Open GitHub Issue";
 const SAVE = "Save to File…";
 
-/** A tree's rows as data, the collapsed ones too. */
-async function treeRows<T>(provider: vscode.TreeDataProvider<T>, node?: T): Promise<TreeRow[]> {
-  const rows: TreeRow[] = [];
-  for (const child of (await provider.getChildren(node)) ?? []) {
-    const item = await provider.getTreeItem(child);
-    rows.push({
-      label: typeof item.label === "string" ? item.label : (item.label?.label ?? ""),
-      description: typeof item.description === "string" ? item.description : "",
-      icon: item.iconPath instanceof vscode.ThemeIcon ? item.iconPath.id : null,
-      contextValue: item.contextValue ?? null,
-      children: await treeRows(provider, child),
-    });
-  }
-  return rows;
-}
-
 /**
  * Take a report and ask what to do with it. `running` is undefined (and `state` says why) when the
  * extension did not start: the report then has the versions and the state, and no views.
@@ -58,9 +42,9 @@ export async function reportIssue(manifest: Manifest, running: Reported | undefi
     state,
     events: running?.events.events?.state ?? null,
     outOfDate: Boolean(running?.model.stale),
+    chains: running ? running.overviewView.vm() : null,
     stack: running ? running.stackView.vm() : null,
     change: running ? running.changeView.vm() : null,
-    chains: running ? await treeRows(running.overviewView) : null,
   });
   // What is copied or saved is the document as it stands then: what the user read, and took out of it.
   const shown = await ui().document(text, "json");
