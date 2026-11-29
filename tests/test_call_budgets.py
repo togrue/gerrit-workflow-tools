@@ -374,11 +374,12 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
 # Past the rebase, ger says where it stopped and what was staged there: one ``status`` (what is
 # unmerged, staged and not) and the rebasing stack (its ``log``, and a ``log --no-walk`` of the
 # stopped commit and the todo, which also names the commit in ``stopped at``). A reword rebases
-# nothing: it recreates the commits above with ``commit-tree``.
+# nothing: it recreates the commits above with ``commit-tree``, from the stack and the message the
+# target was found with (here the message stays, so nothing is written).
 _EDIT_GIT_CALLS = {
     "walk": 10,
     "rev": 11,
-    "reword": 15,
+    "reword": 5,
     "next": 18,
     "next-after": 19,
 }

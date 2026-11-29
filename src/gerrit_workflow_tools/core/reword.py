@@ -27,6 +27,7 @@ from gerrit_workflow_tools.core.rebase_state import am_in_progress, rebase_in_pr
 from gerrit_workflow_tools.core.reorder import ReorderRefusal, StackRewrite, refuse_unless_on_the_branch
 from gerrit_workflow_tools.core.stack import (
     RewriteCommit,
+    StackSnapshot,
     get_stack_snapshot,
     read_rewrite_rows,
     rev_spec_stack_base_to_end,
@@ -75,9 +76,12 @@ def rewrite_messages(cwd: Path | str, rows: Sequence[RewriteCommit], messages: M
     return new_sha[rows[-1].sha]
 
 
-def move_head(cwd: Path | str, new_head: str) -> None:
-    """Point the checked-out branch (or a detached ``HEAD``) at *new_head*. Raises :class:`GitError`."""
-    branch = current_branch(cwd)
+def move_head(cwd: Path | str, new_head: str, *, branch: str | None = None) -> None:
+    """Point the checked-out branch (or a detached ``HEAD``) at *new_head*. Raises :class:`GitError`.
+
+    *branch* is the checked-out branch when the caller knows it already.
+    """
+    branch = branch or current_branch(cwd)
     ref = "HEAD" if branch == "HEAD" else f"refs/heads/{branch}"
     moved = git("update-ref", ref, new_head, cwd=cwd, check=False)
     if moved.returncode != 0:
@@ -96,7 +100,14 @@ def take_back(cwd: Path | str, before: str, after: str, *, why: str) -> bool:
 
 
 def reword_commit(
-    cwd: Path | str, rev: str, message: str, *, settings: Settings, keep_change_id: bool = False
+    cwd: Path | str,
+    rev: str,
+    message: str,
+    *,
+    settings: Settings,
+    keep_change_id: bool = False,
+    stack: StackSnapshot | None = None,
+    on_branch: str | None = None,
 ) -> StackRewrite:
     """Give the local stack commit *rev* (a full or abbreviated id) the commit message *message*.
 
@@ -107,9 +118,13 @@ def reword_commit(
     without it, ``split_change_id_footer``). Raises :class:`ReorderRefusal`, with nothing
     changed, for an empty message (a lone Change-Id dropped counts), a commit that is not in
     the stack, a rebase underway or a detached ``HEAD``.
+
+    A caller that has checked already passes what it found: *on_branch*, the branch checked out
+    with no rebase underway, and *stack*, the local stack it read in the same run.
     """
-    refuse_unless_on_the_branch(cwd)
-    snapshot = get_stack_snapshot(cwd, settings=settings)
+    if on_branch is None:
+        refuse_unless_on_the_branch(cwd)
+    snapshot = stack if stack is not None else get_stack_snapshot(cwd, settings=settings)
     matches = [c for c in snapshot.commits if rev and c.sha.startswith(rev.lower())]
     if len(matches) != 1:
         raise ReorderRefusal(f"{rev[:12]!r} is not a commit of the local stack (the stack may have changed: reload it)")
@@ -121,14 +136,15 @@ def reword_commit(
         raise ReorderRefusal("the commit message is empty; the commit was left as it was")
     if target.valid_change_id and not extract_valid_change_id(text):
         text = append_change_id_trailer(text, target.valid_change_id)
-    head = commit_sha_or_none(cwd, "HEAD") or ""
+    known = stack is not None and snapshot.commits
+    head = snapshot.commits[-1].sha if known else commit_sha_or_none(cwd, "HEAD") or ""
     if text == target.body.strip():
         return StackRewrite(list(snapshot.commits), head)
     rows = read_rewrite_rows(cwd, f"{snapshot.upstream_tip}..HEAD")
     new_head = rewrite_messages(cwd, rows, {target.sha: f"{text}\n"})
     if new_head is None:
         raise ReorderRefusal(f"{target.short_sha} is not reachable from HEAD; the commit was left as it was")
-    move_head(cwd, new_head)
+    move_head(cwd, new_head, branch=on_branch)
     return StackRewrite(list(get_stack_snapshot(cwd, settings=settings).commits), head)
 
 

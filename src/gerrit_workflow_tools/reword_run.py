@@ -12,30 +12,45 @@ import sys
 
 from gerrit_workflow_tools.core.git_editor import run_git_editor
 from gerrit_workflow_tools.core.git_run import GitError, git_out
+from gerrit_workflow_tools.core.rebase_next_step import rebase_refusal
 from gerrit_workflow_tools.core.reword import message_from_edit, message_to_edit, reword_commit
 from gerrit_workflow_tools.core.rewrite_outcome import rewrite_outcome, stack_before
 from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.core.stack import Commit, StackSnapshot
 from gerrit_workflow_tools.core.usage import Refusal
 from gerrit_workflow_tools.rebase_run import print_outcome
 
 
-def message_from_editor(run: RunContext, sha: str) -> str:
-    """The message the user's editor (``GIT_EDITOR``, ``core.editor``, ``VISUAL``, ``EDITOR``) leaves for *sha*."""
+def message_from_editor(run: RunContext, sha: str, row: Commit | None = None) -> str:
+    """The message the user's editor (``GIT_EDITOR``, ``core.editor``, ``VISUAL``, ``EDITOR``) leaves for *sha*.
+
+    *row* is *sha*'s commit row when the caller read it already.
+    """
     if (repo_dir := run.worktree.repository_dir) is None:
         raise GitError("not a git repository; run ger inside a clone")
     path = repo_dir / "ger" / "REWORD_EDITMSG"
     path.parent.mkdir(parents=True, exist_ok=True)
-    commit = git_out("log", "-1", "--format=%h %s", sha, cwd=run.cwd)
-    path.write_text(message_to_edit(git_out("log", "-1", "--format=%B", sha, cwd=run.cwd), commit), encoding="utf-8")
+    if row is not None:
+        commit, body = f"{row.short_sha} {row.subject}", row.body
+    else:
+        commit = git_out("log", "-1", "--format=%h %s", sha, cwd=run.cwd)
+        body = git_out("log", "-1", "--format=%B", sha, cwd=run.cwd)
+    path.write_text(message_to_edit(body, commit), encoding="utf-8")
     if (code := run_git_editor(path, run.cwd, settings=run.settings)) != 0:
         raise Refusal(f"the editor exited with {code}; {commit} was left as it was")
     return message_from_edit(path.read_text(encoding="utf-8"))
 
 
-def reword(run: RunContext, sha: str, message: str) -> int:
-    """Give *sha* the commit message *message* without a rebase; say what changed and how to take it back."""
-    before = stack_before(run)
-    done = reword_commit(run.cwd, sha, message, settings=run.settings)
+def reword(run: RunContext, sha: str, message: str, *, stack: StackSnapshot | None = None) -> int:
+    """Give *sha* the commit message *message* without a rebase; say what changed and how to take it back.
+
+    *stack* is the local stack as the run read it already (at ``HEAD``).
+    """
+    before = stack.commits if stack is not None else stack_before(run)
+    branch = run.worktree.checked_out_branch
+    ready = branch is not None and rebase_refusal(run.cwd, repo_dir=run.worktree.repository_dir) is None
+    on_branch = branch if ready else None
+    done = reword_commit(run.cwd, sha, message, settings=run.settings, stack=stack, on_branch=on_branch)
     at = next(i for i, c in enumerate(before) if c.sha == sha)
     old, now = before[at], done.commits[at]  # a reword keeps every commit where it was
     if now.sha == old.sha:

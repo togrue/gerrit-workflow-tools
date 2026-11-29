@@ -277,8 +277,10 @@ def _run_interactive_stack_rebase(
                 "no terminal to edit the message in: give it with -m MSG or -F FILE ('-': stdin), "
                 "or set GIT_EDITOR to an editor that runs without one"
             )
-        message = read_message(args.message, args.file) if given else message_from_editor(run, full)
-        code = reword(run, full, message)
+        # The stack the target was found in is the stack at HEAD: the reword reads nothing again.
+        stack_row = next((c for c in target.snapshot.commits if c.sha == full), None)
+        message = read_message(args.message, args.file) if given else message_from_editor(run, full, stack_row)
+        code = reword(run, full, message, stack=target.snapshot)
         if code == 0 and cursor_change_id and branch is not None:
             cursors.move(branch, cursor_change_id, action=cursor_action, sha=full)
         return code
