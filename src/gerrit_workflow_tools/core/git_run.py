@@ -63,6 +63,60 @@ def abs_cwd(cwd: Path | str | None) -> str:
     return os.getcwd()
 
 
+class GitPipe:
+    """Both ends of a git that answers one request at a time (``merge-tree --stdin``): a line to
+    it, then its answer read field by field (NUL-terminated), before the next line is written."""
+
+    def __init__(self, process: subprocess.Popen[bytes]) -> None:
+        assert process.stdin is not None and process.stdout is not None
+        self._in, self._out = process.stdin, process.stdout
+
+    def send(self, line: str) -> None:
+        """Write *line* and a line feed, and hand it to git at once. A git that exited already reads
+        nothing more: :meth:`field` then says so."""
+        try:
+            self._in.write(f"{line}\n".encode())
+            self._in.flush()
+        except OSError:  # a broken pipe: git refused an earlier line and exited
+            pass
+
+    def field(self) -> str | None:
+        """The next NUL-terminated field git wrote; ``None`` once git stopped writing (it exited)."""
+        chunk = bytearray()
+        while (byte := self._out.read(1)) != b"\0":
+            if not byte:
+                return None
+            chunk += byte
+        return chunk.decode("utf-8", errors="replace")
+
+
+def _converse(
+    cmd: list[str], *, cwd: Path | str | None, env: dict[str, str] | None, talk: Callable[[GitPipe], None]
+) -> subprocess.CompletedProcess[str]:
+    """Run *cmd* with *talk* writing to it and reading its answers; what is left of its output after."""
+    process = subprocess.Popen(
+        cmd, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    )
+    errors: list[bytes] = []
+    assert process.stderr is not None
+    drain = threading.Thread(
+        target=lambda: errors.append(process.stderr.read() if process.stderr else b""), daemon=True
+    )
+    drain.start()
+    try:
+        talk(GitPipe(process))
+    finally:
+        try:
+            if process.stdin:
+                process.stdin.close()
+        except OSError:  # git exited already (it refused a line): its stderr says why
+            pass
+        rest = process.stdout.read() if process.stdout else b""
+        code = process.wait()
+        drain.join()
+    return subprocess.CompletedProcess(cmd, code, _as_text(rest), _as_text(b"".join(errors)))
+
+
 def _run_git(
     *args: str,
     cwd: Path | str | None = None,
@@ -70,6 +124,7 @@ def _run_git(
     input_text: str | None = None,
     capture: bool = True,
     on_stderr: Callable[[str], None] | None = None,
+    talk: Callable[[GitPipe], None] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     cmd = ["git", *args]
     cwd_str = str(cwd) if cwd is not None else None
@@ -77,7 +132,9 @@ def _run_git(
     merged = {**os.environ, **env} if env else None
     t0 = time.perf_counter()
     result: subprocess.CompletedProcess[str]
-    if on_stderr is not None:
+    if talk is not None:
+        result = _converse(cmd, cwd=cwd, env=merged, talk=talk)
+    elif on_stderr is not None:
         result = _stream_stderr(cmd, cwd=cwd, env=merged, on_line=on_stderr)
     elif input_text is None:
         result = subprocess.run(
@@ -169,6 +226,7 @@ def git(
     input: str | None = None,
     capture: bool = True,
     on_stderr: Callable[[str], None] | None = None,
+    talk: Callable[[GitPipe], None] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run git with given args; cwd defaults to current directory.
 
@@ -177,8 +235,10 @@ def git(
 
     Pass *input* to feed stdin. Pass ``capture=False`` for a git that talks to the terminal
     itself, such as ``rebase -i``; with *on_stderr* as well, its stderr goes there line by line.
+    Pass *talk* for a git that answers request by request: it writes each and reads the answer
+    (:class:`GitPipe`) while git runs; what git writes after it is the result's stdout.
     """
-    p = _run_git(*args, cwd=cwd, env=env, input_text=input, capture=capture, on_stderr=on_stderr)
+    p = _run_git(*args, cwd=cwd, env=env, input_text=input, capture=capture, on_stderr=on_stderr, talk=talk)
     _raise_if_failed(args, p, check=check)
     return p
 
