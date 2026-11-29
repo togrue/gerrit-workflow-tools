@@ -518,7 +518,7 @@ The domain: one package per concept, and at its root what every package uses (th
 
 | Module | Owns |
 |--------|------|
-| `core/call_trace.py` | git/Gerrit/CI call timing and response sizes (`record_call`): for `--debug-log`, as text (`format_call_trace_summary`; `cli.common.print_call_trace_summary` prints it), and per piece of work (`collect_calls`: a `ger serve` request, a command under `GER_TRACE`, `run_traced`), as JSON (`call_trace_json`); `set_call_observer`, the hook `ger serve --profile` listens on |
+| `core/call_trace.py` | git/Gerrit/CI call timing and response sizes (`record_call`): for `--debug-log`, as text (`format_call_trace_summary`; `cli.common.print_call_trace_summary` prints it), and per piece of work (`collect_calls`: a `ger serve` request, a command under `GER_TRACE`, `run_traced`), as JSON (`call_trace_json`), a job started with `submit_in_context` counting to its caller; `set_call_observer`, the hook `ger serve --profile` listens on |
 | `core/editor_extension.py` | The VS Code extension that goes with ger: the one a release bundles (`bundled_extension`), a checkout's sources (`source_extension`) and packaging them (`build_extension`), the editor's CLI (`find_editor_cli`), and installing it |
 | `core/http_connect.py` | Opening connections to a host with several addresses: `connect` races them and remembers the one that answered, `urlopen` uses it and follows a redirect to another origin without the credentials, and why a connection failed, in a few words (`why_unreachable`) |
 | `core/repository.py` | The repository a run works in, each answer read once for the run: `Repository` (its `worktree`, `working_branch`, `stack_branch`, `root` and **stack context**, `stack`) |

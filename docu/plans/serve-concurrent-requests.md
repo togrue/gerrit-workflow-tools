@@ -37,7 +37,7 @@ Each step leaves every answer as it was until step 5 changes how requests are sc
 | Step | What | Risk |
 |------|------|------|
 | 0 | **Net.** Golden answers of every endpoint (`tests/test_serve_golden.py`, `tests/golden/serve/`), which pin what each says; reads beside rewrites and an event in the middle of a request (`tests/test_serve_concurrency.py`), which fail when the lock is taken away. | none |
-| 1 | **Request context.** The call trace and the profile's attribution follow the request, into its `parallel_map` jobs, instead of "whoever holds the lock". | very low |
+| 1 | **Request context.** The call trace and the profile's attribution follow the request, into the jobs it starts (`call_trace.submit_in_context`), instead of "whoever holds the lock". | very low |
 | 2 | **Deeper Gerrit cache.** Generations per change and one fetch for identical fetches in flight; events stop needing `api_lock`. | low |
 | 3 | **Deeper git access.** a) a reader and a writer over today's `git_run` calls, b) every module moved over, behind a ratchet in `tests/test_architecture.py`, c) reads through a snapshot of commit ids, d) optionally a library backend ([#106](https://github.com/togrue/gerrit-workflow-tools/issues/106)). | spread thin |
 | 4 | **Write queue and expected version.** `409` when the stack moved; a minor API version. | medium |
