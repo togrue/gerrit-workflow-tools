@@ -205,11 +205,11 @@ class ReviewerCatalog:
             if self._client is not None:
                 for reviewer in state.reviewers:
                     key = reviewer_key(reviewer)
-                    if not key or key in self._statuses.statuses:
+                    if not key or self._statuses.has(key):
                         continue
                     self._enqueue_validate_unlocked(key, reviewer.strip())
                     break
-            return validation_from_statuses(state.reviewers, self._statuses.statuses)
+            return validation_from_statuses(state.reviewers, self._statuses.results)
 
     def default_toolbar_hint(self) -> str:
         if self.status_note:

@@ -201,7 +201,7 @@ def test_stale_complete_generation_is_ignored() -> None:
 
 def test_bottom_toolbar_shows_red_for_gerrit_reviewer_issue() -> None:
     c = ReviewerCatalog(client=None, candidates=[])
-    c._statuses.statuses["bad"] = "unknown"
+    c._statuses.store("bad", "unknown")
     toolbar = _bottom_toolbar("bad", c)
     assert toolbar is not None
     joined = "".join(fragment[1] for fragment in toolbar)
