@@ -159,3 +159,21 @@ def test_an_upstream_that_is_configured_and_gone_is_said_as_gone(
     )
     choice = upstream_choice(repo, "feature", settings=Settings.from_cwd(repo))
     assert (choice.current, choice.gone) == (None, "origin/no-such-branch")
+
+
+def test_edit_on_a_checked_out_branch_whose_upstream_is_gone_says_it_is_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The checked-out branch's upstream comes from config without a git call; reading its tip says it is gone."""
+    from gerrit_workflow_tools.cli_edit import main as edit_main
+    from tests.conftest import run_cli
+
+    repo = _make_repo_with_origin(tmp_path)
+    git("config", "branch.feature.remote", "origin", cwd=repo)
+    git("config", "branch.feature.merge", "refs/heads/no-such-branch", cwd=repo)
+    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+
+    code, _out, err = run_cli(repo, edit_main, ["HEAD"], monkeypatch)
+
+    assert code != 0
+    assert "The upstream origin/no-such-branch of branch 'feature' is gone" in err, err

@@ -8,7 +8,7 @@ from pathlib import Path
 from gerrit_workflow_tools.cli_terminal import prompt_toolkit_can_run
 from gerrit_workflow_tools.core.config import ConfigError, Settings
 from gerrit_workflow_tools.core.git_run import GitError, git
-from gerrit_workflow_tools.core.git_state import is_detached_head
+from gerrit_workflow_tools.core.git_state import configured_upstream_abbrev, is_detached_head
 from gerrit_workflow_tools.core.upstream import (
     MissingUpstreamError,
     NeedsUpstreamError,
@@ -84,14 +84,18 @@ def ask_branch_upstream(cwd: Path | str | None, branch: str, *, settings: Settin
 
 
 def require_branch_upstream(
-    cwd: Path | str | None, branch: str, *, settings: Settings, interactive: bool = True
+    cwd: Path | str | None, branch: str, *, settings: Settings, interactive: bool = True, checked_out: bool = False
 ) -> bool:
     """Return True when *branch* has upstream (possibly set via TTY prompt).
 
     ``False`` means the user declined the prompt. With no terminal to prompt on, or with
     *interactive* off, raise :class:`ConfigError` with the setup guidance every command shares.
     Non-existent local branches are ignored so downstream git commands can report invalid refs.
+    *checked_out*: the caller knows *branch* exists (it is checked out); with its upstream in
+    *settings* no git call is made, and reading the upstream's tip says when it is gone.
     """
+    if checked_out and configured_upstream_abbrev(settings, branch):
+        return True
     if not local_branch_exists(cwd, branch):
         return True
     if branch_has_upstream(cwd, branch):

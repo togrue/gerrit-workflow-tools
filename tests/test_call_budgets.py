@@ -366,16 +366,17 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
 # a reader that asks git again for what the run already knows shows up here. The attention cursor
 # costs none: ger keeps it in a file of its own, not git config. A stack with a merge is rewritten
 # from that merge up; which commits are merges, and the commit the rewrite starts from, come with the
-# stack's rows (their parents), so neither costs a call.
+# stack's rows (their parents), so neither costs a call. The checked-out branch's upstream is read
+# from the config the run loaded: no ``show-ref`` and no ``@{upstream}``.
 # Past the rebase, ger says where it stopped and what was staged there, or what the rewrite did
 # (rev-parse, unmerged paths, two ``status``, the rebasing stack): 7 calls that buy the step outcome
 # and the closing lines. A reword rebases nothing: it recreates the commits above with ``commit-tree``.
 _EDIT_GIT_CALLS = {
-    "walk": 16,
-    "rev": 17,
-    "reword": 17,
-    "next": 24,
-    "next-after": 25,
+    "walk": 14,
+    "rev": 15,
+    "reword": 15,
+    "next": 22,
+    "next-after": 23,
 }
 
 
@@ -409,7 +410,7 @@ def test_edit_git_calls(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch, c
 
 
 # ``ger show --next-attention AFTER`` (and ``ger sha``) reads the stack once, like ``ger edit -n AFTER``.
-_SHOW_NEXT_AFTER_GIT_CALLS = 15
+_SHOW_NEXT_AFTER_GIT_CALLS = 13
 
 
 def test_show_next_attention_after_git_calls(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:

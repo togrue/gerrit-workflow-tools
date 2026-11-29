@@ -48,7 +48,13 @@ def require_stack_upstream(run: RunContext, rev_range: str | None = None, *, int
     branch = run.repo.stack_branch
     rev_range = rev_range or resolve_rev_range(None, branch=branch)
     return all(
-        require_branch_upstream(run.cwd, name, settings=run.settings, interactive=interactive)
+        require_branch_upstream(
+            run.cwd,
+            name,
+            settings=run.settings,
+            interactive=interactive,
+            checked_out=name == run.worktree.checked_out_branch,
+        )
         for name in branches_needing_upstream(rev_range, branch=branch)
     )
 

@@ -50,7 +50,7 @@ def upstream_tracking_tip_and_display(
     """
     snap = settings if settings is not None else Settings.from_cwd(cwd)
     b = _resolve_stack_branch(cwd, branch, settings=snap)
-    display = configured_upstream_abbrev(snap, b)
+    display = configured = configured_upstream_abbrev(snap, b)
     if not display:
         upstream_sym = f"{b}@{{upstream}}" if b != "HEAD" else "@{upstream}"
         upstream_name = git("rev-parse", "--abbrev-ref", upstream_sym, cwd=cwd, check=False)
@@ -58,6 +58,9 @@ def upstream_tracking_tip_and_display(
             raise missing_upstream_error(b, gone=gone_upstream(cwd, b))
         display = upstream_name.stdout.strip()
     upstream_ref = git("rev-parse", "--verify", display, cwd=cwd, check=False)
+    if upstream_ref.returncode != 0 and configured and b != "HEAD":
+        # Configured, but no such remote-tracking branch: said as gone, as `require_branch_upstream` says it.
+        raise missing_upstream_error(b, gone=configured)
     if upstream_ref.returncode != 0:
         raise GitError(
             f"Upstream {display!r} for branch {b!r} does not resolve to a ref. "
