@@ -163,7 +163,8 @@ def with_project_filter(query: str, projects: list[str]) -> str:
 
 
 def section_summary(chains: list[ReviewChain]) -> dict[str, int]:
-    """Counts over one section's chains: sizes, oldest clocks, chains with failed CI or comments."""
+    """Counts over one section's chains: sizes, oldest clocks, chains with failed CI or comments,
+    chains waiting on their author (:func:`author_action`)."""
     return {
         "chains": len(chains),
         "changes": sum(chain.depth for chain in chains),
@@ -171,6 +172,7 @@ def section_summary(chains: list[ReviewChain]) -> dict[str, int]:
         "oldest_wait_seconds": max((chain.wait_age_seconds for chain in chains), default=0),
         "ci_failures": sum(1 for chain in chains if Attention.CI_FAILED in chain.attention_reasons),
         "comments": sum(1 for chain in chains if Attention.UNRESOLVED_COMMENTS in chain.attention_reasons),
+        "needs_author": sum(1 for chain in chains if author_action(chain)),
     }
 
 
@@ -179,10 +181,16 @@ def _touches(chain: ReviewChain, change_ids: Collection[str]) -> bool:
     return any(norm_change_id(member.change_id) in change_ids for member in chain.members)
 
 
+def author_action(chain: ReviewChain) -> str | None:
+    """What an outgoing chain waits on its author for, the most urgent of the headline order: failed
+    CI, unresolved comments, a negative vote. ``None`` when it waits on reviewers or CI."""
+    return next((reason for reason in _HEADLINE_ORDER if reason in chain.attention_reasons), None)
+
+
 def _urgency(chain: ReviewChain) -> int:
-    """Position of the chain's most urgent reason in the headline order; past the end when it has none."""
-    ranks = [i for i, reason in enumerate(_HEADLINE_ORDER) if reason in chain.attention_reasons]
-    return min(ranks, default=len(_HEADLINE_ORDER))
+    """Position of :func:`author_action` in the headline order; past the end when there is none."""
+    action = author_action(chain)
+    return _HEADLINE_ORDER.index(action) if action else len(_HEADLINE_ORDER)
 
 
 def load_inbox(

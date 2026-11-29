@@ -1,6 +1,6 @@
 // How review state is put into words; how urgent it is, core says (`severity`). Pure: no `vscode`, no I/O.
 
-import { Attended, Chain, CommitStatus, EventsStatus, Headline, MoveConflict, Overview, Rebase, RebaseHeadline, RebaseStop, ReviewState, Severity, StackMoves } from "./api";
+import { Attended, Chain, CommitStatus, Progress, EventsStatus, Headline, MoveConflict, Overview, Rebase, RebaseHeadline, RebaseStop, ReviewState, Severity, StackMoves } from "./api";
 
 /** Every reason core names (`Attention`, core/attention.py), in words: test/format.test.ts checks them against test/attention.json, which tests/test_attention_severity.py checks against core. */
 const WORDS: Record<string, string> = {
@@ -194,6 +194,25 @@ export function reviewOpened(review: Pick<ReviewState, "number" | "patch_set" | 
 
 export function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/** Every `Progress`, best first: the order of a chain's bar. */
+export const PROGRESS_ORDER: readonly Progress[] = ["submittable", "approved", "comments", "blocked", "unreviewed"];
+
+/** A change's `Progress` in words, for hovers. */
+export const PROGRESS_WORDS: Record<Progress, string> = {
+  submittable: "submittable",
+  approved: "Code-Review +1",
+  comments: "unresolved comments",
+  blocked: "failed CI or a negative vote",
+  unreviewed: "not reviewed yet",
+};
+
+/** `1 submittable · 2 with Code-Review +1 · 1 not reviewed yet`: a chain's progress, best first. */
+export function progressWords(progress: Readonly<Record<Progress, number>>): string {
+  return PROGRESS_ORDER.filter((state) => (progress[state] ?? 0) > 0)
+    .map((state) => `${progress[state]} ${state === "submittable" || state === "unreviewed" ? "" : "with "}${PROGRESS_WORDS[state]}`)
+    .join(" · ");
 }
 
 /** Last activity per chain, as remembered from the previous look. */

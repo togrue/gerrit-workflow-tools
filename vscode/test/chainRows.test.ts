@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ChainRow, chainDetail, chainLines, chainRows, findRow, walkRows } from "../src/chainRows";
+import { ChainRow, barCells, chainDetail, chainLines, chainRows, findRow, memberDetail, walkRows } from "../src/chainRows";
 import { IncompatibleServe } from "../src/compat";
 import { GerState, WELCOMED, welcome } from "../src/state";
 import { SYNC_ICONS, stackVm } from "../src/stackRows";
@@ -20,79 +20,98 @@ function inbox() {
     { attention_reasons: ["ci-failed"], verified: -1, comments_unresolved: 2 },
   );
   const theirs = reviewChain("theirs", [member(200, "Theirs", { verified: 1 })], { owner: { name: "bob", email: null }, unreviewed_age_seconds: 600, attention_reasons: [], severity: "ok" });
-  return { mine, theirs, overview: overview([section("to-review", [theirs]), section("outgoing", [mine], { ci_failures: 1, comments: 1 })]) };
+  return { mine, theirs, overview: overview([section("to-review", [theirs]), section("outgoing", [mine], { ci_failures: 1, comments: 1, needs_author: 1 })]) };
 }
 
 test("the rows: what needs you, your chains first, then the ones to review; a chain lists its changes newest first", () => {
   const rows = chainRows(inbox().overview, options);
   assert.deepEqual(
     walkRows(rows, true).map(({ row, depth }) => `${"  ".repeat(depth)}${row.kind} ${row.label}`),
-    ["info Nothing needs you right now", "section Outgoing", "  chain Top", "    change Top", "    change Middle", "    change Base", "section To review", "  chain Theirs"],
+    ["info Nothing needs you right now", "section Outgoing", "  chain 102", "    change Top", "    change Middle", "    change Base", "section To review", "  chain 200", "    change Theirs"],
   );
   assert.deepEqual(rows[0], { ...rows[0], icon: "pass", tone: "good", target: null, context: null });
 });
 
-test("a section starts open and a chain closed; what you opened or closed by hand stays so", () => {
+test("sections and chains start open, as `ger inbox` prints the changes under each chain; what you opened or closed by hand stays so", () => {
   const { overview: answer, mine } = inbox();
   const open = (rows: ChainRow[]) => walkRows(rows, false).map(({ row }) => row.label);
-  assert.deepEqual(open(chainRows(answer, options)), ["Nothing needs you right now", "Outgoing", "Top", "To review", "Theirs"]);
-  const expanded = { [`chain:outgoing/${mine.key}`]: true, "section:to-review": false };
-  assert.deepEqual(open(chainRows(answer, { ...options, expanded })), ["Nothing needs you right now", "Outgoing", "Top", "Top", "Middle", "Base", "To review"]);
+  assert.deepEqual(open(chainRows(answer, options)), ["Nothing needs you right now", "Outgoing", "102", "Top", "Middle", "Base", "To review", "200", "Theirs"]);
+  const expanded = { [`chain:outgoing/${mine.key}`]: false, "section:to-review": false };
+  assert.deepEqual(open(chainRows(answer, { ...options, expanded })), ["Nothing needs you right now", "Outgoing", "102", "To review"]);
 });
 
-test("a chain row stands for its top change; a chain of one is that change, and opens nothing", () => {
+test("a chain row is its top change's number, never a subject: its changes are under it, a chain of one too", () => {
   const rows = chainRows(inbox().overview, options);
-  const chain = findRow(rows, "Top") as ChainRow;
+  const chain = findRow(rows, "102") as ChainRow;
   assert.deepEqual([chain.kind, chain.target, chain.context], ["chain", { chain: "mine", number: 102 }, { webviewSection: "chain", gerUrl: false, gerLocal: false }]);
-  const single = findRow(rows, "Theirs") as ChainRow;
-  assert.deepEqual([single.kind, single.children, single.target, single.context], ["chain", null, { chain: "theirs", number: 200 }, { webviewSection: "change", gerUrl: true, gerLocal: false }]);
+  const single = findRow(rows, "200") as ChainRow;
+  assert.deepEqual(
+    [single.kind, single.children?.map((row) => row.label), single.target, single.context],
+    ["chain", ["Theirs"], { chain: "theirs", number: 200 }, { webviewSection: "chain", gerUrl: true, gerLocal: false }],
+  );
   const base = findRow(chain.children ?? [], "Base") as ChainRow;
   assert.deepEqual([base.detail, base.context], ["100 · in your stack", { webviewSection: "change", gerUrl: true, gerLocal: true }]);
 });
 
-test("votes and comments are the Local stack's badges in their columns; the detail says the rest", () => {
+test("a chain's bar is its progress, best first; a change's votes and comments are the Local stack's badges, its mark where it stands", () => {
   const { mine, theirs, overview: answer } = inbox();
   const rows = chainRows(answer, options);
+  const chain = findRow(rows, "102") as ChainRow;
+  assert.deepEqual(chain.progress, [
+    { state: "approved", count: 1, cells: 4 },
+    { state: "comments", count: 1, cells: 3 },
+    { state: "blocked", count: 1, cells: 3 },
+  ]);
+  assert.deepEqual(chain.badges, [], "the bar says it");
   const badges = (row: ChainRow | undefined) => row?.badges.map((badge) => badge && `${badge.icon} ${badge.text}`);
-  assert.deepEqual(badges(findRow(rows, "Top")), ["comment-unresolved 2", null, "error "]);
-  assert.deepEqual(badges(findRow(findRow(rows, "Top")?.children ?? [], "Base")), [null, "thumbsup +2", "pass "]);
-  assert.equal(chainDetail(mine, "outgoing"), "3 changes · active 4h ago");
-  assert.equal(chainDetail(theirs, "to-review"), "bob · 1 change · waiting 10m · active 4h ago");
+  const base = findRow(chain.children ?? [], "Base");
+  assert.deepEqual([badges(base), base?.mark], [[null, "thumbsup +2", "pass "], "approved"]);
+  assert.deepEqual((chain.children ?? []).map((row) => row.mark), ["blocked", "comments", "approved"]);
+  assert.equal(chainDetail(mine, "outgoing"), "0/3 submittable · idle 4h");
+  assert.equal(chainDetail(theirs, "to-review"), "0/1 submittable · bob · waiting 10m");
+  assert.equal(chainDetail({ ...theirs, unreviewed_age_seconds: 0, local: true }, "to-review"), "0/1 submittable · bob · idle 4h · in your stack", "all reviewed: nothing waits on you");
+  assert.deepEqual(mine.members.map(memberDetail), ["100 · in your stack", "101 · 2 unresolved comments", "102 · CI failed"]);
   const outgoing = findRow(rows, "Outgoing") as ChainRow;
-  assert.deepEqual([outgoing.detail, outgoing.tooltip], ["1 chain · 1 with failed CI · 1 with comments", "owner:self is:open"]);
-  assert.equal(findRow(chainRows(answer, { ...options, sort: "newest" }), "Outgoing")?.detail, "1 chain · 1 with failed CI · 1 with comments · newest first");
+  assert.deepEqual([outgoing.detail, outgoing.tooltip], ["1 chain · 1 needs you", "owner:self is:open"]);
+  assert.equal(findRow(chainRows(answer, { ...options, sort: "newest" }), "Outgoing")?.detail, "1 chain · 1 needs you · newest first");
 });
 
 test("in front of a change of your stack is Local stack's sync icon for its commit; anyone else's change has none", () => {
   const ahead = commit("Base", { sha: "100".padEnd(40, "a"), patchset_status: "newer", code_change: "rebased" });
   const rows = chainRows(inbox().overview, { ...options, stack: stack([ahead]) });
-  const base = findRow(findRow(rows, "Top")?.children ?? [], "Base");
+  const base = findRow(findRow(rows, "102")?.children ?? [], "Base");
   assert.deepEqual([base?.sync, base?.syncIcon, base?.icon], ["rebased", SYNC_ICONS.rebased, null]);
   assert.equal(base?.syncTitle, stackVm(stack([ahead]), undefined, never).rows[0].syncTitle, "the very words of its Local stack row");
-  for (const label of ["Top", "Theirs"]) {
+  for (const label of ["102", "200", "Top", "Theirs"]) {
     assert.deepEqual([findRow(rows, label)?.sync, findRow(rows, label)?.icon], [null, null], label);
   }
   // A chain row is its top change: in your stack, its commit's icon.
   const mine = reviewChain("mine", [member(100, "Base", { local: true })]);
-  assert.equal(findRow(chainRows(overview([section("outgoing", [mine])]), { ...options, stack: stack([ahead]) }), "Base")?.sync, "rebased");
+  assert.equal(findRow(chainRows(overview([section("outgoing", [mine])]), { ...options, stack: stack([ahead]) }), "100")?.sync, "rebased");
   // Not in the stack the model holds (it moved since): no icon rather than a guess.
-  assert.equal(findRow(chainRows(overview([section("outgoing", [mine])]), options), "Base")?.sync, null);
+  assert.equal(findRow(chainRows(overview([section("outgoing", [mine])]), options), "100")?.sync, null);
 });
 
 test("new activity is a mark on the chain, and its hover says so with the chain's reasons", () => {
   const { mine, overview: answer } = inbox();
-  const chain = findRow(chainRows(answer, { ...options, active: new Set([mine.key]) }), "Top") as ChainRow;
+  const chain = findRow(chainRows(answer, { ...options, active: new Set([mine.key]) }), "102") as ChainRow;
   assert.equal(chain.active, true);
-  assert.deepEqual(chain.tooltip.split("\n"), ["Top", "widget · main · alice", "CI failed", "New activity since you last looked."]);
-  assert.match(chainLines({ rows: [chain] })[0], /^Top — ● new activity · 3 changes · active 4h ago {2}\[comments 2, ci bad\] {2}\{chain\}$/);
+  assert.deepEqual(chain.tooltip.split("\n"), [
+    "102: Top",
+    "widget · main · alice",
+    "1 with Code-Review +1 · 1 with unresolved comments · 1 with failed CI or a negative vote",
+    "CI failed",
+    "New activity since you last looked.",
+  ]);
+  assert.deepEqual(chainLines({ rows: [chain] }).slice(0, 2), ["102 — ● new activity · 0/3 submittable · idle 4h  [+~!]  {chain}", "  ! Top — 102 · CI failed  [ci bad]  {change}"]);
 });
 
 test("the buttons of a row are the tree's inline actions: review or check out someone's change, edit your own, open it on Gerrit", () => {
   const rows = chainRows(inbox().overview, options);
   const commands = (row: ChainRow | undefined) => row?.actions.map((action) => action.command);
   assert.deepEqual(commands(findRow(rows, "Theirs")), ["ger.review", "ger.checkout", "ger.openInGerrit"]);
-  assert.deepEqual(commands(findRow(findRow(rows, "Top")?.children ?? [], "Base")), ["ger.stack.edit", "ger.openInGerrit"]);
-  assert.deepEqual(commands(findRow(rows, "Top")), [], "a chain of several: its menu, not buttons");
+  assert.deepEqual(commands(findRow(findRow(rows, "102")?.children ?? [], "Base")), ["ger.stack.edit", "ger.openInGerrit"]);
+  assert.deepEqual(commands(findRow(rows, "102")), [], "a chain: its menu, not buttons");
 });
 
 test("the headline leads and runs Open the Most Important Change; an inbox that could not be read says why, under it", () => {
@@ -122,4 +141,14 @@ test("while ger is not running Review chains says why, with the next step as but
   assert.deepEqual(chainLines({ welcome: welcome("setup"), rows: [] }), [
     "This repository is not set up for Gerrit yet: ger needs its web address (`ger.webUrl`) and your credentials, and `ger setup` asks for them.  [Run ger setup]  [Retry]",
   ]);
+});
+
+test("the bar's ten cells are shared out as `ger inbox` shares them: by size, best first, every state keeping one", () => {
+  const all = { submittable: 0, approved: 0, comments: 0, blocked: 0, unreviewed: 0 };
+  const cells = (counts: Partial<typeof all>) => barCells({ ...all, ...counts }).map(({ state, cells }) => `${state} ${cells}`);
+  // tests/test_inbox.py, test_the_bar_is_greener_the_closer_the_chain_is_to_merged: [===++~!...]
+  assert.deepEqual(cells({ submittable: 2, approved: 1, comments: 1, blocked: 1, unreviewed: 2 }), ["submittable 3", "approved 2", "comments 1", "blocked 1", "unreviewed 3"]);
+  assert.deepEqual(cells({ submittable: 19, blocked: 1 }), ["submittable 9", "blocked 1"], "one failing change of twenty still shows");
+  assert.deepEqual(cells({ unreviewed: 2 }), ["unreviewed 10"]);
+  assert.deepEqual(cells({}), [], "no changes, no cells");
 });

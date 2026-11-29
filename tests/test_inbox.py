@@ -14,8 +14,6 @@ from gerrit_workflow_tools.cli_style import (
     ANSI_BOLD,
     ANSI_CYAN,
     ANSI_DIM,
-    ANSI_GREEN,
-    ANSI_LIGHT_GREEN,
     ANSI_RED,
     ANSI_RESET,
     ANSI_YELLOW,
@@ -107,8 +105,7 @@ def test_empty_inbox_is_ok(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     store.stub_query(TO_REVIEW_QUERY, [])
     code, out, err = run_cli(tmp_path, inbox_main, ["--color=never"], monkeypatch, gerrit=store)
     assert code == int(ExitCode.OK), err
-    assert "to review (0)" in out
-    assert "(nothing to review)" in out
+    assert "━━ To review\n(nothing to review)" in out
 
 
 def test_to_review_shows_unreviewed_age_activity_and_top_url(
@@ -139,13 +136,11 @@ def test_to_review_shows_unreviewed_age_activity_and_top_url(
         gerrit=_store(base, top),
     )
     assert code == int(ExitCode.OK), err
-    assert "to review (1)" in out
-    assert "c4321" in out
-    assert "2c" in out
-    assert "unrevi" in out
-    assert "act" in out
-    assert "alice" in out
-    assert "feat: rate limiter" in out
+    assert "━━ To review  1 chain" in out
+    [row] = [line for line in out.splitlines() if line.startswith("  c4321")]
+    # The row is the entry point and the progress, never a subject: the tree below names the changes.
+    assert re.fullmatch(r"  c4321  \[\.{10}\] 0/2  alice  waiting \d+d", row), row
+    assert "    ├ . c4317  feat: config plumbing\n    └ . c4321  feat: rate limiter\n" in out
     assert "https://gerrit.example.com/c/myproject/+/4321" in out
 
 
@@ -274,8 +269,8 @@ def test_indents_members_with_attention(tmp_path: Path, monkeypatch: pytest.Monk
         gerrit=_store(base, top),
     )
     assert code == int(ExitCode.OK), err
-    assert "└ c4376" in out
-    assert "build failed" in out
+    assert "├ ! c4376  build failed               build failed" in out
+    assert "└ ! c4380  refactor: split scheduler  build failed" in out
 
 
 def _painted(code: str, text: str) -> str:
@@ -305,18 +300,15 @@ def test_inbox_colorizes_identity_status_wait_and_context(
         gerrit=_store(top),
     )
     assert code == int(ExitCode.OK), err
-    assert _painted(f"{ANSI_BOLD}{ANSI_CYAN}", "to review (1)") in out
+    assert _painted(f"{ANSI_BOLD}{ANSI_CYAN}", "━━ To review") in out
     assert _painted(ANSI_CYAN, "c4400") in out
-    assert _painted(ANSI_DIM, "1c") in out
-    assert _painted(ANSI_GREEN, "v+1") in out
-    assert _painted(ANSI_LIGHT_GREEN, "cr+1") in out
-    assert _painted(ANSI_YELLOW, "com") in out
-    assert _painted(ANSI_DIM, "unrevi") in out
-    assert _painted(ANSI_DIM, "act") in out
+    assert _painted(ANSI_YELLOW, "█" * 10) in out  # unresolved comments: the whole bar
+    assert _painted(ANSI_DIM, "0/1") in out
+    assert _painted(ANSI_DIM, "waiting") in out
     assert _painted(ANSI_DIM, "bob") in out
     assert _painted(ANSI_DIM, "https://gerrit.example.com/c/myproject/+/4400") in out
-    assert _painted(f"{ANSI_BOLD}{ANSI_CYAN}", "summary:") in out
-    assert ANSI_YELLOW in out
+    assert _painted(ANSI_YELLOW, "●") in out
+    assert _painted(ANSI_YELLOW, "2 unresolved comments") in out
     assert "\x1b[" not in strip_ansi(out)
 
 
@@ -351,14 +343,13 @@ def test_inbox_colorizes_attention_notes_like_log(
         gerrit=_store(base, top),
     )
     assert code == int(ExitCode.OK), err
-    assert _painted(ANSI_RED, "v-1") in out
+    assert _painted(ANSI_RED, "█" * 10) in out
+    assert _painted(ANSI_RED, "●") in out
     assert _painted(ANSI_RED, "build failed") in out
-    assert _painted(ANSI_DIM, "CI ") in out
-    assert _painted(ANSI_RED, "1") in out  # summary CI count
     assert "\x1b[" not in strip_ansi(out)
 
 
-def test_inbox_hyperlinks_always_shows_open_in_gerrit(
+def test_inbox_hyperlinks_make_the_change_number_the_link(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -378,9 +369,9 @@ def test_inbox_hyperlinks_always_shows_open_in_gerrit(
         gerrit=_store(top),
     )
     assert code == int(ExitCode.OK), err
-    assert "\x1b]8;;https://gerrit.example.com/c/myproject/+/4321" in out
+    assert "\x1b]8;;https://gerrit.example.com/c/myproject/+/4321\x1b\\c4321\x1b]8;;" in out
     visible = strip_ansi(out)
-    assert GERRIT_LINK_LABEL in visible
+    assert GERRIT_LINK_LABEL not in visible  # the row's c4321 opens the change: no URL line below it
     assert "https://gerrit.example.com" not in visible
 
 
@@ -595,7 +586,7 @@ def test_all_drops_the_project_filter(tmp_path: Path, monkeypatch: pytest.Monkey
     code, out, err = run_cli(clone, inbox_main, ["--all", "--outgoing", "--color=never"], monkeypatch, gerrit=store)
     assert code == int(ExitCode.OK), err
     assert "project: all projects" in out
-    assert "outgoing (2)" in out
+    assert "━━ Outgoing  2 chains · 0 need you" in out
     assert "to review" not in out
     assert "mine in elsewhere" in out
     assert TO_REVIEW_QUERY not in store.queries()
@@ -605,7 +596,7 @@ def test_to_review_alone_does_not_ask_for_outgoing(tmp_path: Path, monkeypatch: 
     store = _store(stub=[])
     code, out, err = run_cli(tmp_path, inbox_main, ["--to-review", "--color=never"], monkeypatch, gerrit=store)
     assert code == int(ExitCode.OK), err
-    assert "to review (0)" in out
+    assert "━━ To review\n(nothing to review)" in out
     assert "outgoing" not in out
     assert TO_REVIEW_QUERY in store.queries()
     assert DEFAULT_OUTGOING_QUERY not in store.queries()
@@ -663,3 +654,51 @@ def test_inbox_ai_is_far_smaller_than_json(tmp_path: Path, monkeypatch: pytest.M
     _code, ai, _err = run_cli(tmp_path, inbox_main, ["--ai"], monkeypatch, gerrit=_ai_inbox())
     _code, as_json, _err = run_cli(tmp_path, inbox_main, ["--json"], monkeypatch, gerrit=_ai_inbox())
     assert len(ai) * 5 < len(as_json)
+
+
+# --- Chain progress ------------------------------------------------------------------------
+
+
+def _member(
+    number: int, *, cr: int = 0, verified: int = 1, comments: int = 0, submittable: bool = False
+) -> dict[str, Any]:
+    row = _change(
+        number=number,
+        sha=f"s{number}",
+        parent=f"s{number - 1}" if number > 4600 else "origin",
+        subject=f"change {number}",
+        updated="2026-08-18 08:00:00.000000000",
+        attention_since="2026-08-17 08:00:00.000000000",
+        verified=verified,
+        comments=comments,
+        cr=cr,
+    )
+    return {**row, "submittable": submittable}
+
+
+def test_the_bar_is_greener_the_closer_the_chain_is_to_merged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Best first: submittable, Code-Review +1, unresolved comments, failed CI or a negative vote, no review yet.
+    Each change has a share of ten cells; one in any state keeps a cell. Submittable wins over the rest."""
+    rows = [
+        _member(4600, cr=2, submittable=True),
+        _member(4601, cr=2, submittable=True, verified=-1),  # Gerrit says submittable: through
+        _member(4602, cr=1),
+        _member(4603, cr=-1, comments=1),  # comments win over the negative vote
+        _member(4604, verified=-1),
+        _member(4605),
+        _member(4606),
+    ]
+    code, out, err = run_cli(tmp_path, inbox_main, ["--color=never", "--no-url"], monkeypatch, gerrit=_store(*rows))
+    assert code == int(ExitCode.OK), err
+    [row] = [line for line in out.splitlines() if line.startswith("  c4606")]
+    assert row.startswith("  c4606  [===++~!...] 2/7  alice  waiting ")
+    marks = [line.split()[1] for line in out.splitlines() if line.startswith(("    ├", "    └"))]
+    assert marks == ["=", "=", "+", "~", "!", ".", "."]
+    # JSON carries it too, for `ger serve` and the VS Code extension: no client re-derives it.
+    code, out, err = run_cli(tmp_path, inbox_main, ["--json"], monkeypatch, gerrit=_store(*rows))
+    assert code == int(ExitCode.OK), err
+    [section] = [s for s in json_stdout(out)["sections"] if s["chains"]]
+    [chain] = section["chains"]
+    assert chain["progress"] == {"submittable": 2, "approved": 1, "comments": 1, "blocked": 1, "unreviewed": 2}
+    assert [m["progress"] for m in chain["members"]][:3] == ["submittable", "submittable", "approved"]
+    assert [m["submittable"] for m in chain["members"]][:3] == [True, True, False]

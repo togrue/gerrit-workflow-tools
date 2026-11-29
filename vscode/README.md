@@ -32,14 +32,24 @@ The log says so once; regaining focus, *Retry* and a changed `ger.executable` st
 **Review chains** (activity bar → Gerrit)
 
 - *Outgoing*: your open chains. *To review*: chains waiting on you.
-- One row per chain, showing its top change and age, and on the right its unresolved comments,
-  review vote and CI vote, in the same columns as *Local stack*. Expand it for the chain's changes;
-  what you opened or closed stays so. A dot after the subject marks new activity. Left and Right
-  close and open a row, typing a few letters walks to the row that starts with them.
+- One row per chain, as `ger inbox` prints it: the chain's **entry point**, its top change's number (a click
+  shows that change), and its **progress** — a bar, greener the closer the chain is to merged — then how many of
+  its changes Gerrit would submit now (`1/3 submittable`), the owner and how long it has waited for your review
+  (*To review*), or how long it has been idle. Never a subject: below the row, open from the start, its changes
+  name themselves, newest first. The chevron closes and opens it; what you opened or closed stays so. A dot after
+  the number marks new activity; *in your stack* says the chain is the one you work on here. Left and Right close
+  and open a row, typing a few letters walks to the row that starts with them.
+- The bar's colours, best first: green for a submittable change, light green for Code-Review +1, yellow for
+  unresolved comments, red for failed CI or a negative vote, grey for one not reviewed yet. Each change has its
+  share; a state any change is in always shows. The hover counts them.
+- Each change has a dot in front of its subject in the colour of where it stands, and beside its number what holds
+  it up (*CI failed*, *2 unresolved comments*). On the right are its unresolved comments, review vote and CI vote,
+  in the same columns as *Local stack*.
 - A change that is a commit of your local stack (a chain: its top change) has *Local stack*'s
   icon in front, the same one its row there has: how the commit relates to Gerrit (see below).
-  Anyone else's change has none. What else needs doing is in the badges and in the hover, which
-  names every reason (abandoned, work in progress, a merge that differs locally, …).
+  Anyone else's change has none. The hover names every reason (abandoned, work in progress, a merge that differs
+  locally, …).
+- *Outgoing* says how many of your chains need you: failed CI, unresolved comments or a negative vote.
 - Changes that are commits of your local stack are marked *in your stack* and open as local commits.
 - The buttons on a change row: **Review Change** and **Check Out to Work On** for someone else's,
   **Edit Commit Here** for one in your stack, **Open in Gerrit**. The right-click menu has them too.

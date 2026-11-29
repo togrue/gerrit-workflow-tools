@@ -106,6 +106,10 @@ _Avoid_: stack (unqualified), series, relation chain (in user-facing text)
 **Chain top** is the member whose current revision is not the parent of any other member — the change whose Gerrit URL the inbox prints. **Chain base** is the member whose current-revision parent is not a member (it sits on the target branch).
 _Avoid_: tip, root, HEAD of the chain
 
+**Chain progress**:
+Where each member of a **review chain** stands on its way in, best first: submittable, approved (Code-Review +1, nothing in the way), unresolved comments, blocked (failed CI or a negative vote), unreviewed. The inbox draws it as a bar, greener the closer the chain is to merged.
+_Avoid_: chain status, chain health
+
 **Unreviewed age**:
 How long a **review chain** has waited for *your* review. Prefer the attention-set timestamp for self; fall back to "current patch set after my last Code-Review vote". The inbox sort key.
 _Avoid_: wait age (that is last activity), stale time

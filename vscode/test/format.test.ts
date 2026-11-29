@@ -15,6 +15,8 @@ import {
   eventsMayCome,
   fileState,
   headlineIcon,
+  PROGRESS_ORDER,
+  progressWords,
   movedTo,
   rebaseItem,
   refreshMode,
@@ -45,6 +47,7 @@ function chain(key: string, lastActivity: string, extra: Partial<Chain> = {}): C
     code_review: null,
     comments_unresolved: 2,
     partial_chain: false,
+    progress: { submittable: 1, approved: 0, comments: 1, blocked: 0, unreviewed: 0 },
     members: [],
     ...extra,
     ...attended(extra.attention_reasons ?? []),
@@ -255,4 +258,10 @@ test("a review checkout says where the change is: the review worktree, or this c
     reviewOpened({ ...review, staged: false }, true),
     "Change 900 (patchset 2) is checked out for review: this checkout was switched to change-900. Leave Review Checkout switches back.",
   );
+});
+
+test("a chain's progress in words, best first", () => {
+  const all = { submittable: 0, approved: 0, comments: 0, blocked: 0, unreviewed: 0 };
+  assert.equal(progressWords({ ...all, submittable: 1, comments: 2, unreviewed: 1 }), "1 submittable · 2 with unresolved comments · 1 not reviewed yet");
+  assert.deepEqual(PROGRESS_ORDER, ["submittable", "approved", "comments", "blocked", "unreviewed"]);
 });

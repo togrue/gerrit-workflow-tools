@@ -10,7 +10,7 @@ import { welcome } from "../src/state";
 import { FakeElement, fakePage } from "./fakePage";
 import { member, overview, reviewChain, section } from "./fixtures";
 
-/** Your chain of two (Top over Base) and someone's single change, as the extension draws them. */
+/** Your chain of two (Top over Base, row 101) and someone's single change (row 200), as the extension draws them. */
 function model(expanded: Record<string, boolean> = {}): ChainsVm {
   const mine = reviewChain("mine", [member(100, "Base", { local: true }), member(101, "Top")]);
   const theirs = reviewChain("theirs", [member(200, "Theirs")]);
@@ -40,36 +40,44 @@ function chainsPage(vm: ChainsVm = model()) {
   return { ...page, list, labels, row, selected, posts, click, key };
 }
 
-test("the rows are a tree: sections open, a chain of several closed, each row with its level and whether it is open", () => {
+test("the rows are a tree: sections and chains open, a chain row its top change's number, each row with its level and whether it is open", () => {
   const page = chainsPage();
   assert.equal(page.list().getAttribute("role"), "tree");
-  assert.deepEqual(page.labels(), ["Nothing needs you right now", "Outgoing", "Top", "To review", "Theirs"]);
+  assert.deepEqual(page.labels(), ["Nothing needs you right now", "Outgoing", "101", "Top", "Base", "To review", "200", "Theirs"]);
   assert.deepEqual(
-    ["Outgoing", "Top", "Theirs"].map((label) => [page.row(label).getAttribute("role"), page.row(label).getAttribute("aria-level"), page.row(label).getAttribute("aria-expanded")]),
+    ["Outgoing", "101", "Theirs"].map((label) => [page.row(label).getAttribute("role"), page.row(label).getAttribute("aria-level"), page.row(label).getAttribute("aria-expanded")]),
     [
       ["treeitem", "1", "true"],
-      ["treeitem", "2", "false"],
-      ["treeitem", "2", null],
+      ["treeitem", "2", "true"],
+      ["treeitem", "3", null],
     ],
   );
+  // The bar after the number, best first; a dot in front of each change.
+  const bar = page.row("101").querySelector(".progress") as FakeElement;
+  assert.deepEqual(bar.querySelectorAll("span").map((cell) => cell.classList.contains("progress-unreviewed")), Array(10).fill(true), "ten cells, as ger inbox draws them");
+  assert.equal(page.row("Top").querySelector(".mark")?.classList.contains("progress-unreviewed"), true);
 });
 
-test("a click on a chain opens it and the extension is told to remember; a click on a change shows it", () => {
+test("a click on a chain shows its top change, its chevron opens or closes it and the extension is told to remember; a click on a change shows it", () => {
   const page = chainsPage();
-  page.click("Top");
-  assert.deepEqual(page.labels(), ["Nothing needs you right now", "Outgoing", "Top", "Top", "Base", "To review", "Theirs"]);
-  assert.deepEqual(page.posts("expand"), [{ type: "expand", key: "chain:outgoing/mine", open: true }]);
-  assert.deepEqual(page.posts("open"), [], "a chain of several is no change to show");
-  page.click("Base");
-  assert.deepEqual(page.posts("open"), [{ type: "open", target: { chain: "mine", number: 100 }, keepFocus: true }]);
-  // What the extension sends back keeps it open.
-  page.send({ type: "render", vm: model({ "chain:outgoing/mine": true }) });
-  assert.equal(page.labels().length, 7);
+  page.click("101");
+  assert.deepEqual(page.posts("open"), [{ type: "open", target: { chain: "mine", number: 101 }, keepFocus: true }], "the entry point");
+  assert.deepEqual(page.posts("expand"), [], "a click on the number leaves the tree as it is");
+  (page.row("101").querySelector(".twist") as FakeElement).click();
+  page.flush();
+  assert.deepEqual(page.labels(), ["Nothing needs you right now", "Outgoing", "101", "To review", "200", "Theirs"]);
+  assert.deepEqual(page.posts("expand"), [{ type: "expand", key: "chain:outgoing/mine", open: false }]);
+  page.posted.length = 0;
+  page.click("Theirs");
+  assert.deepEqual(page.posts("open"), [{ type: "open", target: { chain: "theirs", number: 200 }, keepFocus: true }]);
+  // What the extension sends back keeps it closed.
+  page.send({ type: "render", vm: model({ "chain:outgoing/mine": false }) });
+  assert.equal(page.labels().length, 6);
 });
 
 test("one row at a time: Shift and Ctrl do not add to the selection", () => {
   const page = chainsPage();
-  page.click("Top");
+  page.click("101");
   page.click("Theirs", { shiftKey: true });
   assert.deepEqual(page.selected(), ["Theirs"]);
   page.click("Top", { ctrlKey: true });
@@ -77,33 +85,35 @@ test("one row at a time: Shift and Ctrl do not add to the selection", () => {
   assert.equal(page.key("a", { ctrlKey: true }).defaultPrevented, false, "Ctrl+A is VS Code's");
 });
 
-test("Right opens a row, then steps into it; Left closes it, then steps out; walking shows each change, the keyboard staying", () => {
+test("Left closes a row, then steps out; Right opens it, then steps into it; walking shows each change and a chain's top, the keyboard staying", () => {
   const page = chainsPage();
   page.click("Nothing needs you right now");
   page.key("ArrowDown");
   page.key("ArrowDown");
+  assert.deepEqual(page.selected(), ["101"]);
+  page.key("ArrowDown");
   assert.deepEqual(page.selected(), ["Top"]);
-  page.posted.length = 0;
-  assert.ok(page.key("ArrowRight").defaultPrevented);
-  assert.equal(page.row("Top").getAttribute("aria-expanded"), "true");
-  page.key("ArrowRight");
-  assert.deepEqual(page.selected(), ["Top"]);
-  assert.equal(page.row("Top", 1).classList.contains("selected"), true, "the change Top, under the chain Top");
   page.key("ArrowDown");
   assert.deepEqual(page.selected(), ["Base"]);
   assert.deepEqual(page.posts("open").map((message) => [message.target, message.keepFocus]), [
     [{ chain: "mine", number: 101 }, true],
+    [{ chain: "mine", number: 101 }, true],
     [{ chain: "mine", number: 100 }, true],
   ]);
   page.key("ArrowLeft");
-  assert.equal(page.row("Top").classList.contains("selected"), true, "out to the chain");
-  assert.equal(page.row("Top").getAttribute("aria-expanded"), "true", "still open");
+  assert.deepEqual(page.selected(), ["101"], "out to the chain");
+  assert.ok(page.key("ArrowLeft").defaultPrevented);
+  assert.equal(page.row("101").getAttribute("aria-expanded"), "false");
+  page.key("ArrowRight");
+  assert.equal(page.row("101").getAttribute("aria-expanded"), "true");
+  page.key("ArrowRight");
+  assert.deepEqual(page.selected(), ["Top"], "into it");
   page.key("ArrowLeft");
-  assert.equal(page.row("Top").getAttribute("aria-expanded"), "false");
+  page.key("ArrowLeft");
   page.key("ArrowLeft");
   assert.deepEqual(page.selected(), ["Outgoing"]);
   page.key("Enter");
-  assert.deepEqual(page.labels(), ["Nothing needs you right now", "Outgoing", "To review", "Theirs"], "Enter on a section closes it");
+  assert.deepEqual(page.labels(), ["Nothing needs you right now", "Outgoing", "To review", "200", "Theirs"], "Enter on a section closes it");
 });
 
 test("typing a letter walks to the next row that starts with it", () => {

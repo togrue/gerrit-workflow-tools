@@ -57,7 +57,14 @@ export interface Member {
   local_sha: string | null;
   /** The commit of the current patch set on Gerrit. */
   sha: string | null;
+  /** Gerrit would submit it now: its submit requirements are met. */
+  submittable: boolean;
+  /** Where it stands on its way in (core/chain_progress.py). */
+  progress: Progress;
 }
+
+/** Where a change of a review chain stands on its way in, best first: what a chain's progress is made of. */
+export type Progress = "submittable" | "approved" | "comments" | "blocked" | "unreviewed";
 
 export interface Chain {
   key: string;
@@ -75,6 +82,8 @@ export interface Chain {
   attention_reasons: string[];
   severity: Severity;
   partial_chain: boolean;
+  /** How many members stand at each `Progress`: the chain progress. */
+  progress: Record<Progress, number>;
   members: Member[];
   local?: boolean;
 }

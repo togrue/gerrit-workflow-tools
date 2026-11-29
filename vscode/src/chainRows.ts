@@ -1,9 +1,11 @@
 // What the "Review chains" view shows, as plain data: the headline, then both inbox sections, a
-// row per chain showing its top change, its changes under it, base last. The webview
+// row per chain, its changes under it, base last. A chain's row is its entry point and its
+// progress, as `ger inbox` prints it: its top change's number, the chain progress bar, how many
+// changes are submittable and the clock. Never a subject: the changes below name themselves. The webview
 // (media/chains.js) draws it as a tree, the end-to-end suite prints it. Pure: no `vscode`, no I/O.
 
-import { Chain, Member, Overview, Section, Stack } from "./api";
-import { ChainSort, age, plural, reasonWords, sortedChains } from "./format";
+import { Chain, Member, Overview, Progress, Section, Stack } from "./api";
+import { ChainSort, PROGRESS_ORDER, PROGRESS_WORDS, age, plural, progressWords, reasonWords, sortedChains, votes } from "./format";
 import { Badge, SYNC_ICONS, SYNC_WORDS, Sync, Tone, badges, sync } from "./stackRows";
 import { WelcomeLine } from "./state";
 
@@ -19,7 +21,7 @@ export const TREE_WORDS = {
 
 /**
  * What a chain or change row hands VS Code's context menu (`webview/context` in package.json,
- * matched by `webviewId == ger.overview`). A chain of one change is a `change` row: it is the change.
+ * matched by `webviewId == ger.overview`).
  */
 export interface ChainRowContext {
   webviewSection: "chain" | "change";
@@ -74,8 +76,15 @@ export interface ChainRow {
   syncTitle: string | null;
   /** The hover text. */
   tooltip: string;
-  /** Comments, review vote, CI vote (stackRows.ts, `badges`); none for a row that is no change. */
+  /** Comments, review vote, CI vote (stackRows.ts, `badges`) of a change; none for a chain, whose bar says it. */
   badges: (Badge | null)[];
+  /**
+   * A chain's progress bar: how many of its changes stand where, best first, the states none is in
+   * left out, and how many of the bar's `BAR_CELLS` cells each gets (`barCells`).
+   */
+  progress: { state: Progress; count: number; cells: number }[] | null;
+  /** A change's mark: where it stands on its way in, in the bar's colour. */
+  mark: Progress | null;
   /** Something happened on the chain since you last looked. */
   active: boolean;
   /** The rows under it; null for a row that does not open. */
@@ -112,7 +121,7 @@ function rowActions(context: ChainRowContext): RowAction[] {
 }
 
 function row(fields: Partial<ChainRow> & Pick<ChainRow, "key" | "kind" | "label">): ChainRow {
-  return { detail: "", icon: null, tone: null, sync: null, syncIcon: null, syncTitle: null, tooltip: "", badges: [], active: false, children: null, open: false, target: null, context: null, actions: [], command: null, ...fields };
+  return { detail: "", icon: null, tone: null, sync: null, syncIcon: null, syncTitle: null, tooltip: "", badges: [], progress: null, mark: null, active: false, children: null, open: false, target: null, context: null, actions: [], command: null, ...fields };
 }
 
 /** The change a chain row stands for: its top one. */
@@ -120,16 +129,67 @@ export function chainTop(chain: Chain): Member | undefined {
   return chain.members.find((m) => m.number === chain.top.number) ?? chain.members.at(-1);
 }
 
-/** A chain's detail: whose it is (to review), how many changes, how long it waits, when it last moved. */
+/**
+ * A chain's detail: how many of its changes Gerrit would submit now, of all; under To review the
+ * owner and how long it has waited for you (`idle` once you reviewed it all), else how long it has
+ * been idle; whether it is your local stack's.
+ */
 export function chainDetail(chain: Chain, section: string): string {
-  const parts = [plural(chain.depth, "change")];
+  const parts = [`${chain.progress.submittable}/${chain.depth} submittable`];
   if (section === "to-review") {
-    parts.unshift(chain.owner.name);
-    parts.push(`waiting ${age(chain.unreviewed_age_seconds)}`);
+    parts.push(chain.owner.name);
+    parts.push(chain.unreviewed_age_seconds ? `waiting ${age(chain.unreviewed_age_seconds)}` : `idle ${age(chain.wait_age_seconds)}`);
+  } else {
+    parts.push(`idle ${age(chain.wait_age_seconds)}`);
   }
-  parts.push(`active ${age(chain.wait_age_seconds)} ago`);
+  if (chain.local) {
+    parts.push("in your stack");
+  }
   return parts.join(" · ");
 }
+
+/** A change's detail: its number, what holds it up (`CI failed`, `2 unresolved comments`), whether it is in your stack. */
+export function memberDetail(member: Member): string {
+  const parts = [String(member.number)];
+  if (member.progress === "comments") {
+    parts.push(plural(member.comments_unresolved, "unresolved comment"));
+  } else if (member.progress === "blocked") {
+    parts.push(reasonWords(member.attention_reasons.filter((reason) => reason === "ci-failed" || reason === "review-issues")));
+  }
+  if (member.local_sha) {
+    parts.push("in your stack");
+  }
+  return parts.join(" · ");
+}
+
+/** How many cells a chain's bar has, as `ger inbox` draws it. */
+export const BAR_CELLS = 10;
+
+/**
+ * `width` cells shared out over `counts` by size, best first, as `ger inbox` shares them
+ * (cli_inbox.py, `_bar_cells`): every state a change is in keeps a cell, so one failing change of
+ * twenty still shows. Cells, not widths: the page draws them with classes alone, as its content
+ * policy allows no inline style.
+ */
+export function barCells(counts: Readonly<Record<Progress, number>>, width = BAR_CELLS): { state: Progress; count: number; cells: number }[] {
+  const present = PROGRESS_ORDER.filter((state) => counts[state] > 0);
+  const total = present.reduce((sum, state) => sum + counts[state], 0);
+  const cells = new Map(present.map((state) => [state, Math.max(1, Math.floor((counts[state] * width) / total))]));
+  const used = () => [...cells.values()].reduce((sum, n) => sum + n, 0);
+  while (used() > width) {
+    const widest = present.reduce((a, b) => ((cells.get(b) ?? 0) > (cells.get(a) ?? 0) ? b : a));
+    cells.set(widest, (cells.get(widest) ?? 0) - 1);
+  }
+  const byRemainder = [...present].sort((a, b) => ((counts[b] * width) % total) - ((counts[a] * width) % total));
+  for (let i = 0, left = width - used(); i < left; i++) {
+    const state = byRemainder[i % byRemainder.length];
+    cells.set(state, (cells.get(state) ?? 0) + 1);
+  }
+  return present.map((state) => ({ state, count: counts[state], cells: cells.get(state) ?? 0 }));
+}
+
+/** The no-colour marks of `ger inbox`, by `Progress`: what the transcript prints for the bar and each change. */
+export const PROGRESS_MARKS: Record<Progress, string> = { submittable: "=", approved: "+", comments: "~", blocked: "!", unreviewed: "." };
 
 interface Options {
   sort: ChainSort;
@@ -157,10 +217,11 @@ function memberRow(member: Member, chain: Chain, section: string, stack: Stack |
     key: `change:${section}/${chain.key}/${member.number}`,
     kind: "change",
     label: member.subject,
-    detail: [String(member.number), member.local_sha ? "in your stack" : ""].filter(Boolean).join(" · "),
+    detail: memberDetail(member),
     ...localSync(member, stack),
-    tooltip: reasonWords(member.attention_reasons) || "no open issues",
+    tooltip: [PROGRESS_WORDS[member.progress], votes(member), reasonWords(member.attention_reasons)].filter(Boolean).join(" · "),
     badges: badges(member),
+    mark: member.progress,
     target: { chain: chain.key, number: member.number },
     context,
     actions: rowActions(context),
@@ -169,13 +230,13 @@ function memberRow(member: Member, chain: Chain, section: string, stack: Stack |
 
 function chainRow(chain: Chain, section: Section, options: Options): ChainRow {
   const key = `chain:${section.name}/${chain.key}`;
-  const single = chain.members.length === 1;
   const top = chainTop(chain);
-  const context: ChainRowContext = { webviewSection: single ? "change" : "chain", gerUrl: Boolean(chain.top.url), gerLocal: Boolean(top?.local_sha) };
+  const context: ChainRowContext = { webviewSection: "chain", gerUrl: Boolean(chain.top.url), gerLocal: Boolean(top?.local_sha) };
   const active = options.active.has(chain.key);
   const tooltip = [
-    chain.top.subject,
+    `${chain.top.number}: ${chain.top.subject}`,
     `${chain.project} · ${chain.branch} · ${chain.owner.name}`,
+    progressWords(chain.progress),
     reasonWords(chain.attention_reasons) || "no open issues",
     active ? "New activity since you last looked." : "",
     chain.local ? "Commits of this chain are in your local stack." : "",
@@ -184,16 +245,18 @@ function chainRow(chain: Chain, section: Section, options: Options): ChainRow {
   return row({
     key,
     kind: "chain",
-    label: chain.top.subject,
+    // The entry point: a click opens the top change.
+    label: String(chain.top.number),
     detail: chainDetail(chain, section.name),
     // The chain stands for its top change, as everywhere else.
     ...localSync(top, options.stack),
     tooltip: tooltip.filter(Boolean).join("\n"),
-    badges: badges(chain),
+    progress: barCells(chain.progress),
     active,
-    // Base first is push order; the list reads top-down like `git log`, newest first.
-    children: single ? null : [...chain.members].reverse().map((member) => memberRow(member, chain, section.name, options.stack)),
-    open: !single && (options.expanded[key] ?? false),
+    // Base first is push order; the list reads top-down like `git log`, newest first. Open at
+    // first: the changes are what name the chain.
+    children: [...chain.members].reverse().map((member) => memberRow(member, chain, section.name, options.stack)),
+    open: options.expanded[key] ?? true,
     target: top ? { chain: chain.key, number: top.number } : null,
     context,
     actions: rowActions(context),
@@ -205,11 +268,10 @@ function sectionRow(section: Section, options: Options): ChainRow {
   const { name, summary } = section;
   const chains = sortedChains(section.chains, options.sort);
   const notes = [plural(chains.length, "chain")];
-  if (summary.ci_failures) {
-    notes.push(`${summary.ci_failures} with failed CI`);
-  }
-  if (summary.comments) {
-    notes.push(`${summary.comments} with comments`);
+  if (name === "outgoing" && chains.length) {
+    // Failed CI, unresolved comments or a negative vote: the author's turn.
+    const needing = summary.needs_author ?? 0;
+    notes.push(`${needing} need${needing === 1 ? "s" : ""} you`);
   }
   if (options.sort !== "state") {
     notes.push(options.sort === "newest" ? "newest first" : "oldest first");
@@ -271,10 +333,12 @@ export function chainLines(vm: ChainsVm): string[] {
   }
   const said = (badge: Badge | null) => (badge ? `${badge.kind}${badge.text ? ` ${badge.text}` : ` ${badge.tone}`}` : "");
   return walkRows(vm.rows, true).map(({ row, depth }) => {
-    const right = row.badges.map(said).filter(Boolean).join(", ");
+    const bar = row.progress ? row.progress.map(({ state, count }) => PROGRESS_MARKS[state].repeat(count)).join("") : "";
+    const right = [bar, ...row.badges.map(said)].filter(Boolean).join(", ");
+    const mark = row.mark ? `${PROGRESS_MARKS[row.mark]} ` : "";
     const context = row.context ? `  {${[row.context.webviewSection, row.context.gerUrl ? "url" : "", row.context.gerLocal ? "local" : ""].filter(Boolean).join(" ")}}` : "";
     const detail = [row.active ? "● new activity" : "", row.detail, row.syncTitle ? row.syncTitle.split(":")[0] : ""].filter(Boolean).join(" · ");
-    return `${"  ".repeat(depth)}${row.label}${detail ? ` — ${detail}` : ""}${right ? `  [${right}]` : ""}${context}`;
+    return `${"  ".repeat(depth)}${mark}${row.label}${detail ? ` — ${detail}` : ""}${right ? `  [${right}]` : ""}${context}`;
   });
 }
 

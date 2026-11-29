@@ -59,7 +59,7 @@ function tree(word: string, number: (n: number) => number): ChainsVm {
     attention_reasons: [],
   });
   const headline = { section: "outgoing" as const, reason: "ci-failed", severity: "error" as const, chain: mine.key, number: number(2), subject: mine.members[0].subject, url: url(2), text: `CI failed on ${number(2)}: ${word} temporary experiment` };
-  const rows = chainRows(overview([section("to-review", [theirs]), section("outgoing", [mine], { ci_failures: 1, comments: 1 })], { headline }), {
+  const rows = chainRows(overview([section("to-review", [theirs]), section("outgoing", [mine], { ci_failures: 1, comments: 1, needs_author: 1 })], { headline }), {
     sort: "oldest",
     active: new Set([mine.key]),
     expanded: { [`chain:outgoing/${mine.key}`]: true },
@@ -374,23 +374,24 @@ test("within one report the same commit, change, person, file and line are the s
   assert.deepEqual(out.chains.rows.map((row) => row.kind), ["headline", "section", "section"], "with a headline there is no \"nothing needs you\" line");
   assert.match(headline.label, /^[a-z ]+$/, "the headline has their subject in it: filler");
   const [top, base] = outgoing.children?.[0].children ?? [];
-  assert.equal(outgoing.detail, "1 chain · 1 with failed CI · 1 with comments · oldest first");
-  assert.equal(outgoing.children?.[0].detail, "2 changes · active 3d ago");
+  assert.equal(outgoing.detail, "1 chain · 1 needs you · oldest first");
+  assert.equal(outgoing.children?.[0].detail, "0/2 submittable · idle 3d · in your stack");
   assert.deepEqual([outgoing.children?.[0].active, outgoing.children?.[0].open, outgoing.children?.[0].context], [true, true, { webviewSection: "chain", gerUrl: true, gerLocal: true }]);
-  assert.match(top.detail, /^\d{5} · in your stack$/);
+  assert.match(top.detail, /^\d{5} · 2 unresolved comments · in your stack$/);
   assert.deepEqual([top.sync, top.syncIcon, top.syncTitle?.split(":")[0]], ["code-changed", "diff-modified", "its code changed since the last push"], "the sync icon and its words are ours");
   assert.equal(base.sync, null, "not a commit of the stack: no sync icon");
   assert.equal(top.target?.number, Number(top.detail.split(" · ")[0]), "the number a command acts on is the one the row says");
-  assert.equal(base.target?.number, Number(base.detail));
+  assert.equal(base.target?.number, Number(base.detail.split(" · ")[0]));
   assert.equal(top.target?.chain, outgoing.children?.[0].target?.chain, "one chain, one key");
-  assert.equal(top.label, outgoing.children?.[0].label, "a chain is named after its top change");
+  assert.equal(outgoing.children?.[0].label, String(top.target?.number), "a chain row is its top change's number, made up as the same number everywhere");
+  assert.deepEqual([top.mark, outgoing.children?.[0].progress?.map((part) => part.state)], ["comments", ["comments", "unreviewed"]], "where they stand: ours");
   assert.deepEqual(top.badges.map((badge) => badge && [badge.text, badge.tone]), [["2", "warn"], ["+2", "good"], ["", "bad"]]);
-  assert.match(toReview.children?.[0].detail ?? "", /^[A-Za-z ]{9} · 1 change · waiting 12m · active 4h ago$/);
+  assert.match(toReview.children?.[0].detail ?? "", /^0\/1 submittable · [A-Za-z ]{9} · waiting 12m$/);
   const tip = toReview.children?.[0].tooltip.split("\n") ?? [];
-  assert.deepEqual([tip.length, tip[2]], [3, "no open issues"], "our words stay");
+  assert.deepEqual([tip.length, tip[3]], [4, "no open issues"], "our words stay");
   assert.ok(!tip[0].includes("retry") && !tip[1].includes("project"), "the subject and where it is go");
-  assert.deepEqual([outgoing.label, toReview.label, toReview.children?.[0].icon, toReview.children?.[0].context], ["Outgoing", "To review", null, { webviewSection: "change", gerUrl: true, gerLocal: false }]);
-  assert.deepEqual(toReview.children?.[0].actions.map((action) => action.command), ["ger.review", "ger.checkout", "ger.openInGerrit"]);
+  assert.deepEqual([outgoing.label, toReview.label, toReview.children?.[0].icon, toReview.children?.[0].context], ["Outgoing", "To review", null, { webviewSection: "chain", gerUrl: true, gerLocal: false }]);
+  assert.deepEqual(toReview.children?.[0].children?.[0].actions.map((action) => action.command), ["ger.review", "ger.checkout", "ger.openInGerrit"]);
 });
 
 test("a sentence with their words in it goes whole; a tooltip keeps the lines that are ours", () => {
