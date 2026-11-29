@@ -178,32 +178,42 @@ class FoldConflict:
 
 
 def fixup_fold_conflict(
-    cwd: Path | str, snapshot: StackSnapshot, target: Commit, *, all_tracked: bool, pinned: int | None = None
+    cwd: Path | str,
+    snapshot: StackSnapshot,
+    target: Commit,
+    *,
+    all_tracked: bool,
+    pinned: int | None = None,
+    index_tree: str | None = None,
 ) -> FoldConflict | None:
     """Would the fixup ``ger fix`` is about to make of *target* fold cleanly? ``None`` when it does.
 
     The fixup is the index (*all_tracked*: every change to tracked files) on the stack's tip.
     Raises :class:`PreviewUnavailable` where it cannot be told: this git, or a target at or below a
-    merge, which no rebase replays. *pinned* is :func:`pinned_count` of *snapshot* when the caller asked already.
+    merge, which no rebase replays. *pinned* is :func:`pinned_count` of *snapshot* when the caller asked already,
+    *index_tree* the index's tree when the caller wrote it already.
     """
     pinned = pinned_count(cwd, snapshot.commits) if pinned is None else pinned
     movable = snapshot.commits[pinned:]
     if target not in movable:
         raise PreviewUnavailable(f"{target.short_sha} is at or below a merge commit")
-    fixup = scratch_fixup(cwd, movable[-1].sha, target, all_tracked=all_tracked)
+    fixup = scratch_fixup(cwd, movable[-1].sha, target, all_tracked=all_tracked, index_tree=index_tree)
     return fold_conflict(cwd, lambda: rewrite_base(cwd, snapshot, pinned), movable, fixup)
 
 
-def scratch_fixup(cwd: Path | str, head: str, target: Commit, *, all_tracked: bool) -> Commit:
+def scratch_fixup(
+    cwd: Path | str, head: str, target: Commit, *, all_tracked: bool, index_tree: str | None = None
+) -> Commit:
     """The commit ``git commit --fixup`` of *target* would make of the index on *head*, written but on no ref.
 
     *all_tracked*: of every change to tracked files (``-a``), as ``git stash create`` saves them.
+    *index_tree*: the index's tree, when the caller wrote it already.
     """
     if all_tracked:
         saved = _plumbing(cwd, "stash", "create")
         tree = _plumbing(cwd, "rev-parse", f"{saved or head}^{{tree}}")
     else:
-        tree = _plumbing(cwd, "write-tree")
+        tree = index_tree or _plumbing(cwd, "write-tree")
     subject = f"fixup! {target.subject}"
     sha = _plumbing(cwd, "commit-tree", tree, "-p", head, "-m", subject)
     return Commit(sha=sha, short_sha=sha[:7], subject=subject, body="", change_id=None)

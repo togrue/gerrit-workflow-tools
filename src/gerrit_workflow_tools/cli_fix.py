@@ -6,6 +6,7 @@ import argparse
 import contextlib
 import json
 import logging
+import re
 import sys
 from pathlib import Path
 
@@ -33,7 +34,24 @@ from gerrit_workflow_tools.render.wrap import say
 logger = logging.getLogger(__name__)
 
 
-def _index_has_staged_changes(cwd: Path) -> bool:
+def _index_tree(cwd: Path) -> str | None:
+    """The tree the index holds (``git write-tree``), or ``None`` where it cannot be written.
+
+    Refused over unresolved conflicts, which a fixup would commit: write-tree fails on them, and
+    only then is asked why.
+    """
+    written = git("write-tree", cwd=cwd, check=False)
+    if written.returncode == 0:
+        return written.stdout.strip() or None
+    if step := conflict_next_step(cwd):
+        raise UsageError(f"the index has unresolved conflicts, and a fixup would commit them; {step}")
+    return None
+
+
+def _index_has_staged_changes(cwd: Path, index_tree: str | None = None, head_tree: str = "") -> bool:
+    """Whether the index differs from ``HEAD``: by the trees when both are known, else ``git diff --cached``."""
+    if index_tree and head_tree:
+        return index_tree != head_tree
     d = git("diff", "--cached", "--quiet", cwd=cwd, check=False)
     return d.returncode != 0
 
@@ -146,8 +164,7 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
 
     if refusal := staged_review_refusal(run.worktree.repository_dir, cwd):
         raise UsageError(refusal)
-    if step := conflict_next_step(cwd):
-        raise UsageError(f"the index has unresolved conflicts, and a fixup would commit them; {step}")
+    index_tree = _index_tree(cwd)
     # Same resolution as `ger edit` / `ger reword`: a fixup must name a commit a later
     # `git rebase --autosquash` can actually place (ADR-0003).
     snapshot = get_stack_snapshot(cwd, run.repo.working_branch, settings=settings)
@@ -164,20 +181,18 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
     if refusal := closed_change_refusal(run.gerrit, commit.valid_change_id, commit=commit.short_sha):
         raise UsageError(refusal)
 
-    if (
-        not args.commit_all
-        and not _index_has_staged_changes(cwd)
-        and (not _prompt_stage_modified_changes(cwd, may_ask=may_prompt(args)) or not _index_has_staged_changes(cwd))
-    ):
-        raise UsageError(
-            "no staged changes (index empty). Stage edits with `git add`, "
-            "or use `ger fix -a …` to commit all changes to tracked files."
-        )
+    head_tree = snapshot.commits[-1].tree  # the stack ends at HEAD
+    if not args.commit_all and not _index_has_staged_changes(cwd, index_tree, head_tree):
+        if not _prompt_stage_modified_changes(cwd, may_ask=may_prompt(args)):
+            raise UsageError(_NOTHING_STAGED)
+        index_tree = _index_tree(cwd)  # what was just staged
+        if not _index_has_staged_changes(cwd, index_tree, head_tree):
+            raise UsageError(_NOTHING_STAGED)
 
     rebasing = rebase_underway(run.worktree.repository_dir)
     if rebasing and args.fold:
         raise UsageError("a rebase is underway: finish it (`ger rebase --continue`) before folding a fixup with --fold")
-    folds = None if rebasing else _folds_cleanly(cwd, snapshot, commit, args, pinned=pinned)
+    folds = None if rebasing else _folds_cleanly(cwd, snapshot, commit, args, pinned=pinned, index_tree=index_tree)
 
     cmd: list[str] = ["-c", "core.editor=true", "commit"]
     if args.no_verify:
@@ -191,7 +206,7 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
         print(cp.stderr.strip() or cp.stdout.strip() or "git commit failed", file=sys.stderr)
         return cp.returncode  # git's own code, as for every child process (exit-codes.md)
 
-    made = git_out("log", "-1", "--format=%h %s", cwd=cwd)
+    made = _made(cp.stdout) or git_out("log", "-1", "--format=%h %s", cwd=cwd)
     folded = _fold_now(cwd, commit, made, settings=settings) if args.fold else None
     if args.json_:
         payload: dict[str, object] = {"fixup_sha": fixup_sha, "folds_cleanly": folds, "folded": folded is not None}
@@ -209,12 +224,35 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
     return int(ExitCode.OK)
 
 
+_NOTHING_STAGED = (
+    "no staged changes (index empty). Stage edits with `git add`, "
+    "or use `ger fix -a …` to commit all changes to tracked files."
+)
+
+# `git commit` says `[<branch> <short sha>] <subject>` first: the commit it made, as `log -1 --format=%h %s` would.
+_SUMMARY = re.compile(r"^\[.*? ([0-9a-f]{4,64})\] (.*)$")
+
+
+def _made(stdout: str | None) -> str | None:
+    """``<short sha> <subject>`` of the commit ``git commit`` just made, from its summary line; ``None`` without one."""
+    first = (stdout or "").partition("\n")[0]
+    return f"{m.group(1)} {m.group(2)}" if (m := _SUMMARY.match(first)) else None
+
+
 def _folds_cleanly(
-    cwd: Path, snapshot: StackSnapshot, target: Commit, args: argparse.Namespace, *, pinned: int
+    cwd: Path,
+    snapshot: StackSnapshot,
+    target: Commit,
+    args: argparse.Namespace,
+    *,
+    pinned: int,
+    index_tree: str | None,
 ) -> bool | None:
     """Whether the fixup about to be made folds cleanly into *target*; refuses unless ``--force`` when not."""
     try:
-        conflict = fixup_fold_conflict(cwd, snapshot, target, all_tracked=args.commit_all, pinned=pinned)
+        conflict = fixup_fold_conflict(
+            cwd, snapshot, target, all_tracked=args.commit_all, pinned=pinned, index_tree=index_tree
+        )
     except PreviewUnavailable as exc:
         logger.debug("fold check skipped: %s", exc)
         return None

@@ -348,13 +348,13 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
     assert cid
     store = ChangeStore(build_details_by_change_id(rows))
 
-    # A SHA is verified as a commit first; a Change-Id is found among the stack's rows.
+    # A full SHA and a Change-Id are both found among the stack's rows: neither is asked of git.
     made = _fix_twice(
         web_stack_repo,
         monkeypatch,
         store,
         cid if by_change_id else rows[1].sha,
-        git_calls=(13, 14) if by_change_id else (14, 15),
+        git_calls=(10, 11),
     )
 
     assert made == [1, 0], store.calls

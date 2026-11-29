@@ -331,3 +331,23 @@ def test_fix_fold_folds_it_at_once(stack_repo: Path, monkeypatch: pytest.MonkeyP
     assert len(git_out("rev-list", "@{u}..HEAD", cwd=stack_repo).split()) == count, "nothing left as a fixup"
     assert git_out("show", "HEAD~1:notes.txt", cwd=stack_repo).splitlines()[0] == "ONE"
     assert (stack_repo / "a.txt").read_text(encoding="utf-8") == "left as it was, unstaged\n"
+
+
+@pytest.mark.parametrize(
+    ("stdout", "made"),
+    [
+        (
+            "[feature 7e3b16f] fixup! Extract command routing\n 1 file changed\n",
+            "7e3b16f fixup! Extract command routing",
+        ),
+        ("[detached HEAD abc1234] fixup! x [y]\n", "abc1234 fixup! x [y]"),
+        ("[main (root-commit) 0123abcd] first\n", "0123abcd first"),
+        ("something else\n", None),
+        ("", None),
+    ],
+)
+def test_the_fixup_made_is_read_from_git_commits_summary_line(stdout: str, made: str | None) -> None:
+    """What ``git log -1 --format='%h %s'`` would say, without asking: ``None`` sends ger fix to ask."""
+    from gerrit_workflow_tools.cli_fix import _made
+
+    assert _made(stdout) == made

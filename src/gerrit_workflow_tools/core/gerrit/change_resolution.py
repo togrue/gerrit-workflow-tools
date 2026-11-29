@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -255,6 +256,16 @@ def _stack_commit(
     return StackCommit(sha=sha)
 
 
+_FULL_SHA = re.compile(r"[0-9a-fA-F]{40}")
+
+
+def _full_sha_in(stack: StackSnapshot, ref: str) -> str | None:
+    """The stack commit *ref* is the full id of, else ``None``."""
+    if not _FULL_SHA.fullmatch(ref):
+        return None
+    return next((c.sha for c in stack.commits if c.sha == ref.lower()), None)
+
+
 def resolve_to_stack_sha(
     ref: str,
     *,
@@ -286,6 +297,8 @@ def resolve_to_stack_sha(
     def local_stack() -> StackSnapshot:
         return stack if stack is not None else get_stack_snapshot(cwd, branch, settings=settings)
 
+    if stack is not None and (known := _full_sha_in(stack, ref)):
+        return StackCommit(sha=known)  # the stack read names it already: nothing to ask git
     parsed, sha = commit_or_change(cwd, _prefix_as_rev(parse_changeish(ref), local_stack))
 
     if sha is not None:
