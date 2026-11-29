@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -13,7 +12,6 @@ from gerrit_workflow_tools.cli_attention import (
     print_cursor_history,
     print_cursor_status,
     require_stack_upstream,
-    resolve_in_stack,
     set_cursor_from_changeish,
 )
 from gerrit_workflow_tools.cli_common import (
@@ -23,16 +21,15 @@ from gerrit_workflow_tools.cli_common import (
     init_cli_runtime,
     run_cli_command,
 )
-from gerrit_workflow_tools.core.attention_cursor import AttentionCursors, CursorAction, EditAttentionMode
+from gerrit_workflow_tools.cli_notes import print_stack_commit_notes
+from gerrit_workflow_tools.core.attention_cursor import AttentionCursors
 from gerrit_workflow_tools.core.edit_attention_walk import (
-    load_edit_attention_stack,
-    resolve_edit_attention_commit,
+    EditTarget,
+    resolve_edit_target,
     resolve_first_edit_attention_sha,
-    stack_log_commit,
 )
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
-from gerrit_workflow_tools.core.git_run import GitError, git_out
+from gerrit_workflow_tools.core.git_run import git_out
 from gerrit_workflow_tools.core.git_state import rebase_underway
 from gerrit_workflow_tools.core.rebase_state import (
     RebaseAction,
@@ -41,7 +38,7 @@ from gerrit_workflow_tools.core.rebase_state import (
 )
 from gerrit_workflow_tools.core.rewrite_refusal import closed_change_refusal, pinned_target_refusal
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import StackSnapshot, get_stack_snapshot, pinned_count, rewrite_base
+from gerrit_workflow_tools.core.stack import get_stack_snapshot, pinned_count, rewrite_base
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.rebase_run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase
 from gerrit_workflow_tools.render.status_fmt import attention_text
@@ -158,77 +155,21 @@ def _validate_targeting_args(p: argparse.ArgumentParser, args: argparse.Namespac
         p.error("cannot use REV with --first-attention-commit")
 
 
-@dataclass(frozen=True)
-class _EditTarget:
-    """The commit ``ger edit`` stops on, as the annotated stack read it, and the cursor move it earns."""
-
-    sha: str
-    row: LogCommit | None
-    """Its annotated-stack row: short SHA, subject, Change-Id and the Gerrit status already overlaid,
-    so neither the closed-change check nor the messages ask again. ``None`` only for a REV the
-    annotated stack does not hold."""
-    cursor_action: CursorAction
-    stack_change_ids: frozenset[str]
-    """The Change-Ids of the stack the target was found in, read before the rebase."""
-    snapshot: StackSnapshot
-    """The local stack the target was found in: where the rebase starts and what a merge pins."""
-
-    @property
-    def change_id(self) -> str | None:
-        return self.row.change_id if self.row else None
-
-    @property
-    def statuses(self) -> tuple[str | None, ...]:
-        return (self.row.change_status if self.row else None,)
-
-
-def _resolve_target(
-    run: RunContext,
-    args: argparse.Namespace,
-    *,
-    branch: str | None,
-    action: str,
-) -> _EditTarget:
-    """Resolve the commit to stop on, with its annotated-stack row and the cursor move it earns.
-
-    The stack is read once: a REV is resolved on the local stack snapshot, the annotated stack
-    overlays its rows rather than reading them again, and the rebase starts from it.
-    """
-    rev_arg = args.rev
-    after_change_id: str | None = None
-    named: str | None = None
-    snapshot = get_stack_snapshot(run.cwd, branch, settings=run.settings)
-    if rev_arg is not None:
-        named = resolve_in_stack(run, rev_arg, branch=branch, stack=snapshot).sha
-    stack_view = load_edit_attention_stack(run, rows=snapshot.commits)
-    change_ids = frozenset(row.change_id for row in stack_view.rows if row.change_id)
-
-    if args.next_attention and named is not None:
-        after = stack_log_commit(run, named, stack_view=stack_view)
-        after_change_id = after.change_id if after else None
-        if not after_change_id:
-            raise GitError("REV has no Change-Id; cannot use --next AFTER")
-        named = None
-
-    if args.first_attention_commit:
-        mode: EditAttentionMode = "first"
-    elif args.next_attention:
-        mode = "next"
-    elif named is None:
-        mode = "resume"
-    else:
-        row = stack_log_commit(run, named, stack_view=stack_view)
-        return _EditTarget(sha=named, row=row, cursor_action="set", stack_change_ids=change_ids, snapshot=snapshot)
-
-    target, notes = resolve_edit_attention_commit(
-        run, mode=mode, branch=branch, after_change_id=after_change_id, update_cursor=False, stack_view=stack_view
+def _resolve_target(run: RunContext, args: argparse.Namespace, *, branch: str | None, action: str) -> EditTarget:
+    """The commit to stop on (:func:`resolve_edit_target`), with what resolving it has to say."""
+    target = resolve_edit_target(
+        run, branch=branch, rev=args.rev, first=args.first_attention_commit, walk_next=args.next_attention
     )
-    for note in notes:
+    if target.named is not None:
+        print_stack_commit_notes(target.named)
+    for note in target.walk_notes:
         print(note, file=sys.stderr)
-    # Said before the editor opens: the walk chose this commit, not the user.
-    why = attention_text(target) or "needs edit attention"
-    print(f"{_VERBS[action]} {target.short_sha} {target.summary} ({_WALK[mode]}: {why})", file=sys.stderr)
-    return _EditTarget(sha=target.sha, row=target, cursor_action=mode, stack_change_ids=change_ids, snapshot=snapshot)
+    if target.cursor_action != "set" and target.row is not None:
+        # Said before the editor opens: the walk chose this commit, not the user.
+        why = attention_text(target.row) or "needs edit attention"
+        walk = _WALK[target.cursor_action]
+        print(f"{_VERBS[action]} {target.row.short_sha} {target.row.summary} ({walk}: {why})", file=sys.stderr)
+    return target
 
 
 _WALK_ON = "ger edit -n"
