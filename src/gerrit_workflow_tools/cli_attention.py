@@ -4,17 +4,11 @@ from __future__ import annotations
 
 import argparse
 import sys
-from pathlib import Path
 
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_notes import print_stack_commit_notes
 from gerrit_workflow_tools.core.annotated_stack import branches_needing_upstream, resolve_rev_range
-from gerrit_workflow_tools.core.attention_cursor import (
-    EditAttentionMode,
-    load_branch_cursor,
-    read_cursor_history,
-    write_branch_cursor,
-)
+from gerrit_workflow_tools.core.attention_cursor import AttentionCursors, EditAttentionMode
 from gerrit_workflow_tools.core.edit_attention_walk import (
     change_id_for_stack_sha,
     describe_cursor_status,
@@ -115,7 +109,7 @@ def print_cursor_status(run: RunContext, *, branch: str | None) -> int:
     if status.change_id is None:
         print(f"attention cursor: (none) on branch {status.branch}")
         if status.last_attention_change_id:
-            print(f"repo lastAttentionChangeId: {status.last_attention_change_id}")
+            print(f"last walk stop (any branch): {status.last_attention_change_id}")
         return 0
     print(f"attention cursor: {status.change_id}")
     print(f"  branch: {status.branch}")
@@ -127,8 +121,8 @@ def print_cursor_status(run: RunContext, *, branch: str | None) -> int:
     return 0
 
 
-def print_cursor_history(cwd: Path) -> int:
-    events = read_cursor_history(cwd, limit=50)
+def print_cursor_history(cursors: AttentionCursors) -> int:
+    events = cursors.history(limit=50)
     if not events:
         print("attention cursor history: (empty)")
         return 0
@@ -145,10 +139,11 @@ def set_cursor_from_changeish(run: RunContext, changeish: str, *, branch: str | 
     change_id = change_id_for_stack_sha(run, target.sha)
     if not change_id:
         raise GitError("target commit has no Change-Id; cannot set attention cursor")
-    current = load_branch_cursor(run.settings, branch)
+    cursors = AttentionCursors.of(run.worktree)
+    current = cursors.get(branch)
     if current is not None and current.change_id == change_id:
         print(f"attention cursor already at {change_id}")
         return 0
-    write_branch_cursor(run.cwd, branch, change_id, action="set", sha=target.sha)
+    cursors.move(branch, change_id, action="set", sha=target.sha)
     print(f"attention cursor set to {change_id}")
     return 0

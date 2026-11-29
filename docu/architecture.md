@@ -504,7 +504,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/code_facts.py` | What the repository knows about the code an overlay compares (`CodeFacts`, `read_code_facts`: one git batch) and merged equivalence (`merged_equivalent`) |
 | `core/attention.py` | Attention: reason names, `determine_attention()`, `ci_failed()`, chain-blocking, edit attention |
 | `core/attention_cursor.py` | Attention cursor: Change-Id walk position, TTL, lazy adopt, history |
-| `core/edit_attention_walk.py` | Edit-attention walk: load stack, resume/next/first target, cursor status |
+| `core/edit_attention_walk.py` | Edit-attention walk: load stack, resume/next/first target, the commit `ger edit` stops on (`EditTarget`), cursor status |
 | `core/attention_strategy.py` | Loading attention strategies from `.ger/attention/` |
 | `cli_attention.py` | Shared CLI helpers for `--first-attention` / `--next-attention` queries and the attention cursor (`--cursor`, `--cursor-history`, `--set-cursor`) |
 | `core/review_chain.py` | Review chains from `ChangeView`s; unreviewed age, wait age |

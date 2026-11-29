@@ -49,7 +49,7 @@ A **Change-Id** or **triplet** matches offline; `change:<n>`, a URL or a `q:` qu
 
 Bare `ger edit` (**resume**):
 
-1. Load the usable **attention cursor** (TTL clear, missing clear, lazy adopt from `ger.lastAttentionChangeId`).
+1. Load the usable **attention cursor** (TTL clear, missing clear, lazy adopt from the last stop on any branch).
 2. No usable cursor → oldest edit-attention commit; set cursor.
 3. Cursor still has edit attention → stop there; refresh `touchedAt`.
 4. Cursor no longer has edit attention → next tip-ward; advance cursor.
@@ -57,7 +57,7 @@ Bare `ger edit` (**resume**):
 
 Before the editor opens, a walk-chosen target is announced on stderr, e.g. `rewording 89d87be Add feature 3 (next needing attention: 1 unresolved comment)`. An explicit `REV` is not announced: you named it.
 
-Cursor identity is a **Change-Id** (survives rebase). Config keys: [Configuration.md](../../Configuration.md#attention-cursor-ger-and-branch-local). ADR: [0009](../../adr/0009-attention-cursor-is-change-id-walk-state.md).
+Cursor identity is a **Change-Id** (survives rebase). Storage: [Configuration.md](../../Configuration.md#attention-cursor). ADR: [0009](../../adr/0009-attention-cursor-is-change-id-walk-state.md).
 
 ---
 

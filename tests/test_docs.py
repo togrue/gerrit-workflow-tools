@@ -122,7 +122,11 @@ def _stale_tokens(doc: Path) -> list[str]:
     stale: list[str] = []
     for tok in _CODE_SPAN.findall(_prose(doc.read_text(encoding="utf-8"))):
         tok = tok.strip()
-        if tok.endswith(_FILE_SUFFIXES) and re.fullmatch(r"[\w./-]+", tok) and not tok.startswith((".ger", "~")):
+        if (
+            tok.endswith(_FILE_SUFFIXES)
+            and re.fullmatch(r"[\w./-]+", tok)
+            and not tok.startswith((".ger", ".git/", "~"))
+        ):
             if not _path_exists(tok, doc):
                 stale.append(f"{_rel(doc)}: `{tok}` — no such file")
             continue

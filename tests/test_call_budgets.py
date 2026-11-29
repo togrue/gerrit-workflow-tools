@@ -14,12 +14,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from gerrit_workflow_tools.cli_edit import main as edit_main
 from gerrit_workflow_tools.cli_fix import main as fix_main
 from gerrit_workflow_tools.cli_log import main as log_main
 from gerrit_workflow_tools.cli_resolve import main as resolve_main
 from gerrit_workflow_tools.cli_show import main as show_main
 from gerrit_workflow_tools.core.gerrit.rest import LIGHT_QUERY_OPTIONS, LOG_QUERY_OPTIONS
 from gerrit_workflow_tools.core.git_run import _run_git, git, git_out
+from gerrit_workflow_tools.core.rebase_state import rebase_in_progress
 from gerrit_workflow_tools.server.api import GerApi
 from tests.change_store import ChangeStore, RecordedCall
 from tests.cli_gerrit_mocks import at_older_patchsets, build_details_by_change_id, stack_rows_mb_to_head
@@ -28,11 +30,11 @@ from tests.fixtures import configure_gerrit_target
 from tests.test_serve import _gerrit, _get
 
 
-# Calibrated on cold ``ger log`` / ``ger show`` / ``ger fix`` / ``ger resolve`` (Aug 2026).
+# Ceilings calibrated on cold ``ger log`` / ``ger show`` / ``ger resolve`` (Aug 2026);
+# ``ger fix`` and ``ger edit`` are exact.
 # Leave modest headroom for small refactors; fail hard on O(N) storms.
 _LOG_GIT_BUDGET = 6
-_SHOW_GIT_BUDGET = 12
-_FIX_GIT_BUDGET = 10
+_SHOW_GIT_BUDGET = 9  # the shown commit is read once: resolution hands its row on
 _RESOLVE_GIT_BUDGET = 10
 # One request of the editor's poll (`ger serve`: /overview, /stack), calibrated Nov 2026 at 6 each.
 _POLL_GIT_BUDGET = 8
@@ -308,8 +310,10 @@ def test_no_request_asks_gerrit_for_the_diffstat(stack_repo: Path, monkeypatch: 
     assert "SKIP_DIFFSTAT" in LOG_QUERY_OPTIONS  # what GET changes/<id> sends
 
 
-def _fix_twice(stack_repo: Path, monkeypatch: pytest.MonkeyPatch, store: ChangeStore, target: str) -> list[int]:
-    """Run ``ger fix TARGET`` cold, then warm; the Gerrit calls each run made."""
+def _fix_twice(
+    stack_repo: Path, monkeypatch: pytest.MonkeyPatch, store: ChangeStore, target: str, *, git_calls: int
+) -> list[int]:
+    """Run ``ger fix TARGET`` cold, then warm, each in exactly *git_calls* git calls; the Gerrit calls each run made."""
     made: list[int] = []
     for attempt in ("cold", "warm"):
         (stack_repo / "a.txt").write_text(f"fix budget {attempt}\n", encoding="utf-8")
@@ -318,9 +322,8 @@ def _fix_twice(stack_repo: Path, monkeypatch: pytest.MonkeyPatch, store: ChangeS
         with _count_git() as run:
             code, _out, err = run_cli(stack_repo, fix_main, [target], monkeypatch, gerrit=store)
         assert code == 0, err
-        assert run.call_count <= _FIX_GIT_BUDGET, (
-            f"git subprocesses={run.call_count} budget={_FIX_GIT_BUDGET}; "
-            f"args={[c.args[:4] for c in run.call_args_list]}"
+        assert run.call_count == git_calls, (
+            f"git subprocesses={run.call_count} budget={git_calls}; args={[c.args[:4] for c in run.call_args_list]}"
         )
         assert git_out("log", "-1", "--format=%s", cwd=stack_repo).startswith("fixup! ")
         made.append(len(store.calls) - before)
@@ -340,10 +343,80 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
     assert cid
     store = ChangeStore(build_details_by_change_id(rows))
 
-    made = _fix_twice(web_stack_repo, monkeypatch, store, cid if by_change_id else rows[1].sha)
+    # A SHA is verified as a commit first; a Change-Id is found among the stack's rows.
+    made = _fix_twice(
+        web_stack_repo, monkeypatch, store, cid if by_change_id else rows[1].sha, git_calls=9 if by_change_id else 10
+    )
 
     assert made == [1, 0], store.calls
     assert [call.method for call in store.calls] == ["query_changes"]
+
+
+# Exact git calls of ``ger edit`` on ``web_stack_repo`` (4 commits), the rebase itself included. Each
+# one either reads what nothing in the run has read yet or changes the repository; pinned exactly so
+# a reader that asks git again for what the run already knows shows up here. The attention cursor
+# costs none: ger keeps it in a file of its own, not git config. A stack with a merge is rewritten
+# from that merge up, so each path asks which stack commits are merges (``rev-list``) and, before
+# the rebase, whether any is left below the base.
+_EDIT_GIT_CALLS = {
+    "walk": 12,
+    "rev": 13,
+    "reword": 15,
+    "next": 21,
+    "next-after": 22,
+}
+
+
+@pytest.mark.parametrize(
+    ("case", "argv"),
+    [
+        ("walk", []),
+        ("rev", ["HEAD~1"]),
+        ("reword", ["--reword", "HEAD~1"]),
+        ("next", ["--next"]),
+        ("next-after", ["--next", "HEAD~3"]),
+    ],
+)
+def test_edit_git_calls(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch, case: str, argv: list[str]) -> None:
+    """``ger edit`` asks git once for each thing it needs: the budget is exact, not a ceiling."""
+    monkeypatch.setenv("GIT_EDITOR", "true")  # ``--reword`` keeps the message as it is
+    rows = stack_rows_mb_to_head(web_stack_repo)
+    store = ChangeStore(
+        build_details_by_change_id(rows, per_index_overrides=[{"unresolved_comment_count": 1}] * len(rows))
+    )
+
+    with _count_git() as run:
+        code, _out, err = run_cli(web_stack_repo, edit_main, argv, monkeypatch, gerrit=store)
+
+    assert code == 0, err
+    assert rebase_in_progress(web_stack_repo) is (case != "reword"), err
+    assert run.call_count == _EDIT_GIT_CALLS[case], (
+        f"git subprocesses={run.call_count} budget={_EDIT_GIT_CALLS[case]}; counts={_git_subcommand_counts(run)}; "
+        f"args={[c.args[:4] for c in run.call_args_list]}"
+    )
+
+
+# ``ger show --next-attention AFTER`` (and ``ger sha``) reads the stack once, like ``ger edit -n AFTER``.
+_SHOW_NEXT_AFTER_GIT_CALLS = 16
+
+
+def test_show_next_attention_after_git_calls(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    rows = stack_rows_mb_to_head(web_stack_repo)
+    store = ChangeStore(
+        build_details_by_change_id(rows, per_index_overrides=[{"unresolved_comment_count": 1}] * len(rows))
+    )
+
+    with _count_git() as run:
+        code, out, err = run_cli(
+            web_stack_repo, show_main, ["--next-attention", "HEAD~3", "--color=never"], monkeypatch, gerrit=store
+        )
+
+    assert code == 0, err
+    assert rows[1].sha[:7] in out
+    assert run.call_count == _SHOW_NEXT_AFTER_GIT_CALLS, (
+        f"git subprocesses={run.call_count}; counts={_git_subcommand_counts(run)}; "
+        f"args={[c.args[:4] for c in run.call_args_list]}"
+    )
 
 
 def test_log_warm_second_run_zero_rest_calls(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -107,7 +107,7 @@ def resolve_show_commit_row(
     # A change with a commit on the local stack renders as that commit, however it was named;
     # a sibling on another branch is not that commit's change (resolve_changeish decides).
     if resolution.local_sha is not None:
-        row = _row_from_local_commit(cwd, resolution.local_sha)
+        row = resolution.local_row or _row_from_local_commit(cwd, resolution.local_sha)
         return ShowCommitResolution(row=row, is_local_commit=True, resolution=resolution)
     if resolution.kind == "git-rev":
         raise ChangeResolutionError(unresolved_rev_message(raw_arg))

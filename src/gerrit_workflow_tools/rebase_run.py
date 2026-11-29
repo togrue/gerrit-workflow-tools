@@ -24,9 +24,12 @@ from gerrit_workflow_tools.core.upstream_interactive import stdin_is_terminal
 from gerrit_workflow_tools.core.usage import UsageError
 
 
-def require_history_rewrite(cwd: Path) -> None:
-    """Refuse to start rewriting the local stack where git would refuse: one message per reason."""
-    if refusal := history_rewrite_refusal(cwd):
+def require_history_rewrite(cwd: Path, *, repo_dir: Path | None = None) -> None:
+    """Refuse to start rewriting the local stack where git would refuse: one message per reason.
+
+    *repo_dir* is the git dir when the caller already knows it (``run.worktree.repository_dir``).
+    """
+    if refusal := history_rewrite_refusal(cwd, repo_dir=repo_dir):
         raise UsageError(refusal)
 
 
@@ -53,7 +56,7 @@ def run_interactive_rebase(
     env = {**env, "GIT_SEQUENCE_EDITOR": module_editor_command(f"gerrit_workflow_tools.{sequence_editor}")}
     squash = [] if autosquash is None else ["--autosquash" if autosquash else "--no-autosquash"]
     code = git("rebase", "-i", *squash, base, cwd=cwd, env=env, check=False, capture=False).returncode
-    _print_conflict_next_step(cwd, walk_on)
+    _print_conflict_next_step(cwd, code, walk_on)
     return code
 
 
@@ -71,10 +74,11 @@ def go_on_with_rebase(cwd: Path, action: RebaseAction, *, walk_on: str | None = 
     env = None if stdin_is_terminal() or "GIT_EDITOR" in os.environ else {"GIT_EDITOR": "true"}
     code = git("rebase", f"--{action.value}", cwd=cwd, env=env, check=False, capture=False).returncode
     if action is not RebaseAction.ABORT:
-        _print_conflict_next_step(cwd, walk_on)
+        _print_conflict_next_step(cwd, code, walk_on)
     return code
 
 
-def _print_conflict_next_step(cwd: Path, walk_on: str | None) -> None:
-    if step := conflict_next_step(cwd, walk_on=walk_on):
+def _print_conflict_next_step(cwd: Path, code: int, walk_on: str | None) -> None:
+    # Git exits non-zero when it stops on a conflict; a stop at an `edit` exits 0 with nothing unmerged.
+    if code != 0 and (step := conflict_next_step(cwd, walk_on=walk_on)):
         print(f"next: {step}", file=sys.stderr)
