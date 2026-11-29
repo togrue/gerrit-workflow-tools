@@ -260,6 +260,16 @@ def test_fix_during_a_rebase_says_to_finish_it_the_ger_way(stack_repo: Path, mon
 _NOTES = "one\ntwo\nthree\nfour\nfive\nsix\n"
 
 
+@pytest.fixture(params=["in-one-process", "pick-by-pick"])
+def replay(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+    """Each fold check both ways: one ``merge-tree --stdin`` (git 2.49+), and a git that answers only at its end."""
+    from gerrit_workflow_tools.core import reorder_preview
+
+    if request.param == "pick-by-pick":
+        monkeypatch.setattr(reorder_preview, "answers_line_by_line", lambda _cwd: False)
+    return str(request.param)
+
+
 def _notes_chain(repo: Path) -> tuple[str, str]:
     """Two commits on the stack: one adds notes.txt, the next changes its fifth line. Their short ids."""
     (repo / "notes.txt").write_text(_NOTES, encoding="utf-8")
@@ -272,7 +282,7 @@ def _notes_chain(repo: Path) -> tuple[str, str]:
 
 
 def test_a_fixup_that_would_conflict_is_refused_and_says_what_is_in_the_way(
-    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    stack_repo: Path, monkeypatch: pytest.MonkeyPatch, replay: str
 ) -> None:
     """Written at the tip on a line a later commit changed: folding it would drag that commit's work down."""
     adds, shouts = _notes_chain(stack_repo)
@@ -294,7 +304,7 @@ def test_a_fixup_that_would_conflict_is_refused_and_says_what_is_in_the_way(
     assert git_out("log", "-1", "--format=%s", cwd=stack_repo) == "fixup! notes: add"
 
 
-def test_a_fixup_that_folds_cleanly_says_so(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_fixup_that_folds_cleanly_says_so(stack_repo: Path, monkeypatch: pytest.MonkeyPatch, replay: str) -> None:
     adds, _shouts = _notes_chain(stack_repo)
     (stack_repo / "notes.txt").write_text(_NOTES.replace("one", "ONE").replace("five", "FIVE"), encoding="utf-8")
     git("add", "notes.txt", cwd=stack_repo)
@@ -307,7 +317,9 @@ def test_a_fixup_that_folds_cleanly_says_so(stack_repo: Path, monkeypatch: pytes
     assert f"it folds cleanly into {adds}; next: squash it with `ger rebase --autosquash`" in err
 
 
-def test_a_later_commit_that_no_longer_applies_is_named(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_later_commit_that_no_longer_applies_is_named(
+    stack_repo: Path, monkeypatch: pytest.MonkeyPatch, replay: str
+) -> None:
     """The fix applies to its target, but a commit above it then conflicts: that commit is named."""
     adds, shouts = _notes_chain(stack_repo)
     (stack_repo / "notes.txt").write_text(_NOTES, encoding="utf-8")
@@ -319,7 +331,7 @@ def test_a_later_commit_that_no_longer_applies_is_named(stack_repo: Path, monkey
     assert "(conflict in notes.txt)" in err
 
 
-def test_fix_fold_folds_it_at_once(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_fix_fold_folds_it_at_once(stack_repo: Path, monkeypatch: pytest.MonkeyPatch, replay: str) -> None:
     adds, _shouts = _notes_chain(stack_repo)
     count = len(git_out("rev-list", "@{u}..HEAD", cwd=stack_repo).split())
     (stack_repo / "notes.txt").write_text(_NOTES.replace("one", "ONE").replace("five", "FIVE"), encoding="utf-8")

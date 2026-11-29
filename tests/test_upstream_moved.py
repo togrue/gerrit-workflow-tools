@@ -227,6 +227,7 @@ def _git_before_2_45(monkeypatch: pytest.MonkeyPatch) -> None:
         return real(*args, **kwargs)
 
     monkeypatch.setattr(reorder_preview, "git", old_git)
+    monkeypatch.setattr(reorder_preview, "answers_line_by_line", lambda _cwd: False)  # no one-process replay
 
 
 def test_an_old_git_that_takes_no_tree_as_ours_is_handed_commits(

@@ -35,9 +35,6 @@ from tests.test_serve import _gerrit, _get
 # Leave modest headroom for small refactors; fail hard on O(N) storms.
 _LOG_GIT_BUDGET = 6
 _SHOW_GIT_BUDGET = 9  # the shown commit is read once: resolution hands its row on
-# ``ger fix``: 10 git calls to make the fixup (9 by Change-Id); 3 more and one ``merge-tree`` per commit
-# it replays for whether it folds cleanly into its target (a fixup that would conflict at the autosquash
-# is refused before it is made). The warm run replays one more: the cold run's fixup is on the stack by then.
 _RESOLVE_GIT_BUDGET = 10
 # One request of the editor's poll (`ger serve`: /overview, /stack), calibrated Nov 2026 at 6 each.
 _POLL_GIT_BUDGET = 8
@@ -314,6 +311,12 @@ def test_no_request_asks_gerrit_for_the_diffstat(stack_repo: Path, monkeypatch: 
     assert "SKIP_DIFFSTAT" in LOG_QUERY_OPTIONS  # what GET changes/<id> sends
 
 
+# ``ger fix``, exactly: the config, the worktree (``rev-parse``), the index's tree (``write-tree``: it
+# refuses unresolved conflicts, says whether anything is staged, and is the fixup the fold check
+# replays), the upstream's tip, the stack's ``log`` (its rows carry trees and parents), one
+# ``merge-tree --stdin`` for the whole fold check (git 2.49+; the fixup goes in as its trees, so no
+# scratch commit), and ``git commit`` itself (its hooks run; its summary line is the closing line).
+# The first run on a machine asks ``git version`` once more; ger keeps the answer.
 def _fix_twice(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch, store: ChangeStore, target: str, *, git_calls: tuple[int, int]
 ) -> list[int]:
@@ -354,7 +357,7 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
         monkeypatch,
         store,
         cid if by_change_id else rows[1].sha,
-        git_calls=(10, 11),
+        git_calls=(8, 7),  # cold: `git version` is asked once, then kept
     )
 
     assert made == [1, 0], store.calls
