@@ -1,0 +1,38 @@
+[
+  {
+    "held": true,
+    "holds": [
+      "c2"
+    ],
+    "root_id": "c2"
+  },
+  {
+    "branch": "feature",
+    "commits": [
+      {
+        "sha": "fd6d7cc37e6aba05a0996b909ec75534e1a2a323",
+        "summary": "Extract command routing"
+      },
+      {
+        "sha": "4399f5759e7f65d88fcee59da92461eca3ceacec",
+        "summary": "test! temporary experiment"
+      },
+      {
+        "sha": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+        "summary": "Cleanup after experiment"
+      }
+    ],
+    "markdown": "# Address the review feedback on this stack\n\nBranch `feature`: 3 commits to work on.\n\n## Rules\n\n- Work through the commits below in the order given, oldest first.\n- A fix belongs in the commit it is listed under. Never add new commits to the stack.\n- Never publish anything: no `ger push`, no `git push`, no `ger reply --publish`, no `ger review --vote`.\n  Replies you write are drafts; a human reads and publishes them.\n- Leave everything under \"Left for a human\" alone, code and comment both.\n- Do not fix findings listed as inherited: they are fixed in an earlier commit of this run.\n- If a comment is unclear, or you disagree with it, do not guess. Leave the code as it is and\n  say so in your report.\n\n## For each commit\n\n1. `ger edit <Change-Id>` stops a rebase on the commit, so you can amend it. Use the Change-Id\n   given below: commit ids change as you amend the commits underneath.\n2. Make the changes listed for it. Run the checks that failed, where you can.\n3. `git add -A && git commit --amend --no-edit && ger rebase --continue`.\n   If the rebase stops on a conflict in a later commit, resolve it, `git add` the files and\n   `ger rebase --continue` again.\n4. For each comment you addressed, run the `ger reply … --done` line given with it. That saves\n   a draft reply \"Done\" which resolves the chain once a human publishes it.\n\nWhen all commits are done, run `ger log` and report, per commit: what you changed, which\ncomments you answered, and what you left and why.\n\n## 1. Extract command routing\n\n`ger edit I2222222222222222222222222222222222222222`  (now fd6d7cc)\n\nGerrit: https://g.example/c/testproj/+/101\n\n### Comments to address (1)\n\n#### `b.txt:1` (your turn)\nReply with `ger reply c1`\nhttps://g.example/c/testproj/+/101/comment/c1/\n\n**anonymous** · PS1\n> rename this\n\nWhen addressed: `ger reply c1 --done`\n\n### Left for a human (1)\n\n- `b.txt:1` — is this the right design?\n\n## 2. test! temporary experiment\n\n`ger edit I3333333333333333333333333333333333333333`  (now 4399f57)\n\nGerrit: https://g.example/c/testproj/+/102\n\n### CI findings to fix (1; introduced by this commit)\n\n- **pytest** `demo/calc.py:6` — tests/test_calc.py::test_divide: ZeroDivisionError: division by zero\n  ```\n  ZeroDivisionError: division by zero\n  ```\n\n## 3. Cleanup after experiment\n\n`ger edit I4444444444444444444444444444444444444444`  (now 41dc5d5)\n\nGerrit: https://g.example/c/testproj/+/103\n\n### Comments to address (1)\n\n#### `d.txt:1` (your turn)\nReply with `ger reply c3`\nhttps://g.example/c/testproj/+/103/comment/c3/\n\n**anonymous** · PS1\n> why here?\n\nWhen addressed: `ger reply c3 --done`\n\n### Inherited CI findings — do not fix here (1)\n\n- **pytest** `demo/calc.py:6` — tests/test_calc.py::test_divide: ZeroDivisionError: division by zero\n",
+    "totals": {
+      "comments": 2,
+      "commits": 3,
+      "findings": 1,
+      "held": 1
+    }
+  },
+  {
+    "held": false,
+    "holds": [],
+    "root_id": "c2"
+  }
+]

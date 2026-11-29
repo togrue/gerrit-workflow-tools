@@ -1,0 +1,67 @@
+{
+  "changes": [
+    {
+      "change": "testproj~main~I3333333333333333333333333333333333333333",
+      "drafts": [],
+      "keeps": {},
+      "number": 102,
+      "own": true,
+      "owner": "me",
+      "patch_set": 1,
+      "permitted": {},
+      "ruled_out": [],
+      "subject": "test! temporary experiment",
+      "url": "https://g.example/c/testproj/+/102",
+      "yours": {}
+    }
+  ],
+  "drafts": 0,
+  "options": [
+    {
+      "keeps": [],
+      "label": "Code-Review",
+      "meaning": "",
+      "takes": [
+        102
+      ],
+      "value": 2
+    },
+    {
+      "keeps": [],
+      "label": "Code-Review",
+      "meaning": "",
+      "takes": [
+        102
+      ],
+      "value": 1
+    },
+    {
+      "keeps": [],
+      "label": "Code-Review",
+      "meaning": "",
+      "takes": [
+        102
+      ],
+      "value": 0
+    },
+    {
+      "keeps": [],
+      "label": "Code-Review",
+      "meaning": "",
+      "takes": [
+        102
+      ],
+      "value": -1
+    },
+    {
+      "keeps": [],
+      "label": "Code-Review",
+      "meaning": "",
+      "takes": [
+        102
+      ],
+      "value": -2
+    }
+  ],
+  "votes": {}
+}

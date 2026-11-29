@@ -1,0 +1,146 @@
+[
+  {
+    "branch": "feature",
+    "commits": [
+      {
+        "attention_reasons": [],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 0,
+        "comments_to_answer": 0,
+        "comments_unresolved": 0,
+        "number": 100,
+        "sha": "862966357465cab25a4c498908b5fca2ffe000e4",
+        "summary": "Refactor parser init"
+      },
+      {
+        "attention_reasons": [
+          "ahead-of-gerrit",
+          "awaiting-review",
+          "unresolved-comments"
+        ],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 0,
+        "comments_to_answer": 2,
+        "comments_unresolved": 2,
+        "number": 101,
+        "sha": "de695cae4f6268dd1da2690b7d0c5f59140c5865",
+        "summary": "Extract command routing"
+      }
+    ],
+    "head": "de695cae4f6268dd1da2690b7d0c5f59140c5865",
+    "headline": null,
+    "last_outcome": null,
+    "next": [
+      {
+        "beyond_boundary": false,
+        "kind": "upload",
+        "reason": null,
+        "shas": [
+          "de695cae4f6268dd1da2690b7d0c5f59140c5865"
+        ]
+      }
+    ],
+    "previous_head": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+    "push_blocked": null,
+    "rebase": null,
+    "rebase_in_progress": false,
+    "review_blocked": null,
+    "stack": {
+      "project": "testproj",
+      "push_branch": "main",
+      "target_branch": "origin/main"
+    },
+    "staged_review": null,
+    "stash_kept": false,
+    "summary": {
+      "attention": 1,
+      "commits": 2,
+      "needs_edit": 1,
+      "not_on_gerrit": 1,
+      "ready": 2
+    },
+    "upstream": {
+      "argv": [
+        "rebase",
+        "origin/main"
+      ],
+      "behind": 0,
+      "conflict": null,
+      "dropped": [],
+      "name": "origin/main",
+      "preview": true,
+      "reason": null
+    }
+  },
+  {
+    "branch": "feature",
+    "commits": [
+      {
+        "attention_reasons": [],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 0,
+        "comments_to_answer": 0,
+        "comments_unresolved": 0,
+        "number": 100,
+        "sha": "862966357465cab25a4c498908b5fca2ffe000e4",
+        "summary": "Refactor parser init"
+      },
+      {
+        "attention_reasons": [
+          "ahead-of-gerrit",
+          "awaiting-review",
+          "unresolved-comments"
+        ],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 0,
+        "comments_to_answer": 2,
+        "comments_unresolved": 2,
+        "number": 101,
+        "sha": "de695cae4f6268dd1da2690b7d0c5f59140c5865",
+        "summary": "Extract command routing"
+      }
+    ],
+    "head": "de695cae4f6268dd1da2690b7d0c5f59140c5865",
+    "headline": null,
+    "last_outcome": null,
+    "next": [
+      {
+        "beyond_boundary": false,
+        "kind": "upload",
+        "reason": null,
+        "shas": [
+          "de695cae4f6268dd1da2690b7d0c5f59140c5865"
+        ]
+      }
+    ],
+    "push_blocked": null,
+    "rebase": null,
+    "rebase_in_progress": false,
+    "review_blocked": null,
+    "stack": {
+      "project": "testproj",
+      "push_branch": "main",
+      "target_branch": "origin/main"
+    },
+    "staged_review": null,
+    "summary": {
+      "attention": 1,
+      "commits": 2,
+      "needs_edit": 1,
+      "not_on_gerrit": 1,
+      "ready": 2
+    },
+    "upstream": {
+      "argv": [
+        "rebase",
+        "origin/main"
+      ],
+      "behind": 0,
+      "conflict": null,
+      "dropped": [],
+      "name": "origin/main",
+      "preview": true,
+      "reason": null
+    }
+  }
+]

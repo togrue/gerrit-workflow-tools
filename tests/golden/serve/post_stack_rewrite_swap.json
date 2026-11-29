@@ -1,0 +1,226 @@
+[
+  {
+    "branch": "feature",
+    "commits": [
+      {
+        "attention_reasons": [
+          "ahead-of-gerrit",
+          "unresolved-comments"
+        ],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 0,
+        "comments_to_answer": 2,
+        "comments_unresolved": 2,
+        "number": 101,
+        "sha": "748f7947c9d565c303cd1822f1e78ef59dc1a56e",
+        "summary": "Extract command routing"
+      },
+      {
+        "attention_reasons": [
+          "ahead-of-gerrit",
+          "chain-blocked"
+        ],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 0,
+        "comments_to_answer": 0,
+        "comments_unresolved": 0,
+        "number": 100,
+        "sha": "fcda2794911224848e4a8df1194431a100c9c02e",
+        "summary": "Refactor parser init"
+      },
+      {
+        "attention_reasons": [
+          "ahead-of-gerrit",
+          "ci-failed",
+          "chain-blocked"
+        ],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 0,
+        "comments_to_answer": 0,
+        "comments_unresolved": 0,
+        "number": 102,
+        "sha": "31fed4417d73e5b4a31332e1c684f5875c4b503b",
+        "summary": "test! temporary experiment"
+      },
+      {
+        "attention_reasons": [
+          "ahead-of-gerrit",
+          "ci-failed",
+          "unresolved-comments",
+          "chain-blocked"
+        ],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 0,
+        "comments_to_answer": 1,
+        "comments_unresolved": 1,
+        "number": 103,
+        "sha": "713735defd4b64936f60f29a157e63b6f6a7bbdb",
+        "summary": "Cleanup after experiment"
+      }
+    ],
+    "head": "713735defd4b64936f60f29a157e63b6f6a7bbdb",
+    "headline": null,
+    "last_outcome": null,
+    "next": [
+      {
+        "beyond_boundary": false,
+        "kind": "upload",
+        "reason": null,
+        "shas": [
+          "748f7947c9d565c303cd1822f1e78ef59dc1a56e",
+          "fcda2794911224848e4a8df1194431a100c9c02e"
+        ]
+      },
+      {
+        "beyond_boundary": false,
+        "kind": "chain-blocked",
+        "reason": "unresolved-comments",
+        "shas": [
+          "748f7947c9d565c303cd1822f1e78ef59dc1a56e"
+        ]
+      }
+    ],
+    "previous_head": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+    "push_blocked": null,
+    "rebase": null,
+    "rebase_in_progress": false,
+    "review_blocked": null,
+    "stack": {
+      "project": "testproj",
+      "push_branch": "main",
+      "target_branch": "origin/main"
+    },
+    "staged_review": null,
+    "stash_kept": false,
+    "summary": {
+      "attention": 4,
+      "commits": 4,
+      "needs_edit": 3,
+      "not_on_gerrit": 4,
+      "ready": 2
+    },
+    "upstream": {
+      "argv": [
+        "rebase",
+        "origin/main"
+      ],
+      "behind": 0,
+      "conflict": null,
+      "dropped": [],
+      "name": "origin/main",
+      "preview": true,
+      "reason": null
+    }
+  },
+  {
+    "branch": "feature",
+    "commits": [
+      {
+        "attention_reasons": [
+          "ahead-of-gerrit",
+          "unresolved-comments"
+        ],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 0,
+        "comments_to_answer": 2,
+        "comments_unresolved": 2,
+        "number": 101,
+        "sha": "748f7947c9d565c303cd1822f1e78ef59dc1a56e",
+        "summary": "Extract command routing"
+      },
+      {
+        "attention_reasons": [
+          "ahead-of-gerrit",
+          "chain-blocked"
+        ],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 0,
+        "comments_to_answer": 0,
+        "comments_unresolved": 0,
+        "number": 100,
+        "sha": "fcda2794911224848e4a8df1194431a100c9c02e",
+        "summary": "Refactor parser init"
+      },
+      {
+        "attention_reasons": [
+          "ahead-of-gerrit",
+          "ci-failed",
+          "chain-blocked"
+        ],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 0,
+        "comments_to_answer": 0,
+        "comments_unresolved": 0,
+        "number": 102,
+        "sha": "31fed4417d73e5b4a31332e1c684f5875c4b503b",
+        "summary": "test! temporary experiment"
+      },
+      {
+        "attention_reasons": [
+          "ahead-of-gerrit",
+          "ci-failed",
+          "unresolved-comments",
+          "chain-blocked"
+        ],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 0,
+        "comments_to_answer": 1,
+        "comments_unresolved": 1,
+        "number": 103,
+        "sha": "713735defd4b64936f60f29a157e63b6f6a7bbdb",
+        "summary": "Cleanup after experiment"
+      }
+    ],
+    "head": "713735defd4b64936f60f29a157e63b6f6a7bbdb",
+    "headline": null,
+    "last_outcome": null,
+    "next": [
+      {
+        "beyond_boundary": false,
+        "kind": "upload",
+        "reason": null,
+        "shas": [
+          "748f7947c9d565c303cd1822f1e78ef59dc1a56e",
+          "fcda2794911224848e4a8df1194431a100c9c02e"
+        ]
+      },
+      {
+        "beyond_boundary": false,
+        "kind": "chain-blocked",
+        "reason": "unresolved-comments",
+        "shas": [
+          "748f7947c9d565c303cd1822f1e78ef59dc1a56e"
+        ]
+      }
+    ],
+    "push_blocked": null,
+    "rebase": null,
+    "rebase_in_progress": false,
+    "review_blocked": null,
+    "stack": {
+      "project": "testproj",
+      "push_branch": "main",
+      "target_branch": "origin/main"
+    },
+    "staged_review": null,
+    "summary": {
+      "attention": 4,
+      "commits": 4,
+      "needs_edit": 3,
+      "not_on_gerrit": 4,
+      "ready": 2
+    },
+    "upstream": {
+      "argv": [
+        "rebase",
+        "origin/main"
+      ],
+      "behind": 0,
+      "conflict": null,
+      "dropped": [],
+      "name": "origin/main",
+      "preview": true,
+      "reason": null
+    }
+  }
+]

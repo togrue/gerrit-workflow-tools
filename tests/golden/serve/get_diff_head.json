@@ -1,0 +1,20 @@
+{
+  "author": "Test",
+  "author_email": "test@example.com",
+  "base": "4399f5759e7f65d88fcee59da92461eca3ceacec",
+  "change_id": "I4444444444444444444444444444444444444444",
+  "commit": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+  "files": [
+    {
+      "deletions": 0,
+      "insertions": 1,
+      "old_path": null,
+      "path": "d.txt",
+      "status": "A"
+    }
+  ],
+  "local_commit": true,
+  "message": "Cleanup after experiment\n\nChange-Id: I4444444444444444444444444444444444444444",
+  "message_text": "Cleanup after experiment",
+  "subject": "Cleanup after experiment"
+}

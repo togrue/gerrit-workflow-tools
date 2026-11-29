@@ -1,0 +1,245 @@
+[
+  {
+    "action": "created",
+    "change": "testproj~main~I4444444444444444444444444444444444444444",
+    "commit": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+    "id": "draft-2",
+    "line": 1,
+    "patch_set": 1,
+    "path": "d.txt",
+    "range": null,
+    "state": "draft",
+    "unresolved": true,
+    "url": "https://g.example/c/testproj/+/103/comment/draft-2/"
+  },
+  {
+    "action": "created",
+    "change": "testproj~main~I4444444444444444444444444444444444444444",
+    "commit": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+    "id": "<id1>",
+    "line": null,
+    "patch_set": null,
+    "path": "d.txt",
+    "range": null,
+    "state": "note",
+    "unresolved": true,
+    "url": null
+  },
+  {
+    "action": "updated",
+    "change": "testproj~main~I4444444444444444444444444444444444444444",
+    "id": "<id1>",
+    "message": "mine",
+    "state": "note"
+  },
+  {
+    "commits": [
+      {
+        "attention_reasons": [
+          "ci-failed",
+          "unresolved-comments"
+        ],
+        "comment_chains": [
+          {
+            "anchor_moved": false,
+            "anchored_line": null,
+            "anchored_path": "d.txt",
+            "anchored_start_line": null,
+            "anchored_text": "",
+            "comments": [
+              {
+                "comment_id": "<id1>",
+                "draft": false,
+                "line": null,
+                "markdown": "ours",
+                "message": "ours",
+                "patch_set": null,
+                "path": "d.txt",
+                "state": "note",
+                "text": "ours",
+                "url": null
+              }
+            ],
+            "held": false,
+            "line": null,
+            "outdated": false,
+            "path": "d.txt",
+            "range": null,
+            "resolved": false,
+            "resolved_after_publish": false,
+            "root_id": "<id1>",
+            "start_line": null,
+            "turn": null,
+            "url": null,
+            "worktree": null
+          },
+          {
+            "anchor_moved": false,
+            "anchored_line": null,
+            "anchored_path": null,
+            "anchored_start_line": null,
+            "anchored_text": null,
+            "comments": [
+              {
+                "comment_id": "c3",
+                "draft": false,
+                "line": 1,
+                "markdown": "why here?",
+                "message": "why here?",
+                "patch_set": 1,
+                "path": "d.txt",
+                "state": "published",
+                "text": "why here?",
+                "url": "https://g.example/c/testproj/+/103/comment/c3/"
+              }
+            ],
+            "held": false,
+            "line": 1,
+            "outdated": false,
+            "path": "d.txt",
+            "range": null,
+            "resolved": false,
+            "resolved_after_publish": false,
+            "root_id": "c3",
+            "start_line": null,
+            "turn": "yours",
+            "url": "https://g.example/c/testproj/+/103/comment/c3/",
+            "worktree": null
+          },
+          {
+            "anchor_moved": false,
+            "anchored_line": null,
+            "anchored_path": null,
+            "anchored_start_line": null,
+            "anchored_text": null,
+            "comments": [
+              {
+                "comment_id": "draft-2",
+                "draft": true,
+                "line": 1,
+                "markdown": "Why?",
+                "message": "Why?",
+                "patch_set": 1,
+                "path": "d.txt",
+                "state": "draft",
+                "text": "Why?",
+                "url": "https://g.example/c/testproj/+/103/comment/draft-2/"
+              }
+            ],
+            "held": false,
+            "line": 1,
+            "outdated": false,
+            "path": "d.txt",
+            "range": null,
+            "resolved": false,
+            "resolved_after_publish": false,
+            "root_id": "draft-2",
+            "start_line": null,
+            "turn": "draft",
+            "url": "https://g.example/c/testproj/+/103/comment/draft-2/",
+            "worktree": null
+          }
+        ],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 0,
+        "comments_to_answer": 1,
+        "comments_unresolved": 1,
+        "number": 103,
+        "sha": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+        "summary": "Cleanup after experiment"
+      }
+    ]
+  },
+  {
+    "action": "discarded",
+    "change": "testproj~main~I4444444444444444444444444444444444444444",
+    "id": "<id1>",
+    "message": "ours",
+    "state": "note"
+  },
+  {
+    "commits": [
+      {
+        "attention_reasons": [
+          "ci-failed",
+          "unresolved-comments"
+        ],
+        "comment_chains": [
+          {
+            "anchor_moved": false,
+            "anchored_line": null,
+            "anchored_path": null,
+            "anchored_start_line": null,
+            "anchored_text": null,
+            "comments": [
+              {
+                "comment_id": "c3",
+                "draft": false,
+                "line": 1,
+                "markdown": "why here?",
+                "message": "why here?",
+                "patch_set": 1,
+                "path": "d.txt",
+                "state": "published",
+                "text": "why here?",
+                "url": "https://g.example/c/testproj/+/103/comment/c3/"
+              }
+            ],
+            "held": false,
+            "line": 1,
+            "outdated": false,
+            "path": "d.txt",
+            "range": null,
+            "resolved": false,
+            "resolved_after_publish": false,
+            "root_id": "c3",
+            "start_line": null,
+            "turn": "yours",
+            "url": "https://g.example/c/testproj/+/103/comment/c3/",
+            "worktree": null
+          },
+          {
+            "anchor_moved": false,
+            "anchored_line": null,
+            "anchored_path": null,
+            "anchored_start_line": null,
+            "anchored_text": null,
+            "comments": [
+              {
+                "comment_id": "draft-2",
+                "draft": true,
+                "line": 1,
+                "markdown": "Why?",
+                "message": "Why?",
+                "patch_set": 1,
+                "path": "d.txt",
+                "state": "draft",
+                "text": "Why?",
+                "url": "https://g.example/c/testproj/+/103/comment/draft-2/"
+              }
+            ],
+            "held": false,
+            "line": 1,
+            "outdated": false,
+            "path": "d.txt",
+            "range": null,
+            "resolved": false,
+            "resolved_after_publish": false,
+            "root_id": "draft-2",
+            "start_line": null,
+            "turn": "draft",
+            "url": "https://g.example/c/testproj/+/103/comment/draft-2/",
+            "worktree": null
+          }
+        ],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 0,
+        "comments_to_answer": 1,
+        "comments_unresolved": 1,
+        "number": 103,
+        "sha": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+        "summary": "Cleanup after experiment"
+      }
+    ]
+  }
+]

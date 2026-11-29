@@ -1,0 +1,21 @@
+[
+  {
+    "change": 101,
+    "patch_set": 1,
+    "paths": [
+      "b.txt"
+    ],
+    "reviewed": true
+  },
+  {
+    "change": 101,
+    "patch_set": 1,
+    "path": "b.txt",
+    "reviewed": false
+  },
+  {
+    "change": 101,
+    "patch_set": 1,
+    "reviewed": []
+  }
+]

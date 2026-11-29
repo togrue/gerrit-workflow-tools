@@ -107,6 +107,11 @@ reads it again too. A slow request (first CI log fetch) delays the next one. Two
 one object by its id: nothing a request does can change what a commit id names, so a client can
 draw a diff while a checkout runs.
 
+Whatever runs requests, two things stay true, and `tests/test_serve_concurrency.py` holds
+them: a read that overlaps a rewrite answers as the stack was before it or after it, never in
+between; and an event that arrives while a request is reading Gerrit still drops what that
+request stores. The way there: [plans/serve-concurrent-requests.md](../../plans/serve-concurrent-requests.md).
+
 Gerrit data is served through the **trust window**, as for any command; add `refresh=1` to a
 request to bypass it, like `ger --refresh`. What a poll of `/overview` and `/stack` costs the
 Gerrit server: [Server-load.md](../../Server-load.md).

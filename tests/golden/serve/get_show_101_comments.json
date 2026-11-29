@@ -1,0 +1,170 @@
+{
+  "commits": [
+    {
+      "attention_reasons": [
+        "unresolved-comments"
+      ],
+      "blocks_chain": false,
+      "change_id": "I2222222222222222222222222222222222222222",
+      "change_status": "NEW",
+      "ci_failures": [],
+      "ci_links": [],
+      "ci_patch_set": null,
+      "ci_pipelines": [],
+      "code_change": null,
+      "code_review": 2,
+      "comment_chains": [
+        {
+          "anchor_moved": false,
+          "anchored_line": null,
+          "anchored_path": null,
+          "anchored_start_line": null,
+          "anchored_text": null,
+          "comments": [
+            {
+              "comment_id": "c1",
+              "draft": false,
+              "line": 1,
+              "markdown": "rename this",
+              "message": "rename this",
+              "patch_set": 1,
+              "path": "b.txt",
+              "state": "published",
+              "text": "rename this",
+              "url": "https://g.example/c/testproj/+/101/comment/c1/"
+            }
+          ],
+          "held": false,
+          "line": 1,
+          "outdated": false,
+          "path": "b.txt",
+          "range": null,
+          "resolved": false,
+          "resolved_after_publish": false,
+          "root_id": "c1",
+          "start_line": null,
+          "turn": "yours",
+          "url": "https://g.example/c/testproj/+/101/comment/c1/",
+          "worktree": null
+        },
+        {
+          "anchor_moved": false,
+          "anchored_line": null,
+          "anchored_path": null,
+          "anchored_start_line": null,
+          "anchored_text": null,
+          "comments": [
+            {
+              "comment_id": "c2",
+              "draft": false,
+              "line": 1,
+              "markdown": "is this the right design?",
+              "message": "is this the right design?",
+              "patch_set": 1,
+              "path": "b.txt",
+              "state": "published",
+              "text": "is this the right design?",
+              "url": "https://g.example/c/testproj/+/101/comment/c2/"
+            }
+          ],
+          "held": false,
+          "line": 1,
+          "outdated": false,
+          "path": "b.txt",
+          "range": null,
+          "resolved": false,
+          "resolved_after_publish": false,
+          "root_id": "c2",
+          "start_line": null,
+          "turn": "yours",
+          "url": "https://g.example/c/testproj/+/101/comment/c2/",
+          "worktree": null
+        }
+      ],
+      "comments": [
+        {
+          "comment_id": "c1",
+          "draft": false,
+          "line": 1,
+          "markdown": "rename this",
+          "message": "rename this",
+          "patch_set": 1,
+          "path": "b.txt",
+          "state": "published",
+          "text": "rename this",
+          "url": "https://g.example/c/testproj/+/101/comment/c1/"
+        },
+        {
+          "comment_id": "c2",
+          "draft": false,
+          "line": 1,
+          "markdown": "is this the right design?",
+          "message": "is this the right design?",
+          "patch_set": 1,
+          "path": "b.txt",
+          "state": "published",
+          "text": "is this the right design?",
+          "url": "https://g.example/c/testproj/+/101/comment/c2/"
+        }
+      ],
+      "comments_awaiting_reply": 0,
+      "comments_drafted": 0,
+      "comments_to_answer": 2,
+      "comments_total": 2,
+      "comments_unresolved": 2,
+      "current_patch_set": 1,
+      "drafts_published_by": "push",
+      "gerrit_url": "https://g.example/c/testproj/+/101",
+      "last_pushed_votes": null,
+      "local_commit": true,
+      "merged_equivalent": null,
+      "new_comment": "draft",
+      "number": 101,
+      "own": true,
+      "patchset_status": "active",
+      "private": false,
+      "pushed": true,
+      "resolution": {
+        "alternatives": [],
+        "ambiguous": false,
+        "input": "change:101",
+        "kind": "change-number",
+        "local_sha": "fd6d7cc37e6aba05a0996b909ec75534e1a2a323",
+        "selected": {
+          "branch": "main",
+          "change_id": "I2222222222222222222222222222222222222222",
+          "number": 101,
+          "status": "NEW",
+          "triplet": "testproj~main~I2222222222222222222222222222222222222222"
+        },
+        "selected_reason": "unique"
+      },
+      "reviewers": [
+        {
+          "cc": false,
+          "name": "default-reviewer"
+        }
+      ],
+      "severity": "warning",
+      "sha": "fd6d7cc37e6aba05a0996b909ec75534e1a2a323",
+      "short_sha": "fd6d7cc",
+      "submittable": true,
+      "summary": "Extract command routing",
+      "updated": "2026-11-09T10:00:00Z",
+      "verified": 1,
+      "votes": [
+        {
+          "by": "unknown",
+          "label": "Code-Review",
+          "value": 2
+        },
+        {
+          "by": "unknown",
+          "label": "Verified",
+          "value": 1
+        }
+      ],
+      "work_in_progress": false
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+[
+  {
+    "moved_from": null,
+    "review": {
+      "branch": "change-102",
+      "chain": [
+        100,
+        101,
+        102,
+        103
+      ],
+      "change_id": "I3333333333333333333333333333333333333333",
+      "commit": "4399f5759e7f65d88fcee59da92461eca3ceacec",
+      "created_branches": {
+        "change-102": "4399f5759e7f65d88fcee59da92461eca3ceacec"
+      },
+      "key": "testproj~main~I3333333333333333333333333333333333333333",
+      "members": null,
+      "mode": "worktree",
+      "number": 102,
+      "patch_set": 1,
+      "private": false,
+      "return_to": null,
+      "staged": true,
+      "subject": "test! temporary experiment",
+      "target_branch": "main",
+      "url": "https://g.example/c/testproj/+/102",
+      "worktree": "<repo>-review"
+    },
+    "set_aside": null
+  },
+  {
+    "review": {
+      "branch": "change-102",
+      "chain": null,
+      "change_id": "I3333333333333333333333333333333333333333",
+      "commit": "4399f5759e7f65d88fcee59da92461eca3ceacec",
+      "created_branches": {
+        "change-102": "4399f5759e7f65d88fcee59da92461eca3ceacec"
+      },
+      "key": "testproj~main~I3333333333333333333333333333333333333333",
+      "members": null,
+      "mode": "worktree",
+      "number": 102,
+      "patch_set": 1,
+      "private": false,
+      "return_to": null,
+      "staged": true,
+      "subject": "test! temporary experiment",
+      "target_branch": "main",
+      "url": null,
+      "worktree": "<repo>-review"
+    }
+  },
+  {
+    "branch": null,
+    "deleted": [
+      "change-102"
+    ],
+    "done": 102,
+    "kept": [],
+    "mode": "worktree",
+    "worktree": "<repo>-review"
+  },
+  {
+    "review": null
+  }
+]
