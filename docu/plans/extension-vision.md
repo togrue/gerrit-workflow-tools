@@ -1,5 +1,10 @@
 # Extension vision
 
+> **Status: planned.** The extension work written against this plan on the experimental branch
+> was not merged; it is to be redone on the Review chains webview (#148). Nothing below describes
+> what the extension on `dev` does today. One lesson from that round: rows mark a commit that
+> needs work with an icon or marker, not with text; the reasons go in the tooltip or the Change view.
+
 Where the VS Code extension should go next, and what must be true of core for it to get there.
 Written 2026-11-24 from the open issues, the [target architecture](../architecture.md#target-architecture),
 the [commit-chain roadmap](commit-chain-roadmap.md), a hands-on walk through one review and rework
