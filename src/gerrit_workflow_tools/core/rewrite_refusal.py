@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import shlex
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -24,7 +24,7 @@ from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.git_run import git
 from gerrit_workflow_tools.core.rebase_next_step import rebase_refusal
-from gerrit_workflow_tools.core.stack import StackSnapshot, rewrite_base
+from gerrit_workflow_tools.core.stack import Commit, StackSnapshot, rewrite_base
 from gerrit_workflow_tools.core.tracked_changes import TrackedChanges, tracked_changes
 from gerrit_workflow_tools.core.usage import UsageError
 
@@ -145,16 +145,32 @@ _COMMAND = {"drop": "edit --drop"}
 _RERERE = "with `git config rerere.enabled true` first, or a redone merge asks for its conflicts again"
 
 
-def merge_replay_refusal(cwd: Path | str | None, base: str) -> str | None:
+def _above(base: str, stack: Sequence[Commit]) -> Sequence[Commit] | None:
+    """The commits of *stack* (oldest first) above *base*; ``None`` where *stack* cannot tell: its
+    rows came without parents, or *base* is neither in it nor right below it."""
+    if not stack or any(c.parents is None for c in stack):
+        return None
+    shas = [c.sha for c in stack]
+    if base in shas:
+        return stack[shas.index(base) + 1 :]
+    return stack if (stack[0].parents or ("",))[0] == base else None
+
+
+def merge_replay_refusal(cwd: Path | str | None, base: str, stack: Sequence[Commit] = ()) -> str | None:
     """Why ``git rebase -i <base>`` must not start: a merge commit in ``base..HEAD``, or ``None``.
 
     Without ``--rebase-merges`` git leaves every merge out and replays the commits each one
     brought in onto the first-parent line: the history comes out flattened, a merge's Change-Id
     and whatever only the merge records are gone, and the rebase still succeeds. ger does not
     replay merges, so it refuses and names the git command that does. The newest merge is named.
+    *stack* is the local stack up to ``HEAD`` as the caller read it: its parents answer without a git call.
     """
-    listed = git("log", "-1", "--min-parents=2", "--format=%h %s", f"{base}..HEAD", cwd=cwd)
-    if not (newest := listed.stdout.strip()):
+    if (above := _above(base, stack)) is not None:
+        merge = next((c for c in reversed(above) if len(c.parents or ()) > 1), None)
+        newest = f"{merge.short_sha} {merge.subject}" if merge else ""
+    else:
+        newest = git("log", "-1", "--min-parents=2", "--format=%h %s", f"{base}..HEAD", cwd=cwd).stdout.strip()
+    if not newest:
         return None
     short, _, subject = newest.partition(" ")
     return (

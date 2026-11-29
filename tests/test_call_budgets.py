@@ -354,7 +354,7 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
         monkeypatch,
         store,
         cid if by_change_id else rows[1].sha,
-        git_calls=(15, 16) if by_change_id else (16, 17),
+        git_calls=(13, 14) if by_change_id else (14, 15),
     )
 
     assert made == [1, 0], store.calls
@@ -365,17 +365,17 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
 # one either reads what nothing in the run has read yet or changes the repository; pinned exactly so
 # a reader that asks git again for what the run already knows shows up here. The attention cursor
 # costs none: ger keeps it in a file of its own, not git config. A stack with a merge is rewritten
-# from that merge up, so each path asks which stack commits are merges (``rev-list``) and, before
-# the rebase, whether any is left below the base.
+# from that merge up; which commits are merges, and the commit the rewrite starts from, come with the
+# stack's rows (their parents), so neither costs a call.
 # Past the rebase, ger says where it stopped and what was staged there, or what the rewrite did
 # (rev-parse, unmerged paths, two ``status``, the rebasing stack): 7 calls that buy the step outcome
 # and the closing lines. A reword rebases nothing: it recreates the commits above with ``commit-tree``.
 _EDIT_GIT_CALLS = {
-    "walk": 19,
-    "rev": 20,
+    "walk": 16,
+    "rev": 17,
     "reword": 17,
-    "next": 27,
-    "next-after": 28,
+    "next": 24,
+    "next-after": 25,
 }
 
 

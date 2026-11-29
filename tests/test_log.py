@@ -615,7 +615,13 @@ def test_log_rev_range_default_branch_uses_branch_upstream_range(monkeypatch: py
 
     assert git_out_calls == []
     assert [args for args, _cwd, _check in git_calls] == [
-        ("log", "--reverse", "--first-parent", "feat/x@{upstream}..feat/x", "--format=%H%x1e%h%x1e%s%x1e%B%x1e")
+        (
+            "log",
+            "--reverse",
+            "--first-parent",
+            "feat/x@{upstream}..feat/x",
+            "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e",
+        )
     ]
 
 
@@ -631,7 +637,7 @@ def test_log_rev_range_default_detached_head_uses_head_range(monkeypatch: pytest
 
     assert git_out_calls == []
     assert [args for args, _cwd, _check in git_calls] == [
-        ("log", "--reverse", "--first-parent", "@{upstream}..HEAD", "--format=%H%x1e%h%x1e%s%x1e%B%x1e")
+        ("log", "--reverse", "--first-parent", "@{upstream}..HEAD", "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e")
     ]
 
 
@@ -647,7 +653,7 @@ def test_log_rev_range_single_branch_expands_to_branch_upstream_range(monkeypatc
 
     assert git_out_calls == []
     assert [args for args, _cwd, _check in git_calls] == [
-        ("log", "--reverse", "--first-parent", "bak@{upstream}..bak", "--format=%H%x1e%h%x1e%s%x1e%B%x1e")
+        ("log", "--reverse", "--first-parent", "bak@{upstream}..bak", "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e")
     ]
 
 
@@ -667,7 +673,7 @@ def test_log_rev_range_explicit_ranges_are_forwarded_verbatim(
 
     assert git_out_calls == []
     assert [args for args, _cwd, _check in git_calls] == [
-        ("log", "--reverse", "--first-parent", arg_rev_range, "--format=%H%x1e%h%x1e%s%x1e%B%x1e")
+        ("log", "--reverse", "--first-parent", arg_rev_range, "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e")
     ]
 
 
@@ -683,7 +689,7 @@ def test_log_rev_range_follow_merges_omits_first_parent(monkeypatch: pytest.Monk
     assert commit_data == []
 
     assert [args for args, _cwd, _check in git_calls] == [
-        ("log", "--reverse", "a..b", "--format=%H%x1e%h%x1e%s%x1e%B%x1e")
+        ("log", "--reverse", "a..b", "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e")
     ]
 
 

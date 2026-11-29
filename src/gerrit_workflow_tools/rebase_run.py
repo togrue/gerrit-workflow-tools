@@ -124,7 +124,7 @@ def run_interactive_rebase(
     Refused first (:class:`UsageError`) when ``base..HEAD`` holds a merge, which the rebase would
     leave out (:func:`~gerrit_workflow_tools.core.rewrite_refusal.merge_replay_refusal`).
     """
-    if refusal := merge_replay_refusal(run.cwd, base):
+    if refusal := merge_replay_refusal(run.cwd, base, before or ()):
         raise UsageError(refusal)
     before = stack_before(run) if before is None else before
     env = {**env, "GIT_SEQUENCE_EDITOR": module_editor_command(f"gerrit_workflow_tools.{sequence_editor}")}

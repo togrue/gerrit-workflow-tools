@@ -224,7 +224,8 @@ def fold_conflict(
     at = order.index(target)
     if order[:at] == list(stack[:at]):
         # Nothing moves below the target: the autosquash replays what follows it onto it, as it is.
-        stop = replay_conflict(cwd, target.sha, [c for c in order[at + 1 :] if c.sha != target.sha])
+        picks = [c for c in order[at + 1 :] if c.sha != target.sha]
+        stop = replay_conflict(cwd, target.sha, picks, onto_tree=target.tree or None)
     else:
         stop = first_conflict(cwd, base(), order, commits)
     if stop is not None and stop.kind is PickStop.EMPTY and stop.commit.sha == fixup.sha:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from gerrit_workflow_tools.core.change_id import parse_change_id_footer, validate_change_id_value
@@ -84,6 +84,10 @@ class Commit:
 
     Kept raw so Change-Id validation can report a malformed footer as malformed rather
     than as missing. Anything about to send this to Gerrit reads :attr:`valid_change_id`."""
+    tree: str = field(default="", compare=False)
+    """The commit's tree, ``""`` where the reader did not ask for it."""
+    parents: tuple[str, ...] | None = field(default=None, compare=False)
+    """The commit's parents, ``None`` where the reader did not ask for them: a merge has two or more."""
 
     @property
     def valid_change_id(self) -> str | None:
@@ -180,7 +184,9 @@ def rev_spec_stack_base_to_end(
 # Field separator in `git log --format` (ASCII RS). Avoids NUL in argv (Windows
 # subprocess rejects embedded nulls); %x1e is expanded by git, not by the shell.
 _RS = "\x1e"
-_COMMIT_ROW_FMT = "%H%x1e%h%x1e%s%x1e%B%x1e"
+_COMMIT_ROW_FMT = "%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e"
+"""Tree and parents ride along: which commits are merges, where a rewrite starts and what a pick
+merges onto are then known without asking git again."""
 # %ad/%cd are raw "unix_ts tz" under --date=raw (matches commit object / Change-Id hook).
 _REWRITE_ROW_FMT = "%H%x1e%T%x1e%P%x1e%an%x1e%ae%x1e%ad%x1e%cn%x1e%ce%x1e%cd%x1e%s%x1e%B%x1e"
 
@@ -214,7 +220,7 @@ def read_commit_rows(cwd: Path | str | None, *log_args: str) -> list[Commit]:
     when git fails.
     """
     rows = []
-    for sha, short_sha, subject, body in _log_records(cwd, _COMMIT_ROW_FMT, 4, *log_args):
+    for sha, short_sha, tree, parents, subject, body in _log_records(cwd, _COMMIT_ROW_FMT, 6, *log_args):
         subject, body = squash_cleaned(subject.strip(), body.strip())
         rows.append(
             Commit(
@@ -223,6 +229,8 @@ def read_commit_rows(cwd: Path | str | None, *log_args: str) -> list[Commit]:
                 subject=subject,
                 body=body,
                 change_id=parse_change_id_footer(body),
+                tree=tree.strip(),
+                parents=tuple(parents.split()),
             )
         )
     return rows
@@ -333,8 +341,12 @@ def pinned_count(cwd: Path | str | None, commits: Sequence[Commit]) -> int:
 
     ``git rebase`` cannot recreate a merge, so the commits from the bottom up to the newest
     merge stay where they are; the ones above it can still be reordered, folded or dropped.
+    No git call when the rows came with their parents (:func:`read_commit_rows`).
     """
-    return pinned_below([c.sha for c in commits], merge_commits(cwd, [c.sha for c in commits]))
+    shas = [c.sha for c in commits]
+    if all(c.parents is not None for c in commits):  # read with the rows: no git call
+        return pinned_below(shas, frozenset(c.sha for c in commits if len(c.parents or ()) > 1))
+    return pinned_below(shas, merge_commits(cwd, shas))
 
 
 def pinned_below(shas: Sequence[str], merges: frozenset[str]) -> int:
@@ -354,4 +366,6 @@ def rewrite_base(cwd: Path | str | None, snapshot: StackSnapshot, pinned: int) -
         return snapshot.commits[pinned - 1].sha
     if not snapshot.commits:
         return commit_sha_or_none(cwd, "HEAD") or snapshot.upstream_tip
+    if (parents := snapshot.commits[0].parents) is not None:  # read with the rows
+        return parents[0] if parents else snapshot.upstream_tip
     return commit_sha_or_none(cwd, f"{snapshot.commits[0].sha}^") or snapshot.upstream_tip
