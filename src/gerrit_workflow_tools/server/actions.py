@@ -1,7 +1,8 @@
 """Endpoints of ``ger serve`` that change something: the review checkout, draft replies, the local stack.
 
-None of them publishes to Gerrit: replies are drafts, and publishing stays with ``ger push`` /
-``ger review --vote``, in front of a human. Spec: docu/spec/commands/serve.md.
+None of them publishes to Gerrit: replies are drafts. Publishing is ``ger push``, ``ger review --vote``
+and the vote of :mod:`~gerrit_workflow_tools.server.vote`, each after a person said yes.
+Spec: docu/spec/commands/serve.md.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from typing import Any
 from gerrit_workflow_tools.core.agent_runbook import set_hold
 from gerrit_workflow_tools.core.annotated_stack import annotate
 from gerrit_workflow_tools.core.comment_anchor import LocationError
+from gerrit_workflow_tools.core.comment_chain import CommentState
 from gerrit_workflow_tools.core.comment_target import resolve_comment_target, target_at_commit
 from gerrit_workflow_tools.core.comment_write import (
     default_state,
@@ -21,9 +23,9 @@ from gerrit_workflow_tools.core.comment_write import (
     write_comment,
 )
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError
-from gerrit_workflow_tools.core.gerrit_change_status import CommentState
 from gerrit_workflow_tools.core.gerrit_patchset import resolve_patchset
 from gerrit_workflow_tools.core.gerrit_show import gerrit_rest_key, resolve_show_targets
+from gerrit_workflow_tools.core.git_state import checked_out_branch_name
 from gerrit_workflow_tools.core.reorder import STEP_ACTIONS, StackStep, rewrite_stack, undo_rewrite
 from gerrit_workflow_tools.core.review_checkout import (
     CheckoutOptions,
@@ -32,7 +34,7 @@ from gerrit_workflow_tools.core.review_checkout import (
     find_review,
     open_review,
 )
-from gerrit_workflow_tools.core.review_target import related_chain_numbers
+from gerrit_workflow_tools.core.review_target import related_chain_numbers, review_neighbour
 from gerrit_workflow_tools.core.reword import reword_commit
 from gerrit_workflow_tools.core.upstream import set_branch_upstream
 from gerrit_workflow_tools.render.review_json import review_state_json
@@ -48,33 +50,53 @@ def review_open(ctx: Context, req: Request) -> dict[str, Any]:
     """Check a change out for review (``ger review CHANGEISH``); answers the new **review state**.
 
     Body: ``change`` (number or changeish), optional ``patchset``, ``mode`` (``worktree`` /
-    ``branch``; default ``ger.reviewCheckout``, else ``worktree``), ``stage``, ``force``.
+    ``branch``; default ``ger.reviewCheckout``, else ``worktree``), ``stage``, ``force``. Or
+    ``step`` (``1`` / ``-1``) instead of ``change``: the change above or below in the review chain
+    of the review going on (``ger review --next`` / ``--prev``), in its mode.
     """
-    change = req.body_field("change", (str, int), required=True)
-    mode = req.body_field("mode", str) or ctx.settings.review_checkout or "worktree"
-    if mode not in _REVIEW_MODES:
-        raise BadRequest(f"mode must be one of {', '.join(_REVIEW_MODES)}")
+    step = req.body_field("step", int)
     stage = req.body_field("stage", bool)
-    target, url = resolve_patchset(
-        ctx.service, ctx.cwd, safe_rev(str(change), "change"), req.body_field("patchset", int)
-    )
+    chain: list[int] = []
+    if step is not None:
+        if step not in (1, -1) or req.body_field("change", (str, int)) is not None:
+            raise BadRequest("step is 1 or -1, and names no change")
+        state = find_review(ctx.cwd, ctx.settings)
+        if state is None:
+            raise ReviewUsageError("no review going on here: name a change first")
+        target, url, chain = review_neighbour(ctx.service, ctx.cwd, state, step)
+        mode: str = state.mode
+    else:
+        change = req.body_field("change", (str, int), required=True)
+        mode = req.body_field("mode", str) or ctx.settings.review_checkout or "worktree"
+        if mode not in _REVIEW_MODES:
+            raise BadRequest(f"mode must be one of {', '.join(_REVIEW_MODES)}")
+        target, url = resolve_patchset(
+            ctx.service, ctx.cwd, safe_rev(str(change), "change"), req.body_field("patchset", int)
+        )
     options = CheckoutOptions(
         mode="worktree" if mode == "worktree" else "branch",
         stage=ctx.settings.review_stage if stage is None else stage,
         force=bool(req.body_field("force", bool)),
     )
-    state, moved_from = open_review(ctx.cwd, target, settings=ctx.settings, options=options)
-    chain = related_chain_numbers(ctx.service, state.key, state.patch_set)
-    return {"review": review_state_json(state, chain=chain, url=url), "moved_from": moved_from}
+    state, moved_from, set_aside = open_review(ctx.cwd, target, settings=ctx.settings, options=options)
+    # A step moves along the chain it found the change in: Gerrit is not asked for it again.
+    chain = chain or related_chain_numbers(ctx.service, state.key, state.patch_set)
+    return {
+        "review": review_state_json(state, chain=chain, url=url),
+        "moved_from": moved_from,
+        "set_aside": None if set_aside is None else str(set_aside),
+    }
 
 
 def review_done(ctx: Context, _req: Request) -> dict[str, Any]:
-    """Leave the review (``ger review --done``): which ``change-<n>`` branches went, which stayed."""
+    """Leave the review (``ger review --done``): which ``change-<n>`` branches went, which stayed,
+    and where the checkout the review was in is now (``branch``, ``null`` when detached; ``worktree``)."""
     state = find_review(ctx.cwd, ctx.settings)
     if state is None:
         raise ReviewUsageError("no review going on here")
     deleted, kept = close_review(state)
-    return {"done": state.number, "deleted": deleted, "kept": kept}
+    where = {"branch": checked_out_branch_name(state.worktree), "worktree": str(state.worktree), "mode": state.mode}
+    return {"done": state.number, "deleted": deleted, "kept": kept, **where}
 
 
 def reply(ctx: Context, req: Request) -> dict[str, Any]:

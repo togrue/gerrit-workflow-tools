@@ -18,12 +18,10 @@ from gerrit_workflow_tools.core.git_run import (
     unknown_revision_error,
 )
 from gerrit_workflow_tools.core.git_state import configured_upstream_abbrev, resolve_branch_for_branch_config
-from gerrit_workflow_tools.core.upstream import missing_upstream_error
+from gerrit_workflow_tools.core.upstream import gone_upstream, missing_upstream_error
 
 
 logger = logging.getLogger(__name__)
-
-_FIXUP_PREFIX = "fixup! "
 
 
 def _resolve_stack_branch(
@@ -57,7 +55,7 @@ def upstream_tracking_tip_and_display(
         upstream_sym = f"{b}@{{upstream}}" if b != "HEAD" else "@{upstream}"
         upstream_name = git("rev-parse", "--abbrev-ref", upstream_sym, cwd=cwd, check=False)
         if upstream_name.returncode != 0:
-            raise missing_upstream_error(b)
+            raise missing_upstream_error(b, gone=gone_upstream(cwd, b))
         display = upstream_name.stdout.strip()
     upstream_ref = git("rev-parse", "--verify", display, cwd=cwd, check=False)
     if upstream_ref.returncode != 0:
@@ -215,16 +213,33 @@ def read_commit_rows(cwd: Path | str | None, *log_args: str) -> list[Commit]:
     The one commit reader: a single ``git log`` in ``git log`` order. Raises :class:`GitError`
     when git fails.
     """
-    return [
-        Commit(
-            sha=sha.strip(),
-            short_sha=short_sha.strip(),
-            subject=subject.strip(),
-            body=body.strip(),
-            change_id=parse_change_id_footer(body.strip()),
+    rows = []
+    for sha, short_sha, subject, body in _log_records(cwd, _COMMIT_ROW_FMT, 4, *log_args):
+        subject, body = squash_cleaned(subject.strip(), body.strip())
+        rows.append(
+            Commit(
+                sha=sha.strip(),
+                short_sha=short_sha.strip(),
+                subject=subject,
+                body=body,
+                change_id=parse_change_id_footer(body),
+            )
         )
-        for sha, short_sha, subject, body in _log_records(cwd, _COMMIT_ROW_FMT, 4, *log_args)
-    ]
+    return rows
+
+
+def squash_cleaned(subject: str, body: str) -> tuple[str, str]:
+    """*subject* and *body* as the message will be once a fold underway is done.
+
+    Folding fixups one after the other, ``git rebase`` commits each step with its squash template
+    (``# This is a combination of 2 commits.``) and cleans the comments out only at the last.
+    Such a message's first lines are comments; anything else is left as it is.
+    """
+    lines = body.splitlines()
+    if len(lines) < 2 or not (lines[0].startswith("# ") and lines[1].startswith("# ")):
+        return subject, body
+    kept = "\n".join(line for line in lines if not line.startswith("#")).strip()
+    return " ".join(kept.split("\n\n", 1)[0].split()) or subject, kept
 
 
 @dataclass(frozen=True)
@@ -237,8 +252,8 @@ class CommitMeta:
 
 
 def read_commit_meta(cwd: Path | str | None, sha: str) -> CommitMeta:
-    """``Author <email>``, the author date and the message body of *sha*, from one ``git show``."""
-    lines = git_out("show", "-s", "--no-patch", "--format=%an%n%ae%n%ad%n%B", sha, cwd=cwd).splitlines()
+    """``Author <email>``, the author date (ISO 8601) and the message body of *sha*, from one ``git show``."""
+    lines = git_out("show", "-s", "--no-patch", "--format=%an%n%ae%n%aI%n%B", sha, cwd=cwd).splitlines()
     while lines and lines[-1] == "":
         lines.pop()
     author, email, date = [*lines, "", "", ""][:3]
@@ -340,25 +355,3 @@ def rewrite_base(cwd: Path | str | None, snapshot: StackSnapshot, pinned: int) -
     if not snapshot.commits:
         return commit_sha_or_none(cwd, "HEAD") or snapshot.upstream_tip
     return commit_sha_or_none(cwd, f"{snapshot.commits[0].sha}^") or snapshot.upstream_tip
-
-
-UNSQUASHED_FIXUP_ADVICE = "squash it with `ger rebase --autosquash`"
-
-
-def is_unsquashed_fixup(subject: str) -> bool:
-    """A ``fixup!``/``squash!`` commit still in the stack: the one test ``ger log`` and ``ger push`` share."""
-    return subject.startswith((_FIXUP_PREFIX, "squash! "))
-
-
-def fixup_target_sha(commits: Sequence[Commit], sha: str) -> str:
-    """The commit a new fixup of *sha* should name: the original when *sha* is itself a fixup.
-
-    *commits* is oldest first. Returns *sha* when it is not a fixup or its original is not there.
-    """
-    index = next((i for i, commit in enumerate(commits) if commit.sha == sha), None)
-    if index is None or not commits[index].subject.startswith(_FIXUP_PREFIX):
-        return sha
-    subject = commits[index].subject
-    while subject.startswith(_FIXUP_PREFIX):
-        subject = subject.removeprefix(_FIXUP_PREFIX)
-    return next((commit.sha for commit in reversed(commits[:index]) if commit.subject == subject), sha)

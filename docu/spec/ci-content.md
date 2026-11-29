@@ -86,20 +86,20 @@ Each **CI finding** carries a tool/kind tag. Precise finders run before generic 
 | | `gtest`, `ctest` | `failed` | `[  FAILED  ] Suite.Test`, located by `file:line: Failure`; the rows under `The following tests FAILED:` |
 | | `ninja` | `error` | `FAILED: <target>` |
 | Rust | `rustc`, `clippy` | `error`, `warning` | `error[E0308]: msg`, then `--> path:line:col`; clippy by its `clippy::` lint name |
-| | `cargo-test` | `failed` | `test name ... FAILED`, located by the panic in its `---- name stdout ----` section |
+| | `cargo-test` | `failed` | `test name ... FAILED`, located by the panic in its `---- name stdout ----` section; the first line of the panic is the message, the rest is `detail` |
 | | `rustfmt` | `format` | `Diff in path:line:`, one finding per file |
 | | `cargo` | `error` | ``could not compile `crate` `` |
 | JavaScript | `tsc` | `error`, `warning` | `a.ts(12,5): error TS2322: msg` and the pretty `a.ts:12:5 - error TS2322: msg` |
 | | `eslint` | `lint` | the default report: a file path, then `line:col  severity  msg  rule` rows |
 | | `jest`, `node-test` | `failed` | `●` headings under `FAIL file`; the entries under `✖ failing tests:` |
 | | `npm` | `error` | one finding per `npm error` / `npm ERR!` report: its code and first telling line |
-| Java | `javac` | `error`, `warning` | `Foo.java:12: error: msg`, also behind a wrapper's tag (`[javac]`, `[WARNING]`); through Maven `[ERROR] /path/Foo.java:[12,5] msg`, where the path may hold spaces |
-| | `junit` | `failed`, `error` | Surefire's `… <<< FAILURE!` test line, located by the stack frame in the test's class (else its `Failures:` / `Errors:` summary row); Gradle's `Class > test FAILED` |
+| Java | `javac` | `error`, `warning` | `Foo.java:12: error: msg`, also behind a wrapper's tag (`[javac]`, `[WARNING]`); through Maven `[ERROR] /path/Foo.java:[12,5] msg`, where the path may hold spaces; the rows javac adds under it (source line and caret, `symbol:`, `location:`, `required:`, `found:`, `reason:`) are the finding's `detail` |
+| | `junit` | `failed`, `error` | Surefire's `… <<< FAILURE!` test line, located by the stack frame in the test's class (else its `Failures:` / `Errors:` summary row); a message of several lines (a multi-line `assertEquals`) is read up to the first frame: its first line, joined to `Exception:` when that ends the line, is the message and the lines after it are `detail`; Gradle's `Class > test FAILED` |
 | | `maven`, `gradle` | `error` | `Failed to execute goal …`, `Task :x FAILED` |
 | Scala | `scalac` | `error`, `warning` | sbt's `[error] /path/Foo.scala:12[:5]: msg`, Scala 3's `-- [E007] … Error: path:line:col`, and through Maven `Foo.scala:12: warning: msg` |
 | | `scalatest` | `failed` | `- name *** FAILED ***` and the `(File.scala:12)` line under it |
 | | `sbt` | `error` | `[error] (Compile / compileIncremental) Compilation failed` |
-| any | `generic` | `error` | `Error:` lines, `make: ***`, non-zero exit statuses, `marked build as failure`, `Finished: FAILURE` |
+| any | `generic` | `error`, `verdict` | `Error:` lines, make's own errors (`make: *** No rule to make target …`), non-zero exit statuses; what only restates that the build failed is kind `verdict`: the job's own verdict (`Build step '…' marked build as failure`, `Finished: FAILURE`) and make's echo of a failed recipe (`make[2]: *** [target] Error 1`). A `verdict` is a finding only where nothing else is found: then one finding, the first of them (of make's echoes, the innermost failed target). `make: *** Waiting for unfinished jobs` is never one |
 
 npm, Maven, Gradle, sbt, Ninja and Make mostly *wrap* another tool: the finding worth reading comes from what they ran, and their own line only says which step failed.
 
@@ -121,6 +121,16 @@ A log names files as the build agent saw them. Two steps make the same file read
 2. **Against the commit.** `CiContentService.fetch(..., commit=…)` resolves each path to a file of that commit (`git ls-tree`, once per commit): the longest tail of the logged path that is a tracked file. This covers `job@2`, container mounts, a checkout in a subdirectory, and paths logged relative to a subdirectory or by bare file name (when exactly one tracked file ends with it).
 
 A file outside the repository is left as logged. So that a system header or an installed package is not taken for a file of ours, the directory a path is stripped of must be one several findings agree on, or the match must be more than a bare file name. When the commit is not in the local repository, only step 1 applies.
+
+### While you fix it
+
+A commit whose code moved on from the patchset Gerrit has (amended, or rebased with a change, so its votes are no longer about it: `last_pushed_votes`) keeps that patchset's **CI links** (`LogCommit.ci_patchset`): the findings are what the fix starts from. They raise no `ci-failed` attention, because nothing is known about the new code yet, and every view says whose they are. `CiContentService.fetch_for_commits` resolves their paths against the patchset's commit and maps each finding's line onto the local commit, by the same line mapping that re-anchors local comments (`map_commit_lines`, one blob diff per file):
+
+- `ci_content[].patch_set`: the patchset CI built; `null` when the findings are about the commit shown.
+- `findings[].line` is where the logged line sits now; `patchset_line` is the line CI logged when that differs; `line_changed` is true when the line itself was edited since (perhaps the fix), and `line` is then next to where it was.
+- `lines_on_patchset` is true when the patchset's commit is not in this repository: the lines are the patchset's, unmapped, and paths are resolved against the local commit.
+
+Human output adds `from patchset 2 (the last pushed), before your local changes` under the link and `README.md:13 (line 11 on patchset 2)` at a moved finding; `ger log -v` dims the build and adds `(patchset 2, before your local changes)`.
 
 ---
 

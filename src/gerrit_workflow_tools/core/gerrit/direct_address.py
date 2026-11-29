@@ -8,11 +8,11 @@ from typing import Any
 
 from gerrit_workflow_tools.core.changeish import Changeish, address_problem, unresolved_change_message
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
+from gerrit_workflow_tools.core.gerrit.resolution import single_query_match
 from gerrit_workflow_tools.core.gerrit.rest import (
     LIGHT_QUERY_OPTIONS,
     GerritApiError,
     GerritRest,
-    pick_change_from_query_result,
 )
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 
@@ -25,14 +25,6 @@ def _fetch_change_row(get_change: Callable[[str], dict[str, Any]], change_key: s
         if e.status != 404:
             raise
         raise ChangeResolutionError(unresolved_change_message(raw)) from e
-
-
-def _fetch_single_from_query(client: GerritRest, query: str) -> dict[str, Any]:
-    rows = client.query_changes(query, options=list(LIGHT_QUERY_OPTIONS))
-    try:
-        return pick_change_from_query_result(rows)
-    except GerritApiError as e:
-        raise ChangeResolutionError(str(e)) from e
 
 
 def fetch_addressed_change(
@@ -51,7 +43,7 @@ def fetch_addressed_change(
     if parsed.kind == "query":
         if not parsed.query:
             raise ChangeResolutionError("empty Gerrit query")
-        return _fetch_single_from_query(client, parsed.query)
+        return single_query_match(client.query_changes(parsed.query, options=list(LIGHT_QUERY_OPTIONS)), parsed.raw)
 
     number = parsed.number
     if parsed.kind == "change-number" and not (number and number.isdigit() and int(number) > 0):

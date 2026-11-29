@@ -4,47 +4,53 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 from dataclasses import dataclass
-from pathlib import Path
-from urllib.parse import unquote
 
-from gerrit_workflow_tools.cli_common import (
-    ExitCode,
+from gerrit_workflow_tools.cli_args import (
+    add_branch_arg,
     add_change_option,
     add_color_args,
+    add_dry_run_arg,
+    add_message_args,
     add_output_format_args,
     add_verbose_and_debug_log_args,
-    assume_yes,
-    confirm,
-    init_cli_runtime,
-    may_prompt,
+    add_vote_arg,
+    add_yes_arg,
     read_message,
-    run_cli_command,
 )
+from gerrit_workflow_tools.cli_common import ExitCode, confirm_publish, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.core.annotated_stack import annotate
 from gerrit_workflow_tools.core.changeish import as_change_only
+from gerrit_workflow_tools.core.comment_chain import InlineComment
+from gerrit_workflow_tools.core.comment_chains import (
+    ChainRef,
+    ChainRefError,
+    find_chains,
+    gerrit_inline_comment_url,
+    parse_chain_ref,
+)
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeAmbiguousError
 from gerrit_workflow_tools.core.gerrit.comments import PUBLISH_GUARD_ENV, ChainMatch, DraftReply, publish_blocked
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.gerrit_change_status import CommentChain, InlineComment, gerrit_inline_comment_url
 from gerrit_workflow_tools.core.gerrit_show import gerrit_rest_key, resolve_show_targets
-from gerrit_workflow_tools.core.upstream_interactive import require_branch_upstream
+from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.usage import UsageError
-from gerrit_workflow_tools.core.votes import VOTE_HELP, parse_votes
+from gerrit_workflow_tools.core.votes import parse_votes
+from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.render.comments import (
     chain_location,
     draft_transition,
+    drafts_elsewhere,
     drafts_in,
     first_line,
     format_pending_drafts,
 )
+from gerrit_workflow_tools.upstream_interactive import require_branch_upstream
 
 
-_COMMENT_URL_RE = re.compile(r"/comment/([^/?#]+)")
 _DONE = "Done"
 
 
@@ -70,21 +76,15 @@ def _build_parser() -> argparse.ArgumentParser:
         nargs="*",
         metavar="CHAIN",
         help=(
-            "Any comment id in the chain (from ger show --json), or the comment's Gerrit URL. "
+            "The chain to answer: PATH:LINE (the one open chain there), any comment id in it or a unique "
+            "prefix of one (ger show --json), or the comment's Gerrit URL. "
             "With --publish: the changes whose drafts to publish (default: the local stack): a change "
             "number, commit, Change-Id, change:<n>, triplet or URL."
         ),
     )
     add_change_option(p, "Look for CHAIN on this change only (default: every change in the local stack).")
-    p.add_argument(
-        "--branch",
-        metavar="NAME",
-        default=None,
-        help="Local branch whose stack to search (default: working branch).",
-    )
-    text = p.add_argument_group("message")
-    text.add_argument("-m", "--message", action="append", default=None, help="Message; repeat for paragraphs.")
-    text.add_argument("-F", "--file", metavar="FILE", default=None, help="Read the message from FILE ('-': stdin).")
+    add_branch_arg(p)
+    text = add_message_args(p)
     text.add_argument("--done", action="store_true", help=f"Reply {_DONE!r} and resolve the chain.")
     state = p.add_mutually_exclusive_group()
     state.add_argument("--resolve", action="store_true", help="Resolve the chain once the draft is published.")
@@ -107,16 +107,12 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="With --publish: publish no drafts, only the -m message and --vote votes (a note on a named change).",
     )
-    publish.add_argument(
-        "--vote", action="append", default=None, metavar="LABEL=N", help=f"With --publish: {VOTE_HELP}"
-    )
-    publish.add_argument("--dry-run", action="store_true", help="With --publish: list the drafts, publish nothing.")
-    publish.add_argument(
-        "-y", "--yes", action="store_true", help="With --publish: skip the confirmation (GER_ASSUME_YES=1 too)."
-    )
+    add_vote_arg(publish, scope="--publish")
+    add_dry_run_arg(publish, scope="--publish")
+    add_yes_arg(publish, scope="--publish")
     add_output_format_args(p)
     add_color_args(p)
-    add_verbose_and_debug_log_args(p, debug_log_help="Log Gerrit calls to stderr.")
+    add_verbose_and_debug_log_args(p)
     return p
 
 
@@ -141,19 +137,17 @@ def _message_and_flag(p: argparse.ArgumentParser, args: argparse.Namespace) -> t
     return message, False if args.resolve else True if args.unresolve else None
 
 
-def _chain_ref(p: argparse.ArgumentParser, args: argparse.Namespace) -> tuple[str, str | None]:
-    """``(comment id, changeish or None)`` from CHAIN and ``--change``."""
+def _chain_ref(p: argparse.ArgumentParser, args: argparse.Namespace) -> tuple[ChainRef, str | None]:
+    """The chain CHAIN names, and the changeish to look on (``--change``, or a comment URL's change)."""
     if len(args.targets) != 1:
         p.error("name exactly one CHAIN to answer (or use --publish)")
-    chain = args.targets[0]
-    if "://" not in chain:
-        return chain.strip(), args.change
-    match = _COMMENT_URL_RE.search(chain)
-    if match is None:
-        p.error(f"not a comment URL (no /comment/<id>/): {chain}")
-    if args.change is not None:
+    try:
+        ref = parse_chain_ref(args.targets[0])
+    except ChainRefError as error:
+        p.error(str(error))
+    if ref.url is not None and args.change is not None:
         p.error("a comment URL already names its change; drop --change")
-    return unquote(match.group(1)), chain
+    return ref, ref.url or args.change
 
 
 def _check_publish_args(p: argparse.ArgumentParser, args: argparse.Namespace) -> None:
@@ -175,16 +169,22 @@ class _Change:
     summary: str
 
 
-def _gerrit_changes(
-    service: GerritService, cwd: Path, revs: list[str], *, branch: str | None
-) -> tuple[list[_Change], str]:
+def _gerrit_changes(run: RunContext, revs: list[str], *, branch: str | None) -> tuple[list[_Change], str]:
     """The Gerrit changes *revs* name, else the local stack, else (no branch, e.g. detached) HEAD.
 
     Also returns a phrase naming where they came from, for messages.
     """
+    service, cwd = run.gerrit, run.cwd
     stack = not revs and branch is not None
     targets = resolve_show_targets(
-        cwd, revs, service.rest, settings=service.settings, stack=stack, branch=branch, changes=service.changes
+        cwd,
+        revs,
+        service.rest,
+        settings=service.settings,
+        stack=stack,
+        branch=branch,
+        changes=service.changes,
+        head=run.repo.head,
     )
     commits = annotate([t.row for t in targets], service=service, cwd=cwd).require_gerrit()
     found: dict[str, _Change] = {}
@@ -195,17 +195,28 @@ def _gerrit_changes(
     return list(found.values()), (", ".join(revs) if revs else "the local stack" if stack else "HEAD")
 
 
-def _find(
-    service: GerritService, cwd: Path, comment_id: str, *, change: str | None, branch: str | None
-) -> tuple[ChainMatch, str | None]:
-    """The one chain holding *comment_id*, and the web URL of its change."""
-    changes, where = _gerrit_changes(service, cwd, [change] if change else [], branch=branch)
-    matches = service.comments.find_chain({c.key: c.freshness for c in changes}, comment_id)
-    if not matches:
-        raise ChangeResolutionError(f"no comment {comment_id} on {where} ({len(changes)} change(s) on Gerrit searched)")
+def _chain_line(match: ChainMatch) -> str:
+    """One chain for a list in an error: its id, where it is, its first words."""
+    words = first_line(match.chain.comments[0].message) if match.chain.comments else ""
+    words = words if len(words) <= 40 else f"{words[:39]}…"
+    return f"  {match.chain.root_id}  {chain_location(match.chain)}  {words}"
+
+
+def _find(run: RunContext, ref: ChainRef, *, change: str | None, branch: str | None) -> tuple[ChainMatch, str | None]:
+    """The one chain *ref* names, and the web URL of its change. Not one: say which there are."""
+    changes, where = _gerrit_changes(run, [change] if change else [], branch=branch)
+    chains = run.gerrit.comments.chains_on({c.key: c.freshness for c in changes})
+    matches = find_chains(chains, ref, lambda match: match.chain)
     if len(matches) > 1:
-        names = ", ".join(m.change for m in matches)
-        raise ChangeAmbiguousError(f"comment {comment_id} is on several changes: {names}", alternatives=[])
+        listed = "\n".join(_chain_line(m) for m in matches)
+        raise ChangeAmbiguousError(
+            f"{ref.raw} names {len(matches)} comment chains; give one id:\n{listed}", alternatives=[]
+        )
+    if not matches:
+        open_chains = [m for m in chains if not m.chain.resolved]
+        listed = "\n".join(_chain_line(m) for m in open_chains)
+        hint = f"; open chains (id, place, first words):\n{listed}" if open_chains else "; it has no open chains"
+        raise ChangeResolutionError(f"no comment {ref.raw} on {where}{hint}")
     return matches[0], next(c.url for c in changes if c.key == matches[0].change)
 
 
@@ -249,52 +260,7 @@ def _emit_discard(match: ChainMatch, removed: InlineComment, url: str | None, *,
     print(f'discarded draft on {chain_location(match.chain)}: "{first_line(removed.message)}"')
 
 
-def _pending_drafts(service: GerritService, changes: list[_Change]) -> list[tuple[_Change, list[CommentChain]]]:
-    """Each change that has drafts of yours, with the chains holding them."""
-    out: list[tuple[_Change, list[CommentChain]]] = []
-    for change in changes:
-        with_drafts = service.comments.chains_with_drafts(change.key, change_updated=change.freshness)
-        if with_drafts:
-            out.append((change, with_drafts))
-    return out
-
-
-def _confirmed(args: argparse.Namespace, what: str) -> bool:
-    """Whether to go ahead: ``-y``, or a yes at a prompt. JSON output and no terminal never prompt."""
-    if args.yes or assume_yes():
-        return True
-    if not may_prompt(args):
-        raise UsageError("no prompt to answer (non-interactive, --json or --ai): pass -y to publish")
-    return confirm(f"Publish {what}?", default=False)
-
-
-def _selected(
-    pending: list[tuple[_Change, list[CommentChain]]], only: list[str] | None, where: str
-) -> list[tuple[_Change, list[CommentChain]]]:
-    """*pending* narrowed to the chains *only* names; all of it without ``--only``.
-
-    An id is a draft's own id, or any comment id in its chain: the CHAIN that ``ger reply``
-    answered names the draft it wrote there.
-    """
-    if only is None:
-        return pending
-    wanted = {draft_id.strip() for draft_id in only}
-
-    def ids(chain: CommentChain) -> set[str]:
-        return {chain.root_id, *(c.comment_id for c in chain.comments if c.comment_id)}
-
-    found = {i for _, chains in pending for chain, _ in drafts_in(chains) for i in ids(chain)}
-    if missing := sorted(wanted - found):
-        raise ChangeResolutionError(f"no draft of yours in a chain with id {', '.join(missing)} on {where}")
-    narrowed = [
-        (change, [chain for chain, _ in drafts_in(chains) if ids(chain) & wanted]) for change, chains in pending
-    ]
-    return [(change, chains) for change, chains in narrowed if chains]
-
-
-def _publish(
-    args: argparse.Namespace, p: argparse.ArgumentParser, service: GerritService, cwd: Path, branch: str | None
-) -> int:
+def _publish(args: argparse.Namespace, run: RunContext, branch: str | None) -> int:
     """List what goes out on the targets, confirm, and post it change by change.
 
     Your drafts (all, or ``--only`` ones), ``--vote`` votes and the ``-m`` message. A change
@@ -305,10 +271,11 @@ def _publish(
     if args.keep_drafts and args.only:
         raise UsageError("--keep-drafts publishes no drafts; it cannot be combined with --only")
     # Publishing acts on Gerrit changes, so a bare number names one (as for --change).
-    changes, where = _gerrit_changes(service, cwd, [as_change_only(t) for t in args.targets], branch=branch)
-    pending = [] if args.keep_drafts else _selected(_pending_drafts(service, changes), args.only, where)
+    service = run.gerrit
+    changes, where = _gerrit_changes(run, [as_change_only(t) for t in args.targets], branch=branch)
+    freshness = {c.key: c.freshness for c in changes}
+    with_drafts = {} if args.keep_drafts else service.comments.drafts_to_publish(freshness, args.only, where=where)
     message = "\n\n".join(args.message) if args.message else None
-    with_drafts = {change.key: chains for change, chains in pending}
     named = bool(args.targets) and bool(message or votes)
     posts = [c for c in changes if c.key in with_drafts or named]
     results: list[dict[str, object]] = [
@@ -323,10 +290,14 @@ def _publish(
                 print(f"  + {extras}")
         if not posts:
             print(f"no drafts to publish on {where}")
+    # Nothing here, and nothing named: say where your drafts are instead (one has:draft query).
+    elsewhere = _drafts_elsewhere(service, changes) if not posts and not args.targets else []
+    if elsewhere and not args.json_:
+        print(f"  {drafts_elsewhere(dict.fromkeys(elsewhere))}")
     count = sum(len(drafts_in(chains)) for chains in with_drafts.values())
-    what = f"{count} draft(s){f' and {extras}' if extras else ''} on {len(posts)} change(s)"
-    if posts and not args.dry_run and not _confirmed(args, what):
-        return int(ExitCode.REFUSED)
+    what = f"{counted(count, 'draft')}{f' and {extras}' if extras else ''} on {counted(len(posts), 'change')}"
+    if posts and not args.dry_run and not confirm_publish(args, what):
+        return int(ExitCode.OK)
 
     failed = False
     for change in posts:
@@ -347,15 +318,22 @@ def _publish(
                 )
                 row["status"] = "published"
                 if not args.json_:
-                    print(f"published {row['drafts']} draft(s){f' and {extras}' if extras else ''} on {change.summary}")
+                    with_extras = f" and {extras}" if extras else ""
+                    print(f"published {counted(len(drafts), 'draft')}{with_extras} on {change.summary}")
             except GerritApiError as error:
                 failed = True
                 row.update(status="failed", error=str(error))
                 print(f"gerrit error: {change.key}: {error}", file=sys.stderr)
         results.append(row)
     if args.json_:
-        print(json.dumps({"changes": results}, indent=2))
+        print(json.dumps({"changes": results, **({"drafts_elsewhere": elsewhere} if elsewhere else {})}, indent=2))
     return int(ExitCode.GERRIT) if failed else int(ExitCode.OK)
+
+
+def _drafts_elsewhere(service: GerritService, changes: list[_Change]) -> list[int]:
+    """Your changes beyond *changes* that hold drafts of yours, by number."""
+    here = {change.key for change in changes}
+    return [view.number for view in service.comments.drafted_changes() if view.number and view.key not in here]
 
 
 def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> int:
@@ -366,13 +344,13 @@ def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> 
 def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
     p = _build_parser()
     args = p.parse_args(argv)
-    message, unresolved, comment_id, change = "", None, "", None
+    message, unresolved, ref, change = "", None, ChainRef(""), None
     if args.publish:
         _check_publish_args(p, args)
     else:
         message, unresolved = _message_and_flag(p, args)
-        comment_id, change = _chain_ref(p, args)
-    run, _ = init_cli_runtime(args, gerrit=gerrit)
+        ref, change = _chain_ref(p, args)
+    run = init_cli_runtime(args, gerrit=gerrit)
     cwd, settings = run.cwd, run.settings
     branch = args.branch or run.repo.working_branch
     searches_stack = change is None and not (args.publish and args.targets)
@@ -381,8 +359,8 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
 
     service = run.gerrit
     if args.publish:
-        return _publish(args, p, service, cwd, branch)
-    match, change_url = _find(service, cwd, comment_id, change=change, branch=branch)
+        return _publish(args, run, branch)
+    match, change_url = _find(run, ref, change=change, branch=branch)
     url = gerrit_inline_comment_url(change_url, match.chain.root_id)
     if args.discard:
         removed = service.comments.discard_reply(match.change, match.chain)

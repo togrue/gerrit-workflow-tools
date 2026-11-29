@@ -74,10 +74,10 @@ _NO_ID = "I" + "0" * 40
         ("push", [_NO_ID], f"cannot resolve '{_NO_ID}': no commit in the local stack has that Change-Id"),
         ("push", ["change:99999"], "cannot resolve 'change:99999': Gerrit has no such change"),
         ("sha", [_NO_ID], f"cannot resolve '{_NO_ID}': no commit has that Change-Id"),
-        ("show", ["99999"], "cannot resolve '99999': no commit by that name; did you mean change:99999?"),
-        ("fix", ["99999"], "cannot resolve '99999': no commit by that name; did you mean change:99999?"),
-        ("edit", ["99999"], "cannot resolve '99999': no commit by that name; did you mean change:99999?"),
-        ("push", ["99999"], "cannot resolve '99999': no commit by that name; did you mean change:99999?"),
+        ("show", ["99999"], "cannot resolve '99999': no commit by that name, and Gerrit has no such change"),
+        ("fix", ["99999"], "cannot resolve '99999': no commit by that name, and Gerrit has no such change"),
+        ("edit", ["99999"], "cannot resolve '99999': no commit by that name, and Gerrit has no such change"),
+        ("push", ["99999"], "cannot resolve '99999': no commit by that name, and Gerrit has no such change"),
     ],
 )
 def test_not_found_reads_the_same_in_every_command(
@@ -163,7 +163,7 @@ def test_resolve_and_show_json_agree_on_narrowed_change_id(
     assert "119900" in err_s
 
 
-@pytest.mark.parametrize("form", ["change-id", "change-number", "triplet"])
+@pytest.mark.parametrize("form", ["change-id", "change-number", "short", "hash", "bare", "triplet"])
 def test_resolve_and_show_agree_on_the_local_commit_of_a_stack_change(
     form: str, stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -180,6 +180,9 @@ def test_resolve_and_show_agree_on_the_local_commit_of_a_stack_change(
     changeish = {
         "change-id": row.change_id,
         "change-number": f"change:{info['_number']}",
+        "short": f"c{info['_number']}",  # how ger prints a change: a commit first, else the change
+        "hash": f"#{info['_number']}",
+        "bare": str(info["_number"]),
         "triplet": build_triplet("testproj", "main", row.change_id),
     }[form]
 
@@ -192,7 +195,7 @@ def test_resolve_and_show_agree_on_the_local_commit_of_a_stack_change(
     assert resolve_block["local_sha"] == row.sha
 
 
-@pytest.mark.parametrize("form", ["change-id", "change-number", "triplet"])
+@pytest.mark.parametrize("form", ["change-id", "change-number", "short", "hash", "bare", "triplet"])
 def test_push_and_edit_take_rev_as_the_same_stack_changeish(
     form: str, stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -211,6 +214,9 @@ def test_push_and_edit_take_rev_as_the_same_stack_changeish(
     changeish = {
         "change-id": row.change_id,
         "change-number": f"change:{info['_number']}",
+        "short": f"c{info['_number']}",  # how ger prints a change: a commit first, else the change
+        "hash": f"#{info['_number']}",
+        "bare": str(info["_number"]),
         "triplet": build_triplet("testproj", "main", row.change_id),
     }[form]
 
@@ -242,8 +248,8 @@ def test_log_on_main_target_uses_main_triplet_not_dev(web_stack_repo: Path, monk
     assert row["code_review"] == 2
     assert "/+/120100" in (row.get("gerrit_url") or "")
     assert "resolution_note" in row
-    assert "120100" in row["resolution_note"]
-    assert "119900" in row["resolution_note"]
+    # The commit's own footer: narrowed to the push target as expected, so the note only says where else.
+    assert row["resolution_note"] == "note: also on dev as c119900 (same Change-Id)"
 
 
 def test_log_resolution_notes_do_not_requery_per_change_id(
@@ -626,9 +632,9 @@ def test_push_prompt_completes_reviewers_on_the_push_branch_change(
         return parse_push_options_line("")
 
     monkeypatch.setattr(sys, "stdin", _TtyStdin())
-    monkeypatch.setattr("gerrit_workflow_tools.cli_push.options_line_available", lambda: True)
-    monkeypatch.setattr("gerrit_workflow_tools.push_preview.prompt_reviewers_line", _prompt)
-    monkeypatch.setattr("gerrit_workflow_tools.push_preview.prompt_save_reviewers", lambda: False)
+    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.options_line_available", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.prompt_reviewers_line", _prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.prompt_save_reviewers", lambda: False)
     monkeypatch.setattr("builtins.input", lambda *_a: pytest.fail("the options line replaces the [Y/n/r] question"))
     pushed = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", pushed)
@@ -640,3 +646,51 @@ def test_push_prompt_completes_reviewers_on_the_push_branch_change(
     refs = [str(call.args[0]) for call in store.calls_to("suggest_change_reviewers")]
     assert refs and all(ref not in on_main for ref in refs), refs
     assert {store.get_change(ref)["_number"] for ref in refs} <= set(on_main.values())
+
+
+@pytest.mark.parametrize("main_fn", [gshow_main, resolve_main])
+def test_a_commit_named_like_a_change_wins_and_the_note_says_how_to_name_the_change(
+    main_fn: Callable[..., int], stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``c7`` is a branch here: a git revision first (spec §2.2), with a note naming the change."""
+    _configure_web(stack_repo)
+    git("branch", "c7", "HEAD~1", cwd=stack_repo)
+    sha = git_out("rev-parse", "HEAD~1", cwd=stack_repo)
+    code, out, err = run_cli(stack_repo, main_fn, ["--json", "c7"], monkeypatch, gerrit=ChangeStore({}))
+    assert code == 0, err
+    assert json_stdout(out)["resolution"]["local_sha"] == sha
+    assert f"note: 'c7' is commit {sha[:7]}" in err and "write change:7" in err
+
+
+@pytest.mark.parametrize("main_fn", [gshow_main, resolve_main])
+def test_an_ambiguous_query_exits_4_and_lists_each_candidate(
+    main_fn: Callable[..., int], web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """docu/spec/exit-codes.md: 4 AMBIGUOUS, candidates as ``cN (triplet, status)``, as for a Change-Id."""
+    sha = git_out("rev-parse", "HEAD~1", cwd=web_stack_repo)
+    first = change_info_for_sha(sha, _cid("a1"), number=2049, branch="main")
+    second = change_info_for_sha(sha, _cid("a2"), number=2048, branch="main")
+    store = ChangeStore({str(first["id"]): first, str(second["id"]): second})
+    store.stub_query("topic:x", [first, second])
+    code, _out, err = run_cli(web_stack_repo, main_fn, ["q:topic:x"], monkeypatch, gerrit=store)
+    assert code == ExitCode.AMBIGUOUS
+    assert "ambiguous change query (2 matches): c2049 (" in err and f"~main~{_cid('a2')}, NEW)" in err
+    store.stub_query("topic:none", [])
+    code, _out, err = run_cli(web_stack_repo, main_fn, ["q:topic:none"], monkeypatch, gerrit=store)
+    assert (code, err.strip()) == (ExitCode.NOT_FOUND, "error: cannot resolve 'q:topic:none': no Gerrit change matches")
+
+
+def test_a_typed_change_id_gets_the_full_note_and_a_stack_commit_the_short_one(
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Change-Id from the commit's own footer goes to the push target as expected: only where else it is."""
+    cid = _cid("2")  # HEAD~2's own footer
+    sha = git_out("rev-parse", "HEAD~2", cwd=web_stack_repo)
+    store = ChangeStore(_mock_dual_branch_details(change_id=cid, sha=sha))
+    _code, _out, typed = run_cli(web_stack_repo, resolve_main, [cid], monkeypatch, gerrit=store)
+    _code, _out, footer = run_cli(web_stack_repo, gshow_main, ["HEAD~2"], monkeypatch, gerrit=store)
+    assert typed.splitlines()[0] == (
+        f"note: Change-Id {cid} matches 2 changes (branches: main c120100, dev c119900); "
+        "using c120100 on 'main' (your push target). Name another by its number (c119900) or triplet."
+    )
+    assert footer.splitlines()[0] == "note: also on dev as c119900 (same Change-Id)"

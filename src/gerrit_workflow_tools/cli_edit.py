@@ -4,24 +4,27 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from pathlib import Path
 from typing import Literal
 
+from gerrit_workflow_tools.cli_args import (
+    add_color_args,
+    add_message_args,
+    add_verbose_and_debug_log_args,
+    changeish_help,
+    read_message,
+)
 from gerrit_workflow_tools.cli_attention import (
     print_cursor_history,
     print_cursor_status,
     require_stack_upstream,
     set_cursor_from_changeish,
 )
-from gerrit_workflow_tools.cli_common import (
-    ExitCode,
-    add_verbose_and_debug_log_args,
-    changeish_help,
-    init_cli_runtime,
-    run_cli_command,
-)
+from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.cli_notes import print_stack_commit_notes
+from gerrit_workflow_tools.cli_terminal import stdin_is_terminal
 from gerrit_workflow_tools.core.attention_cursor import AttentionCursors
 from gerrit_workflow_tools.core.edit_attention_walk import (
     EditTarget,
@@ -31,17 +34,18 @@ from gerrit_workflow_tools.core.edit_attention_walk import (
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.git_run import git_out
 from gerrit_workflow_tools.core.git_state import rebase_underway
-from gerrit_workflow_tools.core.rebase_state import (
-    RebaseAction,
-    edit_stop_next_step,
-    unmerged_paths,
-)
+from gerrit_workflow_tools.core.rebase_next_step import attention_stop_hint, rebase_refusal
+from gerrit_workflow_tools.core.rebase_state import RebaseAction, unmerged_paths
+from gerrit_workflow_tools.core.review_checkout import staged_review_refusal
 from gerrit_workflow_tools.core.rewrite_refusal import closed_change_refusal, pinned_target_refusal
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import get_stack_snapshot, pinned_count, rewrite_base
+from gerrit_workflow_tools.core.stack import pinned_count, rewrite_base
+from gerrit_workflow_tools.core.step_outcome import refusal_recorded
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.rebase_run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase
 from gerrit_workflow_tools.render.status_fmt import attention_text
+from gerrit_workflow_tools.render.wrap import say
+from gerrit_workflow_tools.reword_run import message_from_editor, reword
 
 
 logger = logging.getLogger(__name__)
@@ -52,11 +56,6 @@ __all__ = [
     "main_reword",
     "resolve_first_edit_attention_sha",
 ]
-
-
-def _stack_change_ids(run: RunContext, branch: str | None) -> set[str]:
-    stack = get_stack_snapshot(run.cwd, branch, settings=run.settings)
-    return {commit.change_id for commit in stack.commits if commit.change_id}
 
 
 def _build_parser(*, prog: str, description: str, default_action: Literal["edit", "reword"]) -> argparse.ArgumentParser:
@@ -73,7 +72,7 @@ def _build_parser(*, prog: str, description: str, default_action: Literal["edit"
         action="store_true",
         help=(
             "Reset the attention walk to the oldest commit that needs edit attention "
-            "(unresolved comments or failed build; a vote alone does not count)."
+            "(comments to answer, a failed build or a negative vote)."
         ),
     )
     p.add_argument(
@@ -118,11 +117,20 @@ def _build_parser(*, prog: str, description: str, default_action: Literal["edit"
             help="Stop at commit to amend (interactive rebase edit).",
         )
         g.add_argument("--drop", dest="action_override", action="store_const", const="drop", help="Drop commit.")
+    add_message_args(
+        p
+    ).description = "The new message for a reword, without an editor; a message without a Change-Id keeps the commit's."
     add_verbose_and_debug_log_args(
         p,
-        debug_log_help="Log git commands and rebase sequence editor steps to stderr.",
     )
+    add_color_args(p)
     return p
+
+
+_REWORD_DESCRIPTION = (
+    "Reword a commit in the current stack: only messages change, no rebase, so uncommitted changes stay "
+    "and nothing can conflict. The message comes from -m / -F, else your editor (or use --edit / --drop)."
+)
 
 
 def _build_parser_edit() -> argparse.ArgumentParser:
@@ -138,7 +146,7 @@ def _build_parser_reword() -> argparse.ArgumentParser:
     """Build parser for ``ger reword`` (bash completion and tests)."""
     return _build_parser(
         prog="ger reword",
-        description="Start an interactive rebase to reword a commit in the current stack (or use --edit / --drop).",
+        description=_REWORD_DESCRIPTION,
         default_action="reword",
     )
 
@@ -168,7 +176,7 @@ def _resolve_target(run: RunContext, args: argparse.Namespace, *, branch: str | 
         # Said before the editor opens: the walk chose this commit, not the user.
         why = attention_text(target.row) or "needs edit attention"
         walk = _WALK[target.cursor_action]
-        print(f"{_VERBS[action]} {target.row.short_sha} {target.row.summary} ({walk}: {why})", file=sys.stderr)
+        say(f"{_VERBS[action]} {target.row.short_sha} {target.row.summary} ({walk}: {why})")
     return target
 
 
@@ -177,7 +185,7 @@ _VERBS = {"edit": "editing", "reword": "rewording", "drop": "dropping"}
 _WALK = {"first": "oldest needing attention", "next": "next needing attention", "resume": "attention walk"}
 
 
-def _continue_stopped_rebase(cwd: Path, repo_dir: Path | None) -> int:
+def _continue_stopped_rebase(run: RunContext, repo_dir: Path | None) -> int:
     """Finish the rebase a previous edit left stopped.
 
     Returns 0 when that rebase is done. Git's own code when ``--continue`` fails; refused first, as
@@ -185,11 +193,11 @@ def _continue_stopped_rebase(cwd: Path, repo_dir: Path | None) -> int:
     ``ExitCode.GIT`` when git exited 0 but a rebase is still underway, so a new one
     cannot start.
     """
+    cwd = run.cwd
     print("continuing the rebase", file=sys.stderr)
-    code = go_on_with_rebase(cwd, RebaseAction.CONTINUE, walk_on=_WALK_ON)
+    with refusal_recorded(cwd, "edit -n"):
+        code = go_on_with_rebase(run, RebaseAction.CONTINUE, walk_on=_WALK_ON)  # says `rebase finished: …`
     if not rebase_underway(repo_dir):
-        if code == 0:
-            print("rebase finished", file=sys.stderr)
         return code
     if code == 0:
         print("rebase is still in progress; `ger edit -n` to continue it", file=sys.stderr)
@@ -210,11 +218,13 @@ def _run_interactive_stack_rebase(
     """Shared implementation for ``ger edit`` and ``ger reword``."""
     p = _build_parser(prog=prog, description=description, default_action=default_action)
     args = p.parse_args(argv)
-    run, _summary_highlighter = init_cli_runtime(args, gerrit=gerrit)
+    run = init_cli_runtime(args, gerrit=gerrit)
     cwd, settings = run.cwd, run.settings
     # The git dir stays where it is while the rebase moves HEAD: read once, asked throughout.
     repo_dir = run.worktree.repository_dir
     _validate_targeting_args(p, args)
+    if refusal := staged_review_refusal(repo_dir, cwd):
+        raise UsageError(refusal)
 
     branch = run.repo.working_branch
 
@@ -231,8 +241,13 @@ def _run_interactive_stack_rebase(
         return set_cursor_from_changeish(run, args.set_cursor, branch=branch)
 
     action = args.action_override or default_action
+    given = args.message is not None or args.file is not None
+    if given and action != "reword":
+        p.error("-m and -F give a reword its message: use them with ger reword, or ger edit --reword")
+    if args.message is not None and args.file is not None:
+        p.error("give the message with one of -m or -F")
     logger.debug(
-        "gedit cwd=%s rev_arg=%r first=%s next=%s action=%s",
+        "ger edit cwd=%s rev_arg=%r first=%s next=%s action=%s",
         cwd,
         args.rev,
         args.first_attention_commit,
@@ -241,56 +256,58 @@ def _run_interactive_stack_rebase(
     )
 
     if rebase_underway(repo_dir) and default_action == "edit" and args.next_attention:
-        continued = _continue_stopped_rebase(cwd, repo_dir)
+        continued = _continue_stopped_rebase(run, repo_dir)
         if continued != 0:
             return continued
-    require_history_rewrite(cwd, repo_dir=repo_dir)
-    target = _resolve_target(run, args, branch=branch, action=action)
-    full, cursor_change_id, cursor_action = target.sha, target.change_id, target.cursor_action
-    short = target.row.short_sha if target.row else git_out("rev-parse", "--short", full, cwd=cwd)
-    # Rewritten where it sits; a merge pins everything up to it, so the rebase starts from the newest one.
-    snapshot = target.snapshot
-    pinned = pinned_count(cwd, snapshot.commits)
-    if refusal := pinned_target_refusal(cwd, snapshot, pinned, full, action=action):
+    if action != "reword":  # a reword touches no tree: uncommitted changes are no obstacle
+        require_history_rewrite(cwd, repo_dir=repo_dir)
+    elif refusal := rebase_refusal(cwd, repo_dir=repo_dir):
         raise UsageError(refusal)
+    target = _resolve_target(run, args, branch=branch, action=action)
+    full, cursor_change_id, cursor_action, row = target.sha, target.change_id, target.cursor_action, target.row
+    short = row.short_sha if row else git_out("rev-parse", "--short", full, cwd=cwd)
     # Dropping a change Gerrit closed is just what to do with it; editing or rewording it is not.
     if action != "drop" and (
         refusal := closed_change_refusal(run.gerrit, cursor_change_id, commit=short, statuses=target.statuses)
     ):
         raise UsageError(refusal)
+    if action == "reword":
+        if not given and not (stdin_is_terminal() or os.environ.get("GIT_EDITOR")):
+            raise UsageError(
+                "no terminal to edit the message in: give it with -m MSG or -F FILE ('-': stdin), "
+                "or set GIT_EDITOR to an editor that runs without one"
+            )
+        message = read_message(args.message, args.file) if given else message_from_editor(run, full)
+        code = reword(run, full, message)
+        if code == 0 and cursor_change_id and branch is not None:
+            cursors.move(branch, cursor_change_id, action=cursor_action, sha=full)
+        return code
+    # Rewritten where it sits; a merge pins everything up to it, so the rebase starts from the newest one.
+    # A reword recreates the commits above it, merges included, so only an edit or a drop is pinned.
+    snapshot = target.snapshot
+    pinned = pinned_count(cwd, snapshot.commits)
+    if refusal := pinned_target_refusal(cwd, snapshot, pinned, full, action=action):
+        raise UsageError(refusal)
     rebase_fork = rewrite_base(cwd, snapshot, pinned)
 
-    env = {"GEDIT_FULL_SHA": full, "GEDIT_SHORT_SHA": short, "GEDIT_ACTION": action}
+    env = {"GER_EDIT_SHORT_SHA": short, "GER_EDIT_ACTION": action}
     if args.debug_log:
-        env["GEDIT_DEBUG_LOG"] = "1"
-    logger.debug("gedit rebasing onto %s to stop at %s", rebase_fork[:8], short)
+        env["GER_EDIT_DEBUG_LOG"] = "1"
+    logger.debug("ger edit rebasing onto %s to stop at %s", rebase_fork[:8], short)
     returncode = run_interactive_rebase(
-        cwd,
+        run,
         rebase_fork,
         sequence_editor="rebase_sequence_editor",
         env=env,
         walk_on=_WALK_ON if cursor_change_id and cursor_action != "set" else None,
+        undo="reset" if action == "drop" else "cherry-pick",  # a drop changed nothing else: reset takes it back
+        before=snapshot.commits,
     )
     # A non-zero exit with a rebase underway is a conflict: the walk did reach this commit.
     if cursor_change_id and branch is not None and (returncode == 0 or rebase_underway(repo_dir)):
         cursors.move(branch, cursor_change_id, action=cursor_action, sha=full)
-    if returncode == 0 and rebase_underway(repo_dir):
-        subject = target.row.summary if target.row else git_out("log", "-1", "--format=%s", full, cwd=cwd)
-        print(f"stopped at {short} {subject}", file=sys.stderr)
-        print(f"next: {edit_stop_next_step(_WALK_ON)}", file=sys.stderr)
-    elif returncode == 0 and action == "drop":
-        print(f"dropped {git_out('log', '-1', '--format=%h %s', full, cwd=cwd)}", file=sys.stderr)
-        print(
-            f"to get it back: git reset --keep {git_out('rev-parse', '--short', 'ORIG_HEAD', cwd=cwd)}", file=sys.stderr
-        )
-    elif returncode == 0 and action == "reword":
-        for lost in sorted(target.stack_change_ids - _stack_change_ids(run, branch)):
-            print(
-                f"warning: Change-Id {lost} left the stack; the next push creates a new change. "
-                f"The old change stays open on Gerrit: put `Change-Id: {lost}` back with `ger reword {short}` "
-                "to keep updating it, or abandon it there.",
-                file=sys.stderr,
-            )
+    if returncode == 0 and rebase_underway(repo_dir) and row and (hint := attention_stop_hint(row.attention_reasons)):
+        say(hint)
     walked = args.next_attention or args.first_attention_commit
     moved = default_action == "edit" and walked and returncode == 0
     if moved and settings.show_after_edit:
@@ -321,7 +338,7 @@ def main_reword(argv: list[str] | None = None, *, gerrit: GerritRest | None = No
         lambda: _run_interactive_stack_rebase(
             argv,
             prog="ger reword",
-            description="Start an interactive rebase to reword a commit in the current stack (or use --edit / --drop).",
+            description=_REWORD_DESCRIPTION,
             default_action="reword",
             gerrit=gerrit,
         )

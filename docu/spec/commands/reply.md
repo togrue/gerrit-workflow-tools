@@ -31,7 +31,7 @@ ger show --json                    -> its open chains, with their root ids (--ai
 ger reply <id> --done              -> draft "Done", resolving the chain
 ger reply <id> -F -                -> draft a longer answer from stdin; the chain stays open
 ger edit -n                        -> continue the rebase, stop at the next commit;
-                                      exit 7 when none is left
+                                      exit 10 (NO_EDIT_ATTENTION) when none is left
 ger push                           -> push options line "publish-drafts": Enter pushes and publishes
 ```
 
@@ -66,12 +66,16 @@ ger reply --publish [REV ...] [--only ID ... | --keep-drafts] [--vote LABEL=N ..
 
 | Form | Example | Change comes from |
 |------|---------|-------------------|
+| Place | `calc/trig.py:7` | `--change`, else a lookup across the local stack |
 | Comment id | `9f8e7d6c` | `--change`, else a lookup across the local stack |
+| Comment id prefix | `a1b2` (four characters at least) | `--change`, else a lookup across the local stack |
 | Comment URL | `https://host/c/proj/+/123/comment/a1b2c3d4_5e6f7a8b/` | The URL. Giving `--change` as well exits `2` |
 
-Any comment in the chain names the whole chain, whether it is the root or a reply. That way an id copied from any line of `ger show --json` works.
+Any comment in the chain names the whole chain, whether it is the root or a reply. That way an id copied from any line of `ger show --json` works. A full id is matched first. `PATH:LINE` is the place `ger show` prints a chain at: it names the unresolved chain there (a range chain covers its lines), or, with none unresolved, the chains there; `PATH` may be the tail of the chain's path. Last, a unique prefix of any comment id. The matching is `comment_chains.find_chains`, shared with `ger serve`.
 
-**Without `--change`**, the id is looked up in the comment chains of every change in the local stack (`upstream_tip..HEAD`). These are the same comment fetches `ger show --stack` makes, served from the follow-up cache. Writes go to the stack's triplet, never to a bare Change-Id that could name several branches. On a detached HEAD with no branch to take a stack from, only HEAD's change is searched. One match is used. No match exits `3`, and the message names the changes it searched. More than one match exits `4` and lists the candidates. Comment ids are UUIDs, so this should only happen on corrupt data.
+When nothing matches, the error lists the open chains it searched, one per line (`  <root id>  <path:line>  <first words>`), so the next attempt can name one. When a place or prefix names several chains, it exits `4` and lists them the same way.
+
+**Without `--change`**, the id is looked up in the comment chains of every change in the local stack (`upstream_tip..HEAD`). These are the same comment fetches `ger show --stack` makes, served from the follow-up cache. Writes go to the stack's triplet, never to a bare Change-Id that could name several branches. On a detached HEAD with no branch to take a stack from, only HEAD's change is searched. One match is used. No match exits `3`, and the message names where it searched and lists the open chains there. More than one match exits `4` and lists the candidates.
 
 **With `--change`**, the full changeish grammar applies ([change-and-commit-identifiers.md](../change-and-commit-identifiers.md)), and only that change is searched. This is how you reply on a change that is not in your local stack, for example one you are reviewing.
 
@@ -101,7 +105,7 @@ An empty message exits `2`. Combining `--done` with `-m`, `-F` or `--unresolve` 
 
 - `--only ID` (repeatable) publishes just those drafts: the draft's own id, or any comment id of its chain (the `CHAIN` that `ger reply` answered); your other drafts stay drafts. An id that is none of your drafts on the targets exits `3` before anything is sent. This is how an agent sends its own answers without publishing a draft the human keeps for later.
 - `--keep-drafts` publishes no draft at all: only the `-m` message and `--vote` votes go out, with every draft kept. What an agent uses for a change-level note on a change where the human has drafts pending.
-- `--vote LABEL=N` (repeatable, the grammar of `ger review --vote`) votes with the review.
+- `--vote LABEL=N` (repeatable, the grammar of `ger review --vote`: a bare `+1` is `Code-Review+1`) votes with the review.
 - `-m MSG` is the change message. On a change you **named** as `REV`, `-m` or `--vote` alone posts even with no draft to publish: a change-level note or a vote, with every draft kept (Gerrit's `drafts: KEEP`). With no `REV` it never goes to every change of the stack: only changes that have drafts to publish get it.
 
 `ger review --vote` is the reviewer-flow spelling of the same review POST (`GerritComments.publish_drafts`): it publishes every draft on the change under review.
@@ -112,7 +116,9 @@ An empty message exits `2`. Combining `--done` with `-m`, `-F` or `--unresolve` 
 | `--dry-run` | List what would be published and exit `0`. Allowed under the publish guard |
 | `-y`, `--yes` | Skip confirmation. Required when stdin is not a TTY, the same rule as `ger push`, and with `--json` or `--ai`, which never prompt |
 
-Publishing first prints every draft that is about to go out, grouped by change. Then it asks `Publish N draft(s)[ and <votes>, a message] on M change(s)? [y/N]` (default **no**: this one sends mail). Declining publishes nothing and exits `1`. A run without `-y` that cannot prompt (no terminal, `--json` or `--ai`) publishes nothing and exits `2` (`USAGE`), like every command that needs an answer it cannot ask for. Each published change prints `published N draft(s) on <subject>`.
+With no `REV` and no draft on the local stack, it says where your drafts are instead, from one `has:draft` query over your changes (at most 25): `no drafts to publish on the local stack`, then `  unpublished drafts on c2142: ger reply --publish c2142` (`drafts_elsewhere` in `--json`). A review left with `ger review --done` warns the same way.
+
+Publishing first prints every draft that is about to go out, grouped by change. Then it asks `Publish N drafts[ and <votes>, a message] on M changes? [y/N]` (`1 draft`, `1 change` for one) (default **no**: this one sends mail). Declining publishes nothing, says `cancelled` and exits `0`: your choice. A run without `-y` that cannot prompt (no terminal, `--json` or `--ai`) publishes nothing and exits `2` (`USAGE`), like every command that needs an answer it cannot ask for. Each published change prints `published N drafts on <subject>`.
 
 Each change is one REST call. A failure on one change is reported, the others are still tried, and the exit is `5` if any failed. A partial publish is listed per change, never summarised away. A publish drops the change's cached rows, so the next `ger show` sees the published chains at once.
 
@@ -129,7 +135,7 @@ With `--json`: `{"changes": [{"change": <triplet>, "url": ..., "drafts": N, "lab
 
 `ger push` looks for your drafts on the changes it is about to push: one `has:draft` query for those change numbers. When there are any:
 
-- **On a TTY**, the push options line is the usual one with `publish-drafts` at its end, and the status line shows `Drafts publish N`. Enter adds Gerrit's `publish-comments` push option ([Gerrit: publish-comments](https://gerrit-review.googlesource.com/Documentation/user-upload.html#publish-comments)), which publishes your drafts on every change the push updates. Without `publish-drafts` on the line, the push keeps them. `ger.pushPublishDrafts = false` starts the line without it ([Configuration](../../Configuration.md)). Without a terminal on stdout the prompt is `Push and publish N draft(s)? [Y/n/p/r]`, and `p` pushes without publishing.
+- **On a TTY**, the push options line is the usual one with `publish-drafts` at its end, and the status line shows `Drafts publish N`. Enter adds Gerrit's `publish-comments` push option ([Gerrit: publish-comments](https://gerrit-review.googlesource.com/Documentation/user-upload.html#publish-comments)), which publishes your drafts on every change the push updates. Without `publish-drafts` on the line, the push keeps them. `ger.pushPublishDrafts = false` starts the line without it ([Configuration](../../Configuration.md)). Without a terminal on stdout the prompt is `Push and publish N drafts? [Y/n/p/r]`, and `p` pushes without publishing.
 - **With `-y`**, drafts are published only when `--publish-comments` is also given. Scripts and agents never publish by accident.
 - Drafts on a change the push pushes but gives no new patchset (Gerrit already has that commit) are published over REST (`POST …/review`) with the same decision, since `publish-comments` cannot reach them. This works when the push has nothing else to send. Drafts on an outdated change, or behind the ready boundary, stay drafts; the preview lists the outdated ones by change.
 
@@ -205,6 +211,7 @@ DELETE /changes/{id}/revisions/{ps}/drafts/{draft-id}          discard
 POST   /changes/{id}/revisions/current/review                  publish:
          {"drafts": "PUBLISH_ALL_REVISIONS", "message": optional}
 GET    /changes/?q=has:draft+(change:N+OR+...)                 which pushed changes have drafts
+GET    /changes/?q=has:draft                                   which of your changes have drafts (nothing on the stack)
 ```
 
 The comment GET today already returns the published `patch_set`. The model keeps it: `InlineComment` gains its patchset and a draft flag, and `build_comment_chains` takes the drafts file map next to the published one. That keeps chain assembly in its one owner, `core/comment_chains.py`, so there is no second threading pass for drafts.
@@ -244,17 +251,7 @@ updated draft on src/app.py:42 (replaced: "Will do, after the refactor")
 
 ## Exit codes
 
-Shared table: [exit-codes.md](../exit-codes.md). No new codes.
-
-| Code | When |
-|------|------|
-| `0` | Draft written, discarded or published; `--dry-run` |
-| `1` | Publish declined, or non-TTY without `-y` |
-| `2` | Empty message, conflicting flags, `CHAIN` with `--publish`, a comment URL together with `--change`, no `CHAIN` without a TTY, publishing while `GER_NO_PUBLISH` is set |
-| `3` | Chain or change not found; `--discard` with no draft |
-| `4` | Comment id matched more than one change; ambiguous changeish |
-| `5` | Gerrit rejected a write, including a partial publish |
-| `6` | Missing `ger.webUrl` or credentials |
+Declining the publish prompt says `cancelled` and exits `0`. `0` when the command completed, non-zero when something went wrong ([exit-codes.md](../exit-codes.md)); the non-zero value is not part of the contract.
 
 ---
 

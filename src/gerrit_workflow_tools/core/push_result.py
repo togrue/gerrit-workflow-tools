@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from gerrit_workflow_tools.core.push_reviewers import ReviewerApplyResult
+from gerrit_workflow_tools.core.push_targets import PushedChange
 from gerrit_workflow_tools.core.push_unchanged import StateUpdate, StateUpdateFailure
 
 
@@ -24,8 +25,12 @@ class PushResult:
     updated: tuple[StateUpdate, ...] = ()
     """What was set over REST on changes Gerrit already had at that commit."""
     update_failures: tuple[StateUpdateFailure, ...] = ()
+    pushed: tuple[PushedChange, ...] = ()
+    """The changes Gerrit got a new patch set for, as it has them now (empty when it was not asked)."""
     nothing_sent: bool = False
     """Gerrit took no new patch set: every commit was already on it, or it answered ``no new changes``."""
+    chain_reviewers: ReviewerApplyResult | None = None
+    """The chain's people added to the changes the push created (``PushPlan.chain_people``)."""
 
     @property
     def set_nothing(self) -> bool:
@@ -35,7 +40,8 @@ class PushResult:
     @property
     def gerrit_failed(self) -> bool:
         """Gerrit refused what the push sets over REST: reviewers, or options on changes it already had."""
-        return bool(self.update_failures) or (self.reviewers is not None and not self.reviewers.ok)
+        failed = [r for r in (self.reviewers, self.chain_reviewers) if r is not None and not r.ok]
+        return bool(self.update_failures) or bool(failed)
 
 
 def push_rejected_no_new_changes(stdout: str, stderr: str) -> bool:

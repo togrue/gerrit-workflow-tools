@@ -15,11 +15,11 @@ from pathlib import Path
 import pytest
 
 from gerrit_workflow_tools.bash_completion_generator import _parser_builders
-from gerrit_workflow_tools.cli_common import output_format
+from gerrit_workflow_tools.cli_args import output_format
 from gerrit_workflow_tools.cli_resolve import main as resolve_main
 from gerrit_workflow_tools.cli_sha import main as sha_main
 from gerrit_workflow_tools.cli_show import main as show_main
-from gerrit_workflow_tools.cli_style import is_color_enabled, is_hyperlink_enabled, strip_ansi
+from gerrit_workflow_tools.render.style import is_color_enabled, is_hyperlink_enabled, strip_ansi
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head
 from tests.conftest import run_cli
@@ -109,7 +109,7 @@ def test_short_output_with_ai_is_the_human_text_without_colour(
     assert not is_color_enabled() and not is_hyperlink_enabled()
     _code, human, _err = run_cli(stack_repo, resolve_main, ["--color", "never", "HEAD"], monkeypatch, gerrit=store)
     assert ai == human
-    assert "Gerrit change: #103" in ai
+    assert "Gerrit change: c103" in ai
 
 
 def test_show_ai_turns_colour_off_on_stderr_too(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:

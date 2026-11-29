@@ -16,7 +16,7 @@ from tests.cli_gerrit_mocks import (
     build_details_by_change_id,
     stack_rows_mb_to_head,
 )
-from tests.helpers import write_rebase_head
+from tests.helpers import plain_git, write_rebase_head
 
 
 # ---------------------------------------------------------------------------
@@ -106,7 +106,7 @@ def test_attention_text_variants():
 
     assert attention_text(_commit(change_id=None, pushed=False, patchset_status="absent")) == "missing Change-Id"
     assert attention_text(_commit(abandoned=True)) == "abandoned"
-    assert attention_text(_commit(pushed=False, patchset_status="absent")) == "not-pushed"
+    assert attention_text(_commit(pushed=False, patchset_status="absent")) == "not pushed"
     assert attention_text(_commit(submittable=True)) == "submittable"
     assert attention_text(_commit(verified=-1)) == "build failed"
     assert attention_text(_commit(ci_failures=["Lint"])) == "CI failed: Lint"
@@ -183,7 +183,7 @@ def test_enriched_subject_not_pushed_shows_dash():
     annotate_attention([commit])
     subj = _enriched_subject(commit)
     assert "-" in subj
-    assert "not-pushed" in subj
+    assert "not pushed" in subj
 
 
 # ---------------------------------------------------------------------------
@@ -241,6 +241,29 @@ def test_enrich_todo_annotates_with_gerrit_status(stack_repo: Path):
     assert "# Rebase a1b2c3" in result
 
 
+def test_the_todo_says_what_ger_log_says_with_a_legend_and_the_ready_boundary(stack_repo: Path, monkeypatch) -> None:
+    """Each line's hints are its `ger log` row's; one comment line says what the tokens mean."""
+    from gerrit_workflow_tools.cli_log import main as log_main
+    from gerrit_workflow_tools.rebase_enricher import _enrich_todo
+    from tests.conftest import run_cli
+
+    git("config", "ger.webUrl", "https://g.example", cwd=stack_repo)
+    rows = stack_rows_mb_to_head(stack_repo)
+    store = _store(build_details_by_change_id(rows, per_index_overrides=[{}, {"cr": -2, "submittable": False}]))
+    result = _enrich_todo(_make_todo(rows), RunContext.open(stack_repo, gerrit=store))
+    # -v: every hint, as the todo has them; the first column is the Change-Id prefix there.
+    _code, log_out, _err = run_cli(stack_repo, log_main, ["--color", "never", "-v"], monkeypatch, gerrit=store)
+    in_log = {line.split()[0]: line.rsplit("  # ", 1)[1] for line in log_out.splitlines() if "  # " in line}
+    in_log = {next(r.short_sha for r in rows if (r.change_id or "").startswith(k)): v for k, v in in_log.items()}
+    in_todo = {line.split()[1]: line.rsplit("  # ", 1)[1] for line in result.splitlines() if line.startswith("pick ")}
+    assert in_todo == in_log and "review issues" in in_todo[rows[1].short_sha]
+    lines = result.splitlines()
+    # `test! temporary experiment` is the ready boundary, as in `ger log`.
+    assert lines[2] == "# ---- ready boundary: `ger push` sends the commits above ----"
+    assert lines[3].startswith(f"pick {rows[2].short_sha} ")
+    assert lines[len(rows) + 1] == "# p pushed · v/cr Verified/Code-Review vote (? none yet) · com unresolved comments"
+
+
 def test_enrich_todo_unresolved_comments_shown(stack_repo: Path):
     from gerrit_workflow_tools.rebase_enricher import _enrich_todo
 
@@ -281,7 +304,7 @@ def test_enrich_todo_on_gerrit_api_error_degrades_gracefully(stack_repo: Path):
     # Must not raise; each pick line must still be enriched (degraded to not-pushed).
     for c in rows:
         assert f"pick {c.short_sha} # " in result
-    assert "not-pushed" in result
+    assert "not pushed" in result
 
 
 # ---------------------------------------------------------------------------
@@ -390,7 +413,7 @@ def test_main_missing_args_returns_1():
 # ---------------------------------------------------------------------------
 
 
-def test_resolve_editor_prefers_grebase_editor(tmp_path: Path, monkeypatch):
+def test_resolve_editor_prefers_the_rebase_editor_variable(tmp_path: Path, monkeypatch):
     from gerrit_workflow_tools.rebase_enricher import _resolve_editor
 
     monkeypatch.setenv("GREBASE_EDITOR", "myeditor")
@@ -441,8 +464,8 @@ def _make_rebase_interceptor(captured: dict):
     """Return a fake subprocess.run that intercepts only ``git rebase -i …``."""
 
     def fake_run(cmd, **kwargs):
-        if isinstance(cmd, (list, tuple)) and list(cmd[:3]) == ["git", "rebase", "-i"]:
-            captured["cmd"] = list(cmd)
+        if plain_git(cmd)[:3] == ["git", "rebase", "-i"]:
+            captured["cmd"] = plain_git(cmd)
             captured["env"] = kwargs.get("env", {})
             return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
         return _real_subprocess_run(cmd, **kwargs)
@@ -584,6 +607,28 @@ def test_cli_rebase_onto_remote_sets_drop_env_when_flag(stack_repo: Path, monkey
         rebase_main(["--onto-remote", "--drop-merged-equivalent"])
 
     assert captured.get("env", {}).get("GREBASE_DROP_MERGED_EQUIVALENT") == "1"
+
+
+def test_cli_rebase_no_forms_override_the_config(stack_repo: Path, monkeypatch):
+    """ger.rebaseOntoRemote and ger.rebaseDropMergedEquivalent default on; the --no- forms turn them off."""
+    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.core.git_run import git
+
+    git("update-ref", "refs/remotes/origin/main", "main", cwd=stack_repo)
+    git("config", "ger.rebaseOntoRemote", "true", cwd=stack_repo)
+    git("config", "ger.rebaseDropMergedEquivalent", "true", cwd=stack_repo)
+    monkeypatch.chdir(stack_repo)
+    captured: dict = {}
+    with patch("subprocess.run", side_effect=_make_rebase_interceptor(captured)):
+        rebase_main([])
+    assert captured["cmd"] == ["git", "rebase", "-i", "origin/main"]
+    assert captured.get("env", {}).get("GREBASE_DROP_MERGED_EQUIVALENT") == "1"
+
+    captured = {}
+    with patch("subprocess.run", side_effect=_make_rebase_interceptor(captured)):
+        rebase_main(["--no-onto-remote", "--no-drop-merged-equivalent"])
+    assert captured["cmd"][:3] == ["git", "rebase", "-i"] and "origin/main" not in captured["cmd"]
+    assert captured.get("env", {}).get("GREBASE_DROP_MERGED_EQUIVALENT") != "1"
 
 
 def test_enrich_todo_drop_merged_equivalent_pick_to_drop(stack_repo: Path, monkeypatch):

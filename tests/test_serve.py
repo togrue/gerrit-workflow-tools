@@ -9,6 +9,7 @@ import json
 import logging
 import re
 import socket
+import struct
 import sys
 import threading
 import urllib.error
@@ -35,8 +36,9 @@ from gerrit_workflow_tools.core.gerrit_patchset import changes_ref
 from gerrit_workflow_tools.core.git_run import UnknownRevisionError, _run_git, git, git_out
 from gerrit_workflow_tools.core.inbox import DEFAULT_OUTGOING_QUERY, build_to_review_query
 from gerrit_workflow_tools.core.rebase_state import rebase_in_progress
-from gerrit_workflow_tools.core.reorder import ReorderRefusal, StackStep, reorder_stack, rewrite_stack
+from gerrit_workflow_tools.core.reorder import ReorderRefusal, StackStep, rewrite_stack
 from gerrit_workflow_tools.core.reorder_preview import PickConflict, PreviewUnavailable, first_conflict, swap_conflicts
+from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError
 from gerrit_workflow_tools.core.review_delta import patchset_delta_files
 from gerrit_workflow_tools.core.stack import Commit, read_commit_meta
 from gerrit_workflow_tools.server.api import GerApi
@@ -102,7 +104,8 @@ def _gerrit(repo: Path, overrides: list[dict[str, Any]] | None = None) -> tuple[
 
 def _get(api: GerApi, endpoint: str, /, **query: str | list[str]) -> dict[str, Any]:
     params = {name: value if isinstance(value, list) else [value] for name, value in query.items()}
-    return api.handle("GET", f"{V1}{endpoint}", params)
+    unlocked = api.handle_unlocked("GET", f"{V1}{endpoint}", params)
+    return unlocked if unlocked is not None else api.handle("GET", f"{V1}{endpoint}", params)
 
 
 def _post(api: GerApi, path: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -130,6 +133,106 @@ def test_stack_is_the_annotated_stack_with_the_ready_boundary(stack_repo: Path) 
     assert [c["current_patch_set"] for c in stack["commits"]] == [1] * 4, "the number the Change view names"
     assert [c["last_pushed_votes"] for c in stack["commits"]] == [None] * 4, "in step with Gerrit: votes are current"
     assert [c["code_change"] for c in stack["commits"]] == [None] * 4, "only a commit ahead of Gerrit has one"
+
+
+def test_stack_local_answers_from_git_alone_without_asking_gerrit(stack_repo: Path) -> None:
+    """``local=1``: the same commits at once, every Gerrit state unknown, Gerrit never asked."""
+    _store, _keys, rows = _gerrit(stack_repo)
+    stack = _get(GerApi(stack_repo, gerrit=_Refusing()), "/stack", local="1")
+    assert stack["local_only"] is True
+    assert [c["sha"] for c in stack["commits"]] == [row.sha for row in rows]
+    assert {c["patchset_status"] for c in stack["commits"]} == {"unknown"}
+    assert "gerrit_unavailable" not in stack
+    assert [c["held_back"] for c in stack["commits"]] == [False, False, True, True], "the ready boundary is git's"
+
+
+def test_show_says_why_gerrit_state_is_unknown_when_gerrit_refuses(stack_repo: Path) -> None:
+    """Refused credentials: the commit carries the reason, so a viewer says unknown, never none."""
+    from gerrit_workflow_tools.core.gerrit.rest import GerritUnavailableError
+
+    _gerrit(stack_repo)
+    refused = "Gerrit at g.example rejected the credentials (HTTP 401)"
+
+    class _Rejecting:
+        web_base = WEB
+
+        def __getattr__(self, name: str) -> Any:
+            def _fail(*_args: object, **_kwargs: object) -> Any:
+                raise GerritUnavailableError(refused, status=401, reason="credentials")
+
+            return _fail
+
+    shown = _get(GerApi(stack_repo, gerrit=_Rejecting()), "/show", rev="HEAD")["commits"][0]
+    assert shown["gerrit_unavailable"] == {"code": "GERRIT", "message": refused, "reason": "credentials"}
+    assert shown["patchset_status"] == "unknown"
+
+
+def test_stack_says_before_the_press_that_review_here_would_refuse_over_edits(stack_repo: Path) -> None:
+    """ger.reviewCheckout=branch and a changed tracked file: /stack names it, as ger review would refuse."""
+    store, _keys, _rows = _gerrit(stack_repo)
+    api = GerApi(stack_repo, gerrit=store)
+    assert _get(api, "/stack")["review_blocked"] is None
+    (stack_repo / "a.txt").write_text("edited\n")
+    assert _get(api, "/stack")["review_blocked"] is None, "a review worktree is not in the way of edits here"
+    git("config", "ger.reviewCheckout", "branch", cwd=stack_repo)
+    blocked = _get(api, "/stack")["review_blocked"]
+    assert (blocked["reason"], blocked["files"]) == ("uncommitted-changes", ["a.txt"])
+    assert blocked["message"].startswith("your working tree has changes to tracked files (a.txt)")
+
+
+class _Refusing:
+    """A Gerrit that fails the test when asked anything."""
+
+    web_base = WEB
+
+    def __getattr__(self, name: str) -> Any:
+        raise AssertionError(f"Gerrit was asked ({name})")
+
+
+def test_ger_log_json_and_stack_keep_their_keys_and_agree(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both answer from one stack overview: the keys each has today, and the same commits and boundary."""
+    store, _keys, rows = _gerrit(stack_repo)
+    code, out, _err = run_cli(stack_repo, log_main, ["--json"], monkeypatch, gerrit=store)
+    log = json_stdout(out)
+    stack = _get(GerApi(stack_repo, gerrit=store), "/stack")
+    assert code == ExitCode.OK
+    assert list(log) == ["stack", "rebase", "upstream", "commits", "next"]
+    assert list(stack) == [
+        *("branch", "head", "rebase_in_progress", "rebase", "upstream", "push_blocked", "staged_review"),
+        *("headline", "review_blocked", "last_outcome", "stack"),
+        *("summary", "commits"),
+        "next",
+    ]
+    assert list(stack["summary"]) == ["commits", "ready", "attention", "needs_edit", "not_on_gerrit"]
+    shared = [
+        *("sha", "change_id", "summary", "pushed", "patchset_status", "verified", "code_review"),
+        *("comments_unresolved", "comments_awaiting_reply", "comments_drafted", "comments_to_answer", "comments_total"),
+        *("ci_failures", "ci_links", "ci_pipelines"),
+        *(
+            "gerrit_url",
+            "number",
+            "current_patch_set",
+            "last_pushed_votes",
+            "code_change",
+            "ci_patch_set",
+            "submittable",
+            "votes",
+            "reviewers",
+            "work_in_progress",
+        ),
+        *("private", "attention_reasons", "severity", "change_status", "merged_equivalent", "blocks_chain"),
+    ]
+    assert list(log["commits"][0]) == [*shared, "abandoned", "rebase"]
+    assert list(stack["commits"][0]) == [
+        *shared,
+        *("short_sha", "abandoned", "diverged", "merge", "pinned", "rebase", "updated", "is_head", "held_back"),
+        "adds_change_id",
+        *("needs_edit", "fixup_of"),
+    ]
+    assert (log["stack"], log["upstream"], log["rebase"]) == (stack["stack"], stack["upstream"], stack["rebase"])
+    assert log["next"] == stack["next"]
+    assert [c["sha"] for c in log["commits"]] == [c["sha"] for c in stack["commits"]] == [r.sha for r in rows]
+    assert [c["held_back"] for c in stack["commits"]] == [False, False, True, True]
 
 
 def test_stack_says_how_far_the_upstream_moved_and_what_rebasing_onto_it_would_meet(
@@ -221,11 +324,100 @@ def test_overview_joins_both_sections_the_headline_and_the_local_stack(stack_rep
     assert [m["local_sha"] for m in chain["members"]] == [row.sha for row in rows]
     # And every member names its current patch set, local or not.
     assert [m["sha"] for m in chain["members"]] == [row.sha for row in rows]
-    # Failed CI outranks unresolved comments, wherever each sits in the chain.
+    # Within the chain, the headline is where the attention walk stops first: the oldest change
+    # needing an edit (101's comments), not the failed CI above it, as ger log names the blocker.
     headline = overview["headline"]
-    assert (headline["section"], headline["reason"], headline["number"]) == ("outgoing", "ci-failed", 102)
-    assert headline["text"] == "CI failed on 102: test! temporary experiment"
+    assert (headline["section"], headline["reason"], headline["number"]) == ("outgoing", "unresolved-comments", 101)
+    assert headline["text"] == "1 unresolved comment on 101: Extract command routing"
     assert overview["local"]["summary"]["commits"] == 4
+    assert next(c for c in overview["local"]["commits"] if c["needs_edit"])["sha"] == rows[1].sha
+
+
+def test_the_headline_names_the_oldest_blocker_with_its_own_most_urgent_reason(stack_repo: Path) -> None:
+    """The walk's first stop failed CI and has comments: CI it is, there; across chains CI still ranks first."""
+    both = {"verified": -1, "unresolved_comment_count": 1}
+    store, _keys, _rows = _gerrit(stack_repo, [{}, both, {"unresolved_comment_count": 1}, {}])
+    headline = _get(GerApi(stack_repo, gerrit=store), "/overview")["headline"]
+    assert (headline["reason"], headline["number"]) == ("ci-failed", 101)
+    store, _keys, _rows = _gerrit(stack_repo, [{"cr": -1}, {}, {"verified": -1}, {}])
+    headline = _get(GerApi(stack_repo, gerrit=store), "/overview", refresh="1")["headline"]
+    assert (headline["reason"], headline["number"]) == ("review-issues", 100)
+
+
+def test_your_own_push_or_vote_is_the_chains_last_activity_and_no_news(stack_repo: Path) -> None:
+    """Whose the last update was, as far as Gerrit tells: a patchset you uploaded, a vote you gave."""
+
+    def last_activity_yours(update: dict[str, Any]) -> bool:
+        store, keys, rows = _gerrit(stack_repo)
+        top = store._changes[keys[3]]  # pylint: disable=protected-access
+        top["updated"] = "2026-11-10 09:00:00.000000000"
+        top["revisions"][rows[3].sha].update(created=top["updated"], uploader={"_account_id": 1000})
+        top.update(update)
+        [chain] = _get(GerApi(stack_repo, gerrit=store), "/overview", refresh="1")["sections"][1]["chains"]
+        return bool(chain["last_activity_yours"])
+
+    assert last_activity_yours({}), "your push"
+    reviewed = {"_account_id": 2000, "value": 1, "date": "2026-11-10 10:00:00.000000000"}
+    later = {"updated": reviewed["date"], "labels": {"Code-Review": {"value": 1, "all": [reviewed]}}}
+    assert not last_activity_yours(later), "a reviewer's vote after it is news"
+    assert last_activity_yours(
+        {**later, "labels": {"Code-Review": {"value": 1, "all": [{**reviewed, "_account_id": 1000}]}}}
+    )
+    assert not last_activity_yours({"updated": "2026-11-10 11:00:00.000000000"}), (
+        "a comment by anyone: Gerrit does not say whose"
+    )
+
+
+def test_a_chain_member_carries_your_own_votes_on_its_current_patchset(stack_repo: Path) -> None:
+    """What the task header marks *voted by you*: your votes only, not a reviewer's."""
+    store, keys, _rows = _gerrit(stack_repo)
+    bob = {"_account_id": 2000, "value": -1}
+    you = {"_account_id": 1000, "value": 1}
+    store._changes[keys[2]]["labels"] = {"Code-Review": {"value": -1, "all": [bob, you]}}  # pylint: disable=protected-access
+    store._changes[keys[3]]["labels"] = {"Code-Review": {"value": -1, "all": [bob]}}  # pylint: disable=protected-access
+    [chain] = _get(GerApi(stack_repo, gerrit=store), "/overview", refresh="1")["sections"][1]["chains"]
+    assert [m["your_votes"] for m in chain["members"]] == [{}, {}, {"Code-Review": 1}, {}]
+
+
+def test_reviewed_files_are_gerrits_flag_one_request_each_way(stack_repo: Path) -> None:
+    """Files seen in the Change view: Gerrit's per-file flag of one patchset, read and set by number."""
+    store, _keys, _rows = _gerrit(stack_repo)
+    api = GerApi(stack_repo, gerrit=store)
+    assert _get(api, "/reviewed", change="101", patchset="1") == {"change": 101, "patch_set": 1, "reviewed": []}
+    marked = _post(api, "/reviewed", {"change": 101, "patchset": 1, "path": "b.txt"})
+    assert marked == {"change": 101, "patch_set": 1, "path": "b.txt", "reviewed": True}
+    _post(api, "/reviewed", {"change": 101, "patchset": 1, "path": "a.txt", "reviewed": True})
+    _post(api, "/reviewed", {"change": 101, "patchset": 1, "path": "b.txt", "reviewed": False})
+    store.calls.clear()
+    assert _get(api, "/reviewed", change="101", patchset="1")["reviewed"] == ["a.txt"]
+    assert [call.method for call in store.calls] == ["list_reviewed_files"], "nothing resolved: one request"
+    with pytest.raises(BadRequest):
+        _get(api, "/reviewed", change="101")
+
+
+def test_reviewed_marks_several_files_in_one_request(stack_repo: Path) -> None:
+    """Mark all seen: one request here, one to Gerrit per path; a bad path changes nothing."""
+    store, _keys, _rows = _gerrit(stack_repo)
+    api = GerApi(stack_repo, gerrit=store)
+    marked = _post(api, "/reviewed", {"change": 101, "patchset": 1, "paths": ["b.txt", "a.txt", "b.txt"]})
+    assert marked == {"change": 101, "patch_set": 1, "paths": ["b.txt", "a.txt"], "reviewed": True}
+    assert [call.method for call in store.calls].count("set_file_reviewed") == 2
+    assert _get(api, "/reviewed", change="101", patchset="1")["reviewed"] == ["a.txt", "b.txt"]
+    store.calls.clear()
+    for body in ({"paths": ["a.txt", "-x"]}, {"paths": [1]}, {"path": "a.txt", "paths": ["b.txt"]}, {}):
+        with pytest.raises(BadRequest):
+            _post(api, "/reviewed", {"change": 101, "patchset": 1, **body})
+    assert not [call for call in store.calls if call.method == "set_file_reviewed"], "nothing set"
+
+
+def test_file_reads_an_object_beside_the_request_being_served(stack_repo: Path) -> None:
+    """`/file` is not serialised: a checkout cannot change what a commit id names."""
+    store, _keys, rows = _gerrit(stack_repo)
+    api = GerApi(stack_repo, gerrit=store)
+    answer = api.handle_unlocked("GET", f"{V1}/file", {"rev": [rows[0].sha], "path": ["a.txt"]})
+    assert answer is not None and answer["content"] == "file a.txt\n"
+    with pytest.raises(NoRoute):
+        api.handle("GET", f"{V1}/file", {"rev": [rows[0].sha], "path": ["a.txt"]})
 
 
 def test_failed_ci_is_the_headline_only_on_the_local_stacks_chain(stack_repo: Path) -> None:
@@ -353,6 +545,11 @@ def test_show_carries_suggested_edits_as_ger_show_json_does(stack_repo: Path, mo
         }
 
     served = edits(commit)
+    # Where each replacement sits in the working files is the editor's (`worktree`, `original`), not `ger show`'s.
+    placed = {"worktree", "original"}
+    for found in served.values():
+        for edit in found or []:
+            edit["replacements"] = [{k: v for k, v in r.items() if k not in placed} for r in edit["replacements"]]
     assert served == edits(json_stdout(out)), err
     assert served["4f0a1c2b_8d9e7f60"][0]["fix_id"] == "a6b3c2d1_0e9f8a7b"
     assert served["7c6d5e4f_3a2b1c0d"][0]["in_message"] is True
@@ -368,6 +565,49 @@ def test_show_carries_suggested_edits_as_ger_show_json_does(stack_repo: Path, mo
     )
     block = BLOCK_COMMENT["message"]
     assert texts["7c6d5e4f_3a2b1c0d"] == (block, block), "a suggestion block is in the text already"
+
+
+def test_show_places_a_comment_of_a_stack_commit_in_the_working_file(stack_repo: Path) -> None:
+    """A comment on an earlier commit, drawn in the working file: at its line there, or outdated."""
+    store, keys, rows = _gerrit(stack_repo, [{}, {"unresolved_comment_count": 1}, {}, {}])
+    block = "Say what it is.\n\n```suggestion\nfile b.txt, the router\n```"
+    comment = {"id": "c1", "line": 1, "message": block, "unresolved": True, "patch_set": 1, "commit_id": rows[1].sha}
+    store.set_comments(keys[1], {"b.txt": [comment]})
+    api = GerApi(stack_repo, gerrit=store)
+
+    def shown() -> tuple[Any, Any]:
+        [chain] = _get(api, "/show", rev=rows[1].sha, comments="all")["commits"][0]["comment_chains"]
+        [replacement] = chain["comments"][0]["suggested_edits"][0]["replacements"]
+        return chain["worktree"], (replacement["worktree"], replacement["original"])
+
+    (stack_repo / "b.txt").write_text("a line above\nfile b.txt\n", encoding="utf-8")
+    moved = {"start_line": 2, "start_character": 0, "end_line": 3, "end_character": 0}
+    assert shown() == ({"start_line": 2, "line": 2, "outdated": False}, (moved, "file b.txt\n"))
+    (stack_repo / "b.txt").write_text("a line above\nfile b.txt, changed\n", encoding="utf-8")
+    assert shown() == ({"start_line": 1, "line": 1, "outdated": True}, (None, "file b.txt\n"))
+
+
+def test_show_places_a_comment_of_the_change_under_review_in_its_working_files(stack_repo: Path) -> None:
+    """Staged for review here, a change's files are the working files: a comment on them is placed there too."""
+    store, keys, rows = _gerrit(stack_repo)
+    for number, row in enumerate(rows, start=100):
+        git("update-ref", changes_ref(number, 1), row.sha, cwd=stack_repo)
+    _post(GerApi(stack_repo, gerrit=store), "/review/open", {"change": 102})
+    worktree = stack_repo.parent / f"{stack_repo.name}-review"
+    [path] = [p for p in git_out("show", "--name-only", "--format=", rows[2].sha, cwd=stack_repo).split() if p]
+    comment = {"id": "c1", "line": 1, "message": "x", "unresolved": True, "patch_set": 1, "commit_id": rows[2].sha}
+    store.set_comments(keys[2], {path: [comment]})
+    (worktree / path).write_text("a line above\n" + (worktree / path).read_text(encoding="utf-8"), encoding="utf-8")
+    [chain] = _get(GerApi(worktree, gerrit=store), "/show", rev="change:102")["commits"][0]["comment_chains"]
+    assert chain["worktree"] == {"start_line": 2, "line": 2, "outdated": False}
+
+
+def test_show_claims_no_place_for_a_comment_on_a_version_that_is_not_here(stack_repo: Path) -> None:
+    store, keys, rows = _gerrit(stack_repo, [{}, {"unresolved_comment_count": 1}, {}, {}])
+    comment = {"id": "c1", "line": 1, "message": "x", "unresolved": True, "patch_set": 1, "commit_id": "f" * 40}
+    store.set_comments(keys[1], {"b.txt": [comment]})
+    [chain] = _get(GerApi(stack_repo, gerrit=store), "/show", rev=rows[1].sha)["commits"][0]["comment_chains"]
+    assert chain["worktree"] is None
 
 
 def test_show_marks_the_change_that_introduced_a_ci_finding(stack_repo: Path) -> None:
@@ -625,7 +865,55 @@ def test_review_open_checks_out_in_the_review_worktree_and_done_leaves_it(stack_
     assert git_out("diff", "--cached", "--name-only", cwd=worktree) == "c.txt"
     assert git_out("branch", "--show-current", cwd=stack_repo) == "feature", "your checkout is untouched"
     assert _get(api, "/review")["review"]["number"] == 102
-    assert _post(api, "/review/done", {}) == {"done": 102, "deleted": ["change-102"], "kept": []}
+    staged = _get(GerApi(worktree, gerrit=store), "/stack")["staged_review"]
+    assert (staged["number"], staged["commit"], staged["branch"]) == (102, rows[2].sha, "change-102")
+    assert _get(api, "/stack")["staged_review"] is None, "the review is staged in its worktree, not here"
+    assert _get(api, "/review", chain="1")["review"]["chain"] == [100, 101, 102, 103]
+    # Abandoned while under review, it keeps its place in the chain; another closed change does not.
+    closed = {100: "MERGED", 102: "ABANDONED"}
+    for key in keys:
+        store.set_related(
+            key,
+            [
+                {"_change_number": n, "_revision_number": 1, "status": closed.get(n, "NEW")}
+                for n in (103, 102, 101, 100)
+            ],
+        )
+    asked = _get(api, "/review", chain="1")["review"]
+    assert asked["chain"] == [101, 102, 103]
+    # Every member keeps its place with Gerrit's status: a client marks the closed ones in words.
+    assert [(m["number"], m["status"]) for m in asked["members"]] == [
+        (100, "MERGED"),
+        (101, "NEW"),
+        (102, "ABANDONED"),
+        (103, "NEW"),
+    ]
+    assert _get(api, "/review")["review"]["members"] is None, "only asked for with chain=1"
+    for key in keys:
+        store.set_related(
+            key, [{"_change_number": n, "_revision_number": 1, "status": "NEW"} for n in (103, 102, 101, 100)]
+        )
+    # ger review --next: the change above, in the review's own mode; at the top, the chain ends.
+    walked = _post(api, "/review/open", {"step": 1})["review"]
+    assert (walked["number"], walked["staged"], Path(walked["worktree"])) == (103, True, worktree)
+    assert _get(GerApi(worktree, gerrit=store), "/stack")["staged_review"]["number"] == 103
+    with pytest.raises(ReviewChainEndError, match="top of its review chain"):
+        _post(api, "/review/open", {"step": 1})
+    assert (
+        failure_response(ReviewChainEndError("change 103 is the top of its review chain"))[1]["error"]["reason"]
+        == "chain-end"
+    )
+    with pytest.raises(BadRequest):
+        _post(api, "/review/open", {"step": 2})
+    assert _post(api, "/review/open", {"step": -1})["review"]["number"] == 102
+    done = _post(api, "/review/done", {})
+    assert {k: done[k] for k in ("done", "deleted", "kept")} == {
+        "done": 102,
+        "deleted": ["change-102", "change-103"],
+        "kept": [],
+    }
+    # Where the review's checkout is now: the review worktree, detached and free for the next review.
+    assert (done["mode"], done["branch"], Path(done["worktree"])) == ("worktree", None, worktree)
 
 
 def test_reorder_rewrites_the_stack_and_keeps_every_change_id(stack_repo: Path) -> None:
@@ -724,7 +1012,7 @@ def test_a_reorder_that_conflicts_leaves_the_branch_as_it_was(stack_repo: Path) 
     order = [rows[4].sha, *(row.sha for row in rows[:4])]
     reflog = git_out("reflog", cwd=stack_repo)
     with pytest.raises(ReorderRefusal, match=r"Rewrite a.txt.* does not apply in its new place \(conflict in a.txt\)"):
-        reorder_stack(stack_repo, order, settings=settings)
+        rewrite_stack(stack_repo, [StackStep(sha) for sha in order], settings=settings)
     assert git_out("reflog", cwd=stack_repo) == reflog, "found out without starting a rebase"
     assert git_out("rev-parse", "HEAD", cwd=stack_repo) == head
     assert git_out("branch", "--show-current", cwd=stack_repo) == "feature"
@@ -744,7 +1032,9 @@ def test_a_conflict_the_preview_cannot_see_aborts_the_rebase(stack_repo: Path, m
     with pytest.raises(
         ReorderRefusal, match=r"Rewrite a\.txt.* does not apply in its new place \(conflict in a\.txt\);"
     ):
-        reorder_stack(stack_repo, [rows[4].sha, *(r.sha for r in rows[:4])], settings=Settings.from_cwd(stack_repo))
+        rewrite_stack(
+            stack_repo, [StackStep(r.sha) for r in [rows[4], *rows[:4]]], settings=Settings.from_cwd(stack_repo)
+        )
     assert git_out("rev-parse", "HEAD", cwd=stack_repo) == head and not rebase_in_progress(stack_repo)
 
 
@@ -755,8 +1045,10 @@ def test_a_rebase_git_refuses_says_why_instead_of_blaming_a_conflict(stack_repo:
     rows = stack_rows_mb_to_head(stack_repo)
     head = git_out("rev-parse", "HEAD", cwd=stack_repo)
     with pytest.raises(ReorderRefusal, match=r"^git rebase failed: .*blocked by a hook; the stack was left as it was$"):
-        reorder_stack(
-            stack_repo, [rows[1].sha, rows[0].sha, *(r.sha for r in rows[2:])], settings=Settings.from_cwd(stack_repo)
+        rewrite_stack(
+            stack_repo,
+            [StackStep(r.sha) for r in [rows[1], rows[0], *rows[2:]]],
+            settings=Settings.from_cwd(stack_repo),
         )
     assert git_out("rev-parse", "HEAD", cwd=stack_repo) == head and not rebase_in_progress(stack_repo)
 
@@ -832,10 +1124,10 @@ def test_reorder_refuses_a_stale_order_and_a_dirty_worktree(stack_repo: Path) ->
     settings = Settings.from_cwd(stack_repo)
     rows = stack_rows_mb_to_head(stack_repo)
     with pytest.raises(ReorderRefusal, match="each of the 4 local stack commits once"):
-        reorder_stack(stack_repo, [row.sha for row in rows[:3]], settings=settings)
+        rewrite_stack(stack_repo, [StackStep(row.sha) for row in rows[:3]], settings=settings)
     (stack_repo / "a.txt").write_text("edited\n", encoding="utf-8")
     with pytest.raises(ReorderRefusal, match="uncommitted changes"):
-        reorder_stack(stack_repo, [row.sha for row in reversed(rows)], settings=settings)
+        rewrite_stack(stack_repo, [StackStep(row.sha) for row in reversed(rows)], settings=settings)
 
 
 def test_reorder_says_a_commit_is_gone_or_an_id_too_short_not_both_at_once(stack_repo: Path) -> None:
@@ -843,7 +1135,7 @@ def test_reorder_says_a_commit_is_gone_or_an_id_too_short_not_both_at_once(stack
     rows = stack_rows_mb_to_head(stack_repo)
     gone = "f" * 40
     with pytest.raises(ReorderRefusal, match=r"^'ffffffffffff' is not a commit of the local stack \(.*reload it\)$"):
-        reorder_stack(stack_repo, [gone, *(row.sha for row in rows[1:])], settings=settings)
+        rewrite_stack(stack_repo, [StackStep(sha) for sha in [gone, *(row.sha for row in rows[1:])]], settings=settings)
     stack = [dataclasses.replace(rows[0], sha=sha) for sha in ("ab" + "1" * 38, "ab" + "2" * 38)]
     with pytest.raises(ReorderRefusal, match="'ab' names 2 commits of the local stack"):
         reorder._resolve_steps(stack, [StackStep("ab")])  # pylint: disable=protected-access
@@ -855,7 +1147,7 @@ def test_reorder_off_the_branch_says_so_instead_of_missing_the_commits_it_was_sh
     order = [row.sha for row in reversed(stack_rows_mb_to_head(stack_repo))]
     git("checkout", "-q", "--detach", "HEAD~2", cwd=stack_repo)
     with pytest.raises(ReorderRefusal, match="HEAD is detached"):
-        reorder_stack(stack_repo, order, settings=settings)
+        rewrite_stack(stack_repo, [StackStep(sha) for sha in order], settings=settings)
     git("checkout", "-q", "feature", cwd=stack_repo)
     git(
         "rebase",
@@ -868,7 +1160,60 @@ def test_reorder_off_the_branch_says_so_instead_of_missing_the_commits_it_was_sh
     )
     assert rebase_in_progress(stack_repo)
     with pytest.raises(ReorderRefusal, match="a rebase is already in progress"):
-        reorder_stack(stack_repo, order, settings=settings)
+        rewrite_stack(stack_repo, [StackStep(sha) for sha in order], settings=settings)
+
+
+def test_stack_names_the_commit_each_fixup_folds_into(stack_repo: Path) -> None:
+    store, _keys, rows = _gerrit(stack_repo)
+    git("commit", "-q", "--allow-empty", "-m", f"fixup! {rows[1].subject}", cwd=stack_repo)
+    git("commit", "-q", "--allow-empty", "-m", "fixup! no such commit", cwd=stack_repo)
+    commits = _get(GerApi(stack_repo, gerrit=store), "/stack")["commits"]
+    assert [c["fixup_of"] for c in commits] == [None, None, None, None, rows[1].sha, None]
+
+
+def test_rebase_refusal_is_the_check_every_go_on_makes_unstaged_changes_too(stack_repo: Path) -> None:
+    api = GerApi(stack_repo, gerrit=_gerrit(stack_repo)[0])
+    assert _get(api, "/rebase/refusal")["refused"].startswith("no rebase is in progress, nothing to continue")
+    stop = {"GIT_SEQUENCE_EDITOR": "sed -i 1s/^pick/edit/"}
+    git("rebase", "-q", "-i", "HEAD~2", cwd=stack_repo, env=stop, check=False)
+    assert _get(api, "/rebase/refusal", action="continue") == {"action": "continue", "refused": None}
+    (stack_repo / "a.txt").write_text("edited at the stop\n", encoding="utf-8")
+    refused = _get(api, "/rebase/refusal")["refused"]
+    assert refused.startswith("you have unstaged changes to a.txt; amend them in (`git commit --amend -a`)")
+    # The stack says it too, with the files, before anybody presses Continue: one verdict, one wording.
+    rebase = _get(api, "/stack")["rebase"]
+    assert (rebase["uncommitted"], rebase["actions"]) == (["a.txt"], ["abort"])
+    assert rebase["refused"]["continue"] == refused
+    with pytest.raises(BadRequest, match="action must be one of continue, abort, skip"):
+        _get(api, "/rebase/refusal", action="onward")
+
+
+def test_a_stop_serves_what_continue_amends_in_apart_from_what_it_refuses_over(stack_repo: Path) -> None:
+    """Staged changes go into the commit on Continue without a word: listed, they are said before."""
+    api = GerApi(stack_repo, gerrit=_gerrit(stack_repo)[0])
+    git(
+        "rebase",
+        "-q",
+        "-i",
+        "HEAD~2",
+        cwd=stack_repo,
+        env={"GIT_SEQUENCE_EDITOR": "sed -i 1s/^pick/edit/"},
+        check=False,
+    )
+    tracked = sorted(git_out("ls-files", cwd=stack_repo).split())[:2]
+    for name in tracked:
+        (stack_repo / name).write_text(f"{name} edited at the stop\n", encoding="utf-8")
+    git("add", tracked[0], cwd=stack_repo)
+    rebase = _get(api, "/stack")["rebase"]
+    assert (rebase["staged"], rebase["uncommitted"]) == ([tracked[0]], [tracked[1]])
+    git("add", tracked[1], cwd=stack_repo)
+    rebase = _get(api, "/stack")["rebase"]
+    assert (rebase["staged"], rebase["uncommitted"], rebase["actions"]) == (tracked, [], ["continue", "abort"])
+    (stack_repo / tracked[0]).write_text("staged, then changed again\n", encoding="utf-8")
+    assert (_get(api, "/stack")["rebase"]["staged"], _get(api, "/stack")["rebase"]["uncommitted"]) == (
+        tracked,
+        [tracked[0]],
+    )
 
 
 # --- Transport ---------------------------------------------------------------------
@@ -910,7 +1255,7 @@ def _http(
 def test_http_answers_only_with_the_token_on_a_loopback_host(served: GerHttpServer) -> None:
     status, body = _http(served, f"{V1}/health")
     assert status == 200
-    assert (body["name"], body["api"], body["branch"], body["host"]) == ("ger", "1.1.0", "feature", "g.example")
+    assert (body["name"], body["api"], body["branch"], body["host"]) == ("ger", "1.12.0", "feature", "g.example")
     assert _http(served, f"{V1}/health", token=None)[0] == 401
     assert _http(served, f"{V1}/health", token="wrong")[0] == 401
     # A page that rebinds its own name to 127.0.0.1 still sends its name as Host.
@@ -962,6 +1307,25 @@ def test_debug_log_says_about_once_a_minute_how_many_calls_the_requests_made(
     assert re.match(r"calls in the last 60s: 2 request\(s\), git [1-9]\d* call\(s\), \d+ms, gerrit ", tally), tally
 
 
+def test_a_request_naming_its_action_answers_with_its_trace(served: GerHttpServer) -> None:
+    """``X-Ger-Action`` in, ``X-Ger-Trace`` out: run and queue time, and the git and Gerrit calls it made."""
+
+    def get(headers: dict[str, str]) -> Any:
+        request = urllib.request.Request(
+            served.url + f"{V1}/stack", headers={"Authorization": "Bearer s3cret", **headers}
+        )
+        with urllib.request.urlopen(request, timeout=10) as response:
+            response.read()
+            return response.headers.get("X-Ger-Trace")
+
+    assert get({}) is None, "no trace unless asked"
+    trace = json.loads(get({"X-Ger-Action": "a7"}))
+    assert trace["action"] == "a7"
+    assert trace["ms"] >= 0 and trace["queued_ms"] >= 0
+    assert trace["git"]["count"] > 0 and trace["git"]["count"] == sum(1 for call in trace["calls"] if call[0] == "git")
+    assert set(trace) == {"action", "ms", "queued_ms", "git", "gerrit", "calls", "calls_left_out"}
+
+
 def test_http_maps_failures_to_statuses_and_shared_codes(served: GerHttpServer) -> None:
     assert _http(served, f"{V1}/nope") == (
         404,
@@ -1005,6 +1369,46 @@ def test_http_skips_a_read_its_caller_called_off_while_it_queued(
     assert f"{V1}/show" not in handled
 
 
+def test_http_says_nothing_but_a_debug_line_when_the_caller_hung_up_before_its_answer(
+    served: GerHttpServer, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A client that went away (the Change view moved on) is no error: no traceback, one debug line."""
+    hung_up, asked, answered = threading.Event(), threading.Event(), threading.Event()
+
+    def handle(_method: str, _path: str, *_rest: Any) -> dict[str, Any]:
+        asked.set()
+        assert hung_up.wait(timeout=10)
+        return {"big": "x" * 8_000_000}  # more than a socket buffer: the write meets the closed connection
+
+    monkeypatch.setattr(served.api, "handle", handle)
+    log = logging.getLogger("gerrit_workflow_tools.server.httpd")
+    seen: list[str] = []
+
+    class Collect(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            seen.append(record.getMessage())
+            if "went away" in record.getMessage():
+                answered.set()
+
+    collect, level = Collect(), log.level
+    log.addHandler(collect)
+    log.setLevel(logging.DEBUG)
+    try:
+        port = int(served.url.rsplit(":", 1)[1])
+        caller = socket.create_connection(("127.0.0.1", port))
+        caller.sendall(f"GET {V1}/show HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer s3cret\r\n\r\n".encode())
+        assert asked.wait(timeout=10)
+        caller.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        caller.close()  # a reset, as an aborted fetch leaves it
+        hung_up.set()
+        assert answered.wait(timeout=10), seen
+    finally:
+        log.setLevel(level)
+        log.removeHandler(collect)
+    assert "Traceback" not in capsys.readouterr().err
+    assert _http(served, f"{V1}/health")[0] == 200  # it serves on
+
+
 def test_serve_prints_where_it_listens_and_stops_with_stdin(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store, _keys, _rows = _gerrit(stack_repo)
     monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(b"")))
@@ -1030,8 +1434,19 @@ def test_a_checkout_without_gerrit_settings_answers_config(tmp_path: Path) -> No
     with pytest.raises(Exception) as raised:
         GerApi(tmp_path).handle("GET", f"{V1}/overview")
     status, body = failure_response(raised.value)
-    assert (status, body["error"]["code"]) == (500, "CONFIG")
+    assert (status, body["error"]["code"], body["error"]["reason"]) == (500, "CONFIG", "no-web-url")
     assert "ger.webUrl" in body["error"]["message"]
+
+
+def test_a_plain_http_web_url_is_refused_with_its_reason(tmp_path: Path) -> None:
+    """The setting at fault, as a word a client words its advice from; ger's own words in the message."""
+    git("init", "-q", cwd=tmp_path)
+    git("config", "ger.webUrl", "http://gerrit.example:8081", cwd=tmp_path)
+    with pytest.raises(Exception) as raised:
+        GerApi(tmp_path).handle("GET", f"{V1}/overview")
+    status, body = failure_response(raised.value)
+    assert (status, body["error"]["code"], body["error"]["reason"]) == (500, "CONFIG", "insecure-http")
+    assert "git config ger.allowInsecureHttp true" in body["error"]["message"]
 
 
 # --- Upstream and new comments -----------------------------------------------------
@@ -1087,6 +1502,18 @@ def test_new_comments_go_to_gerrit_as_drafts_or_stay_here_as_notes(stack_repo: P
     [commit] = _get(api, "/show", rev="HEAD", comments="all")["commits"]
     states = sorted(c["state"] for chain in commit["comment_chains"] for c in chain["comments"])
     assert states == ["draft", "note"]
+
+
+def test_a_new_comment_on_the_change_or_its_commit_message_is_served_as_on_the_command_line(stack_repo: Path) -> None:
+    """``ger comment``'s Gerrit paths, for a change-level draft and one on the commit message."""
+    store, _keys, _rows = _gerrit(stack_repo)
+    api = GerApi(stack_repo, gerrit=store)
+    change = _post(api, "/comments/new", {"rev": "HEAD", "location": "/PATCHSET_LEVEL", "message": "Overall fine."})
+    assert (change["state"], change["path"], change["line"]) == ("draft", "/PATCHSET_LEVEL", None)
+    message = _post(api, "/comments/new", {"rev": "HEAD", "location": "/COMMIT_MSG:7", "message": "typo"})
+    assert (message["path"], message["line"]) == ("/COMMIT_MSG", 7)
+    [commit] = _get(api, "/show", rev="HEAD", comments="all")["commits"]
+    assert sorted(chain["path"] for chain in commit["comment_chains"]) == ["/COMMIT_MSG", "/PATCHSET_LEVEL"]
 
 
 def test_a_new_comment_goes_on_the_version_of_the_change_that_was_shown(stack_repo: Path) -> None:
@@ -1170,3 +1597,13 @@ def test_your_unpublished_comments_can_be_edited_and_discarded(stack_repo: Path)
     assert store.calls_to("publish_drafts") == []
     with pytest.raises(ChangeResolutionError):
         _post(api, "/comments/discard", {"rev": "HEAD", "comment_id": note["id"]})
+
+
+def test_stack_says_which_commits_push_gives_a_change_id_and_holds_none_back(stack_repo: Path) -> None:
+    """State 19 of the outside-the-happy-path run: the rows said "held back", the push sent them as new changes."""
+    store = _gerrit(stack_repo)[0]
+    git("commit", "--allow-empty", "-q", "-m", "no change id", cwd=stack_repo)
+    git("commit", "--allow-empty", "-q", "-m", "no change id either", cwd=stack_repo)
+    git("config", "ger.stopPattern", "^nothing-matches$", cwd=stack_repo)
+    stack = _get(GerApi(stack_repo, gerrit=store), "/stack")
+    assert [(c["held_back"], c["adds_change_id"]) for c in stack["commits"]][-2:] == [(False, True), (False, True)]

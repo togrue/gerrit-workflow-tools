@@ -6,23 +6,22 @@ import argparse
 import logging
 import sys
 
-from gerrit_workflow_tools.cli_common import (
-    ExitCode,
-    add_verbose_and_debug_log_args,
-    changeish_help,
-    init_cli_runtime,
-    run_cli_command,
-)
+from gerrit_workflow_tools.cli_args import add_on_off_arg, add_verbose_and_debug_log_args, changeish_help
+from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.cli_notes import print_resolution_note
+from gerrit_workflow_tools.cli_terminal import stdin_is_terminal
 from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_stack_changeish
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
-from gerrit_workflow_tools.core.git_state import resolve_rebase_onto_remote_ref
 from gerrit_workflow_tools.core.rebase_state import RebaseAction, rebase_in_progress
+from gerrit_workflow_tools.core.remote_tip import resolve_rebase_onto_remote_ref
+from gerrit_workflow_tools.core.review_checkout import staged_review_refusal
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import get_stack_snapshot, pinned_count, rewrite_base
-from gerrit_workflow_tools.core.upstream_interactive import require_branch_upstream, stdin_is_terminal
+from gerrit_workflow_tools.core.stack import Commit, get_stack_snapshot, pinned_count, rewrite_base
+from gerrit_workflow_tools.core.step_outcome import refusal_recorded
 from gerrit_workflow_tools.core.upstream_moved import upstream_moved
+from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.rebase_run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase
+from gerrit_workflow_tools.upstream_interactive import require_branch_upstream
 
 
 logger = logging.getLogger(__name__)
@@ -37,9 +36,10 @@ def _build_parser() -> argparse.ArgumentParser:
             "Each pick line is enriched with the commit's patchset status, Verified and Code-Review\n"
             "labels, unresolved comment count, and an actionable attention note.\n\n"
             "Without a terminal (scripts, agents) no editor opens: the todo runs as annotated, so\n"
-            "`ger rebase --autosquash` folds `ger fix` commits and `--onto-remote --drop-merged-equivalent`\n"
-            "drops commits Gerrit has merged, unattended.\n\n"
-            "--continue, --abort and --skip go on with the rebase underway, as git's own options do."
+            "`ger rebase --autosquash` squashes the fixups `ger fix` made and `--onto-remote\n"
+            "--drop-merged-equivalent` drops commits Gerrit has merged, unattended.\n\n"
+            "--continue, --skip and --abort go on with the rebase underway, as git's own options do,\n"
+            "and say what they did: the commits rewritten, a commit dropped and how to get it back."
         ),
     )
     p.add_argument(
@@ -51,34 +51,23 @@ def _build_parser() -> argparse.ArgumentParser:
             "The base to rebase onto (default: where the stack sits, so it does not move; not with --onto-remote)"
         ),
     )
-    p.add_argument(
+    add_on_off_arg(
+        p,
         "--onto-remote",
-        action="store_true",
-        help=(
-            "Rebase the current branch onto the fetched remote-tracking tip of the upstream "
-            "target on ger.remote. Default: ger.rebaseOntoRemote."
-        ),
+        help_text="Rebase the current branch onto the fetched remote-tracking tip of the upstream target on "
+        "ger.remote; --no-onto-remote: rebase the stack where it sits. Default: ger.rebaseOntoRemote.",
     )
-    p.add_argument(
-        "--no-onto-remote",
-        action="store_true",
-        help="Override ger.rebaseOntoRemote: rebase the stack where it sits (default behavior).",
-    )
-    p.add_argument(
+    add_on_off_arg(
+        p,
         "--drop-merged-equivalent",
-        action="store_true",
-        help=(
-            "Turn merged commits that are provably equivalent to the merged Gerrit revision into "
-            "drop lines in the todo. Default: ger.rebaseDropMergedEquivalent."
-        ),
+        help_text="Turn merged commits that are provably equivalent to the merged Gerrit revision into "
+        "drop lines in the todo. Default: ger.rebaseDropMergedEquivalent.",
     )
-    p.add_argument(
+    add_on_off_arg(
+        p,
         "--autosquash",
-        action="store_true",
-        help=(
-            "Fold fixup!/squash! commits (from `ger fix`) into their targets in the todo. "
-            "Without it, git's rebase.autosquash decides, as for `git rebase -i`."
-        ),
+        help_text="Squash the fixups `ger fix` made (fixup!/squash! commits) into the commits they fix. "
+        "Without either, git's rebase.autosquash decides, as for `git rebase -i`.",
     )
     underway = p.add_mutually_exclusive_group()
     underway.add_argument(
@@ -86,14 +75,17 @@ def _build_parser() -> argparse.ArgumentParser:
         dest="go_on",
         action="store_const",
         const="continue",
-        help="Go on with the rebase underway once the stopped commit is amended or its conflicts are added.",
+        help=(
+            "Finish the rebase underway, or go on to its next stop, once the commit it stopped at is "
+            "amended (`git commit --amend`) or its conflicts are resolved and added (`git add`)."
+        ),
     )
     underway.add_argument(
         "--abort",
         dest="go_on",
         action="store_const",
         const="abort",
-        help="Stop the rebase underway: the branch goes back to where it was before it.",
+        help="Undo the rebase underway: the branch goes back to where it was before it started.",
     )
     underway.add_argument(
         "--skip",
@@ -101,13 +93,13 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_const",
         const="skip",
         help=(
-            "Leave out the commit the rebase underway stopped on with a conflict, and go on without it. "
+            "Leave out the commit the rebase underway stopped on with a conflict, and go on without it; "
+            "it says which commit it dropped and how to get it back. "
             "Refused at any other stop, where git would only throw away uncommitted changes."
         ),
     )
     add_verbose_and_debug_log_args(
         p,
-        debug_log_help="Log git commands and enricher steps to stderr.",
     )
     return p
 
@@ -128,31 +120,34 @@ def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> 
 def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
     p = _build_parser()
     args = p.parse_args(argv)
-    run, _summary_highlighter = init_cli_runtime(args, gerrit=gerrit)
+    run = init_cli_runtime(args, gerrit=gerrit)
     cwd, settings = run.cwd, run.settings
+    if refusal := staged_review_refusal(run.worktree.repository_dir, cwd):
+        raise UsageError(refusal)
 
     if args.go_on:
-        if args.rev or args.onto_remote or args.no_onto_remote or args.drop_merged_equivalent or args.autosquash:
+        switches = (args.onto_remote, args.drop_merged_equivalent, args.autosquash)
+        if args.rev or any(switch is not None for switch in switches):
             p.error(f"--{args.go_on} goes on with the rebase underway: it takes no REV and no other option")
-        return go_on_with_rebase(cwd, RebaseAction(args.go_on))
+        with refusal_recorded(cwd, f"rebase --{args.go_on}"):
+            return go_on_with_rebase(run, RebaseAction(args.go_on))
     if args.onto_remote and args.rev:
         p.error("cannot combine --onto-remote with a REV argument")
 
     require_history_rewrite(cwd, repo_dir=run.worktree.repository_dir)
     rdef = settings.rebase_defaults
-    if args.no_onto_remote:
-        use_onto_remote = False
-    elif args.onto_remote:
-        use_onto_remote = True
+    if args.onto_remote is not None:
+        use_onto_remote = args.onto_remote
     elif args.rev:
         use_onto_remote = False
     else:
         use_onto_remote = rdef["onto_remote"]
 
-    drop_merged = bool(args.drop_merged_equivalent or rdef["drop_merged_equivalent"])
+    drop_merged = rdef["drop_merged_equivalent"] if args.drop_merged_equivalent is None else args.drop_merged_equivalent
 
     branch = run.repo.working_branch
     in_place = not use_onto_remote and not args.rev
+    read: tuple[Commit, ...] | None = None  # the local stack, when this run read it already
     if use_onto_remote:
         base = resolve_rebase_onto_remote_ref(cwd, branch, settings=settings)
     elif args.rev:
@@ -168,6 +163,7 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
         snapshot = get_stack_snapshot(cwd, branch, settings=settings)
         pinned = pinned_count(cwd, snapshot.commits)
         base = rewrite_base(cwd, snapshot, pinned)
+        read = snapshot.commits
         if pinned:
             merge = snapshot.commits[pinned - 1]
             print(
@@ -186,8 +182,9 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
         env["GIT_EDITOR"] = "true"  # nobody to edit the todo: run it as annotated
 
     logger.debug("ger rebase: base=%s onto_remote=%s", base[:8], use_onto_remote)
-    autosquash = True if args.autosquash else None
-    code = run_interactive_rebase(cwd, base, sequence_editor="rebase_enricher", env=env, autosquash=autosquash)
+    code = run_interactive_rebase(
+        run, base, sequence_editor="rebase_enricher", env=env, autosquash=args.autosquash, before=read
+    )
     if in_place and code == 0 and not rebase_in_progress(cwd):
         _advise_upstream_moved(run, branch)
     return code

@@ -7,7 +7,6 @@ from gerrit_workflow_tools.push_input_line import (
     PushLineState,
     format_canonical,
     parse,
-    refspec_options,
     tokenize,
 )
 
@@ -192,23 +191,6 @@ def test_canonical_round_trip_through_parser() -> None:
     assert s2 == s1
 
 
-# ---------- refspec options ----------
-
-
-def test_refspec_options_push_strategy_emits_reviewers_and_flags() -> None:
-    s = _state("alice bob wip private topic=t1")
-    assert refspec_options(s, "push") == ["r=alice", "r=bob", "wip", "private", "topic=t1"]
-
-
-def test_refspec_options_overwrite_strategy_omits_reviewers() -> None:
-    s = _state("alice private")
-    assert refspec_options(s, "overwrite") == ["private"]
-
-
-def test_refspec_options_empty_state_returns_empty_list() -> None:
-    assert refspec_options(PushLineState(), "push") == []
-
-
 # ---------- tokenizer offsets and spans ----------
 
 
@@ -248,3 +230,37 @@ def test_diagnostic_dataclass_is_hashable_via_fields() -> None:
     d = Diagnostic("error", "x", 0, 1)
     assert d.severity == "error"
     assert (d.start, d.end) == (0, 1)
+
+
+@pytest.mark.parametrize(
+    ("line", "answer"),
+    [
+        ("y", "push"),
+        ("YES", "push"),
+        ("n", "cancel"),
+        ("no", "cancel"),
+        ("q", "cancel"),
+        ("quit", "cancel"),
+        ("?", "help"),
+        ("help", "help"),
+        ("publish-drafts y", "push"),
+        ("r=alice n", "cancel"),
+    ],
+)
+def test_answer_words_answer_the_prompt_and_name_no_reviewer(line: str, answer: str) -> None:
+    """Typed at the push prompt, y/n/? are answers: before, `y` pushed with %r=y and `?` broke the refspec."""
+    res = parse(line)
+    assert res.state.answer == answer
+    assert "y" not in res.state.reviewers and "n" not in res.state.reviewers
+    assert format_canonical(res.state) == format_canonical(parse(line.rpartition(" ")[0]).state)
+
+
+def test_a_reviewer_named_like_an_answer_is_written_with_r() -> None:
+    res = parse("r=y,n -n")
+    assert res.state.reviewers == ["y"]
+    assert res.state.answer is None
+
+
+def test_contradicting_answers_are_an_error() -> None:
+    res = parse("y n")
+    assert not res.valid_for_apply

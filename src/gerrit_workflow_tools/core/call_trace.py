@@ -1,18 +1,29 @@
-"""High-level git/Gerrit/CI call timing for ``--debug-log``, with the size of each HTTP response,
-and the hook ``ger serve --profile`` listens on."""
+"""High-level git/Gerrit/CI call timing for ``--debug-log`` and per ``ger serve`` request, with the
+size of each HTTP response, and the hook ``ger serve --profile`` listens on.
+
+Two sinks, one recording point (:func:`record_call`): the process-wide list ``--debug-log``
+prints at the end of a command, and the list :func:`collect_calls` opens for one piece of work
+(a ``ger serve`` request), which sees only the calls made in its own context: a background
+thread's calls stay out of it.
+"""
 
 from __future__ import annotations
 
+import json
 import re
-import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 
 _ENABLED = False
-_records: list[tuple[str, str, float, int | None]] = []
+_Record = tuple[str, str, float, int | None]
+_records: list[_Record] = []
+_collected: ContextVar[list[_Record] | None] = ContextVar("ger_collected_calls", default=None)
 _CHANGE_PATH_RE = re.compile(r"^(GET|POST|PUT|DELETE) changes/[^/]+/")
 
 
@@ -86,9 +97,51 @@ def record_call(
     observer = _observer
     if observer is not None:
         observer(CallRecord(kind, label, time.time() - seconds, seconds, outcome, size, detail))
-    if not _ENABLED:
-        return
-    _records.append((kind, label, seconds, None if kind == "git" else size))
+    record = (kind, label, seconds, None if kind == "git" else size)
+    collected = _collected.get()
+    if collected is not None:
+        collected.append(record)
+    if _ENABLED:
+        _records.append(record)
+
+
+@contextmanager
+def collect_calls() -> Iterator[list[CallTraceEntry]]:
+    """Collect the calls made in this context into the list yielded, filled when the block ends.
+
+    Threads started with a copy of the context (``rest.parallel_map``) record into it too.
+    Costs one context lookup per call; nothing is recorded outside the block.
+    """
+    raw: list[_Record] = []
+    entries: list[CallTraceEntry] = []
+    token = _collected.set(raw)
+    try:
+        yield entries
+    finally:
+        _collected.reset(token)
+        entries.extend(CallTraceEntry(*record) for record in raw)
+
+
+TRACE_CALL_LIMIT = 40
+"""At most this many calls are listed one by one in :func:`call_trace_json` (the slowest); the totals count them all."""
+
+
+def call_trace_json(entries: Sequence[CallTraceEntry], *, limit: int = TRACE_CALL_LIMIT) -> dict[str, Any]:
+    """Per kind (``git``, ``gerrit``) the count and milliseconds, and the slowest calls in the order made."""
+    totals = {kind: {"count": 0, "ms": 0.0} for kind in ("git", "gerrit")}
+    for entry in entries:
+        total = totals.setdefault(entry.kind, {"count": 0, "ms": 0.0})
+        total["count"] += 1
+        total["ms"] += entry.seconds * 1000
+    kept = set(sorted(range(len(entries)), key=lambda index: entries[index].seconds, reverse=True)[:limit])
+    calls = [
+        [entry.kind, entry.label[:200], round(entry.seconds * 1000, 1)]
+        for index, entry in enumerate(entries)
+        if index in kept
+    ]
+    for total in totals.values():
+        total["ms"] = round(total["ms"], 1)
+    return {**totals, "calls": calls, "calls_left_out": len(entries) - len(calls)}
 
 
 def gerrit_request_label(
@@ -134,18 +187,46 @@ def gerrit_request_label_from_url(method: str, url: str) -> str:
     return gerrit_request_label(method, path, params=params)
 
 
+def run_traced(trace_file: str, argv: Sequence[str], run: Callable[[], int]) -> int:
+    """Run one command, then append how it went to *trace_file* as one JSON line (``kind: "cli"``).
+
+    For ``GER_TRACE``: a ger command a terminal runs is measured beside what else writes to the
+    same file (a client tracing its own actions). Only a command that returns is written;
+    a file that cannot be written is skipped.
+    """
+    started = time.time()
+    began = time.perf_counter()
+    with collect_calls() as calls:
+        code = run()
+    took = time.perf_counter() - began
+    record = {
+        "kind": "cli",
+        "t": round(started * 1000, 1),
+        "argv": list(argv),
+        "exit": code,
+        "ms": round(took * 1000, 1),
+    }
+    record.update(call_trace_json(calls))
+    try:
+        with open(trace_file, "a", encoding="utf-8") as out:
+            out.write(json.dumps(record) + "\n")
+    except OSError:
+        pass
+    return code
+
+
 def _aggregate_label(kind: str, label: str) -> str:
     if kind != "gerrit":
         return label
     return _CHANGE_PATH_RE.sub(r"\1 changes/{change}/", label)
 
 
-def format_call_trace_summary() -> str:
-    """Return a human-readable timing report, or ``""`` when nothing was traced."""
+def format_call_trace_summary(collected: Sequence[CallTraceEntry] | None = None) -> str:
+    """A human-readable timing report of *collected*, else of what ``--debug-log`` recorded; ``""`` when empty."""
 
-    if not _records:
+    entries = list(collected) if collected is not None else [CallTraceEntry(*record) for record in _records]
+    if not entries:
         return ""
-    entries = [CallTraceEntry(*record) for record in _records]
     total = sum(entry.seconds for entry in entries)
     lines = [f"request trace ({total * 1000:.0f}ms total):"]
     for kind in ("gerrit", "ci", "git"):
@@ -165,11 +246,12 @@ def format_call_trace_summary() -> str:
     return "\n".join(lines)
 
 
-def call_totals() -> dict[str, tuple[int, float]]:
-    """Calls traced so far, by kind (``git``, ``gerrit``): how many and how long in all."""
+def call_totals(collected: Sequence[CallTraceEntry] | None = None) -> dict[str, tuple[int, float]]:
+    """Calls of *collected*, else traced so far, by kind (``git``, ``gerrit``): how many and how long in all."""
 
+    entries = list(collected) if collected is not None else [CallTraceEntry(*record) for record in _records]
     totals: dict[str, tuple[int, float]] = {}
-    for kind, _label, seconds, _size in _records:
+    for kind, seconds in ((entry.kind, entry.seconds) for entry in entries):
         count, spent = totals.get(kind, (0, 0.0))
         totals[kind] = (count + 1, spent + seconds)
     return totals
@@ -241,12 +323,3 @@ def _size_suffix(entries: list[CallTraceEntry]) -> str:
 
     sizes = [entry.size for entry in entries if entry.size is not None]
     return f", {format_size(sum(sizes))}" if sizes else ""
-
-
-def print_call_trace_summary() -> None:
-    """Print the timing report to stderr when tracing collected any calls."""
-
-    summary = format_call_trace_summary()
-    if summary:
-        sys.stdout.flush()
-        print(f"\n{summary}", file=sys.stderr)

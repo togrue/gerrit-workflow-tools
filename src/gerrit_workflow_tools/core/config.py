@@ -29,12 +29,16 @@ from gerrit_workflow_tools.core.config_keys import (
     ConfigScope,
     canonical_cfg_key,
     legacy_key,
-    legacy_key_warning,
+    legacy_keys_standing_in,
+    legacy_keys_warning,
 )
 from gerrit_workflow_tools.core.config_listing import read_config_listing
 
 
 logger = logging.getLogger(__name__)
+
+_OLD_NAMES = "<old key names>"
+"""The :meth:`Settings.warn_once` key of the one line about every old key name a snapshot answers from."""
 
 
 class ConfigError(ValueError):
@@ -56,7 +60,7 @@ class Settings:
 
     values: Mapping[str, str]
     scopes: Mapping[str, ConfigScope] = field(default_factory=dict)
-    # Old key names already warned about: one warning per key per snapshot, not per read.
+    # Keys already warned about (:meth:`warn_once`): one warning per key per snapshot, not per read.
     _warned: set[str] = field(default_factory=set, init=False, compare=False, repr=False)
 
     @classmethod
@@ -101,14 +105,18 @@ class Settings:
         old_canon = canonical_cfg_key(old) if old else canon
         if old is None or self._value(canon) is not None or self._value(old_canon) is None:
             return canon
-        self.warn_once(old_canon, legacy_key_warning(old, key, self.scopes.get(old_canon)))
+        if _OLD_NAMES not in self._warned:
+            self.warn_once(_OLD_NAMES, legacy_keys_warning(legacy_keys_standing_in(self.values, self.scopes)))
         return old_canon
 
     def warn_once(self, key: str, message: str) -> None:
-        """Log *message* as a warning about *key*, once per snapshot however often it is read."""
+        """Log *message* as a warning about *key*, once per snapshot however often it is read.
+
+        A notice for the user, not a diagnostic: shown as one plain line (cli_logging).
+        """
         if key not in self._warned:
             self._warned.add(key)
-            logger.warning("%s", message)
+            logger.warning("%s", message, extra={"notice": True})
 
     def get(self, key: str) -> str | None:
         """Return the value for *key*, stripped, or ``None`` when unset or blank.
@@ -217,6 +225,7 @@ class Settings:
             "show_attributes": self.flag("ger.pushShowAttributes"),
             "last_pushed_branch": self.flag("ger.lastPushedBranch", default=True),
             "publish_drafts": self.flag("ger.pushPublishDrafts", default=True),
+            "chain_reviewers": self.flag("ger.pushChainReviewers", default=True),
         }
 
     @property

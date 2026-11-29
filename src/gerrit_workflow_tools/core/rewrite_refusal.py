@@ -3,9 +3,11 @@ because Gerrit already closed the change a rewrite targets, or because the rewri
 replay a merge commit.
 
 Every history rewrite asks :func:`history_rewrite_refusal` before it starts; ``ger review`` and
-the reorder ask the parts they need. A rebase underway is :mod:`gerrit_workflow_tools.core.rebase_state`.
-``ger edit``, ``ger reword`` and ``ger fix`` also ask :func:`closed_change_refusal` and
-:func:`pinned_target_refusal` of their target; every rebase ger starts asks :func:`merge_replay_refusal`.
+the reorder ask the parts they need, and ``GET /stack`` says beforehand what ``ger review`` would
+refuse here (:func:`review_here_refusal`). A rebase underway is :mod:`gerrit_workflow_tools.core.rebase_state`.
+``ger edit``, ``ger reword`` and ``ger fix`` also ask :func:`closed_change_refusal` of their target,
+and ``ger edit`` (edit, drop) and ``ger fix`` :func:`pinned_target_refusal`; every rebase ger starts
+asks :func:`merge_replay_refusal`.
 """
 
 from __future__ import annotations
@@ -16,14 +18,15 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from gerrit_workflow_tools.core.config import ConfigError
+from gerrit_workflow_tools.core.config import ConfigError, Settings
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.git_run import git
-from gerrit_workflow_tools.core.rebase_state import rebase_refusal
+from gerrit_workflow_tools.core.rebase_next_step import rebase_refusal
 from gerrit_workflow_tools.core.stack import StackSnapshot, rewrite_base
 from gerrit_workflow_tools.core.tracked_changes import TrackedChanges, tracked_changes
+from gerrit_workflow_tools.core.usage import UsageError
 
 
 if TYPE_CHECKING:
@@ -93,6 +96,36 @@ def uncommitted_changes_refusal(cwd: Path | str | None, changes: TrackedChanges 
     return None
 
 
+class CheckoutOverEdits(UsageError):
+    """A checkout here would carry over or lose uncommitted changes to tracked files (``USAGE``).
+
+    *files* are the changed files; ``reason`` is what ``ger serve`` serves, so a client offers the
+    other ways (a checkout elsewhere, the files to commit or stash) instead of a command line.
+    """
+
+    reason = "uncommitted-changes"
+
+    def __init__(self, files: tuple[str, ...], *, rerun: str) -> None:
+        super().__init__(
+            f"your working tree has changes to tracked files ({', '.join(files)}): "
+            f"commit or stash them (git stash), then run {rerun} again"
+        )
+        self.files = files
+
+
+def review_here_refusal(cwd: Path | str | None, settings: Settings) -> CheckoutOverEdits | None:
+    """Why ``ger review`` would refuse to check a change out for review now, said before it is asked.
+
+    Only where the review goes into this checkout (``ger.reviewCheckout`` = ``branch``): the review
+    worktree is its own checkout, and uncommitted changes here do not stand in its way. Costs the
+    two ``git diff`` calls of :func:`tracked_changes`, and only then.
+    """
+    if settings.review_checkout != "branch":
+        return None
+    files = tracked_changes(cwd).files
+    return CheckoutOverEdits(files, rerun="ger review") if files else None
+
+
 def history_rewrite_refusal(cwd: Path | str | None, *, repo_dir: Path | None = None) -> str | None:
     """Why rewriting the local stack cannot start here, or ``None``: the one wording every rewrite shares.
 
@@ -138,7 +171,7 @@ def pinned_target_refusal(
     The lowest *pinned* commits of the local stack *snapshot*
     (:func:`~gerrit_workflow_tools.core.stack.pinned_count`) end at its newest merge. Rewriting one of
     those means replaying that merge, which :func:`merge_replay_refusal` refuses; the commits above
-    it rebase from the merge and stay rewritable. *action* is ``edit``, ``reword``, ``drop`` or
+    it rebase from the merge and stay rewritable. *action* is ``edit``, ``drop`` or
     ``fix``. Asks git nothing unless it refuses.
     """
     commits = snapshot.commits

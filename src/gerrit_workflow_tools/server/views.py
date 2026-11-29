@@ -8,55 +8,61 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime, timezone
 from functools import partial
-from itertools import pairwise
 from typing import Any, TypeVar, cast
 
 from gerrit_workflow_tools import __version__
 from gerrit_workflow_tools.cli_common import failure_exit
 from gerrit_workflow_tools.core.agent_runbook import load_holds, plan_runbook
-from gerrit_workflow_tools.core.annotated_stack import load_annotated_stack
+from gerrit_workflow_tools.core.annotated_stack import load_stack_overview
 from gerrit_workflow_tools.core.attention import Attention, commit_needs_edit_attention
 from gerrit_workflow_tools.core.ci_content import introduced_fingerprints
 from gerrit_workflow_tools.core.comment_chains import COMMENT_SELECTIONS
 from gerrit_workflow_tools.core.comment_write import new_comment_state
+from gerrit_workflow_tools.core.config_keys import legacy_keys_notice
+from gerrit_workflow_tools.core.fixups import fixup_targets
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit.change_view import parse_gerrit_time
 from gerrit_workflow_tools.core.gerrit.rest import norm_change_id
 from gerrit_workflow_tools.core.gerrit_show import load_shown_commits, resolve_show_targets
 from gerrit_workflow_tools.core.git_run import commit_sha_or_none
-from gerrit_workflow_tools.core.inbox import RebaseHeadline, load_inbox, pick_headline, project_scope, section_summary
+from gerrit_workflow_tools.core.http_connect import CONNECT_TIMEOUT
+from gerrit_workflow_tools.core.inbox import RebaseHeadline, load_inbox, pick_headline, project_scope
 from gerrit_workflow_tools.core.push_checks import push_blocked
-from gerrit_workflow_tools.core.ready_strategy import blocked_shas_for_stack
-from gerrit_workflow_tools.core.rebase_state import rebase_progress, rebase_underway
-from gerrit_workflow_tools.core.reorder_preview import PreviewUnavailable, swap_conflicts
+from gerrit_workflow_tools.core.rebase_abort import abort_loss
+from gerrit_workflow_tools.core.rebase_next_step import go_on_refusal
+from gerrit_workflow_tools.core.rebase_state import RebaseAction, rebase_underway
+from gerrit_workflow_tools.core.rebasing_stack import stopped_rebase
 from gerrit_workflow_tools.core.review_chain import host_from_web_base
-from gerrit_workflow_tools.core.review_checkout import find_review
-from gerrit_workflow_tools.core.review_target import related_chain_numbers
-from gerrit_workflow_tools.core.stack import (
-    get_stack_snapshot,
-    merge_commits,
-    pinned_below,
-    pinned_count,
-    rewrite_base,
-)
-from gerrit_workflow_tools.core.upstream import branch_has_upstream, upstream_choice
-from gerrit_workflow_tools.core.upstream_moved import merged_same, upstream_moved
+from gerrit_workflow_tools.core.review_checkout import find_review, staged_review
+from gerrit_workflow_tools.core.review_target import drafts_published_by, related_chain, related_chain_numbers
+from gerrit_workflow_tools.core.rewrite_refusal import review_here_refusal
+from gerrit_workflow_tools.core.stack import merge_commits, pinned_below
+from gerrit_workflow_tools.core.step_outcome import current_outcome
+from gerrit_workflow_tools.core.upstream import branch_has_upstream
 from gerrit_workflow_tools.render.agent_runbook import runbook_json
-from gerrit_workflow_tools.render.review_json import chain_json, headline_json, iso_utc, review_state_json
+from gerrit_workflow_tools.render.review_json import (
+    chain_json,
+    headline_json,
+    iso_utc,
+    outcome_json,
+    review_state_json,
+    sections_json,
+)
 from gerrit_workflow_tools.render.show_json import (
     commit_json_payload,
     log_commit_json,
+    next_steps_json,
     rebase_json,
     rebase_steps,
     upstream_json,
 )
 from gerrit_workflow_tools.render.show_markdown import commit_markdown
 from gerrit_workflow_tools.render.suggested_fixes import comment_text
-from gerrit_workflow_tools.server.diff_views import commit_files
+from gerrit_workflow_tools.server.diff_views import add_worktree_places, commit_files
 from gerrit_workflow_tools.server.request import BadRequest, Context, Request, safe_rev
 
 
-API_VERSION = "1.1.0"
+API_VERSION = "1.12.0"
 """The serve contract's version, ``MAJOR.MINOR.PATCH`` (bump rules: ``docu/spec/commands/serve.md``)."""
 _T = TypeVar("_T")
 _NOT_ON_GERRIT = frozenset({Attention.NOT_PUSHED, Attention.AHEAD_OF_GERRIT, Attention.DIVERGED})
@@ -74,8 +80,11 @@ def error_json(error: BaseException) -> dict[str, str]:
 
 
 def health(ctx: Context, _req: Request) -> dict[str, Any]:
-    """Who is answering, for which repository, and whether Gerrit's event stream is followed."""
+    """Who is answering, for which repository, how long Gerrit is given to answer (``gerrit_wait``,
+    seconds), whether Gerrit's event stream is followed, and what in this repository's configuration
+    ger warns about (old key names), with the command that fixes it."""
     top = ctx.run.repo.root
+    legacy = legacy_keys_notice(ctx.settings.values, ctx.settings.scopes)
     return {
         "name": "ger",
         "version": __version__,
@@ -83,6 +92,8 @@ def health(ctx: Context, _req: Request) -> dict[str, Any]:
         "repo": str(top) if top else None,
         "branch": ctx.run.worktree.branch,
         "host": host_from_web_base(ctx.service.web_base),
+        "gerrit_wait": CONNECT_TIMEOUT,
+        "warnings": [{"message": legacy.message, "argv": list(legacy.argv) if legacy.argv else None}] if legacy else [],
         **ctx.activity.json(),
     }
 
@@ -92,28 +103,37 @@ def stack(ctx: Context, req: Request) -> dict[str, Any]:
     return _stack(ctx, req)[0]
 
 
+def rebase_refusal(ctx: Context, req: Request) -> dict[str, Any]:
+    """Why ``ger rebase --<action>`` would refuse now (``go_on_refusal``: unstaged changes too), or ``null``."""
+    try:
+        action = RebaseAction(req.one("action", RebaseAction.CONTINUE.value))
+    except ValueError as exc:
+        raise BadRequest(f"action must be one of {', '.join(a.value for a in RebaseAction)}") from exc
+    progress = stopped_rebase(ctx.cwd)
+    answer: dict[str, Any] = {"action": action.value, "refused": go_on_refusal(ctx.cwd, action, progress)}
+    if action is RebaseAction.ABORT and progress is not None:
+        loss = abort_loss(ctx.cwd, progress)
+        answer["discards"] = {
+            "uncommitted": list(loss.uncommitted),
+            "rewritten": [{"sha": c.sha, "short_sha": c.short_sha, "summary": c.subject} for c in loss.rewritten],
+            "resolution": loss.resolution,
+            "asks": loss.asks,
+        }
+    return answer
+
+
 def _stack(ctx: Context, req: Request) -> tuple[dict[str, Any], RebaseHeadline | None]:
     """:func:`stack`, and the rebase underway as the headline it makes: ``None`` without one."""
-    cwd, settings = ctx.cwd, ctx.settings
-    view = load_annotated_stack(ctx.run, None, fetch_ci_pipelines=req.flag("pipelines"))
+    cwd = ctx.cwd
+    local_only = req.flag("local")
+    overview = load_stack_overview(ctx.run, fetch_ci_pipelines=req.flag("pipelines"), gerrit=not local_only)
+    view, blocked, progress = overview.view, overview.blocked, overview.progress
     context = ctx.run.repo.shown_stack
-    blocked = (
-        blocked_shas_for_stack(
-            ctx.run.repo.root,
-            project=context.project,
-            commits=view.rows,
-            stop_pattern=settings.stop_pattern,
-            settings=settings,
-            web_base=settings.gerrit_web_url,
-        )
-        if view.rows
-        else frozenset()
-    )
     head = commit_sha_or_none(cwd, "HEAD")
-    progress = view.rebase.rebase if view.rebase else rebase_progress(cwd, repo_dir=ctx.run.worktree.repository_dir)
     steps = rebase_steps(view)
     merges = merge_commits(cwd, [c.sha for c in view.commits])
     pinned = pinned_below([c.sha for c in view.commits], merges)
+    fixups = fixup_targets([(c.sha, c.summary) for c in view.commits])
     commits = [
         {
             **log_commit_json(c),
@@ -126,25 +146,32 @@ def _stack(ctx: Context, req: Request) -> tuple[dict[str, Any], RebaseHeadline |
             "updated": iso_utc(parse_gerrit_time(c.updated)),
             "is_head": c.sha == head,
             "held_back": c.sha in blocked,
+            "adds_change_id": c.sha in overview.adds_change_id,
             "needs_edit": commit_needs_edit_attention(c),
+            "fixup_of": fixups.get(c.sha),
             **({"resolution_note": view.notes_by_sha[c.sha]} if c.sha in view.notes_by_sha else {}),
         }
         for index, c in enumerate(view.commits)
     ]
     underway = rebase_underway(ctx.run.worktree.repository_dir)
-    # During a rebase that one is finished first: nothing is said about rebasing onto the upstream.
-    branch = ctx.run.repo.working_branch
-    merged = merged_same(view.commits)
-    moved = None if underway else upstream_moved(cwd, branch, view.rows, settings=settings, merged=merged)
     stopped_at = next((c for c, step in zip(view.commits, steps, strict=True) if step == "current"), None)
-    rebase = RebaseHeadline(progress.stop, stopped_at) if progress else None
+    # A fixup stopped while folding: the stop is about the commit it folds into.
+    folding = next((c for c in view.commits if progress and c.sha == progress.folding_into), None)
+    rebase = RebaseHeadline(progress.stop, folding or stopped_at, folding=folding is not None) if progress else None
+    staged = _staged_review_json(ctx)
     answer = {
         "branch": ctx.run.worktree.branch,
         "head": head,
         "rebase_in_progress": underway,
         "rebase": rebase_json(view, progress),
-        "upstream": upstream_json(moved),
+        "upstream": upstream_json(overview.moved),
         "push_blocked": _push_blocked_json(ctx),
+        "staged_review": staged,
+        "headline": headline_json(rebase),
+        "review_blocked": None if staged else _review_blocked_json(ctx),
+        "last_outcome": outcome_json(
+            current_outcome(cwd, ctx.run.worktree.repository_dir, head=head, rebasing=underway)
+        ),
         "stack": {
             "project": context.project,
             "target_branch": context.target_branch or None,
@@ -152,61 +179,36 @@ def _stack(ctx: Context, req: Request) -> tuple[dict[str, Any], RebaseHeadline |
         },
         "summary": {
             "commits": len(commits),
-            "ready": len(commits) - len(blocked),
+            "ready": overview.ready,
             "attention": sum(1 for c in view.commits if c.attention_reasons),
             "needs_edit": sum(1 for c in view.commits if commit_needs_edit_attention(c)),
             "not_on_gerrit": sum(1 for c in view.commits if _NOT_ON_GERRIT.intersection(c.attention_reasons)),
         },
         "commits": commits,
+        "next": next_steps_json(overview),
         **({"gerrit_unavailable": error_json(view.gerrit_unavailable)} if view.gerrit_unavailable else {}),
+        **({"local_only": True} if local_only else {}),
     }
     return answer, rebase
+
+
+def _staged_review_json(ctx: Context) -> dict[str, object] | None:
+    """The **staged review** in this checkout, or ``None``: what ``ger push``, ``ger edit`` and the
+    other rewrites refuse over."""
+    state = staged_review(ctx.run.worktree.repository_dir, ctx.cwd)
+    return review_state_json(state, chain=None, url=None) if state else None
+
+
+def _review_blocked_json(ctx: Context) -> dict[str, object] | None:
+    """Why ``ger review`` would refuse a checkout here now (``reason``, ``message``, ``files``), or ``None``."""
+    blocked = review_here_refusal(ctx.cwd, ctx.settings)
+    return {"reason": blocked.reason, "message": str(blocked), "files": list(blocked.files)} if blocked else None
 
 
 def _push_blocked_json(ctx: Context) -> dict[str, str] | None:
     """Why ``ger push`` would refuse whatever the stack holds (a rebase, a ``git am`` underway), or ``None``."""
     blocked = push_blocked(ctx.run.worktree.repository_dir, ctx.run.repo.working_branch)
     return {"reason": blocked.by.value, "message": blocked.message} if blocked else None
-
-
-def stack_moves(ctx: Context, _req: Request) -> dict[str, Any]:
-    """Which adjacent commits of the local stack can swap places: a conflict preview, nothing is touched.
-
-    One entry per adjacent pair above the newest merge, oldest first: that merge and what is below
-    it stay where they are. ``available`` is false when this git cannot tell.
-    """
-    snapshot = get_stack_snapshot(ctx.cwd, settings=ctx.settings)
-    pinned = pinned_count(ctx.cwd, snapshot.commits)
-    commits = snapshot.commits[pinned:]
-    base = rewrite_base(ctx.cwd, snapshot, pinned)
-    answer: dict[str, Any] = {"head": commit_sha_or_none(ctx.cwd, "HEAD"), "available": True, "swaps": []}
-    try:
-        conflicts = swap_conflicts(ctx.cwd, base, commits)
-    except PreviewUnavailable as error:
-        return {**answer, "available": False, "reason": str(error)}
-    for (lower, upper), conflict in zip(pairwise(commits), conflicts, strict=True):
-        found = conflict and {
-            "sha": conflict.commit.sha,
-            "summary": conflict.commit.subject,
-            "files": list(conflict.files),
-        }
-        answer["swaps"].append({"lower": lower.sha, "upper": upper.sha, "conflict": found})
-    return answer
-
-
-def stack_upstream(ctx: Context, _req: Request) -> dict[str, Any]:
-    """The working branch's upstream, and which to offer when it has none: the best guess first."""
-    branch = ctx.run.worktree.branch
-    if branch is None:
-        return {"branch": None, "upstream": None, "suggested": None, "why": None, "candidates": []}
-    choice = upstream_choice(ctx.cwd, branch, settings=ctx.settings)
-    return {
-        "branch": branch,
-        "upstream": choice.current,
-        "suggested": choice.suggested,
-        "why": choice.why,
-        "candidates": choice.candidates,
-    }
 
 
 def _soft(load: Callable[[], _T], failed: Callable[[dict[str, Any]], _T]) -> _T:
@@ -232,15 +234,7 @@ def _inbox(ctx: Context, req: Request, *, current: set[str], rebase: RebaseHeadl
         "generated": iso_utc(now),
         "projects": projects,
         "headline": headline_json(pick_headline(sections, current=current, rebase=rebase)),
-        "sections": [
-            {
-                "name": section.name,
-                "query": section.query,
-                "summary": section_summary(section.chains),
-                "chains": [chain_json(chain) for chain in section.chains],
-            }
-            for section in sections
-        ],
+        "sections": sections_json(sections),
     }
 
 
@@ -319,6 +313,9 @@ def show(ctx: Context, req: Request) -> dict[str, Any]:
     is_chain = req.flag("ci") and (req.flag("stack") or req.flag("chain"))
     introduced = introduced_fingerprints([item.ci_verdict_contents for item in shown]) if is_chain else None
     holds = load_holds(ctx.cwd)
+    me = ctx.service.self_account_id() if any(item.commit.pushed for item in shown) else None
+    # A change staged for review here: the working files hold it, so its comments are placed there too.
+    staged = staged_review(ctx.run.worktree.repository_dir, ctx.cwd)
     commits = []
     for index, item in enumerate(shown):
         payload = commit_json_payload(
@@ -330,12 +327,16 @@ def show(ctx: Context, req: Request) -> dict[str, Any]:
         )
         payload["short_sha"] = item.commit.short_sha
         payload["new_comment"] = new_comment_state(item.commit, is_local=item.target.is_local_commit)
+        payload["own"] = item.commit.owner_account_id == me if item.commit.pushed and me is not None else None
+        payload["drafts_published_by"] = drafts_published_by(item.commit, is_local=item.target.is_local_commit, me=me)
         served_chains = cast(list[dict[str, Any]], payload["comment_chains"])
         for chain_payload, chain in zip(served_chains, item.chains, strict=True):
             chain_payload["held"] = chain_payload["root_id"] in holds
             for entry, comment in zip(chain_payload["comments"], chain.comments, strict=True):
                 entry["text"] = comment_text(comment.message, comment.suggested_edits)
                 entry["markdown"] = comment_text(comment.message, comment.suggested_edits, markdown=True)
+        if item.target.is_local_commit or (staged is not None and staged.number == item.commit.number):
+            add_worktree_places(ctx.cwd, served_chains, item.chains)
         payload["updated"] = iso_utc(parse_gerrit_time(item.commit.updated))
         if req.flag("markdown"):
             lines = commit_markdown(
@@ -358,6 +359,8 @@ def show(ctx: Context, req: Request) -> dict[str, Any]:
         if introduced is not None:
             found = introduced[index]
             payload["ci_introduced"] = sorted(found) if found is not None else None
+        if item.gerrit_unavailable is not None:
+            payload["gerrit_unavailable"] = error_json(item.gerrit_unavailable)
         commits.append(payload)
     return {"commits": commits}
 
@@ -377,7 +380,15 @@ def agent_runbook(ctx: Context, req: Request) -> dict[str, Any]:
     return runbook_json(stops, branch=ctx.run.worktree.branch)
 
 
-def review(ctx: Context, _req: Request) -> dict[str, Any]:
-    """The **review state** of this checkout or its review worktree; ``review`` is ``null`` when there is none."""
+def review(ctx: Context, req: Request) -> dict[str, Any]:
+    """The **review state** of this checkout or its review worktree; ``review`` is ``null`` when there is none.
+
+    With ``chain=1``, its ``chain`` is the review chain's open changes, base first, and the change
+    under review in its place even when it was closed meanwhile (one Gerrit request).
+    """
     state = find_review(ctx.cwd, ctx.settings)
-    return {"review": review_state_json(state, chain=None, url=None) if state else None}
+    if state is None:
+        return {"review": None}
+    asked = related_chain(ctx.service, state.key, state.patch_set, keep=state.number) if req.flag("chain") else None
+    chain, members = asked or (None, None)
+    return {"review": review_state_json(state, chain=chain, url=None, members=members)}

@@ -16,7 +16,7 @@ Git config drives defaults for Gerrit workflow tools. Values are read from repo 
 | `ger.<url>.user` | Username for HTTP Basic auth to the Gerrit at `<url>`, e.g. `git config --global ger.https://gerrit.example.com.user alice`. Falls back to `ger.user`. See [Credentials are per host](#credentials-are-per-host). |
 | `ger.<url>.token` / `ger.<url>.password` | HTTP access token or password for the Gerrit at `<url>` (token preferred). Sent only when `ger.webUrl` names that host. |
 | `ger.user` | Username for every host without a `ger.<url>.user`. |
-| `ger.token` / `ger.password` | **Deprecated.** An unscoped secret, sent to whatever host `ger.webUrl` names. Still read when no `ger.<url>.token` / `….password` matches, with one warning naming the command that ties it to the host. `ger setup` moves it. |
+| `ger.token` / `ger.password` | **Deprecated.** An unscoped secret, sent to whatever host `ger.webUrl` names. Still read when no `ger.<url>.token` / `….password` matches, with one warning naming the command that ties it to the host (`ger config --migrate`; at system scope, the `git config` commands). `ger config --migrate` and `ger setup` move it. |
 | `ger.stopPattern` | Regex matched against **commit subject** (first line only in practice). The first matching commit starts the non-pushable tail unless `ger push --all` applies. If unset, built-in default: `^(?:dropme!|todo\b|test!|wip\b)` (case-insensitive). Override with `git config ger.stopPattern '…'`. |
 | `ger.warningPattern` | Regex matched against commit subject for warning highlighting in `ger log`, `ger push`, `ger show`, and `ger inbox` when color output is enabled. If unset, built-in default: `(?:^[^\s]+$|(?i:\b(?:wip|todo)\b))`. Stop-pattern highlighting takes precedence when both match the same text span. Override with `git config ger.warningPattern '…'`. |
 | `ger.wrapWidth` | Max visible width for `ger show` commit-message lines and comment-box text (default `120`). Comment bodies and context lines break on spaces and tabs; a token with no space is sliced. An over-long path header keeps its tail (the filename). The chain URL is not wrapped. Unset, blank, or a value below 1 uses 120. |
@@ -67,6 +67,7 @@ A bare Change-Id may match several Gerrit changes (e.g. the same patch pushed to
 |-----|--------|
 | `ger.pushShowAttributes` | When `true`, include Gerrit reviewer / wip / private preview on the push preview (requires `ger.webUrl` and credentials). Default off when unset. |
 | `ger.pushPublishDrafts` | Default on: when you have drafts on the changes a push updates, the push options line starts with `publish-drafts`, so Enter pushes and publishes them. Set `false` to start it without, so Enter keeps them as drafts; typing `publish-drafts` still publishes. |
+| `ger.pushChainReviewers` | Default on: when a push creates a change in a chain whose other changes have reviewers, and names no reviewers itself, the new change gets the people who review the rest of the chain (not CCs, not bots: an account Gerrit tags `SERVICE_USER`, or one whose only votes there are on the CI label, `ger.inboxVerifiedLabel`). Added over REST right after the push; the preview names them under the new change, and the push options line starts with `chain-reviewers`, which drops them when deleted. Set `false` (or `ger push --no-chain-reviewers`) to start without them; the preview then says `new change: no reviewers`. |
 | `ger.lastPushedBranch` | Default on: after a **successful** `ger push`, create or move the local branch `lastPush/<current-branch-name>` to the commit that was pushed (the same tip as in the refspec). Set `false` to skip. |
 | `ger.pushRemotePolicy` | Before push: fetch/check that `HEAD` is linear on the remote Gerrit target tip. Disable per-invocation with `ger push --no-rebase-check`. |
 
@@ -186,15 +187,25 @@ Older versions read their settings from three prefixes. Each such key now lives 
 | `branch.<name>.gerritTarget` | `branch.<name>.gerTarget` |
 
 The new key is read first. When only the old one is set, it still answers, and the command
-prints one warning line per key naming the `git config` commands that move it (at the scope
-where it is set). `ger setup` and `ger config` write only new keys and remove the old name
-at the scope they write. The one table lives in `core/config.py` (`LEGACY_KEYS`).
+prints one line for all of them, once:
+
+```text
+warning: old git config keys gerrit.project, gerrit.remote: run ger config --migrate
+```
+
+`ger config --migrate` moves every old key name at local and global scope to its new name,
+every value of a multi-valued one, and prints each move; where the new name is set already
+it wins and the old one is only removed. It needs no terminal. A `git -c` old key has
+nothing on disk to move, so the line says `rename git -c inbox.limit -> ger.inboxLimit`.
+`ger setup` and `ger config` write only new keys and remove the old name at the scope they
+write. The one table lives in `core/config_keys.py` (`LEGACY_KEYS`; `current_key` reads it
+backwards, `config_write.migrate_legacy_keys` moves).
 
 ---
 
 ## Colour
 
-Every command that colours takes `--color WHEN` (`always` | `auto` | `never`, default `auto`), decided once per run for stdout and stderr (`cli_style.init_color_mode`). `auto` colours only a terminal, and not at all while the environment variable `NO_COLOR` is set to anything non-empty ([no-color.org](https://no-color.org/)). `--color=always` and `--color=never` win over both.
+Every command that colours takes `--color WHEN` (`always` | `auto` | `never`, default `auto`), decided once per run for stdout and stderr (`render/style.py` `init_color_mode`). `auto` colours only a terminal, and not at all while the environment variable `NO_COLOR` is set to anything non-empty ([no-color.org](https://no-color.org/)). `--color=always` and `--color=never` win over both.
 
 ---
 

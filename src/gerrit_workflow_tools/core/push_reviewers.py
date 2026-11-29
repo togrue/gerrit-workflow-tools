@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
+from gerrit_workflow_tools.core.change_id import change_id_of_rev
 from gerrit_workflow_tools.core.changeish import parse
 from gerrit_workflow_tools.core.config import ConfigError, Settings
+from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, resolve_gerrit_web_base
 from gerrit_workflow_tools.core.gerrit.service import GerritService
-from gerrit_workflow_tools.core.gerrit.stack_context import build_triplet
+from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError, build_triplet
+from gerrit_workflow_tools.core.gerrit_project_id import resolve_gerrit_project_name
 from gerrit_workflow_tools.core.reviewer import (
     ReviewerStrategy,
     gerrit_credentials_configured,
@@ -20,6 +24,7 @@ from gerrit_workflow_tools.core.reviewer import (
 )
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack import Commit
+from gerrit_workflow_tools.core.words import counted
 
 
 @dataclass(frozen=True)
@@ -55,6 +60,77 @@ class PushMark:
     reviewers: tuple[str, ...]
     wip: bool
     private: bool
+
+
+def chain_people(views: Iterable[ChangeView], *, ci_label: str = "Verified", you: str | None = None) -> tuple[str, ...]:
+    """The people who review the changes *views* (a chain): their ``REVIEWER`` accounts in order, not CCs, not *you*.
+
+    Service accounts are left out: those Gerrit tags ``SERVICE_USER``, and those whose only votes on
+    these changes are on *ci_label* (a CI posts Verified and never Code-Review). What a push proposes
+    for a change it creates in the chain (:attr:`core.push.PushPlan.chain_people`).
+    """
+    views = list(views)
+    voted = {
+        (label == ci_label, vote.account_id) for v in views for label, votes in v.label_votes.items() for vote in votes
+    }
+    ci_only = {account for on_ci, account in voted if on_ci} - {account for on_ci, account in voted if not on_ci}
+    people: dict[str, None] = {}
+    for view in views:
+        for account in view.reviewers or ():
+            human = not account.cc and not account.service and account.account_id not in ci_only
+            if human and (you is None or account.slug.casefold() != you.casefold()):
+                people.setdefault(account.slug)
+    return tuple(people)
+
+
+def add_chain_people(service: GerritService, names: Sequence[str], change_refs: Sequence[str]) -> ReviewerApplyResult:
+    """Add *names*, the chain's people, as reviewers of the changes *change_refs* a push just created.
+
+    Over REST after the push: ``%r=`` would add them to every change the push sends.
+    """
+    issues: list[ReviewerApplyIssue] = []
+    outcomes: list[ReviewerApplyChangeOutcome] = []
+    for ref in change_refs:
+        try:
+            service.changes.set_reviewers(ref, add=list(names))
+        except (GerritApiError, ChangeResolutionError) as error:
+            issues.append(_not_applied(f"could not add {', '.join(names)} to {ref}: {error}"))
+            continue
+        outcomes.append(ReviewerApplyChangeOutcome(parse(ref).change_id or ref, tuple(names)))
+    return ReviewerApplyResult(ok=not issues, issues=issues, outcomes=outcomes)
+
+
+def change_ref_of(cwd: Path, push_branch: str, rev: str, *, settings: Settings) -> str | None:
+    """The *push_branch* triplet for the change *rev* carries; ``None`` without a Change-Id or project.
+
+    What the push prompt's reviewer completion asks Gerrit about: never the bare Change-Id,
+    which Gerrit answers with 404 ("Multiple changes found") once it is on a second branch.
+    """
+    change_id = change_id_of_rev(cwd, rev)
+    project = resolve_gerrit_project_name(cwd, settings=settings) if change_id else None
+    return build_triplet(project, push_branch, change_id) if change_id and project else None
+
+
+def unknown_reviewers(
+    service: GerritService, strategy: ReviewerStrategy, reviewers: Sequence[str], *, present: Iterable[str] = ()
+) -> tuple[str, ...]:
+    """The *reviewers* Gerrit has no account for: what a push must not send, asked before it sends anything.
+
+    Only for the ``push`` strategy, where ``%r=`` and the reviewer batch on changes Gerrit already
+    has take accounts; ``lazy`` and ``overwrite`` add over REST after the push, where a group is a
+    reviewer too (``spec/commands/push.md``). A name already on a pushed change (*present*) is
+    known without a request. Best effort: without credentials, or when Gerrit cannot be asked,
+    nothing is known and nothing is refused, and Gerrit judges the push itself.
+    """
+    known = {name.casefold() for name in present}
+    asked = [name for name in reviewers if name.casefold() not in known]
+    if strategy != ReviewerStrategy.PUSH or not asked or not service.credentials_configured:
+        return ()
+    try:
+        ids = reviewer_account_ids(service.rest, asked)
+    except GerritApiError:
+        return ()
+    return tuple(name for name, account_id in ids.items() if account_id is None)
 
 
 def needs_rest_assignment(strategy: ReviewerStrategy, reviewers: Sequence[str]) -> bool:
@@ -204,7 +280,7 @@ def apply_reviewer_strategy_after_push_service(
 
     ok = not issues
     for slug, change_ids in kept.items():
-        where = "1 change" if len(change_ids) == 1 else f"{len(change_ids)} changes"
+        where = counted(len(change_ids), "change")
         issues.append(
             ReviewerApplyIssue(
                 "warning",
@@ -214,7 +290,7 @@ def apply_reviewer_strategy_after_push_service(
         )
     if held and not lookup_failed:
         held_on = len({change_id for change_ids in held.values() for change_id in change_ids})
-        where = "1 change" if held_on == 1 else f"{held_on} changes"
+        where = counted(held_on, "change")
         issues.append(
             ReviewerApplyIssue(
                 "warning",

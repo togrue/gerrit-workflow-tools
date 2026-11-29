@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from gerrit_workflow_tools.core.annotated_stack import AnnotatedStack
-from gerrit_workflow_tools.core.attention import attention_severity
+from gerrit_workflow_tools.core.annotated_stack import AnnotatedStack, NextStepKind, StackOverview
+from gerrit_workflow_tools.core.attention import attention_severity, blocking_reason
 from gerrit_workflow_tools.core.ci_content import CiContent
+from gerrit_workflow_tools.core.comment_chain import CommentChain
+from gerrit_workflow_tools.core.comment_chains import gerrit_inline_comment_url
 from gerrit_workflow_tools.core.comment_write import ChangedComment, WrittenComment
-from gerrit_workflow_tools.core.gerrit_change_status import (
-    CommentChain,
-    LogCommit,
-    gerrit_inline_comment_url,
-)
+from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
+from gerrit_workflow_tools.core.rebase_next_step import stop_refusal
 from gerrit_workflow_tools.core.rebase_state import RebaseAction, RebaseProgress
 from gerrit_workflow_tools.core.upstream_moved import UpstreamMoved
 from gerrit_workflow_tools.render.ci_content import ci_content_json
@@ -53,12 +52,14 @@ def comment_json_payload(
                 "path": chain.path,
                 "line": chain.line,
                 "start_line": chain.start_line,
+                "range": chain.comment_range.as_gerrit() if chain.comment_range else None,
                 "url": None if chain.local else gerrit_inline_comment_url(gerrit_url, chain.root_id),
                 "resolved": chain.resolved,
                 "anchor_moved": chain.anchor_moved,
                 "outdated": chain.outdated,
                 **_anchored_fields(chain),
                 "resolved_after_publish": chain.resolved_after_publish,
+                "turn": chain.turn.value if chain.turn else None,
                 "comments": chain_comments,
             }
         )
@@ -87,9 +88,19 @@ def log_commit_json(commit: LogCommit) -> dict[str, object]:
         "verified": commit.verified,
         "code_review": commit.code_review,
         "comments_unresolved": commit.comments_unresolved,
+        "comments_awaiting_reply": commit.comments_awaiting_reply,
+        "comments_drafted": commit.comments_drafted,
+        "comments_to_answer": commit.comments_to_answer,
+        "comments_total": commit.comments_total,
         "ci_failures": commit.ci_failures,
         "ci_links": [
-            {"label": link.label, "url": link.url, "build_url": link.build_url, "source": link.source}
+            {
+                "label": link.label,
+                "url": link.url,
+                "build_url": link.build_url,
+                "source": link.source,
+                "verdict": link.verdict.value,
+            }
             for link in commit.ci_links
         ],
         "ci_pipelines": [
@@ -97,6 +108,7 @@ def log_commit_json(commit: LogCommit) -> dict[str, object]:
                 "label": pipe.label,
                 "state": pipe.state,
                 **({"url": pipe.url} if pipe.url else {}),
+                **({"verdict": pipe.verdict.value} if pipe.verdict else {}),
             }
             for pipe in commit.ci_pipelines
         ],
@@ -109,6 +121,7 @@ def log_commit_json(commit: LogCommit) -> dict[str, object]:
             else None
         ),
         "code_change": commit.code_change,
+        "ci_patch_set": commit.ci_patchset.number if commit.ci_patchset else None,
         "submittable": commit.submittable,
         "votes": [{"label": vote.label, "value": vote.value, "by": vote.by} for vote in commit.votes],
         "reviewers": [{"name": r.slug, "cc": r.cc} for r in commit.reviewers],
@@ -118,6 +131,7 @@ def log_commit_json(commit: LogCommit) -> dict[str, object]:
         "severity": attention_severity(commit.attention_reasons).value,
         "change_status": commit.change_status,
         "merged_equivalent": commit.merged_equivalent,
+        "blocks_chain": commit.blocks_chain,
     }
 
 
@@ -182,7 +196,7 @@ def rebase_json(stack: AnnotatedStack, progress: RebaseProgress | None) -> dict[
     rebase keeps no todo to show it live (the ``apply`` backend): ``ger log`` shows the branch as it
     was before it, unless an explicit range was asked for. ``actions`` are the ways on from this stop
     (:attr:`RebaseProgress.actions`), ``refused`` why each of the others is not
-    (:meth:`RebaseProgress.refusal`).
+    (:func:`~gerrit_workflow_tools.core.rebase_next_step.stop_refusal`).
     """
     if progress is None:
         return None
@@ -194,10 +208,14 @@ def rebase_json(stack: AnnotatedStack, progress: RebaseProgress | None) -> dict[
         "stop": progress.stop.value if progress.stop else None,
         "applied": progress.applied,
         "current": current.sha if current else None,
+        "folding_into": progress.folding_into,
+        "reused": list(progress.reused),
         "unmerged": list(progress.unmerged),
+        "uncommitted": list(progress.uncommitted),
+        "staged": list(progress.staged),
         "as_before": not progress.keeps_todo,
         "actions": [action.value for action in progress.actions],
-        "refused": {action.value: why for action in RebaseAction if (why := progress.refusal(action))},
+        "refused": {action.value: why for action in RebaseAction if (why := stop_refusal(progress, action))},
     }
 
 
@@ -228,3 +246,16 @@ def rebase_steps(stack: AnnotatedStack) -> list[str | None]:
     if stack.rebase is None:
         return [None] * len(stack.commits)
     return [step.value if step else None for step in stack.rebase.steps]
+
+
+def next_steps_json(overview: StackOverview) -> list[dict[str, object]]:
+    """The stack's next steps (``StackOverview.next_steps``), as ``ger log --json`` and ``GET /stack`` serve them."""
+    return [
+        {
+            "kind": step.kind.value,
+            "shas": [c.sha for c in step.commits],
+            "beyond_boundary": step.beyond_boundary,
+            "reason": blocking_reason(step.commits[0]) if step.kind is NextStepKind.CHAIN_BLOCKED else None,
+        }
+        for step in overview.next_steps()
+    ]

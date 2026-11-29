@@ -6,8 +6,11 @@ from collections.abc import Sequence
 
 from gerrit_workflow_tools.core.agent_runbook import RunbookStop
 from gerrit_workflow_tools.core.ci_content import CiFinding
-from gerrit_workflow_tools.core.gerrit_change_status import CommentChain
-from gerrit_workflow_tools.render.comments import chain_location, first_line, format_comment_chain_markdown
+from gerrit_workflow_tools.core.comment_chain import CommentChain
+from gerrit_workflow_tools.core.words import counted
+from gerrit_workflow_tools.render.comments import chain_location, first_line
+from gerrit_workflow_tools.render.comments_markdown import format_comment_chain_markdown
+from gerrit_workflow_tools.render.status_fmt import review_issues_text
 
 
 _RULES = """\
@@ -27,9 +30,9 @@ _RULES = """\
 1. `ger edit <Change-Id>` stops a rebase on the commit, so you can amend it. Use the Change-Id
    given below: commit ids change as you amend the commits underneath.
 2. Make the changes listed for it. Run the checks that failed, where you can.
-3. `git add -A && git commit --amend --no-edit && git rebase --continue`.
+3. `git add -A && git commit --amend --no-edit && ger rebase --continue`.
    If the rebase stops on a conflict in a later commit, resolve it, `git add` the files and
-   `git rebase --continue` again.
+   `ger rebase --continue` again.
 4. For each comment you addressed, run the `ger reply … --done` line given with it. That saves
    a draft reply "Done" which resolves the chain once a human publishes it.
 
@@ -90,6 +93,15 @@ def _stop_section(index: int, stop: RunbookStop) -> list[str]:
     return lines
 
 
+def _no_step_why(stop: RunbookStop) -> str:
+    """Why a stop of the walk has no work for an agent: what is left there, and for whom."""
+    if stop.held:
+        return "its comments are left for a human"
+    if stop.inherited:
+        return "its CI findings are fixed in an earlier commit"
+    return f"{review_issues_text(stop.commit)}: a vote is for a human to answer"
+
+
 def runbook_markdown(stops: Sequence[RunbookStop], *, branch: str | None) -> str:
     """The runbook: the rules, then one section per stop that has work for an agent."""
     work = [stop for stop in stops if stop.has_agent_work]
@@ -97,7 +109,7 @@ def runbook_markdown(stops: Sequence[RunbookStop], *, branch: str | None) -> str
     lines = [
         "# Address the review feedback on this stack",
         "",
-        f"Branch `{branch or 'HEAD'}`: {len(work)} commit(s) to work on.",
+        f"Branch `{branch or 'HEAD'}`: {counted(len(work), 'commit')} to work on.",
         "",
         _RULES,
     ]
@@ -106,8 +118,7 @@ def runbook_markdown(stops: Sequence[RunbookStop], *, branch: str | None) -> str
     if waiting:
         lines += ["## No step for these commits", ""]
         for stop in waiting:
-            why = "its comments are left for a human" if stop.held else "its CI findings are fixed in an earlier commit"
-            lines.append(f"- {stop.commit.short_sha} {stop.commit.summary} — {why}")
+            lines.append(f"- {stop.commit.short_sha} {stop.commit.summary} — {_no_step_why(stop)}")
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 

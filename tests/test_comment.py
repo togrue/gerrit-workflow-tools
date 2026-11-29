@@ -104,7 +104,7 @@ def test_a_file_comment_has_no_line(stack_repo: Path, monkeypatch: pytest.Monkey
 def test_the_location_is_checked_against_the_commit(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store, key = _store(stack_repo)
     code, _, err = _comment(stack_repo, store, ["d.txt:2", "-m", "x"], monkeypatch)
-    assert code == ExitCode.USAGE and "has 1 line(s)" in err
+    assert code == ExitCode.USAGE and "has 1 line in" in err
     # a.txt came in an older commit, but it is in HEAD's tree, so its lines are real there.
     assert _comment(stack_repo, store, ["a.txt:1", "-m", "x"], monkeypatch)[0] == ExitCode.OK
     code, _, err = _comment(stack_repo, store, ["nope.txt:1", "-m", "x"], monkeypatch)
@@ -137,7 +137,32 @@ def test_an_empty_or_missing_message_is_a_usage_error(stack_repo: Path, monkeypa
     store, _ = _store(stack_repo)
     assert _comment(stack_repo, store, ["d.txt:1", "-m", "  "], monkeypatch)[0] == ExitCode.USAGE
     assert _comment(stack_repo, store, ["d.txt:1"], monkeypatch)[0] == ExitCode.USAGE
-    assert _comment(stack_repo, store, ["-m", "x"], monkeypatch)[0] == ExitCode.USAGE
+    assert _comment(stack_repo, store, [], monkeypatch)[0] == ExitCode.USAGE
+
+
+def test_a_comment_on_the_change_or_its_commit_message_is_a_draft_ger_show_lists(
+    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Finding 15 of the 2026-11-25 review walk: no change-level draft, and /COMMIT_MSG refused."""
+    store, key = _store(stack_repo)
+    code, out, err = _comment(stack_repo, store, ["-m", "Overall: nice split."], monkeypatch)
+    assert code == ExitCode.OK, err
+    assert out.startswith("draft on the change (patchset 1)")
+    code, out, err = _comment(stack_repo, store, ["/COMMIT_MSG:7", "-m", "typo in the subject"], monkeypatch)
+    assert code == ExitCode.OK, err
+    assert out.startswith("draft on Commit message:7 (patchset 1)")
+    assert sorted((row["path"], row.get("line")) for row in _drafts(store, key)) == [
+        ("/COMMIT_MSG", 7),
+        ("/PATCHSET_LEVEL", None),
+    ]
+    code, out, err = run_cli(stack_repo, show_main, ["--comments", "all", "--color=never"], monkeypatch, gerrit=store)
+    assert code == ExitCode.OK, err
+    assert "╭─ Patchset-level comment ─" in out and "Overall: nice split." in out
+    assert "╭─ Commit message:7 ─" in out and "typo in the subject" in out
+    # Gerrit's paths take no local comment: there is no file to anchor it to.
+    code, _out, err = _comment(stack_repo, store, ["/PATCHSET_LEVEL", "--note", "-m", "x"], monkeypatch)
+    assert code == ExitCode.USAGE and "a note or local draft goes on a file" in err
+    assert _comment(stack_repo, store, ["/PATCHSET_LEVEL:3", "-m", "x"], monkeypatch)[0] == ExitCode.USAGE
 
 
 def test_a_commit_without_change_id_exits_9(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -190,3 +215,48 @@ def test_edit_gives_your_draft_a_new_message_where_it_is(stack_repo: Path, monke
     assert _comment(stack_repo, store, ["--edit", "nope", "-m", "x"], monkeypatch)[0] == ExitCode.NOT_FOUND
     assert _comment(stack_repo, store, ["--edit", draft_id], monkeypatch)[0] == ExitCode.USAGE
     assert _comment(stack_repo, store, ["--edit", draft_id, "d.txt:1", "-m", "x"], monkeypatch)[0] == ExitCode.USAGE
+
+
+def test_edit_and_discard_take_the_comment_url_and_its_change(
+    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The URL ger prints names the comment and its change, not HEAD's: no --change needed."""
+    git("config", "ger.webUrl", WEB, cwd=stack_repo)
+    details = build_details_by_change_id(stack_rows_mb_to_head(stack_repo))
+    store, first = ChangeStore(details, web_base=WEB), next(iter(details))
+    number = store.get_change(first)["_number"]
+    _code, out, _ = _comment(
+        stack_repo, store, ["a.txt:1", "-m", "why?", "--change", str(number), "--json"], monkeypatch
+    )
+    draft_id = json_stdout(out)["id"]
+    url = f"{WEB}/c/testproj/+/{number}/comment/{draft_id}/"
+    code, out, err = _comment(stack_repo, store, ["--edit", url, "-m", "why so?"], monkeypatch)
+    assert code == ExitCode.OK, err
+    assert 'updated draft on a.txt:1: "why so?"' in out
+    code, out, err = _comment(stack_repo, store, ["--discard", url], monkeypatch)
+    assert code == ExitCode.OK, err
+    assert _drafts(store, first) == []
+    assert _comment(stack_repo, store, ["--discard", url, "--change", str(number)], monkeypatch)[0] == ExitCode.USAGE
+
+
+def test_show_with_context_shows_the_code_around_a_new_draft_too(
+    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Finding 20 of the 2026-11-25 review walk: drafts came without their code; Gerrit's drafts
+    listing takes enable-context as its comments listing does."""
+    store, key = _store(stack_repo)
+    context = [{"line_number": 1, "context_line": "the first line of d.txt"}]
+    store.set_drafts(
+        key,
+        {
+            "d.txt": [
+                {"id": "d1", "line": 1, "message": "why?", "patch_set": 1, "unresolved": True, "context_lines": context}
+            ]
+        },
+    )
+    code, out, err = run_cli(stack_repo, show_main, ["--context", "--color=never"], monkeypatch, gerrit=store)
+    assert code == ExitCode.OK, err
+    assert "1  the first line of d.txt" in out
+    assert [call.kwargs for call in store.calls_to("list_drafts")][-1] == {"context_padding": 2}
+    code, out, err = run_cli(stack_repo, show_main, ["--color=never"], monkeypatch, gerrit=store)
+    assert "the first line of d.txt" not in out

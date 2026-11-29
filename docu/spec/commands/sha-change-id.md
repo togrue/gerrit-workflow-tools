@@ -36,19 +36,11 @@ ger sha -n / --next-attention [CHANGEISH]
 | `--ai`, `--format {human,ai}` | The same line as without it, colour off; combines with `--short` / `--subject` ([Output formats](../../SPEC.md#output-formats)). `--json` excludes `--short`, `--subject` and `--ai` |
 | `--debug-log` | Standard helpers (`-v` is accepted, does nothing, and is not shown) |
 
-Default range (Change-Id lookup): configured Gerrit stack window, else upstream..HEAD, else merge-base..HEAD.
+Default range (Change-Id lookup): the local stack, `upstream..HEAD` of the working branch along first parents, loaded as `ger log` loads it (`get_stack_snapshot`).
 
 ### Exit codes
 
-Shared table: **[exit-codes.md](../exit-codes.md)**.
-
-| Code | Meaning |
-|------|---------|
-| `0` | Exactly one match |
-| `2` | Usage / invalid Change-Id |
-| `3` | Not found |
-| `7` | Git error |
-| `8` | Duplicate Change-Id |
+`0` when the command completed, non-zero when something went wrong ([exit-codes.md](../exit-codes.md)); the non-zero value is not part of the contract.
 
 ---
 
@@ -62,7 +54,7 @@ Print or validate Change-Ids.
 ger change-id [options] [REV_OR_RANGE]
 ```
 
-Default `REV_OR_RANGE`: `HEAD`. Change-Id argument is echoed unchanged. A range prints oldest first, like `ger log`. An empty range prints `(no commits in range)` on stderr and exits `0`.
+Default `REV_OR_RANGE`: `HEAD`. Change-Id argument is echoed unchanged. A range prints oldest first, like `ger log`. An empty range prints `(no commits in range)` on stderr and exits `0`. A commit with a missing, invalid or duplicate Change-Id is never dropped silently: the valid Change-Ids are printed, then every problem on stderr exactly as `--check` names it, and the exit code is that of the first.
 
 ### Options
 
@@ -70,22 +62,10 @@ Default `REV_OR_RANGE`: `HEAD`. Change-Id argument is echoed unchanged. A range 
 |--------|-------------|
 | `--start-at-remote` | Use `upstream_tip..END` stack window |
 | `--check` | Validate **all** commits in the current local stack (`upstream_tip..HEAD`): every commit must have a valid Change-Id footer, and no Change-Id may appear on more than one commit |
-| `--fix` | Assign missing Change-Ids on last message line (message-only rewrite via `commit-tree`) |
+| `--fix` | Assign missing Change-Ids on last message line, replace malformed ones, and give the newer of two commits with the same Change-Id a new one (message-only rewrite via `commit-tree`); what `ger push` runs itself for missing ones |
 | `--color`, `--debug-log` | Standard helpers (`-v` is accepted, does nothing, and is not shown) |
 
-`--check` always covers the full current stack (`upstream_tip..HEAD`). A `REV_OR_RANGE` argument is a usage error in this mode. Formerly named `--check-duplicates`. It names every problem it finds, one `error: commit <sha>: …` line each, oldest commit first; the exit code is that of the first line.
-
-### Exit codes (`--check`)
-
-Shared table: **[exit-codes.md](../exit-codes.md)**.
-
-| Code | Meaning |
-|------|---------|
-| `0` | OK — all stack commits have unique, valid Change-Ids |
-| `8` | Duplicate Change-Id |
-| `9` | Missing (or invalid) Change-Id |
-
----
+`--check` always covers the full current stack (`upstream_tip..HEAD`). A `REV_OR_RANGE` argument is a usage error in this mode. Formerly named `--check-duplicates`. It names every problem it finds, one `error: commit <sha>: …` line each, oldest commit first; the exit code is that of the first line. With none, it prints `N commits, all Change-Ids valid` on a terminal and nothing when piped.
 
 ## See also
 

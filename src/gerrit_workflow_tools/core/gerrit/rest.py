@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import json
 import logging
 import re
@@ -34,7 +35,9 @@ class GerritUnavailableError(GerritApiError):
 
     Unlike a per-change failure, this says nothing about any one change, so nothing may
     read it as "not found" or "not pushed", and retrying change by change cannot help.
-    The message is the whole story, written for the user.
+    The message is the whole story, written for the user. Its *reason* is a word for which
+    case it is, what ``ger serve`` serves for a client to offer the fix: ``credentials`` (HTTP
+    401), ``unreachable`` (refused, unknown host) or ``no-answer`` (the wait ran out).
     """
 
 
@@ -159,14 +162,19 @@ def parallel_map(
     *,
     max_workers: int = 8,
 ) -> list[_T]:
-    """Run blocking REST callables concurrently and preserve input order."""
+    """Run blocking REST callables concurrently and preserve input order.
+
+    Each runs in a copy of the caller's context, so the calls it makes count to the caller's
+    (``call_trace.collect_calls``).
+    """
 
     jobs = list(callables)
     if not jobs:
         return []
     workers = min(max_workers, len(jobs))
+    contexts = [contextvars.copy_context() for _ in jobs]
     with ThreadPoolExecutor(max_workers=workers) as ex:
-        return list(ex.map(lambda fn: fn(), jobs))
+        return list(ex.map(lambda context, fn: context.run(fn), contexts, jobs))
 
 
 class GerritRest(Protocol):
@@ -208,8 +216,9 @@ class GerritRest(Protocol):
     ) -> dict[str, list[dict[str, Any]]]:
         """Return inline comments grouped by file path."""
 
-    def list_drafts(self, change_id: str) -> dict[str, list[dict[str, Any]]]:
-        """Return the caller's draft comments on every patchset, grouped by file path."""
+    def list_drafts(self, change_id: str, *, context_padding: int | None = None) -> dict[str, list[dict[str, Any]]]:
+        """Return the caller's draft comments on every patchset, grouped by file path; with
+        *context_padding*, each with its ``context_lines`` (Gerrit's ``enable-context``)."""
 
     def put_draft(
         self, change_id: str, revision: int | str, comment: dict[str, Any], *, draft_id: str | None = None
@@ -232,6 +241,12 @@ class GerritRest(Protocol):
         *draft_ids* ``None`` publishes every draft on every patchset; a sequence publishes only
         those drafts, and an empty one none (a message or vote alone).
         """
+
+    def list_reviewed_files(self, change_id: str, revision: int | str) -> list[str]:
+        """Return the paths the caller marked *reviewed* on *revision* (``files?reviewed``)."""
+
+    def set_file_reviewed(self, change_id: str, revision: int | str, path: str, reviewed: bool) -> None:
+        """Mark *path* of *revision* reviewed by the caller, or clear the mark."""
 
     def get_related(self, change_id: str, revision: int | str = "current") -> dict[str, Any]:
         """Return RelatedChangesInfo: the relation chain of *revision*, newest first."""
@@ -299,6 +314,16 @@ def pick_change_from_query_result(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return rows[0]
 
 
+class WebUrlError(ConfigError):
+    """``ger.webUrl`` is missing or unusable. *reason* names which, a word ``ger serve`` serves
+    (``no-web-url``, ``insecure-http``) so a client can point at the setting; the message stays ger's.
+    """
+
+    def __init__(self, message: str, *, reason: str) -> None:
+        super().__init__(message)
+        self.reason = reason
+
+
 def resolve_gerrit_web_base(settings: Settings) -> str:
     """
     Gerrit HTTPS base for the REST API and web links.
@@ -312,16 +337,18 @@ def resolve_gerrit_web_base(settings: Settings) -> str:
         base = override.rstrip("/")
         scheme = urlsplit(base).scheme.lower()
         if scheme != "https" and not (scheme == "http" and settings.gerrit_allow_insecure_http):
-            raise ConfigError(
+            raise WebUrlError(
                 f"ger.webUrl must use https:// (got {base!r}): credentials go with every request. "
                 "For a local test Gerrit on plain http, opt in with "
-                "`git config ger.allowInsecureHttp true`"
+                "`git config ger.allowInsecureHttp true`",
+                reason="insecure-http",
             )
         logger.debug("resolve_gerrit_web_base: ger.webUrl -> %s", base)
         return base
-    raise ConfigError(
-        "ger.webUrl is not set; configure the Gerrit HTTPS base, e.g. "
-        "`git config ger.webUrl https://gerrit.example.com`"
+    raise WebUrlError(
+        "ger.webUrl is not set: run `ger setup` to configure the Gerrit server "
+        "(or `git config --global ger.webUrl https://gerrit.example.com`)",
+        reason="no-web-url",
     )
 
 

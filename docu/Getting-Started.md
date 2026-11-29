@@ -1,8 +1,8 @@
 # Getting started
 
-First-run checklist for using **`ger`** in a Gerrit repository. Complete these steps once per machine (install, global config) and once per clone (hook, branch settings).
+First-run checklist for using **`ger`** in a Gerrit repository. Complete these steps once per machine (install, global config) and once per clone (branch settings).
 
-**Quick path:** install → `ger setup` → upstream + branch config → commit-msg hook → `ger log`.
+**Quick path:** install → `ger setup` → upstream + branch config → `ger log`.
 
 ---
 
@@ -13,7 +13,7 @@ First-run checklist for using **`ger`** in a Gerrit repository. Complete these s
 | Python 3.10+ and [uv](https://docs.astral.sh/uv/getting-started/installation/) or pipx | Runs and installs the `ger` CLI |
 | A Git clone of a Gerrit-backed repo | `ger` reads git history and config from the current directory |
 | Gerrit HTTPS URL and API credentials | REST calls for review state (`ger log`, `ger show`, `ger push` preview) |
-| `commit-msg` hook | Gerrit Change-Ids on new commits |
+| A `Change-Id:` footer on each commit | Gerrit tells the patch sets of one change by it |
 | Upstream tracking branch | Default stack range is `branch@{upstream}..branch` |
 
 ---
@@ -54,7 +54,19 @@ ger setup              # writes to global ~/.gitconfig
 ger setup --local
 ```
 
-Prompts for `ger.webUrl`, your user and an HTTP access token (from Gerrit user settings). The user and token are stored for that host only (`ger.<webUrl>.user`, `ger.<webUrl>.token`), so they are never sent to another server.
+Asks for `ger.webUrl`, your user and a token (an HTTP password: Gerrit's web UI, *Settings*, *HTTP Credentials*), asks again when an answer will not do, and checks them with Gerrit before it saves anything. The user and token are stored for that host only (`ger.<webUrl>.user`, `ger.<webUrl>.token`), so they are never sent to another server:
+
+```text
+Signed in as Alice Reviewer <alice@example.com> on https://gerrit.example.com
+saved to your global git config: ger.webUrl, ger.https://gerrit.example.com.user and ger.https://gerrit.example.com.token
+next: `ger log` shows your stack and its reviews; `ger inbox` the changes waiting for you
+```
+
+A test Gerrit on plain `http://` is explained and allowed only on your yes (`ger.allowInsecureHttp`). Without a terminal (scripts, provisioning) give it all as flags:
+
+```bash
+ger setup --url https://gerrit.example.com --user YOUR_USERNAME --token-file - < token.txt
+```
 
 ### Manual
 
@@ -88,28 +100,21 @@ git config branch.$(git branch --show-current).gerReviewers alice,bob
 | `branch.<name>.gerTarget` | Push target differs from upstream inference (e.g. feature branch tracks `origin/dev` but pushes to `main`) |
 | `branch.<name>.gerReviewers` | Default reviewers on every `ger push` for this branch |
 
-Without an upstream, `ger` asks for one on a terminal (it suggests what the branch was created from). Elsewhere, set it with `git branch --set-upstream-to=<remote>/<branch>`.
+Without an upstream, `ger` asks for one on a terminal (it suggests what the branch was created from). Elsewhere, the error names the command to run, e.g. `git branch --set-upstream-to=origin/main feature`.
 
 ---
 
-## 4. Install the Change-Id hook
+## 4. Change-Ids
 
-Gerrit requires a `Change-Id:` footer on each commit. Install once per clone:
-
-```bash
-HOOK_URL="$(git config --get ger.webUrl)/tools/hooks/commit-msg"
-
-curl -sfL -o .git/hooks/commit-msg "$HOOK_URL" \
-  || wget -q -O .git/hooks/commit-msg "$HOOK_URL"
-
-chmod +x .git/hooks/commit-msg
-```
-
-If `ger.webUrl` is not set yet, run step 2 first.
-
-After the hook is in place, validate Change-Ids across the current stack (missing and duplicates):
+Gerrit requires a `Change-Id:` footer on each commit. `ger setup` installs no `commit-msg` hook, so
+a new commit has none until something adds it, and you need not do anything about it: `ger push`
+adds the missing ones on the branch checked out, as the hook would have, says so
+(`Added a Change-Id to 2 commits, as a commit-msg hook would: …`) and pushes them. An invalid or
+duplicate Change-Id still holds a push back; `ger change-id --fix` repairs those (and adds the
+missing ones without pushing), `ger change-id --check` lists every problem:
 
 ```bash
+ger change-id --fix
 ger change-id --check
 ```
 
@@ -126,7 +131,7 @@ ger push --dry-run       # preview what would be pushed
 |---------|-----|
 | `ger.webUrl` / auth errors | Run `ger setup` or set keys in [Configuration.md](Configuration.md) |
 | No upstream / empty range | `git branch --set-upstream-to=…` |
-| Missing Change-Id on commits | Install hook; amend or recommit |
+| Invalid or duplicate Change-Id on commits | `ger change-id --fix` |
 | API 401/403 | Check token and username |
 
 ---
@@ -136,7 +141,7 @@ ger push --dry-run       # preview what would be pushed
 ```text
 ger log              → see what needs attention
 ger show <ref>       → read comments and votes on one change
-ger push             → push the ready prefix of your stack
+ger push             → push the commits below the ready boundary
 ger edit / ger rebase → rework commits in the middle of the stack
 ger checkout <change> → work on a change from Gerrit, on a branch tracking its target
 ger ci               → why CI failed, from the CI logs

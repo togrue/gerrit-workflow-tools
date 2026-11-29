@@ -6,12 +6,12 @@ from datetime import datetime, timezone
 from typing import Any
 
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
+from gerrit_workflow_tools.core.gerrit.changes import missing_parent_shas
 from gerrit_workflow_tools.core.review_chain import (
     ReviewChain,
     assemble_review_chains,
     format_age,
-    member_unreviewed_since,
-    missing_parent_shas,
+    your_turn_since,
 )
 
 
@@ -252,7 +252,7 @@ def test_unreviewed_falls_back_to_current_patchset_after_old_vote() -> None:
         created="2026-08-16 12:00:00.000000000",
         my_vote_date="2026-08-10 12:00:00.000000000",
     )
-    stamp = member_unreviewed_since(ChangeView.from_payload(payload), SELF)
+    stamp = your_turn_since(ChangeView.from_payload(payload), SELF)
     assert stamp == datetime(2026, 8, 16, 12, 0, tzinfo=timezone.utc)
 
 
@@ -266,7 +266,7 @@ def test_current_vote_means_not_waiting_on_me() -> None:
         created="2026-08-10 12:00:00.000000000",
         my_vote_date="2026-08-18 07:00:00.000000000",
     )
-    assert member_unreviewed_since(ChangeView.from_payload(payload), SELF) is None
+    assert your_turn_since(ChangeView.from_payload(payload), SELF) is None
     chains = _assemble([payload], [], web_base=WEB, now=NOW, self_account_id=SELF)
     assert chains[0].unreviewed_age_seconds == 0
     assert chains[0].wait_age_seconds == 4 * 3600
@@ -287,3 +287,25 @@ def test_ci_failure_is_an_attention_reason() -> None:
     assert "ci-failed" in chains[0].attention_reasons
     assert "unresolved-comments" in chains[0].attention_reasons
     assert chains[0].comments_unresolved == 2
+
+
+def test_a_chain_s_worst_vote_counts_a_missing_one_as_not_approved() -> None:
+    """Three changes, only the bottom one +1: the chain is not `cr+1`. A negative vote stays the worst."""
+
+    def chain(*votes: int | None) -> ReviewChain:
+        payloads = []
+        parent = None
+        for i, vote in enumerate(votes):
+            payload = _change(
+                number=100 + i, sha=f"s{i}", parent=parent, subject=f"c{i}", updated="2026-08-18 08:00:00", cr=vote or 0
+            )
+            if vote is None:
+                del payload["labels"]["Code-Review"]
+            payloads.append(payload)
+            parent = f"s{i}"
+        [assembled] = _assemble(payloads, [], web_base=WEB, now=NOW, self_account_id=SELF)
+        return assembled
+
+    assert chain(1, None, None).code_review is None
+    assert chain(1, 2, 1).code_review == 1
+    assert chain(2, None, -1).code_review == -1

@@ -14,30 +14,32 @@ import pytest
 
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_log import main as log_main
+from gerrit_workflow_tools.cli_push import main as push_main
 from gerrit_workflow_tools.cli_show import main as show_main
-from gerrit_workflow_tools.cli_style import (
-    ANSI_DIM_GRAY,
-    ANSI_GREEN,
-    ANSI_RED,
-    ANSI_YELLOW,
-    GERRIT_LINK_LABEL,
-    strip_ansi,
-)
-from gerrit_workflow_tools.core.annotated_stack import resolve_rev_range
 from gerrit_workflow_tools.core.attention import determine_attention
 from gerrit_workflow_tools.core.config import ConfigError
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.git_run import git, git_out
 from gerrit_workflow_tools.core.ready_calc import compute_ready
+from gerrit_workflow_tools.core.rev_range import resolve_rev_range
 from gerrit_workflow_tools.core.reviewer import ReviewerAccount
 from gerrit_workflow_tools.core.stack import commits_in_range
+from gerrit_workflow_tools.render.style import (
+    ANSI_DIM_GRAY,
+    ANSI_GREEN,
+    ANSI_RED,
+    ANSI_STRIKE,
+    ANSI_YELLOW,
+    GERRIT_LINK_LABEL,
+    strip_ansi,
+)
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import (
     build_details_by_change_id,
     stack_rows_mb_to_head,
 )
 from tests.conftest import json_stdout, run_cli
-from tests.helpers import force_zero_change_trust_window, write_rebase_head
+from tests.helpers import force_zero_change_trust_window, in_branch_history, write_rebase_head
 
 
 def _configure_repo(repo: Path) -> None:
@@ -75,7 +77,7 @@ def test_log_default_text_contains_commit_lines_and_summary(
     code, out, err = run_cli(web_stack_repo, log_main, [], monkeypatch, gerrit=ChangeStore(details))
     assert code == 0, err
     assert "summary:" in out
-    assert "ready" in out and "/" in out
+    assert f"{len(rows)} on Gerrit" in out
     for c in rows:
         assert c.change_id
         assert f"{c.change_id[: len(c.short_sha)]}  " in out
@@ -118,7 +120,6 @@ def test_log_full_text_uses_separate_detail_lines(web_stack_repo: Path, monkeypa
     ]
     assert "# 2 unresolved comments" in out_plain
     assert "# 2 unresolved comments  " in out_plain
-    assert "# 2 unresolved comments, chain blocked" in out
     assert "v? " in out
     assert "cr? " in out
     assert "# submittable" in out
@@ -307,14 +308,12 @@ def test_log_missing_upstream_never_prompts_for_machine_output(
     """On a terminal, ``--ai`` and ``--json`` report the setup hint rather than open the upstream prompt."""
     git("branch", "--unset-upstream", cwd=web_stack_repo, check=False)
     monkeypatch.setattr("gerrit_workflow_tools.cli_common.stdin_is_terminal", lambda: True)
-    monkeypatch.setattr("gerrit_workflow_tools.core.upstream_interactive.prompt_toolkit_can_run", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.upstream_interactive.prompt_toolkit_can_run", lambda: True)
 
     def _no_prompt(*_args: object, **_kwargs: object) -> str | None:
         raise AssertionError("prompted for an upstream")
 
-    monkeypatch.setattr(
-        "gerrit_workflow_tools.core.upstream_interactive.prompt_upstream_abbrev_interactive", _no_prompt
-    )
+    monkeypatch.setattr("gerrit_workflow_tools.upstream_interactive.prompt_upstream_abbrev_interactive", _no_prompt)
     code, out, err = run_cli(web_stack_repo, log_main, [flag], monkeypatch)
     assert code == ExitCode.CONFIG
     assert out == ""
@@ -343,6 +342,21 @@ def test_log_show_change_id_on_continuation_line(web_stack_repo: Path, monkeypat
     assert f"Change-Id: {cid}" in out
     for line in _primary_log_lines(out):
         assert cid not in line
+
+
+def test_log_no_show_change_id_overrides_the_config(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """ger.logShowChangeId turns it on; --no-show-change-id turns it off again for one run."""
+    rows = stack_rows_mb_to_head(web_stack_repo)
+    git("config", "ger.logShowChangeId", "true", cwd=web_stack_repo)
+    store = ChangeStore(build_details_by_change_id(rows))
+    code, out, err = run_cli(web_stack_repo, log_main, ["--color=never"], monkeypatch, gerrit=store)
+    assert code == 0, err
+    assert f"Change-Id: {rows[0].change_id}" in out
+    code, out, err = run_cli(
+        web_stack_repo, log_main, ["--no-show-change-id", "--color=never"], monkeypatch, gerrit=store
+    )
+    assert code == 0, err
+    assert "Change-Id:" not in out
 
 
 def test_log_verbose_twice_shows_change_id(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -446,12 +460,8 @@ def test_log_verbose_shows_outdated_message_ci_in_grey(
     assert "Widget/job/Widget/10" in out
 
 
-def _unicode_strikethrough(s: str) -> str:
-    return "".join(f"{c}\u0336" for c in s)
-
-
 def test_log_abandoned_strikes_summary(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Abandoned Gerrit changes render the subject with strike-through (no TTY: combining chars)."""
+    """Abandoned Gerrit changes render the subject struck through with colour, plain without (``grep`` finds it)."""
     rows = stack_rows_mb_to_head(web_stack_repo)
     overrides: list[dict] = [{}] * len(rows)
     if overrides:
@@ -459,7 +469,12 @@ def test_log_abandoned_strikes_summary(web_stack_repo: Path, monkeypatch: pytest
     details = build_details_by_change_id(rows, per_index_overrides=overrides)
     code, out, err = run_cli(web_stack_repo, log_main, ["--color=never"], monkeypatch, gerrit=ChangeStore(details))
     assert code == 0, err
-    assert _unicode_strikethrough(rows[-1].subject) in out
+    row = next(line for line in out.splitlines() if line.startswith((rows[-1].change_id or "")[:7]))
+    assert f"# {rows[-1].subject}  " in row and row.endswith("# abandoned")
+    assert "\u0336" not in out
+    code, out, err = run_cli(web_stack_repo, log_main, ["--color=always"], monkeypatch, gerrit=ChangeStore(details))
+    assert code == 0, err
+    assert f"{ANSI_STRIKE}{rows[-1].subject}" in out
 
 
 def test_log_file_redirect_encodes_unicode(
@@ -469,8 +484,7 @@ def test_log_file_redirect_encodes_unicode(
 ) -> None:
     """``ger log > output-file.txt`` must not raise UnicodeEncodeError on legacy encodings.
 
-    Redirected stdout often uses the locale encoding (e.g. cp1252 on Windows). Abandoned
-    summaries use combining strikethrough (U+0336), which is not encodable there.
+    Redirected stdout often uses the locale encoding (e.g. cp1252 on Windows); ger writes UTF-8.
     """
     import io
     import sys
@@ -492,7 +506,7 @@ def test_log_file_redirect_encodes_unicode(
     assert code == 0, err_buf.getvalue()
     text = out_path.read_text(encoding="utf-8")
     assert "summary:" in text
-    assert _unicode_strikethrough(rows[-1].subject) in text
+    assert rows[-1].subject in text
 
 
 def test_log_config_default_show_url(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -819,9 +833,13 @@ def test_log_ready_count_agrees_with_the_push_boundary(stack_repo: Path, monkeyp
     store = ChangeStore(build_details_by_change_id(rows))
 
     _code, out, _err = run_cli(stack_repo, log_main, [], monkeypatch, gerrit=store)
+    _code, push_out, _err = run_cli(stack_repo, push_main, ["--dry-run"], monkeypatch, gerrit=store)
 
-    assert f"ready {ready.pushable_count}/{len(rows)}" in strip_ansi(out)
+    # The ready boundary alone stops at the first: `ger push` gives both a Change-Id and sends them,
+    # so `ger log` says they go up (state 19 of the outside-the-happy-path run: the view said "held back").
     assert ready.pushable_count == len(rows) - 2
+    assert "held back" not in strip_ansi(out) and "2 to upload" in strip_ansi(out)
+    assert "adds the missing Change-Ids first, and pushes those commits too" in push_out
 
 
 def test_log_does_not_show_old_votes_on_a_rewritten_commit(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -871,7 +889,36 @@ def test_log_says_what_to_run_next_for_a_blocked_chain(stack_repo: Path, monkeyp
     rows = stack_rows_mb_to_head(stack_repo)
     details = build_details_by_change_id(rows, per_index_overrides=[{"cr": 1, "submittable": False}])
     _code, out, _err = run_cli(stack_repo, log_main, [], monkeypatch, gerrit=ChangeStore(details))
-    assert "chain blocked: a change below is not submittable yet" in out
+    lines = out.splitlines()
+    assert lines[0].startswith((rows[0].change_id or "")[:7]) and lines[0].endswith("# awaiting review")
+    assert not any("chain blocked" in line for line in lines[1 : len(rows)])
+    assert f"chain blocked by {rows[0].short_sha} (awaiting review)" in lines
+
+
+def test_outdated_commits_of_the_stack_are_taken_with_one_checkout_update(
+    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`ger checkout --update` alone brings the whole local stack to Gerrit; a range shown is one change at a time."""
+    from tests.change_store import ChangeStore
+    from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head, web_edit
+
+    git("config", "ger.webUrl", "https://g.example", cwd=stack_repo)
+    rows = stack_rows_mb_to_head(stack_repo)
+    details = build_details_by_change_id(rows)
+    keys = list(details)
+    for key, row in list(zip(keys, rows, strict=True))[:2]:
+        web_edit(details[key], row.sha)
+    store = ChangeStore(details)
+    _code, out, _err = run_cli(stack_repo, log_main, [], monkeypatch, gerrit=store)
+    assert "next: 2 commits have a newer patchset on Gerrit: take them with `ger checkout --update`" in out
+    _code, out, _err = run_cli(stack_repo, log_main, ["--json"], monkeypatch, gerrit=store)
+    [step] = [s for s in json_stdout(out)["next"] if s["kind"] == "outdated-patchset"]
+    assert step["shas"] == [rows[0].sha, rows[1].sha]
+    _code, out, _err = run_cli(stack_repo, log_main, [f"{rows[0].sha}^..HEAD"], monkeypatch, gerrit=store)
+    assert (
+        f"next: {rows[0].short_sha} has a newer patchset on Gerrit: take it with `ger checkout change:100 --update`"
+        in out
+    )
 
 
 def test_log_verbose_lists_reviewers_and_ccs(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -921,7 +968,8 @@ def _ai_stack(stack_repo: Path) -> ChangeStore:
         {"cr": 0, "submittable": False},
     ]
     details = build_details_by_change_id(rows[:4], per_index_overrides=overrides)
-    older = git_out("rev-parse", "main", cwd=stack_repo)
+    older = git_out("commit-tree", f"{rows[3].sha}^{{tree}}", "-p", f"{rows[3].sha}^^", "-m", "pushed", cwd=stack_repo)
+    in_branch_history(stack_repo, older)  # pushed from here, then rebased: newer, not diverged
     newer = details[f"testproj~main~{rows[3].change_id}"]
     newer["current_revision"], newer["revisions"] = older, {older: {"_number": 1}}
     checks = {f"testproj~main~{rows[1].change_id}": [{"state": "FAILED", "checker_name": "unit-tests"}]}
@@ -935,17 +983,18 @@ def test_log_ai_is_one_plain_line_per_commit(stack_repo: Path, monkeypatch: pyte
     assert code == 0, err
     assert out == strip_ansi(out)  # --ai forces colour off, whatever --color says
     lines = out.splitlines()
-    assert lines[0] == "stack: testproj, branch main, 6 commits, ger push sends 1-2"
+    # The ready boundary stops at commit 3 (``test!``), so commit 4, ahead of Gerrit, is held back.
+    assert lines[0] == "stack: testproj, branch main, 6 commits, ger push uploads nothing"
     sha = [row.short_sha for row in stack_rows_mb_to_head(stack_repo)]
     assert lines[1:7] == [
         f"1. {sha[0]} Refactor parser init — change 100, V+1, CR+2, submittable",
         f"2. {sha[1]} Extract command routing — change 101, V-1, build failed (unit-tests)",
-        f"3. {sha[2]} test! temporary experiment — change 102, V+1, CR+1, 2 unresolved comments, chain blocked",
-        f"4. {sha[3]} Cleanup after experiment — change 103, ahead of gerrit, chain blocked",
-        f"5. {sha[4]} Wip: cache — not-pushed",
+        f"3. {sha[2]} test! temporary experiment — change 102, V+1, CR+1, 2 unresolved comments",
+        f"4. {sha[3]} Cleanup after experiment — change 103, ahead of gerrit",
+        f"5. {sha[4]} Wip: cache — not pushed",
         f"6. {sha[5]} No footer here — missing Change-Id",
     ]
-    assert lines[7].startswith("chain blocked: ")  # cli_log.next_steps, as the human view ends
+    assert lines[7:] == [f"chain blocked by {sha[1]} (build failed)"]  # stack_log.next_steps, as the human view ends
     for empty in ("None", "null", "[]", "CR0", "V0", "0 unresolved", "http", "#"):
         assert empty not in out
 
@@ -960,7 +1009,7 @@ def test_log_ai_is_far_smaller_than_json(stack_repo: Path, monkeypatch: pytest.M
 def test_log_ai_names_merged_commits_every_failed_check_and_the_wip_next_step(
     web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Both views end with the same next: lines (cli_log.next_steps), the WIP advice among them."""
+    """Both views end with the same next: lines (stack_log.next_steps), the WIP advice among them."""
     rows = stack_rows_mb_to_head(web_stack_repo)
     overrides: list[dict[str, Any]] = [
         {"status": "MERGED", "submittable": False},
@@ -977,12 +1026,13 @@ def test_log_ai_names_merged_commits_every_failed_check_and_the_wip_next_step(
     assert "rebase is in progress" in err
     assert err == strip_ansi(err)
     lines = out.splitlines()
-    assert lines[1] == f"1. {rows[0].short_sha} Refactor parser init — change 100, merged, V+1, CR+2"
+    assert lines[1] == f"1. {rows[0].short_sha} Refactor parser init — change 100, V+1, CR+2, merged"
     assert lines[2].endswith("— change 101, V-1, CR+2, build failed (unit-tests, lint)")
     assert lines[3].startswith(f"3. {rows[2].short_sha} test! temporary experiment — change 102, V+1, CR+2, WIP")
-    wip_step = "next: 1 WIP change on Gerrit; ready them with `ger push --ready`"
+    # The WIP change is the ``test!`` commit, above the ready boundary: only --all reaches it.
+    wip_step = "next: 1 WIP change on Gerrit; ready them with `ger push --all --ready`"
     assert wip_step in lines
     _code, human, _err = run_cli(web_stack_repo, log_main, ["--color", "never"], monkeypatch, gerrit=store)
-    next_lines = [line for line in human.splitlines() if line.startswith(("next: ", "chain blocked: "))]
+    next_lines = [line for line in human.splitlines() if line.startswith(("next: ", "chain blocked "))]
     assert next_lines == lines[5:]
     assert wip_step in next_lines

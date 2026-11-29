@@ -141,14 +141,15 @@ def test_http_rest_names_a_down_or_refusing_gerrit(
 def test_unresolvable_revision_reads_the_same_in_every_command(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A bare number is a git rev by design; every command says so the same way, and hints."""
+    """A bare number is a git rev first, then a change number; every command says so the same way."""
     from gerrit_workflow_tools.cli_edit import main_reword
     from gerrit_workflow_tools.cli_fix import main as fix_main
     from gerrit_workflow_tools.cli_rebase import main as rebase_main
     from gerrit_workflow_tools.cli_resolve import main as resolve_main
+    from tests.change_store import ChangeStore
 
     _configure(stack_repo)
-    expected = "error: cannot resolve '801': no commit by that name; did you mean change:801?"
+    expected = "error: cannot resolve '801': no commit by that name, and Gerrit has no such change"
     for main_fn, argv in (
         (show_main, ["801"]),
         (edit_main, ["801"]),
@@ -156,11 +157,14 @@ def test_unresolvable_revision_reads_the_same_in_every_command(
         (fix_main, ["801"]),
         (rebase_main, ["801"]),
         (resolve_main, ["801"]),
-        (log_main, ["801"]),
         (push_main, ["--dry-run", "801"]),
     ):
-        code, _out, err = run_cli(stack_repo, main_fn, argv, monkeypatch)
+        code, _out, err = run_cli(stack_repo, main_fn, argv, monkeypatch, gerrit=ChangeStore({}))
         assert (code, err.strip()) == (ExitCode.NOT_FOUND, expected), main_fn.__module__
+    # A revision range is git's alone: no change to fall back to, so the hint stays.
+    code, _out, err = run_cli(stack_repo, log_main, ["801"], monkeypatch)
+    hint = "error: cannot resolve '801': no commit by that name; did you mean change:801?"
+    assert (code, err.strip()) == (ExitCode.NOT_FOUND, hint)
 
 
 def test_a_change_id_lookalike_says_what_a_change_id_is(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -168,3 +172,44 @@ def test_a_change_id_lookalike_says_what_a_change_id_is(stack_repo: Path, monkey
     code, _out, err = run_cli(stack_repo, show_main, ["Inotachangeid"], monkeypatch)
     assert code == ExitCode.NOT_FOUND
     assert "no Change-Id either (I plus 40 hex digits)" in err
+
+
+def test_a_host_that_does_not_answer_is_said_so_with_the_wait_and_not_asked_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A wait that runs out names how long it waited; the rest of the run does not wait again (ADR-0014)."""
+    calls: list[str] = []
+
+    def _silent(request: Any, **_kwargs: object) -> Any:
+        calls.append(request.full_url)
+        raise URLError(TimeoutError("timed out"))
+
+    monkeypatch.setattr(http_rest, "urlopen", _silent)
+    rest = HttpGerritRest("https://g.example:8081", auth=GerritAuth("u", "s"))
+    for _ in range(3):
+        with pytest.raises(GerritUnavailableError) as caught:
+            rest.query_changes("status:open")
+        assert str(caught.value) == "Gerrit at g.example:8081 does not answer (waited 0 s)"
+        assert caught.value.reason == "no-answer"
+    assert len(calls) == 1
+    # The next run builds its own client, and asks again.
+    with pytest.raises(GerritUnavailableError):
+        HttpGerritRest("https://g.example:8081", auth=GerritAuth("u", "s")).query_changes("status:open")
+    assert len(calls) == 2
+
+
+def test_connecting_waits_at_most_the_connect_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A request's long read timeout does not make connecting to a silent host wait as long."""
+    from gerrit_workflow_tools.core import http_connect
+
+    limits: list[float | None] = []
+
+    def _race(_infos: object, limit: float | None, _source: object) -> Any:
+        limits.append(limit)
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(http_connect, "_race", _race)
+    resolve = lambda *_a: [(2, 1, 6, "", ("10.255.255.1", 8081))]  # noqa: E731
+    with pytest.raises(TimeoutError):
+        http_connect.connect(("silent.example", 8081), 120, resolve=resolve)
+    assert limits == [http_connect.CONNECT_TIMEOUT]
