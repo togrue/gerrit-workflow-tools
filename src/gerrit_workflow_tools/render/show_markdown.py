@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from gerrit_workflow_tools.core.attention import Attention
-from gerrit_workflow_tools.core.ci_content import CiContent
+from gerrit_workflow_tools.core.ci.content import CiContent
 from gerrit_workflow_tools.core.comment_chain import CommentChain
 from gerrit_workflow_tools.core.comment_chains import CommentSelection
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit

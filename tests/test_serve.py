@@ -27,8 +27,8 @@ from gerrit_workflow_tools.cli_log import main as log_main
 from gerrit_workflow_tools.cli_serve import main as serve_main
 from gerrit_workflow_tools.cli_show import main as show_main
 from gerrit_workflow_tools.core import call_trace, reorder, reorder_preview
-from gerrit_workflow_tools.core.ci_content import CiContent, CiFinding, CiProvenance, introduced_fingerprints
-from gerrit_workflow_tools.core.ci_links import CiLink
+from gerrit_workflow_tools.core.ci.content import CiContent, CiFinding, CiProvenance, introduced_fingerprints
+from gerrit_workflow_tools.core.ci.links import CiLink
 from gerrit_workflow_tools.core.commit_diff import commit_diff, show_commit_diff
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError

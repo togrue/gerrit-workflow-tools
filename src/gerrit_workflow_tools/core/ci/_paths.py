@@ -25,8 +25,8 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-from gerrit_workflow_tools.core.ci_content import CiFinding
-from gerrit_workflow_tools.core.ci_log import normalize_log_path
+from gerrit_workflow_tools.core.ci._log import normalize_log_path
+from gerrit_workflow_tools.core.ci.content import CiFinding
 from gerrit_workflow_tools.core.git_run import git
 
 

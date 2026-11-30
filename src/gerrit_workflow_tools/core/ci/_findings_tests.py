@@ -9,8 +9,8 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from gerrit_workflow_tools.core.ci_content import CiFinding
-from gerrit_workflow_tools.core.ci_log import DETAIL_LINES, PATH
+from gerrit_workflow_tools.core.ci._log import DETAIL_LINES, PATH
+from gerrit_workflow_tools.core.ci.content import CiFinding
 
 
 # --- pytest ------------------------------------------------------------------------

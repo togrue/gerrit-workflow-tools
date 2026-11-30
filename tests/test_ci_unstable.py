@@ -12,7 +12,7 @@ from gerrit_workflow_tools.cli_ci import main as ci_main
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.core.annotated_stack import annotate
 from gerrit_workflow_tools.core.attention import Attention
-from gerrit_workflow_tools.core.ci_links import CiVerdict
+from gerrit_workflow_tools.core.ci.links import CiVerdict
 from gerrit_workflow_tools.core.git_run import git, git_out
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack import get_stack_snapshot

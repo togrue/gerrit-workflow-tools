@@ -6,7 +6,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from gerrit_workflow_tools.core.ci_http import DEFAULT_MAX_BYTES, CiHttpError, HttpText
+from gerrit_workflow_tools.core.ci.http import DEFAULT_MAX_BYTES, CiHttpError, HttpText
 
 
 JENKINS = "https://ci.example.org/job/Widget/55"

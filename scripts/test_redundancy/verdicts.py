@@ -35,11 +35,11 @@ PKG = "gerrit_workflow_tools"
 # Where the name heuristic picks the wrong owner: module -> its owner test files, replacing the guess.
 _CI_FINDINGS_OWNERS = ["tests/test_ci_findings.py", "tests/test_ci_findings_tools.py"]
 OWNER_OVERRIDES: dict[str, list[str]] = {
-    "core/ci_findings.py": _CI_FINDINGS_OWNERS,
-    "core/ci_findings_blocks.py": _CI_FINDINGS_OWNERS,
-    "core/ci_findings_located.py": _CI_FINDINGS_OWNERS,
-    "core/ci_findings_tests.py": _CI_FINDINGS_OWNERS,
-    "core/ci_findings_tests_jvm.py": _CI_FINDINGS_OWNERS,
+    "core/ci/findings.py": _CI_FINDINGS_OWNERS,
+    "core/ci/_findings_blocks.py": _CI_FINDINGS_OWNERS,
+    "core/ci/_findings_located.py": _CI_FINDINGS_OWNERS,
+    "core/ci/_findings_tests.py": _CI_FINDINGS_OWNERS,
+    "core/ci/_findings_tests_jvm.py": _CI_FINDINGS_OWNERS,
     "core/config_editor_file.py": ["tests/test_config_form.py"],
     "push_options_history.py": ["tests/test_push.py", "tests/test_push_input_prompt.py"],
 }

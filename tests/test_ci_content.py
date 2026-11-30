@@ -10,14 +10,20 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.core import ci_content_service
-from gerrit_workflow_tools.core.ci_content import CiContent, CiFetchContext, CiFetched, CiFinding, CiProvenance
-from gerrit_workflow_tools.core.ci_content_service import TAIL_LINES, CiContentService, parser_fingerprint, shape_body
-from gerrit_workflow_tools.core.ci_content_store import CiContentStore, StoredCiContent
-from gerrit_workflow_tools.core.ci_http import HttpText
-from gerrit_workflow_tools.core.ci_jenkins import JenkinsProvider, parse_jenkins_build_url
-from gerrit_workflow_tools.core.ci_links import CiLink
-from gerrit_workflow_tools.core.ci_strategy import load_ci_content_providers
+from gerrit_workflow_tools.core.ci import service as ci_content_service
+from gerrit_workflow_tools.core.ci._jenkins import JenkinsProvider, parse_jenkins_build_url
+from gerrit_workflow_tools.core.ci.content import CiContent, CiFetchContext, CiFetched, CiFinding, CiProvenance
+from gerrit_workflow_tools.core.ci.http import HttpText
+from gerrit_workflow_tools.core.ci.links import CiLink
+from gerrit_workflow_tools.core.ci.service import (
+    GER_CI_SOURCES,
+    TAIL_LINES,
+    CiContentService,
+    parser_fingerprint,
+    shape_body,
+)
+from gerrit_workflow_tools.core.ci.store import CiContentStore, StoredCiContent
+from gerrit_workflow_tools.core.ci.strategy import load_ci_content_providers
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.ger_registry import clear_extension_registry_cache
 from gerrit_workflow_tools.core.gerrit.paths import gerrit_config_dir
@@ -239,7 +245,7 @@ def test_registry_providers_come_before_the_builtin(stack_repo: Path) -> None:
     d.mkdir(parents=True)
     (d / "registry.py").write_text(
         """
-from gerrit_workflow_tools.core.ci_content import CiFetched, CiFinding
+from gerrit_workflow_tools.core.ci.content import CiFetched, CiFinding
 
 class Builds:
     id = "builds"
@@ -270,7 +276,7 @@ CONTENT_PROVIDERS = [Builds(), "not a provider"]
 
 
 _MARKED_PROVIDER = """
-from gerrit_workflow_tools.core.ci_content import CiFetched, CiFinding
+from gerrit_workflow_tools.core.ci.content import CiFetched, CiFinding
 from .marks import MARK
 
 class Builds:
@@ -350,6 +356,11 @@ def test_a_provider_defined_in_a_helper_module_keys_on_the_registry(stack_repo: 
         assert [f.message for f in again.findings] == ["newer: boom"]
     finally:
         clear_extension_registry_cache()
+
+
+def test_the_fingerprint_covers_gers_own_finders() -> None:
+    names = {p.name for p in GER_CI_SOURCES}
+    assert {"findings.py", "_findings_located.py", "_jenkins.py", "_log.py"} <= names, names
 
 
 def test_a_running_process_keys_on_the_registry_it_loaded(stack_repo: Path, tmp_path: Path) -> None:

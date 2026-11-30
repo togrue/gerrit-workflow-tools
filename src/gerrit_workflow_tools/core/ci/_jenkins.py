@@ -16,10 +16,10 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
-from gerrit_workflow_tools.core.ci_content import CacheVerdict, CiFetchContext, CiFetched
-from gerrit_workflow_tools.core.ci_findings import find_ci_findings
-from gerrit_workflow_tools.core.ci_http import CiHttpError, authorization_header
-from gerrit_workflow_tools.core.ci_links import CiLink
+from gerrit_workflow_tools.core.ci.content import CacheVerdict, CiFetchContext, CiFetched
+from gerrit_workflow_tools.core.ci.findings import find_ci_findings
+from gerrit_workflow_tools.core.ci.http import CiHttpError, authorization_header
+from gerrit_workflow_tools.core.ci.links import CiLink
 
 
 logger = logging.getLogger(__name__)

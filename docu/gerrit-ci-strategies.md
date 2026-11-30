@@ -57,8 +57,8 @@ the example rewrites console URLs to test reports and registers a sample
 ## Extension template
 
 ```python
-from gerrit_workflow_tools.core.ci_links import CiLink
-from gerrit_workflow_tools.core.ci_strategy import default_extract_ci_links
+from gerrit_workflow_tools.core.ci.links import CiLink
+from gerrit_workflow_tools.core.ci.strategy import default_extract_ci_links
 
 def extract_ci_links(*, project, checks, messages):
     links = default_extract_ci_links(project=project, checks=checks, messages=messages)
@@ -83,7 +83,7 @@ For bots that do not match the built-in Jenkins patterns, implement
 `extract_ci_links` directly. Change messages are dicts from Gerrit's
 `changes/…/messages` API (`message`, `tag`, `date`, `_revision_number`, …).
 
-Parsing helpers in `gerrit_workflow_tools.core.gerrit_message_parsing`:
+Parsing helpers in `gerrit_workflow_tools.core.ci.build_messages`:
 
 - `parse_change_message(msg)` — classify a message (`build_failed`, `build_started`, …) and extract `build_url`.
 - `jenkins_job_url_to_console(url)` — idempotent Jenkins console rewrite.
@@ -103,8 +103,8 @@ further: a **CI content provider** fetches what the link points at and extracts 
 not by `ger.project`, so they live beside link strategies in the same `registry.py`:
 
 ```python
-from gerrit_workflow_tools.core.ci_content import CiFetched
-from gerrit_workflow_tools.core.ci_findings import find_ci_findings
+from gerrit_workflow_tools.core.ci.content import CiFetched
+from gerrit_workflow_tools.core.ci.findings import find_ci_findings
 
 class BuildsProvider:
     id = "builds"

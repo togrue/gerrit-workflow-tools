@@ -11,7 +11,7 @@ import pytest
 from gerrit_workflow_tools.cli_ci import main as ci_main
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_show import main as show_main
-from gerrit_workflow_tools.core.ci_content_service import TAIL_LINES
+from gerrit_workflow_tools.core.ci.service import TAIL_LINES
 from gerrit_workflow_tools.core.git_run import git, git_out
 from tests.change_store import ChangeStore
 from tests.ci_fakes import FAILING_LOG, JENKINS, FakeCiHttp, jenkins_build
@@ -196,7 +196,7 @@ def test_ci_says_why_a_request_failed_in_words_once(stack_repo: Path, monkeypatc
     import socket
     from urllib.error import URLError
 
-    from gerrit_workflow_tools.core import ci_http
+    from gerrit_workflow_tools.core.ci import http as ci_http
 
     def unreachable(*_args: object, **_kwargs: object) -> None:
         raise URLError(socket.gaierror(-2, "Name or service not known"))

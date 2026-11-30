@@ -50,10 +50,19 @@ class Import:
     name: str | None = None
 
 
+# Extension registries (.ger/<domain>/registry.py) import from the package too; the
+# examples stand in for them, so what they use counts as part of a package's interface.
+EXAMPLE_DIR = PKG_DIR.parents[1] / "example"
+EXAMPLE_SOURCES = {
+    f"../example/{p.relative_to(EXAMPLE_DIR).as_posix()}": p.read_text(encoding="utf-8")
+    for p in sorted(EXAMPLE_DIR.rglob("*.py"))
+}
+
+
 def _imports() -> list[Import]:
     """Every first-party import, including lazy ones inside functions and TYPE_CHECKING blocks."""
     found: list[Import] = []
-    for rel, src in SOURCES.items():
+    for rel, src in {**SOURCES, **EXAMPLE_SOURCES}.items():
         for node in ast.walk(ast.parse(src)):
             if isinstance(node, ast.Import):
                 for alias in node.names:
@@ -385,7 +394,8 @@ def test_module_size_ratchet() -> None:
 #
 # A package is one directory of the source tree; a subpackage is a package of its own.
 # Its interface is what modules outside it import from it: each distinct name, and each
-# module imported whole, counted once. Lazy imports count; the tests do not. A package's
+# module imported whole, counted once. Lazy imports count, and so do the example extension
+# registries (``example/``, the API a project's registry uses); the tests do not. A package's
 # __init__.py re-exports nothing: a command imports only the modules it uses, so a run
 # loads only that part of the program.
 
@@ -408,7 +418,8 @@ def _interfaces() -> dict[str, set[str]]:
 # A deep package does a lot behind few names.
 INTERFACE_BASELINE: dict[str, int] = {
     "(root)": 5,
-    "core": 386,
+    "core": 374,
+    "core/ci": 22,
     "core/gerrit": 51,
     "render": 73,
     "server": 8,
@@ -461,17 +472,8 @@ def test_private_modules_stay_in_their_package() -> None:
 # belong in exists (docu/architecture.md § Consolidation backlog: packages by concept).
 PUBLIC_INTERNAL_DEBT: dict[str, str] = {
     "core/attention_strategy.py": "packages by concept",
-    "core/ci_findings.py": "packages by concept",
-    "core/ci_findings_blocks.py": "packages by concept",
-    "core/ci_findings_located.py": "packages by concept",
-    "core/ci_findings_tests.py": "packages by concept",
-    "core/ci_findings_tests_jvm.py": "packages by concept",
-    "core/ci_jenkins.py": "packages by concept",
-    "core/ci_log.py": "packages by concept",
-    "core/ci_paths.py": "packages by concept",
     "core/code_facts.py": "packages by concept",
     "core/config_listing.py": "packages by concept",
-    "core/ger_registry.py": "packages by concept",
     "core/gerrit/cache_facts.py": "packages by concept",
     "core/gerrit/cache_follow_ups.py": "packages by concept",
     "core/gerrit/cache_rows.py": "packages by concept",
@@ -544,9 +546,9 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/call_trace.py": 1,
     "src/gerrit_workflow_tools/core/change_checkout.py": 1,
     "src/gerrit_workflow_tools/core/change_checkout_apply.py": 1,
-    "src/gerrit_workflow_tools/core/ci_content_service.py": 1,
-    "src/gerrit_workflow_tools/core/ci_findings_tests.py": 1,
-    "src/gerrit_workflow_tools/core/ci_strategy.py": 1,
+    "src/gerrit_workflow_tools/core/ci/service.py": 1,
+    "src/gerrit_workflow_tools/core/ci/_findings_tests.py": 1,
+    "src/gerrit_workflow_tools/core/ci/strategy.py": 1,
     "src/gerrit_workflow_tools/core/comment_chains.py": 1,
     "src/gerrit_workflow_tools/core/comment_write.py": 2,
     "src/gerrit_workflow_tools/core/config_form.py": 1,

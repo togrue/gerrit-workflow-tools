@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from gerrit_workflow_tools.core.ci_content import CiFinding
-from gerrit_workflow_tools.core.ci_findings import find_ci_findings
+from gerrit_workflow_tools.core.ci.content import CiFinding
+from gerrit_workflow_tools.core.ci.findings import find_ci_findings
 
 
 def _findings(name: str) -> list[CiFinding]:

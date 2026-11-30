@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.core.ci_strategy import clear_ci_strategy_cache
+from gerrit_workflow_tools.core.ci.strategy import clear_ci_strategy_cache
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.ger_registry import (
     clear_extension_registry_cache,
@@ -47,7 +47,7 @@ def test_local_ci_registry_still_loads(stack_repo: Path) -> None:
         stack_repo / ".ger",
         "ci",
         """
-from gerrit_workflow_tools.core.ci_links import CiLink
+from gerrit_workflow_tools.core.ci.links import CiLink
 def _extract(*, project, checks, messages):
     return [CiLink(label="j", url="https://ci/console", source="checks")]
 STRATEGIES = {"testproj": _extract}
@@ -75,7 +75,7 @@ def test_local_overrides_global(stack_repo: Path, tmp_path: Path, monkeypatch: p
         _config_root(tmp_path, web),
         "ci",
         """
-from gerrit_workflow_tools.core.ci_links import CiLink
+from gerrit_workflow_tools.core.ci.links import CiLink
 def _extract(*, project, checks, messages):
     return [CiLink(label="g", url="https://global/console", source="checks")]
 STRATEGIES = {"testproj": _extract}
@@ -85,7 +85,7 @@ STRATEGIES = {"testproj": _extract}
         stack_repo / ".ger",
         "ci",
         """
-from gerrit_workflow_tools.core.ci_links import CiLink
+from gerrit_workflow_tools.core.ci.links import CiLink
 def _extract(*, project, checks, messages):
     return [CiLink(label="l", url="https://local/console", source="checks")]
 STRATEGIES = {"testproj": _extract}
@@ -129,7 +129,7 @@ def test_local_without_project_key_falls_through_to_global(
         _config_root(tmp_path, web),
         "ci",
         """
-from gerrit_workflow_tools.core.ci_links import CiLink
+from gerrit_workflow_tools.core.ci.links import CiLink
 def _extract(*, project, checks, messages):
     return [CiLink(label="g", url="https://global/console", source="checks")]
 STRATEGIES = {"testproj": _extract}

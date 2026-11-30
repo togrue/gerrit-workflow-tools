@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from gerrit_workflow_tools.core.annotated_stack import AnnotatedStack, NextStepKind, StackOverview
 from gerrit_workflow_tools.core.attention import attention_severity, blocking_reason
-from gerrit_workflow_tools.core.ci_content import CiContent
+from gerrit_workflow_tools.core.ci.content import CiContent
 from gerrit_workflow_tools.core.comment_chain import CommentChain
 from gerrit_workflow_tools.core.comment_chains import gerrit_inline_comment_url
 from gerrit_workflow_tools.core.comment_write import ChangedComment, WrittenComment

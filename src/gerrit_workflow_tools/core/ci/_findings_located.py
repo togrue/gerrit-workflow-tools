@@ -12,8 +12,8 @@ import textwrap
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 
-from gerrit_workflow_tools.core.ci_content import CiFinding, Severity
-from gerrit_workflow_tools.core.ci_log import DETAIL_LINES, LEVEL, PATH, level_severity
+from gerrit_workflow_tools.core.ci._log import DETAIL_LINES, LEVEL, PATH, level_severity
+from gerrit_workflow_tools.core.ci.content import CiFinding, Severity
 
 
 Rule = tuple[re.Pattern[str], Callable[[re.Match[str]], CiFinding | None]]

@@ -9,8 +9,8 @@ from pathlib import Path
 from gerrit_workflow_tools.core.annotated_targets import annotate_targets
 from gerrit_workflow_tools.core.attention import Attention, as_your_review
 from gerrit_workflow_tools.core.changeish import unresolved_change_message, unresolved_rev_message
-from gerrit_workflow_tools.core.ci_content import CiContent
-from gerrit_workflow_tools.core.ci_content_service import CiContentService
+from gerrit_workflow_tools.core.ci.content import CiContent
+from gerrit_workflow_tools.core.ci.service import CiContentService
 from gerrit_workflow_tools.core.comment_chain import CommentChain
 from gerrit_workflow_tools.core.comment_chains import CommentSelection, merge_chains
 from gerrit_workflow_tools.core.config import Settings

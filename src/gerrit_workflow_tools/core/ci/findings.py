@@ -8,12 +8,12 @@ The finders are grouped by the shape of what they read, one module per shape, mo
 first:
 
 1. test runners — a failed test, located by its failure section
-   (:mod:`~gerrit_workflow_tools.core.ci_findings_tests`,
-   :mod:`~gerrit_workflow_tools.core.ci_findings_tests_jvm`);
+   (:mod:`~gerrit_workflow_tools.core.ci._findings_tests`,
+   :mod:`~gerrit_workflow_tools.core.ci._findings_tests_jvm`);
 2. blocks — a header line and its place on a line nearby
-   (:mod:`~gerrit_workflow_tools.core.ci_findings_blocks`);
+   (:mod:`~gerrit_workflow_tools.core.ci._findings_blocks`);
 3. one-line located diagnostics — ``path:line: severity: msg``
-   (:mod:`~gerrit_workflow_tools.core.ci_findings_located`);
+   (:mod:`~gerrit_workflow_tools.core.ci._findings_located`);
 4. build verdicts — a build driver saying *that* a step failed, and the generic fallback
    (here).
 
@@ -26,29 +26,29 @@ import re
 from collections.abc import Sequence
 from dataclasses import replace
 
-from gerrit_workflow_tools.core.ci_content import CiFinding
-from gerrit_workflow_tools.core.ci_findings_blocks import (
+from gerrit_workflow_tools.core.ci._findings_blocks import (
     find_arrow_blocks,
     find_cmake,
     find_eslint,
     find_npm,
     find_tracebacks,
 )
-from gerrit_workflow_tools.core.ci_findings_located import find_located
-from gerrit_workflow_tools.core.ci_findings_tests import (
+from gerrit_workflow_tools.core.ci._findings_located import find_located
+from gerrit_workflow_tools.core.ci._findings_tests import (
     find_cargo_test,
     find_ctest,
     find_gtest,
     find_node_test,
     find_pytest,
 )
-from gerrit_workflow_tools.core.ci_findings_tests_jvm import (
+from gerrit_workflow_tools.core.ci._findings_tests_jvm import (
     find_gradle_test,
     find_jest,
     find_scalatest,
     find_surefire,
 )
-from gerrit_workflow_tools.core.ci_log import Finder, clean_log_lines, workspace_relative, workspace_roots
+from gerrit_workflow_tools.core.ci._log import Finder, clean_log_lines, workspace_relative, workspace_roots
+from gerrit_workflow_tools.core.ci.content import CiFinding
 
 
 # --- build verdicts and the generic fallback ---------------------------------------

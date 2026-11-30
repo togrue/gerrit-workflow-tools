@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from gerrit_workflow_tools.core.attention import commit_needs_edit_attention
-from gerrit_workflow_tools.core.ci_content import CiContent, CiFinding, introduced_fingerprints
+from gerrit_workflow_tools.core.ci.content import CiContent, CiFinding, introduced_fingerprints
 from gerrit_workflow_tools.core.comment_chain import CommentChain
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.gerrit_show import ShownCommit

@@ -22,8 +22,8 @@ from gerrit_workflow_tools.cli_notes import print_resolution_note
 from gerrit_workflow_tools.cli_terminal import paged
 from gerrit_workflow_tools.core.annotated_targets import local_stack_or_none
 from gerrit_workflow_tools.core.changeish import change_label
-from gerrit_workflow_tools.core.ci_content_service import CiContentService
-from gerrit_workflow_tools.core.ci_http import CiHttp
+from gerrit_workflow_tools.core.ci.http import CiHttp
+from gerrit_workflow_tools.core.ci.service import CiContentService
 from gerrit_workflow_tools.core.comment_chains import COMMENT_SELECTIONS
 from gerrit_workflow_tools.core.commit_diff import numbered_diff
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError

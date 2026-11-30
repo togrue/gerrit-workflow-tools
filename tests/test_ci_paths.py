@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from gerrit_workflow_tools.core.ci_content import CiFinding
-from gerrit_workflow_tools.core.ci_content_service import CiContentService
-from gerrit_workflow_tools.core.ci_content_store import CiContentStore
-from gerrit_workflow_tools.core.ci_jenkins import JenkinsProvider
-from gerrit_workflow_tools.core.ci_links import CiLink
-from gerrit_workflow_tools.core.ci_paths import TrackedPaths, resolve_finding_paths, resolve_paths, tracked_paths
+from gerrit_workflow_tools.core.ci._jenkins import JenkinsProvider
+from gerrit_workflow_tools.core.ci._paths import TrackedPaths, resolve_finding_paths, resolve_paths, tracked_paths
+from gerrit_workflow_tools.core.ci.content import CiFinding
+from gerrit_workflow_tools.core.ci.links import CiLink
+from gerrit_workflow_tools.core.ci.service import CiContentService
+from gerrit_workflow_tools.core.ci.store import CiContentStore
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.git_run import git
 from tests.ci_fakes import JENKINS, FakeCiHttp, jenkins_build

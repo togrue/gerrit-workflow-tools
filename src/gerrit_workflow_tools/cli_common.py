@@ -19,7 +19,7 @@ from gerrit_workflow_tools.cli_terminal import assume_yes, confirm, stdin_is_ter
 from gerrit_workflow_tools.core.attention import NoEditAttentionError
 from gerrit_workflow_tools.core.call_trace import format_call_trace_summary
 from gerrit_workflow_tools.core.change_id import ChangeIdIssuesError, DuplicateChangeIdError
-from gerrit_workflow_tools.core.ci_content import CiContentError
+from gerrit_workflow_tools.core.ci.content import CiContentError
 from gerrit_workflow_tools.core.comment_target import MissingChangeIdError
 from gerrit_workflow_tools.core.config import ConfigError, Settings
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeAmbiguousError, ChangeResolutionError

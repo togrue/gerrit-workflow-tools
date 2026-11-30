@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Sequence
 
-from gerrit_workflow_tools.core.ci_content import CiFinding, Severity
+from gerrit_workflow_tools.core.ci.content import CiFinding, Severity
 
 
 Finder = Callable[[Sequence[str], set[int]], list[CiFinding]]

@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
-from gerrit_workflow_tools.core.ci_links import CiLink, CiPipeline, CiVerdict
+from gerrit_workflow_tools.core.ci.links import CiLink, CiPipeline, CiVerdict
 
 
 GerritMessageKind = Literal[

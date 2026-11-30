@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from gerrit_workflow_tools.core.ci_content import CiContent, CiFinding
+from gerrit_workflow_tools.core.ci.content import CiContent, CiFinding
 from gerrit_workflow_tools.core.words import counted
 
 

@@ -6,8 +6,8 @@ link points at into one :class:`CiContent` — provenance, **CI findings**, opti
 Views (``ger ci``, ``ger show --ci``) are projections of that one result.
 
 This module holds only the shapes and the provider contract. Fetch orchestration, credentials
-and cache policy live in :mod:`~gerrit_workflow_tools.core.ci_content_service`; the built-in
-Jenkins provider in :mod:`~gerrit_workflow_tools.core.ci_jenkins`.
+and cache policy live in :mod:`~gerrit_workflow_tools.core.ci.service`; the built-in
+Jenkins provider in :mod:`~gerrit_workflow_tools.core.ci._jenkins`.
 """
 
 from __future__ import annotations
@@ -17,8 +17,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
-from gerrit_workflow_tools.core.ci_http import CiHttp
-from gerrit_workflow_tools.core.ci_links import CiLink
+from gerrit_workflow_tools.core.ci.http import CiHttp
+from gerrit_workflow_tools.core.ci.links import CiLink
 
 
 CacheVerdict = Literal["none", "findings", "body"]

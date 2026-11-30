@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from gerrit_workflow_tools.core.ci_http import CiHttp
+from gerrit_workflow_tools.core.ci.http import CiHttp
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.settings_reuse import SettingsReuse

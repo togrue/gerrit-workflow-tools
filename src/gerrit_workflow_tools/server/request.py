@@ -8,8 +8,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from gerrit_workflow_tools.core.ci_content_service import CiContentService
-from gerrit_workflow_tools.core.ci_http import CiHttp
+from gerrit_workflow_tools.core.ci.http import CiHttp
+from gerrit_workflow_tools.core.ci.service import CiContentService
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.run_context import RunContext

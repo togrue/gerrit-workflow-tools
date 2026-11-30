@@ -18,7 +18,8 @@ from types import ModuleType
 from urllib.parse import urlparse
 
 from gerrit_workflow_tools.core.anchor_mapping import map_commit_lines
-from gerrit_workflow_tools.core.ci_content import (
+from gerrit_workflow_tools.core.ci._paths import resolve_finding_paths, tracked_paths
+from gerrit_workflow_tools.core.ci.content import (
     BodyMode,
     CiContent,
     CiContentProvider,
@@ -27,10 +28,9 @@ from gerrit_workflow_tools.core.ci_content import (
     CiFinding,
     CiProvenance,
 )
-from gerrit_workflow_tools.core.ci_content_store import CiContentStore, StoredCiContent
-from gerrit_workflow_tools.core.ci_http import CiHttp, Progress, UrllibCiHttp
-from gerrit_workflow_tools.core.ci_links import CiLink, CiPatchset
-from gerrit_workflow_tools.core.ci_paths import resolve_finding_paths, tracked_paths
+from gerrit_workflow_tools.core.ci.http import CiHttp, Progress, UrllibCiHttp
+from gerrit_workflow_tools.core.ci.links import CiLink, CiPatchset
+from gerrit_workflow_tools.core.ci.store import CiContentStore, StoredCiContent
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.ger_registry import SOURCE_DIGEST
 from gerrit_workflow_tools.core.gerrit.rest import parallel_map
@@ -44,8 +44,11 @@ logger = logging.getLogger(__name__)
 TAIL_LINES = 60
 """Log lines a ``tail`` body keeps (``ger ci -v``)."""
 
-_GER_CI_DIGEST = source_digest(Path(__file__).resolve().parent.glob("ci_*.py"))
-"""ger's own CI code (``core/ci_*.py``), taken at import: the code this process runs."""
+GER_CI_SOURCES = sorted(Path(__file__).resolve().parent.glob("*.py"))
+"""ger's own CI code, every module of ``core/ci/``: what the parser fingerprint covers."""
+
+_GER_CI_DIGEST = source_digest(GER_CI_SOURCES)
+"""The digest of ``GER_CI_SOURCES``, taken at import: the code this process runs."""
 
 
 def _now() -> str:
@@ -90,7 +93,7 @@ class CiContentService:
 
         *progress* hears the bytes of each download as they arrive (unless *http* is given).
         """
-        from gerrit_workflow_tools.core.ci_strategy import load_ci_content_providers
+        from gerrit_workflow_tools.core.ci.strategy import load_ci_content_providers
 
         base = web_base or settings.gerrit_web_url
         return cls(

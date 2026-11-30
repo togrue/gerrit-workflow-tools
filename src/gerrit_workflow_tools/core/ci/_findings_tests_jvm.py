@@ -1,6 +1,6 @@
 """Finders for test runners on the JVM and in JavaScript: the failed test, located by its report.
 
-The same shape as :mod:`~gerrit_workflow_tools.core.ci_findings_tests`, for Surefire (Maven),
+The same shape as :mod:`~gerrit_workflow_tools.core.ci._findings_tests`, for Surefire (Maven),
 Gradle, ScalaTest (sbt) and Jest. The JVM runners name a source file without its directory;
 resolving it against the commit's files is left to path resolution.
 """
@@ -10,8 +10,8 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from gerrit_workflow_tools.core.ci_content import CiFinding
-from gerrit_workflow_tools.core.ci_log import DETAIL_LINES
+from gerrit_workflow_tools.core.ci._log import DETAIL_LINES
+from gerrit_workflow_tools.core.ci.content import CiFinding
 
 
 # --- Maven Surefire ----------------------------------------------------------------

@@ -22,7 +22,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from gerrit_workflow_tools.core.ci_content import CACHE_VERDICTS, CacheVerdict, CiFinding
+from gerrit_workflow_tools.core.ci.content import CACHE_VERDICTS, CacheVerdict, CiFinding
 from gerrit_workflow_tools.core.gerrit.paths import gerrit_cache_dir
 
 

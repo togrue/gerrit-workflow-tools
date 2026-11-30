@@ -5,7 +5,7 @@
 | **Status** | Implemented: [`ger ci`](commands/ci.md) and opt-in [`ger show --ci`](commands/show.md#ci-content). **Introduced findings** remain a follow-up. |
 | **Vocabulary** | [CONTEXT.md](../CONTEXT.md): **CI content provider**, **CI content**, **CI finding**, **introduced findings** (follow-up) |
 | **Depends on** | Existing **CI links** / **CI strategy** ([gerrit-ci-strategies.md](../gerrit-ci-strategies.md)) |
-| **Modules** | `core/ci_content.py` (shapes, provider seam) · `core/ci_content_service.py` (fetch, credentials, policy) · `core/ci_content_store.py` · `core/ci_findings.py` and its finder modules · `core/ci_log.py` · `core/ci_paths.py` · `core/ci_jenkins.py` · `core/ci_http.py` · `render/ci_content.py` |
+| **Modules** | `core/ci/content.py` (shapes, provider seam) · `core/ci/service.py` (fetch, credentials, policy) · `core/ci/store.py` · `core/ci/findings.py` and its finder modules · `core/ci/_log.py` · `core/ci/_paths.py` · `core/ci/_jenkins.py` · `core/ci/http.py` · `render/ci_content.py` |
 
 Goal: give a clear view of local + Gerrit state that includes *why* CI failed, so a human or agent can fix without hunting consoles. Expensive fetches stay off the default **Gerrit overlay** / `ger log` path.
 
@@ -64,10 +64,10 @@ One provider; several content-driven finders, in order (pipeline output varies w
 
 | # | Shape | What the finder reads | Module |
 |---|-------|-----------------------|--------|
-| 1 | Test runner | The failed test, located by its own failure section | `core/ci_findings_tests.py`, `core/ci_findings_tests_jvm.py` |
-| 2 | Block | A header line, and its place on a line nearby | `core/ci_findings_blocks.py` |
-| 3 | Located line | `path:line[:col]: severity: msg`, all on one line | `core/ci_findings_located.py` |
-| 4 | Build verdict | A build driver saying *that* a step failed; the generic fallback | `core/ci_findings.py` |
+| 1 | Test runner | The failed test, located by its own failure section | `core/ci/_findings_tests.py`, `core/ci/_findings_tests_jvm.py` |
+| 2 | Block | A header line, and its place on a line nearby | `core/ci/_findings_blocks.py` |
+| 3 | Located line | `path:line[:col]: severity: msg`, all on one line | `core/ci/_findings_located.py` |
+| 4 | Build verdict | A build driver saying *that* a step failed; the generic fallback | `core/ci/findings.py` |
 
 Each **CI finding** carries a tool/kind tag. Precise finders run before generic so lines are not double-counted: a line one finder claims is skipped by the later ones.
 
@@ -145,7 +145,7 @@ Fetched logs can be megabytes; the Gerrit ChangeInfo cache is the wrong store.
 
 Provider decides *whether the response is safe to reuse*; core decides *whether we can afford to keep it*.
 
-As built: one JSON file per entry under `~/.cache/ger/<host>/ci_content/`, keyed by provider id + parser fingerprint + `cache_key` (Jenkins: the build's base URL, so `console`, `consoleText` and `testReport` links share an entry). The parser fingerprint (`parser_fingerprint`) digests ger's own `core/ci_*.py` and, for a provider from `.ger/ci/`, every `*.py` of its registry directory, each as the process loaded it: after an upgrade or an edit to a provider, findings parsed by the old code are a miss and the log is parsed again. Commits of one request that name the same link share one download. Budget 64 MiB, least recently used evicted first; bodies over 2 MiB are dropped and findings kept, so `--full` refetches them. Entries exist only for immutable content, so a hit is valid without a staleness check. `ger --refresh` skips reads; `ger cache clear` empties it.
+As built: one JSON file per entry under `~/.cache/ger/<host>/ci_content/`, keyed by provider id + parser fingerprint + `cache_key` (Jenkins: the build's base URL, so `console`, `consoleText` and `testReport` links share an entry). The parser fingerprint (`parser_fingerprint`) digests ger's own `core/ci/` modules and, for a provider from `.ger/ci/`, every `*.py` of its registry directory, each as the process loaded it: after an upgrade or an edit to a provider, findings parsed by the old code are a miss and the log is parsed again. Commits of one request that name the same link share one download. Budget 64 MiB, least recently used evicted first; bodies over 2 MiB are dropped and findings kept, so `--full` refetches them. Entries exist only for immutable content, so a hit is valid without a staleness check. `ger --refresh` skips reads; `ger cache clear` empties it.
 
 ---
 

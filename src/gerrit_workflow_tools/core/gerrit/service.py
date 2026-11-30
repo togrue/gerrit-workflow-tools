@@ -29,7 +29,7 @@ from gerrit_workflow_tools.core.review_chain import ReviewChain, assemble_review
 
 
 if TYPE_CHECKING:
-    from gerrit_workflow_tools.core.ci_links import CiLink, CiPipeline
+    from gerrit_workflow_tools.core.ci.links import CiLink, CiPipeline
     from gerrit_workflow_tools.core.repository import Repository
 
 
@@ -336,9 +336,9 @@ class GerritService:
     ) -> tuple[list[str], list[CiLink], list[CiPipeline]]:
         """Return failed CI names, transformed links, and Checks-plugin pipelines."""
 
-        from gerrit_workflow_tools.core.ci_links import ci_pipelines_from_checks, failed_check_names
-        from gerrit_workflow_tools.core.ci_strategy import LazyRows, extract_ci_links_via_registry
-        from gerrit_workflow_tools.core.gerrit_message_parsing import ci_pipelines_from_build_messages
+        from gerrit_workflow_tools.core.ci.build_messages import ci_pipelines_from_build_messages
+        from gerrit_workflow_tools.core.ci.links import ci_pipelines_from_checks, failed_check_names
+        from gerrit_workflow_tools.core.ci.strategy import LazyRows, extract_ci_links_via_registry
 
         def _fetch_checks_and_messages(triplet: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
             check_rows = self._checks_or_empty(triplet)

@@ -7,17 +7,17 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, overload
 
-from gerrit_workflow_tools.core.ci_links import CiLink, CiStrategy
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.ger_registry import ExtensionRegistry
-from gerrit_workflow_tools.core.gerrit_message_parsing import (
+from gerrit_workflow_tools.core.ci.build_messages import (
     ci_links_from_build_failed_messages,
     ci_links_from_failed_checks,
 )
+from gerrit_workflow_tools.core.ci.links import CiLink, CiStrategy
+from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.ger_registry import ExtensionRegistry
 
 
 if TYPE_CHECKING:
-    from gerrit_workflow_tools.core.ci_content import CiContentProvider
+    from gerrit_workflow_tools.core.ci.content import CiContentProvider
 
 
 logger = logging.getLogger(__name__)
@@ -91,7 +91,7 @@ def extract_ci_links_via_registry(  # noqa: PLR0913
 ) -> list[CiLink]:
     """Load tiered CI strategies and return filtered :class:`CiLink` rows."""
 
-    from gerrit_workflow_tools.core.ci_links import apply_ci_strategy, prefer_checks_links
+    from gerrit_workflow_tools.core.ci.links import apply_ci_strategy, prefer_checks_links
 
     def _invoke(strategy: CiStrategy) -> list[CiLink]:
         return apply_ci_strategy(strategy, project=project, checks=checks, messages=messages)
@@ -120,7 +120,7 @@ def load_ci_content_providers(
     Providers are matched by URL host/pattern, not by ``ger.project``, so every tier's
     list is used. Entries without ``matches`` / ``fetch`` are skipped with a warning.
     """
-    from gerrit_workflow_tools.core.ci_jenkins import JenkinsProvider
+    from gerrit_workflow_tools.core.ci._jenkins import JenkinsProvider
 
     providers: list[CiContentProvider] = []
     for module in _REGISTRY.tier_modules(root, settings=settings, web_base=web_base):

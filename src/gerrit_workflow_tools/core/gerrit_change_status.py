@@ -8,7 +8,7 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from gerrit_workflow_tools.core.ci_links import CiLink, CiPatchset, CiPipeline
+from gerrit_workflow_tools.core.ci.links import CiLink, CiPatchset, CiPipeline
 from gerrit_workflow_tools.core.code_facts import (
     CodeChange,
     CodeFacts,
