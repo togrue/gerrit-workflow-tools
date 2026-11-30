@@ -99,7 +99,8 @@ def resolve_change(service: GerritService, cwd: Path | str, changeish: str) -> R
         changes=changes,
     )
     if resolution.selected is None:
-        raise ChangeResolutionError(unresolved_change_message(changeish))
+        # Gerrit could not be asked: that is the answer, not "no such change".
+        raise resolution.gerrit_unavailable or ChangeResolutionError(unresolved_change_message(changeish))
     view = ChangeView.from_payload(changes.get(resolution.selected.triplet))
     # A triplet, never Gerrit's `id`: real servers send the compact project~number form.
     key = build_triplet(view.project, view.branch, view.change_id) if view.project else resolution.selected.triplet

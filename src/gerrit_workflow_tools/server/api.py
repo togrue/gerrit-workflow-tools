@@ -17,6 +17,7 @@ from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.settings_reuse import SettingsReuse
 from gerrit_workflow_tools.server import actions, diff_views, stack_views, views, vote
 from gerrit_workflow_tools.server.activity import Activity
+from gerrit_workflow_tools.server.gerrit_watch import GerritWatch
 from gerrit_workflow_tools.server.request import Context, NoRoute, Request
 
 
@@ -92,16 +93,27 @@ class GerApi:
         self._gerrit = gerrit
         self._ci_http = ci_http
         self.activity = activity if activity is not None else Activity()
+        # A Gerrit that did not answer is not waited for again by every request (server/gerrit_watch.py).
+        self.gerrit_watch = GerritWatch(self.activity)
         self._settings = SettingsReuse(self.cwd)
 
     def _context(self, *, refresh: bool) -> Context:
         """A fresh run per request: the repository may have changed since the last one.
 
         Its **Settings** snapshot is the last one while no configuration file changed
-        (:class:`SettingsReuse`); ``refresh=1`` reads it again too.
+        (:class:`SettingsReuse`); ``refresh=1`` reads it again too, and asks a Gerrit that did
+        not answer before again (:class:`GerritWatch`).
         """
         settings = self._settings.current(reread=refresh)
-        run = RunContext.open(self.cwd, settings=settings, gerrit=self._gerrit, refresh=refresh)
+        if refresh:
+            self.gerrit_watch.retry()
+        run = RunContext.open(
+            self.cwd,
+            settings=settings,
+            gerrit=self._gerrit,
+            refresh=refresh,
+            reachability=self.gerrit_watch.reachability,
+        )
         return Context(run=run, ci_http=self._ci_http, activity=self.activity)
 
     def handle_unlocked(

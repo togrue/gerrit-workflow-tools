@@ -173,6 +173,17 @@ the stream.
 
 ---
 
+## A Gerrit that does not answer
+
+Once Gerrit could not be reached (`unreachable`, `no-answer`), every request fails at once with
+that reason instead of waiting for it again: each answers what it can without Gerrit, as it
+would after that wait (`gerrit_unavailable`, the overview's `error`), and local work — the
+stack, a reword, a reorder, an undo — is never kept waiting for the connect timeout. Meanwhile
+the service asks Gerrit for `/config/server/version` every 15 s (no credentials, through the
+proxy the requests use); when it answers, with any HTTP status, the failure is forgotten and the **activity sequence** goes up, so a client looks again and finds Gerrit back.
+A request with `refresh=1` asks Gerrit itself. Rejected credentials are not remembered: each
+request asks ([ADR-0016](../../adr/0016-serve-remembers-a-gerrit-that-did-not-answer.md)).
+
 ## Errors
 
 A failure answers with a status and one shape:
@@ -295,7 +306,8 @@ and `not_on_gerrit`. `pipelines=1` adds `ci_pipelines`. When Gerrit could not be
 the commits still come back with `patchset_status: "unknown"`, and `gerrit_unavailable` is the
 `{code, message}` saying why: its `reason` is `credentials` (HTTP 401), `unreachable` or
 `no-answer` (connecting waits at most 10 s, each read 60 s; the message says how long it waited),
-and the rest of that request does not ask Gerrit again. `local=1` does not ask Gerrit at all and
+and neither does the rest of that request, nor any later one until Gerrit is back
+([A Gerrit that does not answer](#a-gerrit-that-does-not-answer)). `local=1` does not ask Gerrit at all and
 answers with `local_only: true`: what git alone knows, every Gerrit state `unknown`, for a client
 to draw at once while the full answer is on its way. `next` is `ger log --json`'s: the stack's next steps, as
 [log.md](log.md#json-fields) describes them.
@@ -602,7 +614,7 @@ is then the whole message) and `author`.
 
 The patchsets Gerrit has of one change, oldest first: `number`, `current` (the current
 patchset's number), `reviewed` (the newest you posted on, or `null`) and `patchsets`, each
-with `number`, `commit` and `created`. Asks Gerrit, outside the trust window.
+with `number`, `commit` and `created`. Asks Gerrit, outside the trust window. When Gerrit cannot be asked it fails with that reason (`GERRIT`), never `NOT_FOUND`.
 
 ### `GET /file?rev=<commit>&path=<path>`
 
@@ -692,7 +704,7 @@ a vote no change takes is `USAGE`, as on the command line.
 | `/reviewed` | `change`, `patchset` (numbers), `path`, optional `reviewed` | Mark `path` of that patchset reviewed on Gerrit (`reviewed` `true`, the default), or clear the mark (`false`): Gerrit's per-file flag, which its own web UI shows as a tick. One request; answers `change`, `patch_set`, `path`, `reviewed`. |
 | `/vote` | `change`, `patch_sets`, optional `chain`, `votes`, `message` | `ger review --vote`: publish your drafts on the change (with `chain`, on every open change of its chain), with `votes` (`{label: value}`; `{}` or none: the drafts go out without a vote, as `ger reply --publish CHANGEISH`) and `message` on each. With `chain`, a change that carries your vote on a label keeps it: the vote goes to the others, and your drafts and the message still go there. `patch_sets` (`{change number: patchset}`) is what `GET /vote` showed: when the changes or a patchset are not that any more, nothing is sent and it is `REFUSED`. A change that rules a vote out is skipped; when none takes it, or there is nothing to send (no draft, no vote, no message), or `GER_NO_PUBLISH` is set, it is `USAGE`. Answers as `ger review --vote --json` for several changes: `changes` (each `change`, `number`, `drafts`, `labels` (the votes that went there), `keeps` (your votes it kept), `message`, `status`) and `skipped` (`change`, `number`, `ruled_out`). |
 | `/comments/reply` | `rev`, `comment_id`, `message`, optional `resolved` | `ger reply`: a **draft** reply in that chain. Publishing stays with `ger push` and `ger review --vote`. |
-| `/comments/new` | `rev`, `location`, `message`, optional `state`, `resolved`, `commit` | `ger comment`: start a chain. `location` is `PATH`, `PATH:LINE`, `PATH:START-END` or `PATH:L.C-L.C`, lines from 1, or one of Gerrit's paths: `/COMMIT_MSG:LINE` (the commit message) and `/PATCHSET_LEVEL` (the change itself), drafts only, as `ger comment` takes them. `state`: `draft` (on Gerrit), `local-draft` or `note` (both only here); the default is a draft where Gerrit has the change, else a local draft. `commit` (a commit id, as `/diff` answers it) is the version of the change whose lines were shown, when a viewer shows another one than `rev` names (an older patchset, or Gerrit's current one beside your rewritten commit): `location` is checked against it and the comment goes on it, a draft on that patchset by default. It is `NOT_FOUND` when it is neither the commit `rev` names nor a patchset Gerrit has of the change. Answers `ger comment --json`. |
+| `/comments/new` | `rev`, `location`, `message`, optional `state`, `resolved`, `commit` | `ger comment`: start a chain. `location` is `PATH`, `PATH:LINE`, `PATH:START-END` or `PATH:L.C-L.C`, lines from 1, or one of Gerrit's paths: `/COMMIT_MSG:LINE` (the commit message) and `/PATCHSET_LEVEL` (the change itself), drafts only, as `ger comment` takes them. `state`: `draft` (on Gerrit), `local-draft` or `note` (both only here); the default is a draft where Gerrit has the change, else a local draft. While Gerrit cannot be asked, a `local-draft` or `note` on a local commit is still written; a `draft`, and the default, fail with Gerrit's reason (`GERRIT`). `commit` (a commit id, as `/diff` answers it) is the version of the change whose lines were shown, when a viewer shows another one than `rev` names (an older patchset, or Gerrit's current one beside your rewritten commit): `location` is checked against it and the comment goes on it, a draft on that patchset by default. It is `NOT_FOUND` when it is neither the commit `rev` names nor a patchset Gerrit has of the change. Answers `ger comment --json`. |
 | `/comments/edit` | `rev`, `comment_id`, `message`, optional `resolved` | `ger comment --edit`: give one of your unpublished comments a new text: a **draft** on Gerrit (a chain you started or a reply), a **local draft** or a **note**. It stays where it is; without `resolved` it stays as open as it was. Answers `action` (`updated`), `state`, `id`, `change` and `message`: what it said before. A published comment, or an id that is not yours, is not found. |
 | `/comments/discard` | `rev`, `comment_id` | `ger comment --discard`: delete one of your unpublished comments. Answers the same, with `action` `discarded`: its text is not lost silently. |
 | `/comments/hold` | `root_id`, `held` | Put a comment chain on **hold**, or release it. Local: nothing goes to Gerrit. |

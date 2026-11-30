@@ -183,6 +183,7 @@ def _run(
     finally:
         # The ssh child goes with the service; a client waiting on /activity is let go.
         stream.stop()
+        server.api.gerrit_watch.stop()
         server.api.activity.close()
         server.server_close()
         if server.profile is not None:

@@ -7,7 +7,7 @@ import { GerApiError, GerClient, Rewritten, StackCommit, StackStep } from "./api
 import { blockedMove, movedTo, sentence } from "./format";
 import { ChangeTarget, Model, describeError } from "./model";
 import { openConflict } from "./rebase";
-import { StackVm, frozen, pinned, pinnedWhy, stackLines, stackVm, stackWhere } from "./stackRows";
+import { StackVm, frozen, pinned, pinnedWhy, stackLines, stackDescription, stackVm } from "./stackRows";
 import { waitingFor } from "./state";
 import { feedback, ui } from "./ui";
 import { Message, WebView } from "./webview";
@@ -51,8 +51,7 @@ export class StackView extends WebView<StackVm> {
 
   protected decorate(view: vscode.WebviewView): void {
     const stack = this.model.stack;
-    const where = stack ? stackWhere(stack) : undefined;
-    view.description = where && this.model.stale ? `${where} · out of date` : where;
+    view.description = stack ? stackDescription(stack, Boolean(this.model.stale)) : undefined;
   }
 
   /** The commits a command's argument names, oldest first. */

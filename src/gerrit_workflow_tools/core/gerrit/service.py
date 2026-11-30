@@ -17,6 +17,7 @@ from gerrit_workflow_tools.core.gerrit.changes import ChangeApi
 from gerrit_workflow_tools.core.gerrit.comments import CommentApi, DraftedChanges
 from gerrit_workflow_tools.core.gerrit.credentials import gerrit_auth_from_settings, gerrit_user_for
 from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
+from gerrit_workflow_tools.core.gerrit.reachability import Reachability
 from gerrit_workflow_tools.core.gerrit.rest import (
     GerritApiError,
     GerritRest,
@@ -47,18 +48,21 @@ class GerritService:
         rest: GerritRest | None = None,
         cache: GerritCache | None = None,
         *,
-        trust_window_seconds: int = DEFAULT_CHANGE_TRUST_WINDOW_SECONDS,
         refresh: bool = False,
         repo: Repository,
+        reachability: Reachability | None = None,
     ) -> None:
         # Both are built on first use when not supplied: a service that is never asked
         # anything never needs ``ger.webUrl``, credentials or the cache file.
         self._rest = rest
         self._cache = cache
+        # Shared by the client built here: ger serve's runs share one (core/gerrit/reachability.py).
+        self._reachability = reachability
         # The repository of the run this service belongs to: its settings, its working
         # branch and the stack context on it, each read once for the run.
         self.repo = repo
-        self.trust_window_seconds = trust_window_seconds
+        # How long a cached change is trusted without asking Gerrit; never set by a caller.
+        self.trust_window_seconds = DEFAULT_CHANGE_TRUST_WINDOW_SECONDS
         self.refresh = refresh
         # Whether this host serves the Checks plugin: True / False / None when not yet
         # known. A property of the host, not of any change, so it is answered from the
@@ -97,7 +101,7 @@ class GerritService:
         that genuinely asks Gerrit needs it configured.
         """
         if self._rest is None:
-            self._rest = HttpGerritRest.from_settings(self.settings)
+            self._rest = HttpGerritRest.from_settings(self.settings, reachability=self._reachability)
         return self._rest
 
     @property

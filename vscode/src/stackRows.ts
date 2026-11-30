@@ -395,6 +395,12 @@ export function stackWhere(stack: Stack): string {
   return stack.stack.target_branch ? `${branch} → ${stack.stack.target_branch}` : branch;
 }
 
+/** The view's description: where the stack is, and why what it shows of Gerrit is not current. `stale`: the last refresh failed. */
+export function stackDescription(stack: Stack, stale: boolean): string {
+  const why = stale ? " · out of date" : stack.gerrit_unavailable ? " · Gerrit unreachable" : "";
+  return `${stackWhere(stack)}${why}`;
+}
+
 export const MERGE_WORDS = "A merge commit: the commits it brings in are not part of the stack, and are not listed.";
 
 /** How many commits, oldest first, stay where they are: the ones `ger serve` says are pinned. */

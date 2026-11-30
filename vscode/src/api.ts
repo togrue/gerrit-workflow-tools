@@ -246,6 +246,8 @@ export interface Stack {
   stack: { project: string; target_branch: string | null; push_branch: string | null };
   summary: { commits: number; ready: number; attention: number; needs_edit: number; not_on_gerrit: number };
   commits: StackCommit[];
+  /** Why Gerrit could not be asked at all: the commits are then git's alone, every Gerrit state unknown. */
+  gerrit_unavailable?: ApiError | null;
 }
 
 /** Why two neighbours of the local stack cannot swap places. */
