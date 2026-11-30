@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_fetch_api import main as fetch_api_main
+from gerrit_workflow_tools.cli.commands.fetch_api import main as fetch_api_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.config.keys import ConfigScope
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.credentials import GerritAuth, gerrit_auth_from_settings

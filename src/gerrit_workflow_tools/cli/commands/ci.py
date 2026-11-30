@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 
-from gerrit_workflow_tools.cli_args import (
+from gerrit_workflow_tools.cli.args import (
     add_branch_arg,
     add_color_args,
     add_output_format_args,
@@ -14,8 +14,9 @@ from gerrit_workflow_tools.cli_args import (
     add_verbose_and_debug_log_args,
     output_format,
 )
-from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
-from gerrit_workflow_tools.cli_notes import print_resolution_note
+from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli.notes import print_resolution_note
+from gerrit_workflow_tools.cli.upstream_interactive import require_branch_upstream
 from gerrit_workflow_tools.core.attention.reasons import Attention
 from gerrit_workflow_tools.core.ci.content import BodyMode, CiContent, CiContentError
 from gerrit_workflow_tools.core.ci.http import CiHttp
@@ -33,7 +34,6 @@ from gerrit_workflow_tools.render.ci_content import (
 from gerrit_workflow_tools.render.commit_row import show_headline
 from gerrit_workflow_tools.render.download_meter import DownloadMeter
 from gerrit_workflow_tools.render.style import ANSI_DIM, ANSI_RED, color_text
-from gerrit_workflow_tools.upstream_interactive import require_branch_upstream
 
 
 def _build_parser() -> argparse.ArgumentParser:

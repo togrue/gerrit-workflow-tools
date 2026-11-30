@@ -167,7 +167,7 @@ export const BAR_CELLS = 10;
 
 /**
  * `width` cells shared out over `counts` by size, best first, as `ger inbox` shares them
- * (cli_inbox.py, `_bar_cells`): every state a change is in keeps a cell, so one failing change of
+ * (cli/commands/inbox.py, `_bar_cells`): every state a change is in keeps a cell, so one failing change of
  * twenty still shows. Cells, not widths: the page draws them with classes alone, as its content
  * policy allows no inline style.
  */

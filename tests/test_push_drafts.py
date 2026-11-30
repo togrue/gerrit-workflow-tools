@@ -9,9 +9,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from gerrit_workflow_tools.cli.commands.push import main as push_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.cli.push._input_line import parse as parse_push_options_line
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_push import main as push_main
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range
 from tests.change_store import ChangeStore

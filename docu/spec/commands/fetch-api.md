@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `src/gerrit_workflow_tools/cli_fetch_api.py` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/fetch_api.py` |
 | **Requires** | `ger.webUrl`, credentials |
 
 Developer utility: **GET** one authenticated Gerrit REST path and print JSON.

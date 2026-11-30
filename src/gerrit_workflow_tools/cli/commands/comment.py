@@ -6,7 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
-from gerrit_workflow_tools.cli_args import (
+from gerrit_workflow_tools.cli.args import (
     add_branch_arg,
     add_change_option,
     add_color_args,
@@ -15,7 +15,7 @@ from gerrit_workflow_tools.cli_args import (
     add_verbose_and_debug_log_args,
     read_message,
 )
-from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.core.comments.anchor import PATCHSET_LEVEL, CommentLocation, LocationError
 from gerrit_workflow_tools.core.comments.chain import CommentState
 from gerrit_workflow_tools.core.comments.chains import ChainRefError, parse_chain_ref

@@ -27,7 +27,7 @@ def completion_script_path() -> Path:
     if bundled.is_file():
         return bundled
     # Editable / src checkout: Hatch copies completion only into the wheel; contrib/ may be the only copy.
-    dev = Path(__file__).resolve().parent.parent.parent / "contrib" / "completion" / "ger.bash"
+    dev = Path(__file__).resolve().parents[4] / "contrib" / "completion" / "ger.bash"
     if dev.is_file():
         return dev
     raise FileNotFoundError("Could not find ger.bash (expected next to the package or under contrib/completion/).")

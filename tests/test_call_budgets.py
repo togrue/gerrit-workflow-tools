@@ -14,11 +14,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from gerrit_workflow_tools.cli_edit import main as edit_main
-from gerrit_workflow_tools.cli_fix import main as fix_main
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_resolve import main as resolve_main
-from gerrit_workflow_tools.cli_show import main as show_main
+from gerrit_workflow_tools.cli.commands.edit import main as edit_main
+from gerrit_workflow_tools.cli.commands.fix import main as fix_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.resolve import main as resolve_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
 from gerrit_workflow_tools.core.gerrit.rest import LIGHT_QUERY_OPTIONS, LOG_QUERY_OPTIONS
 from gerrit_workflow_tools.core.git.run import _run_git, git, git_out
 from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress

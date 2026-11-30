@@ -5,8 +5,9 @@ from __future__ import annotations
 import argparse
 import sys
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_notes import print_stack_commit_notes
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.cli.notes import print_stack_commit_notes
+from gerrit_workflow_tools.cli.upstream_interactive import require_branch_upstream
 from gerrit_workflow_tools.core.attention.cursor import AttentionCursors, EditAttentionMode
 from gerrit_workflow_tools.core.attention.edit_walk import (
     change_id_for_stack_sha,
@@ -18,7 +19,6 @@ from gerrit_workflow_tools.core.git.rev_range import branches_needing_upstream, 
 from gerrit_workflow_tools.core.git.run import GitError
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.change_status import LogCommit
-from gerrit_workflow_tools.upstream_interactive import require_branch_upstream
 
 
 def add_attention_query_args(parser: argparse.ArgumentParser) -> None:

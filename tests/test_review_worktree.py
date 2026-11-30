@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.review._worktree import ReviewWorktreeBlocked
 from gerrit_workflow_tools.server.api import GerApi

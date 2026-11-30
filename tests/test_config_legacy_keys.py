@@ -92,7 +92,7 @@ def test_recent_upstreams_move_to_the_new_key_on_the_next_write(stack_repo: Path
 def test_ger_config_migrate_moves_every_old_key_without_a_terminal(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch, config_warnings: Callable[[], list[str]]
 ) -> None:
-    from gerrit_workflow_tools.cli_config import main as config_main
+    from gerrit_workflow_tools.cli.commands.config import main as config_main
     from tests.conftest import run_cli
 
     git("config", "gerrit.webUrl", "https://g.example", cwd=stack_repo)
@@ -130,7 +130,7 @@ def test_ger_config_migrate_moves_an_unscoped_token_to_its_host_so_the_warning_h
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch, config_warnings: Callable[[], list[str]]
 ) -> None:
     """The warning on every command named a git config pipeline; it now names this, and this does it."""
-    from gerrit_workflow_tools.cli_config import main as config_main
+    from gerrit_workflow_tools.cli.commands.config import main as config_main
     from gerrit_workflow_tools.core.gerrit.credentials import gerrit_auth_from_settings
     from tests.conftest import run_cli
 
@@ -162,7 +162,7 @@ def test_ger_config_migrate_moves_an_unscoped_token_to_its_host_so_the_warning_h
 
 
 def test_the_notice_prints_as_one_plain_line_and_diagnostics_keep_their_prefix() -> None:
-    from gerrit_workflow_tools.cli_logging import configure_logging
+    from gerrit_workflow_tools.cli.debug_log import configure_logging
 
     configure_logging(False)
     [handler] = logging.getLogger("gerrit_workflow_tools").handlers
@@ -179,7 +179,7 @@ def test_ger_serve_says_which_old_keys_stand_in_and_serves_the_command_that_move
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """What every command logs once, the editor shows once: the same line, and ``ger config --migrate`` to run."""
-    from gerrit_workflow_tools.cli_config import main as config_main
+    from gerrit_workflow_tools.cli.commands.config import main as config_main
     from gerrit_workflow_tools.server.api import GerApi
     from tests.change_store import ChangeStore
     from tests.conftest import run_cli

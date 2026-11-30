@@ -16,8 +16,8 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_inbox import main as inbox_main
+from gerrit_workflow_tools.cli.commands.inbox import main as inbox_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.attention.reasons import Attention
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView

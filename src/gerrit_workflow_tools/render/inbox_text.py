@@ -31,8 +31,8 @@ from gerrit_workflow_tools.render.style import (
     is_hyperlink_enabled,
     visible_len,
 )
+from gerrit_workflow_tools.render.summary_highlight import SummaryHighlighter
 from gerrit_workflow_tools.render.wrap import say
-from gerrit_workflow_tools.summary_highlight import SummaryHighlighter
 
 
 _EMPTY = {TO_REVIEW: "(nothing to review)", OUTGOING: "(no open chains of yours)"}

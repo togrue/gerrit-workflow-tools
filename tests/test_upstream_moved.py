@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_rebase import main as rebase_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.rewrite import preview as reorder_preview

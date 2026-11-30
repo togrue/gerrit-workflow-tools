@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `src/gerrit_workflow_tools/cli_edit.py`, `cli/rebase/reword_run.py` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/edit.py`, `cli/rebase/reword_run.py` |
 | **Requires** | Git; attention targeting needs `ger.webUrl` + credentials, as does a `change:<n>` / URL / `q:` target |
 
 Interactive rebase to **edit** or **drop** one commit in the current stack (by SHA or Change-Id), or a message-only **reword** of it with no rebase at all, including an **attention walk** over edit-attention commits (comments to answer, CI failed, or a negative vote).
@@ -39,7 +39,7 @@ A **Change-Id** or **triplet** matches offline; `change:<n>`, a URL or a `q:` qu
 | `--cursor-history` | Print recent walk events from `.git/ger/attention-history.jsonl` and exit |
 | `--set-cursor CHANGEISH` | Set the cursor without starting a rebase |
 | `--reword` / `--edit` / `--drop` | Override action (mutually exclusive per command) |
-| `-m MSG` / `-F FILE` | A reword's new message without an editor: `-m` repeated for paragraphs (as `ger reply` / `ger comment` take it, `cli_args.add_message_args`), `-F -` reads stdin. A message without a `Change-Id:` footer keeps the commit's. Refused with any other action |
+| `-m MSG` / `-F FILE` | A reword's new message without an editor: `-m` repeated for paragraphs (as `ger reply` / `ger comment` take it, `cli.args.add_message_args`), `-F -` reads stdin. A message without a `Change-Id:` footer keeps the commit's. Refused with any other action |
 | `--debug-log` | Standard helpers (`-v` is accepted, does nothing, and is not shown) |
 | `--color WHEN`, `--hyperlinks WHEN` | `always` \| `auto` \| `never`, as for `ger log` and `ger show`; `auto` honours `NO_COLOR` ([Configuration.md](../../Configuration.md#colour)) |
 

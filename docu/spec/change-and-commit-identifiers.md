@@ -132,9 +132,9 @@ it as follows.
   `ger review --vote`) — a bare integer **is** the change number: nobody checks out or
   reviews a commit by an all-digit SHA, and neither is `c<n>`: git is not asked. One
   rule decides it, `changeish.as_change_only`: `gerrit_patchset.resolve_change` applies it to
-  the positionals, `cli_args.add_change_option` to every `--change`.
+  the positionals, `cli.args.add_change_option` to every `--change`.
   Every command's help says which of the two its argument is, from one shared wording
-  (`cli_args.changeish_help`).
+  (`cli.args.changeish_help`).
 - **Not found reads the same everywhere**: `cannot resolve '<input>': <what is missing>`, with
   exactly these endings, all from `core/stack/changeish.py` (non-zero exit):
 
@@ -370,7 +370,7 @@ Read before "simplifying" the resolution rules.
 
 | Area | Status |
 |------|--------|
-| [`ger assign`](commands/assign.md) | Planned — not in `cli_ger.py` yet |
+| [`ger assign`](commands/assign.md) | Planned — not in `cli/main.py` yet |
 | [`ger reply`](commands/reply.md) | Partial — `--change` takes a full changeish; a bare comment id is looked up across the local stack |
 | Full `resolution` JSON block on every resolving command | Implemented on `ger show`, `ger fix`, and `ger resolve`; `ger log` emits `stack` + per-commit `resolution_note`; `ger push` / `ger edit` do not emit the §5 block |
 

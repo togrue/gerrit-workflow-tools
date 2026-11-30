@@ -14,20 +14,20 @@ import json
 from dataclasses import replace
 from datetime import datetime, timezone
 
-from gerrit_workflow_tools.cli_args import (
+from gerrit_workflow_tools.cli.args import (
     add_color_args,
     add_output_format_args,
     add_verbose_and_debug_log_args,
     output_format,
 )
-from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.review.chain import host_from_web_base
 from gerrit_workflow_tools.core.review.inbox import OUTGOING, TO_REVIEW, load_inbox, project_scope
 from gerrit_workflow_tools.render.ai_text import inbox_ai_lines
 from gerrit_workflow_tools.render.inbox_text import render_inbox_text
 from gerrit_workflow_tools.render.review_json import iso_utc, sections_json
-from gerrit_workflow_tools.summary_highlight import run_summary_highlighter
+from gerrit_workflow_tools.render.summary_highlight import run_summary_highlighter
 
 
 def _limit_value(raw: str) -> int:

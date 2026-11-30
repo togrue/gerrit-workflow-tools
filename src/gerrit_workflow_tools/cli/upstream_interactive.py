@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from gerrit_workflow_tools.cli_terminal import prompt_toolkit_can_run
+from gerrit_workflow_tools.cli.terminal import prompt_toolkit_can_run
 from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.git.run import GitError, git
 from gerrit_workflow_tools.core.git.state import configured_upstream_abbrev, is_detached_head

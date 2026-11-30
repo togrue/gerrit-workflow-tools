@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_push import main as ger_push_main
+from gerrit_workflow_tools.cli.commands.push import main as ger_push_main
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
 from tests.conftest import run_cli

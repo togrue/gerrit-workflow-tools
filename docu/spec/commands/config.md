@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `src/gerrit_workflow_tools/cli_config.py` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/config.py` |
 | **Requires** | Interactive terminal (stdin and stdout are TTYs), except `--migrate` |
 
 Opens ger's git config settings in your git editor as a temporary `key=value` file (same shape as `git config --list`). Save and close to apply; delete all content to abort.

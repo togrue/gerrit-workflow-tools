@@ -12,10 +12,10 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_push import main as push_main
-from gerrit_workflow_tools.cli_show import main as show_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.push import main as push_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.attention.reasons import determine_attention
 from gerrit_workflow_tools.core.config.settings import ConfigError
 from gerrit_workflow_tools.core.git.rev_range import resolve_rev_range
@@ -307,13 +307,13 @@ def test_log_missing_upstream_never_prompts_for_machine_output(
 ) -> None:
     """On a terminal, ``--ai`` and ``--json`` report the setup hint rather than open the upstream prompt."""
     git("branch", "--unset-upstream", cwd=web_stack_repo, check=False)
-    monkeypatch.setattr("gerrit_workflow_tools.cli_common.stdin_is_terminal", lambda: True)
-    monkeypatch.setattr("gerrit_workflow_tools.upstream_interactive.prompt_toolkit_can_run", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.common.stdin_is_terminal", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.upstream_interactive.prompt_toolkit_can_run", lambda: True)
 
     def _no_prompt(*_args: object, **_kwargs: object) -> str | None:
         raise AssertionError("prompted for an upstream")
 
-    monkeypatch.setattr("gerrit_workflow_tools.upstream_interactive.prompt_upstream_abbrev_interactive", _no_prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive", _no_prompt)
     code, out, err = run_cli(web_stack_repo, log_main, [flag], monkeypatch)
     assert code == ExitCode.CONFIG
     assert out == ""

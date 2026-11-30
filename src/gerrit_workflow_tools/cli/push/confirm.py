@@ -10,6 +10,7 @@ import logging
 import sys
 from pathlib import Path
 
+from gerrit_workflow_tools.cli.common import ExitCode, require_prompt
 from gerrit_workflow_tools.cli.push._input_line import (
     KW_CHAIN_REVIEWERS,
     KW_PUBLISH_DRAFTS,
@@ -19,8 +20,7 @@ from gerrit_workflow_tools.cli.push._input_line import (
 )
 from gerrit_workflow_tools.cli.push._input_prompt import LINE_HELP
 from gerrit_workflow_tools.cli.push.preview import print_dry_run, print_plan_status, print_push_preview
-from gerrit_workflow_tools.cli_common import ExitCode, require_prompt
-from gerrit_workflow_tools.cli_terminal import ask_choice, confirm, prompt_toolkit_can_run
+from gerrit_workflow_tools.cli.terminal import ask_choice, confirm, prompt_toolkit_can_run
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.config.write import set_branch_config
 from gerrit_workflow_tools.core.push.options import PushOptions, push_argv
@@ -38,7 +38,7 @@ from gerrit_workflow_tools.core.reviewers.after_push import change_ref_of
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.core.words import counted
-from gerrit_workflow_tools.summary_highlight import SummaryHighlighter
+from gerrit_workflow_tools.render.summary_highlight import SummaryHighlighter
 
 
 logger = logging.getLogger(__name__)

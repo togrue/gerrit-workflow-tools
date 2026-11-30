@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `src/gerrit_workflow_tools/cli_fix.py` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/fix.py` |
 | **Requires** | Git; Gerrit lookup only when the target is addressed by number ([ADR-0003](../../adr/0003-ger-fix-targets-the-local-stack.md)) |
 
 Create a **fixup** commit: `git commit --fixup=<target>`.

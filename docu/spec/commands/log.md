@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `src/gerrit_workflow_tools/cli_log.py` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/log.py` |
 | **Requires** | `ger.webUrl`, credentials |
 
 Compact overview of the local stack vs Gerrit (CI, votes, unresolved comment counts, patchset alignment). Answers: *what needs attention next?*
@@ -37,7 +37,7 @@ ger log [options] [REV_RANGE]
 | `-v`, `--verbose` | Add indented `CI:` pipeline lines and a `Reviewers:` line (`alice, bob (cc: carol)`; omitted when Gerrit lists nobody) below each commit, and every attention hint on the primary line instead of only the most important one. Repeat (`-vv`) to also show Change-Id. |
 | `--debug-log` | Standard helpers: diagnostics to stderr |
 | `--refresh` | Ask Gerrit again instead of serving the cache inside its trust window; same as `ger --refresh log` |
-| `--follow-merges` | Include merge commits in range (see shared helper in `cli_args`) |
+| `--follow-merges` | Include merge commits in range (see shared helper in `cli/args.py`) |
 
 `ger log --help` ends with examples and a legend of the status columns, generated from where the tokens are defined (`render/status_fmt.py`: `PATCHSET_TOKENS`, `VOTE_LEGEND`, `status_legend`), so the two cannot drift.
 

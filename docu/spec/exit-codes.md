@@ -22,7 +22,7 @@ without `error:`, since a script walking the stack stops on it).
 
 ## The codes, for reading
 
-Failures exit with a code from `cli_common.ExitCode`, applied by `cli_common.run_cli_command`,
+Failures exit with a code from `cli.common.ExitCode`, applied by `cli.common.run_cli_command`,
 the only place errors map to codes. They name the kind of failure, which helps when reading a
 log; they are not a promise.
 

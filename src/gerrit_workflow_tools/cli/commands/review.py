@@ -8,7 +8,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-from gerrit_workflow_tools.cli_args import (
+from gerrit_workflow_tools.cli.args import (
     add_change_option,
     add_color_args,
     add_dry_run_arg,
@@ -20,8 +20,9 @@ from gerrit_workflow_tools.cli_args import (
     add_yes_arg,
     changeish_help,
 )
-from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, may_prompt, run_cli_command
-from gerrit_workflow_tools.cli_terminal import ask_choice
+from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, may_prompt, run_cli_command
+from gerrit_workflow_tools.cli.review_vote import vote
+from gerrit_workflow_tools.cli.terminal import ask_choice
 from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.config.write import ConfigWrite, apply_config_write
 from gerrit_workflow_tools.core.gerrit.patchset import resolve_patchset
@@ -48,7 +49,6 @@ from gerrit_workflow_tools.render.comments import drafts_elsewhere
 from gerrit_workflow_tools.render.review_json import review_state_json
 from gerrit_workflow_tools.render.style import shown_path
 from gerrit_workflow_tools.render.wrap import say
-from gerrit_workflow_tools.review_vote import vote
 
 
 def _build_parser() -> argparse.ArgumentParser:

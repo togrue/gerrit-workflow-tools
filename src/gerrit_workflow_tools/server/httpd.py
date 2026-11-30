@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import SplitResult, parse_qs, unquote, urlsplit
 
-from gerrit_workflow_tools.cli_common import ExitCode, failure_exit
+from gerrit_workflow_tools.cli.common import ExitCode, failure_exit
 from gerrit_workflow_tools.core.call_trace import (
     CallTally,
     CallTraceEntry,

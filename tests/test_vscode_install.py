@@ -9,7 +9,7 @@ import pytest
 from scripts.build_release import versions
 
 from gerrit_workflow_tools import __version__
-from gerrit_workflow_tools.cli_ger import main as ger_main
+from gerrit_workflow_tools.cli.main import main as ger_main
 from gerrit_workflow_tools.core import editor_extension
 from tests.conftest import run_cli
 
@@ -19,7 +19,7 @@ def bundled(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A ger that was released with its extension."""
     extension = tmp_path / editor_extension.EXTENSION_FILE
     extension.write_bytes(b"vsix")
-    monkeypatch.setattr("gerrit_workflow_tools.cli_vscode.bundled_extension", lambda: extension)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.commands.vscode.bundled_extension", lambda: extension)
     return extension
 
 
@@ -83,8 +83,8 @@ def checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     sources.mkdir(parents=True)
     (sources / "package.json").write_text("{}", encoding="utf-8")
     (sources.parent / "LICENSE").write_text("licence", encoding="utf-8")
-    monkeypatch.setattr("gerrit_workflow_tools.cli_vscode.bundled_extension", lambda: None)
-    monkeypatch.setattr("gerrit_workflow_tools.cli_vscode.source_extension", lambda: sources)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.commands.vscode.bundled_extension", lambda: None)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.commands.vscode.source_extension", lambda: sources)
     return sources
 
 
@@ -182,8 +182,8 @@ def test_a_missing_editor_is_named_before_the_build(
 def test_without_a_bundle_or_a_checkout_it_names_both_ways_to_get_one(
     tmp_path: Path, editor_runs: list[list[str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("gerrit_workflow_tools.cli_vscode.bundled_extension", lambda: None)
-    monkeypatch.setattr("gerrit_workflow_tools.cli_vscode.source_extension", lambda: None)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.commands.vscode.bundled_extension", lambda: None)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.commands.vscode.source_extension", lambda: None)
     code, _out, err = run_cli(tmp_path, ger_main, ["vscode", "install"], monkeypatch)
     assert code == 2
     assert editor_runs == []

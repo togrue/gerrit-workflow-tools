@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_edit import main as edit_main, main_reword
+from gerrit_workflow_tools.cli.commands.edit import main as edit_main, main_reword
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress
 from tests.change_store import ChangeStore

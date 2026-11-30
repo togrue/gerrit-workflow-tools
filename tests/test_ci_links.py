@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_log import main as log_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
 from gerrit_workflow_tools.core.ci.links import (
     CiLink,
     CiPipeline,

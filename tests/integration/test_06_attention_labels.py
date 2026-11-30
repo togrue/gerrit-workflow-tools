@@ -9,8 +9,8 @@ from dataclasses import dataclass
 
 import pytest
 
-from gerrit_workflow_tools.cli_log import main as ger_log_main
-from gerrit_workflow_tools.cli_push import main as ger_push_main
+from gerrit_workflow_tools.cli.commands.log import main as ger_log_main
+from gerrit_workflow_tools.cli.commands.push import main as ger_push_main
 from tests.conftest import run_cli
 from tests.helpers import force_zero_change_trust_window
 from tests.integration.gerrit_http import GerritHttpSession

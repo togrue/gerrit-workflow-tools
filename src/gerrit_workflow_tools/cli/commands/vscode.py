@@ -6,7 +6,7 @@ import argparse
 import tempfile
 from pathlib import Path
 
-from gerrit_workflow_tools.cli_common import init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli.common import init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.core.editor_extension import (
     EDITOR_CLIS,
     EXTENSION_FILE,

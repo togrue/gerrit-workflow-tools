@@ -16,8 +16,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from gerrit_workflow_tools.bash_completion_generator import _parser_builders
-from gerrit_workflow_tools.cli_ger import _COMMANDS
+from gerrit_workflow_tools.cli.bash_completion_generator import _parser_builders
+from gerrit_workflow_tools.cli.main import _COMMANDS
 
 
 PKG = "gerrit_workflow_tools"
@@ -151,19 +151,19 @@ def test_render_does_not_import_cli() -> None:
     found = {
         f"{i.importer} -> {i.target}"
         for i in IMPORTS
-        if i.importer.startswith("render/") and i.target.startswith("cli_")
+        if i.importer.startswith("render/") and i.target.startswith("cli/")
     }
     _check(
         "render/ imports the CLI layer",
         found,
         {},
-        "render/ formats domain objects; it must not reach into cli_*.",
+        "render/ formats domain objects; it must not reach into cli/.",
     )
 
 
 def test_command_modules_are_leaves() -> None:
     """Nothing imports a command module except the dispatcher and the completion generator."""
-    importers_by_design = {"cli_ger.py", "bash_completion_generator.py"}
+    importers_by_design = {"cli/main.py", "cli/bash_completion_generator.py"}
     found = {
         f"{i.importer} -> {i.target}"
         for i in IMPORTS
@@ -173,7 +173,7 @@ def test_command_modules_are_leaves() -> None:
         "command module imported by another module",
         found,
         {},
-        "Behaviour two commands share belongs in core/ (logic), render/ (output) or cli_common.py (runtime).",
+        "Behaviour two commands share belongs in core/ (logic), render/ (output) or cli/common.py (runtime).",
     )
 
 
@@ -188,30 +188,30 @@ def test_no_private_names_imported_across_modules() -> None:
         found,
         {
             # By design until cli_ger exposes a public registry accessor.
-            "bash_completion_generator.py -> cli_ger.py:_ALIASES": "command registry",
-            "bash_completion_generator.py -> cli_ger.py:_COMMANDS": "command registry",
+            "cli/bash_completion_generator.py -> cli/main.py:_ALIASES": "command registry",
+            "cli/bash_completion_generator.py -> cli/main.py:_COMMANDS": "command registry",
         },
         "Promote the helper to a public name in its owning module (move it down a layer if needed). Never copy it.",
     )
 
 
 def test_argument_groups_come_from_cli_args() -> None:
-    """The shared argparse groups have one home, cli_args.py; cli_common.py is the runtime."""
+    """The shared argparse groups have one home, cli/args.py; cli/common.py is the runtime."""
     defined = {
         node.name
-        for node in ast.parse(SOURCES["cli_args.py"]).body
+        for node in ast.parse(SOURCES["cli/args.py"]).body
         if isinstance(node, ast.FunctionDef) and not node.name.startswith("_")
     }
     found = {
         f"{i.importer} -> {i.name}"
         for i in IMPORTS
-        if i.target == "cli_common.py" and i.name in defined and i.importer != "cli_common.py"
+        if i.target == "cli/common.py" and i.name in defined and i.importer != "cli/common.py"
     }
     _check(
-        "argument group imported from cli_common.py",
+        "argument group imported from cli/common.py",
         found,
         {},
-        "Import argument groups from cli_args.py.",
+        "Import argument groups from cli/args.py.",
     )
 
 
@@ -251,7 +251,7 @@ CONCEPTS = [
         owners={
             "core/gerrit/http_rest.py": "defines it",
             "core/gerrit/service.py": "builds its client on first use",
-            "cli_fetch_api.py": "GETs raw paths from the real server by purpose",
+            "cli/commands/fetch_api.py": "GETs raw paths from the real server by purpose",
             "cli/push/_reviewer_catalog.py": "background worker in the push prompt (ADR-0006)",
         },
         fix="Reach Gerrit through the run context's service (run.gerrit).",
@@ -277,7 +277,7 @@ CONCEPTS = [
     Concept(
         name="y/n confirmation parsing",
         pattern=r"""in \(\s*["']y["']|== ["']y["']|\[[yY]/[nN]\]""",
-        owners={"cli_terminal.py": "ask_choice and confirm parse every prompt's reply"},
+        owners={"cli/terminal.py": "ask_choice and confirm parse every prompt's reply"},
         fix="Ask through cli_terminal.confirm, or ask_choice when the answers are not yes and no.",
     ),
     Concept(
@@ -353,8 +353,8 @@ def test_commands_use_shared_runtime() -> None:
         found,
         {
             # By design: runs from shell startup files, reads no config, and must not load core/.
-            "cli_bash_completion.py lacks init_cli_runtime": "import-light",
-            "cli_bash_completion.py lacks run_cli_command": "import-light",
+            "cli/commands/bash_completion.py lacks init_cli_runtime": "import-light",
+            "cli/commands/bash_completion.py lacks run_cli_command": "import-light",
         },
         "Call cli_common.init_cli_runtime and wrap the body in cli_common.run_cli_command.",
     )
@@ -417,8 +417,9 @@ def _interfaces() -> dict[str, set[str]]:
 # interface shrinks. Raising one, or adding a package, is a design decision for a human.
 # A deep package does a lot behind few names.
 INTERFACE_BASELINE: dict[str, int] = {
-    "(root)": 13,
-    "cli": 0,
+    "(root)": 2,
+    "cli": 45,
+    "cli/commands": 23,
     "cli/push": 7,
     "cli/rebase": 5,
     "core": 38,
@@ -436,7 +437,7 @@ INTERFACE_BASELINE: dict[str, int] = {
     "core/reviewers": 26,
     "core/rewrite": 66,
     "core/stack": 70,
-    "render": 73,
+    "render": 76,
     "server": 8,
 }
 
@@ -483,8 +484,8 @@ def test_private_modules_stay_in_their_package() -> None:
     )
 
 
-# Modules of a package only that package uses, still public until the package they
-# belong in exists (docu/architecture.md § Consolidation backlog: packages by concept).
+# Modules of a package only that package uses that are public all the same, each with the
+# backlog item that retires it.
 PUBLIC_INTERNAL_DEBT: dict[str, str] = {}
 
 
@@ -518,16 +519,16 @@ TOO_MANY_BASELINE = {
     "scripts/test_redundancy/mutsup.py": 3,
     "scripts/test_redundancy/overlap.py": 3,
     "scripts/test_redundancy/verdicts.py": 3,
-    "src/gerrit_workflow_tools/cli_changeid.py": 1,
-    "src/gerrit_workflow_tools/cli_comment.py": 1,
-    "src/gerrit_workflow_tools/cli_config.py": 2,
-    "src/gerrit_workflow_tools/cli_edit.py": 3,
-    "src/gerrit_workflow_tools/cli_fix.py": 4,
-    "src/gerrit_workflow_tools/cli_log.py": 1,
-    "src/gerrit_workflow_tools/cli_push.py": 1,
-    "src/gerrit_workflow_tools/cli_rebase.py": 3,
-    "src/gerrit_workflow_tools/cli_reply.py": 2,
-    "src/gerrit_workflow_tools/cli_review.py": 4,
+    "src/gerrit_workflow_tools/cli/commands/change_id.py": 1,
+    "src/gerrit_workflow_tools/cli/commands/comment.py": 1,
+    "src/gerrit_workflow_tools/cli/commands/config.py": 2,
+    "src/gerrit_workflow_tools/cli/commands/edit.py": 3,
+    "src/gerrit_workflow_tools/cli/commands/fix.py": 4,
+    "src/gerrit_workflow_tools/cli/commands/log.py": 1,
+    "src/gerrit_workflow_tools/cli/commands/push.py": 1,
+    "src/gerrit_workflow_tools/cli/commands/rebase.py": 3,
+    "src/gerrit_workflow_tools/cli/commands/reply.py": 2,
+    "src/gerrit_workflow_tools/cli/commands/review.py": 4,
     "src/gerrit_workflow_tools/core/stack/annotated.py": 2,
     "src/gerrit_workflow_tools/core/stack/annotated_targets.py": 1,
     "src/gerrit_workflow_tools/core/attention/_strategy.py": 1,
@@ -702,7 +703,7 @@ def test_a_flag_means_one_thing() -> None:
     """A flag two commands take is one definition: short option, action, metavar and help.
 
     ``ger show --branch`` and ``ger ci --branch`` are the same question, so they get the same
-    answer from one helper in ``cli_args.py``. A leading ``With --x:`` only scopes the help to a
+    answer from one helper in ``cli/args.py``. A leading ``With --x:`` only scopes the help to a
     mode of the command. An exception is either a flag that deliberately means something else
     per command (``--flag``) or one command's own, different flag of that name (``command --flag``).
     """
@@ -734,7 +735,7 @@ def test_a_flag_means_one_thing() -> None:
         "one flag, several definitions",
         found,
         exceptions,
-        "Register the flag through its shared helper in cli_args.py (add one there if the flag has none), "
+        "Register the flag through its shared helper in cli/args.py (add one there if the flag has none), "
         "so every command defines it the same way.",
     )
 
@@ -770,7 +771,7 @@ def _style_problems(text: str) -> list[str]:
 
 
 def test_help_text_style() -> None:
-    """The style in the cli_args.py docstring: sentence case, a final period, plain text.
+    """The style in the cli/args.py docstring: sentence case, a final period, plain text.
 
     ``--help`` is printed as is, so RST markup shows up as literal backticks and asterisks.
     """
@@ -783,5 +784,5 @@ def test_help_text_style() -> None:
         "help text off the house style",
         found,
         {},
-        "Sentence case, end with a period, `single backticks` at most (cli_args.py docstring).",
+        "Sentence case, end with a period, `single backticks` at most (cli/args.py docstring).",
     )

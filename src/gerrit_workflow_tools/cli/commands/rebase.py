@@ -6,11 +6,12 @@ import argparse
 import logging
 import sys
 
+from gerrit_workflow_tools.cli.args import add_on_off_arg, add_verbose_and_debug_log_args, changeish_help
+from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli.notes import print_resolution_note
 from gerrit_workflow_tools.cli.rebase.run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase
-from gerrit_workflow_tools.cli_args import add_on_off_arg, add_verbose_and_debug_log_args, changeish_help
-from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
-from gerrit_workflow_tools.cli_notes import print_resolution_note
-from gerrit_workflow_tools.cli_terminal import stdin_is_terminal
+from gerrit_workflow_tools.cli.terminal import stdin_is_terminal
+from gerrit_workflow_tools.cli.upstream_interactive import require_branch_upstream
 from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_stack_changeish
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.review.checkout import staged_review_refusal
@@ -21,7 +22,6 @@ from gerrit_workflow_tools.core.rewrite.upstream_moved import upstream_moved
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.local_stack import Commit, get_stack_snapshot, pinned_count, rewrite_base
 from gerrit_workflow_tools.core.usage import UsageError
-from gerrit_workflow_tools.upstream_interactive import require_branch_upstream
 
 
 logger = logging.getLogger(__name__)

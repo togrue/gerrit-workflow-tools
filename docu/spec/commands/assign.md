@@ -2,7 +2,7 @@
 
 | | |
 |--|--|
-| **Status** | **Planned** (v1 scope — not in `cli_ger.py` yet) |
+| **Status** | **Planned** (v1 scope — not in `cli/main.py` yet) |
 | **Module** | — |
 | **Replaces** | Earlier standalone `ger move` idea |
 

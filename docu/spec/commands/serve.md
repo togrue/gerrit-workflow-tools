@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | **First slice** — the endpoints below; no push, vote or publish over HTTP. Gerrit's event stream is followed when it can be |
-| **Module** | `src/gerrit_workflow_tools/cli_serve.py`, `src/gerrit_workflow_tools/server/` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/serve.py`, `src/gerrit_workflow_tools/server/` |
 | **Requires** | A git worktree, `ger.webUrl`, credentials |
 | **Client** | The VS Code extension in [`vscode/`](../../../vscode/README.md) |
 

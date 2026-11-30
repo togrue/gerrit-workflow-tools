@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | **Partial** — *to review* and *outgoing* are implemented; watermark and `--watch` are still planned |
-| **Module** | `src/gerrit_workflow_tools/cli_inbox.py` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/inbox.py` |
 | **Requires** | `ger.webUrl`, credentials. **No git repository required.** |
 
 What is waiting on you, and where your own chains stand. Groups open Gerrit changes into **review chains** and reports one entry per chain, in two **inbox sections**: *to review* (incoming — others' chains you review) and *outgoing* (your own open chains). There is no separate `ger outbox`: `--to-review` / `--outgoing` pick one section.
@@ -120,7 +120,7 @@ Within *to review*, the chains whose turn is yours come first, by **unreviewed a
 | `--no-url` | Omit URLs from text output |
 | `--color WHEN` | `always` \| `auto` \| `never` |
 | `--hyperlinks WHEN` | `always` \| `auto` \| `never`. When on, each `cN` label (the chain's and its members') opens that change (OSC 8), and no URL line follows a row. JSON always includes the raw URL. |
-| `--debug-log`, `-v` | Standard helpers (see `cli_args`) |
+| `--debug-log`, `-v` | Standard helpers (see `cli/args.py`) |
 
 Planned, not in this slice: `--since-last`, `--watch`, `--forget`, `--sort`, `--query`.
 
@@ -310,7 +310,7 @@ New binding vocabulary lives in [CONTEXT.md](../../CONTEXT.md): **review chain**
 
 ## Open questions
 
-- **`-q` / quiet.** A cron notifier would want a quiet flag. Either add `-q` here or promote it to `cli_args` for all commands. Deferred with `--since-last`.
+- **`-q` / quiet.** A cron notifier would want a quiet flag. Either add `-q` here or promote it to `cli/args.py` for all commands. Deferred with `--since-last`.
 - **Chain key stability.** Keying on the chain top's change number is readable, but the top changes when someone adds a commit on top. Keying on the chain *base* is more stable; decide before the watermark format is written.
 - **Relation to `ger review checkout`.** The intended follow-up is materializing a chain into a dedicated review clone. `ger inbox --json` already carries project, branch, top change number. Confirm no extra field is required before freezing the schema.
 

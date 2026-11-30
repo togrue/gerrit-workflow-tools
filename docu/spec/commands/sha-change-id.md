@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Modules** | `cli_sha.py`, `cli_changeid.py` |
+| **Modules** | `cli/commands/sha.py`, `cli/commands/change_id.py` |
 | **Requires** | Git; `--first-attention` / `--next-attention` need `ger.webUrl` + credentials |
 
 Plumbing between Change-Ids and commit SHAs. Plain Change-Id lookup is local only; attention targeting uses the annotated stack (Gerrit).

@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `src/gerrit_workflow_tools/cli_show.py` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/show.py` |
 | **Requires** | `ger.webUrl`, credentials |
 
 One or more commits/changes: the commit message (the local commit's, else Gerrit's), Gerrit status line, inline comments (unresolved by default).

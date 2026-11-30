@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_resolve import main as resolve_main
+from gerrit_workflow_tools.cli.commands.resolve import main as resolve_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.git.run import git, git_out
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import change_info_for_sha, head_change_id
@@ -218,7 +218,7 @@ def test_resolve_not_found_exits_three(web_stack_repo: Path, monkeypatch: pytest
 
 
 def test_ger_dispatches_resolve(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from gerrit_workflow_tools.cli_ger import main as ger_main
+    from gerrit_workflow_tools.cli.main import main as ger_main
 
     code, out, _err = run_cli(stack_repo, ger_main, ["resolve", "--help"], monkeypatch, catch_sys_exit=True)
     assert code == 0

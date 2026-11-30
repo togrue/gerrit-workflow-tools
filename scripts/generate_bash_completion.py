@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from gerrit_workflow_tools.bash_completion_generator import render_bash_completion_script
+from gerrit_workflow_tools.cli.bash_completion_generator import render_bash_completion_script
 
 
 ROOT = Path(__file__).resolve().parents[1]

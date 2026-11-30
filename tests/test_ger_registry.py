@@ -20,7 +20,7 @@ from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.stack.local_stack import commits_in_range, get_stack_snapshot, merge_base_with_target
 from gerrit_workflow_tools.core.stack.ready import compute_ready
 from gerrit_workflow_tools.core.stack.ready_strategy import clear_ready_strategy_cache
-from gerrit_workflow_tools.summary_highlight import build_summary_highlighter
+from gerrit_workflow_tools.render.summary_highlight import build_summary_highlighter
 from tests.fixtures import trust_local_registries
 
 

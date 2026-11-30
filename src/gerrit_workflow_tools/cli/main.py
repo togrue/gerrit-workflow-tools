@@ -21,72 +21,81 @@ _Handler = Callable[[list[str] | None], int]
 _COMMANDS: dict[str, tuple[str, str]] = {
     "bash-completion": (
         "Print or install bash tab-completion for ger.",
-        "gerrit_workflow_tools.cli_bash_completion:main",
+        "gerrit_workflow_tools.cli.commands.bash_completion:main",
     ),
     "ci": (
         "Fetch the CI logs behind failed CI links and list why CI failed.",
-        "gerrit_workflow_tools.cli_ci:main",
+        "gerrit_workflow_tools.cli.commands.ci:main",
     ),
-    "cache": ("Inspect or clear the local Gerrit API cache.", "gerrit_workflow_tools.cli_cache:main"),
+    "cache": ("Inspect or clear the local Gerrit API cache.", "gerrit_workflow_tools.cli.commands.cache:main"),
     "checkout": (
         "Check a change out on a branch tracking its target branch, or update its local version.",
-        "gerrit_workflow_tools.cli_checkout:main",
+        "gerrit_workflow_tools.cli.commands.checkout:main",
     ),
     "comment": (
         "Start a comment chain on a line or range of a change, as a draft.",
-        "gerrit_workflow_tools.cli_comment:main",
+        "gerrit_workflow_tools.cli.commands.comment:main",
     ),
     "config": (
         "Edit ger settings in your git editor, as a key=value file grouped by command.",
-        "gerrit_workflow_tools.cli_config:main",
+        "gerrit_workflow_tools.cli.commands.config:main",
     ),
-    "change-id": ("Print or validate Change-Ids for commits or ranges.", "gerrit_workflow_tools.cli_changeid:main"),
-    "edit": ("Interactive rebase: edit, reword, or drop a stack commit.", "gerrit_workflow_tools.cli_edit:main"),
+    "change-id": (
+        "Print or validate Change-Ids for commits or ranges.",
+        "gerrit_workflow_tools.cli.commands.change_id:main",
+    ),
+    "edit": (
+        "Interactive rebase: edit, reword, or drop a stack commit.",
+        "gerrit_workflow_tools.cli.commands.edit:main",
+    ),
     "reword": (
         "Reword a stack commit, no rebase (-m / -F, or your editor); or edit or drop it.",
-        "gerrit_workflow_tools.cli_edit:main_reword",
+        "gerrit_workflow_tools.cli.commands.edit:main_reword",
     ),
-    "fetch-api": ("GET a Gerrit REST path with configured user and token.", "gerrit_workflow_tools.cli_fetch_api:main"),
-    "fix": ("Create a git fixup commit for a ref or Gerrit change.", "gerrit_workflow_tools.cli_fix:main"),
+    "fetch-api": (
+        "GET a Gerrit REST path with configured user and token.",
+        "gerrit_workflow_tools.cli.commands.fetch_api:main",
+    ),
+    "fix": ("Create a git fixup commit for a ref or Gerrit change.", "gerrit_workflow_tools.cli.commands.fix:main"),
     "inbox": (
         "Open review chains: waiting on your review, and your own (outgoing). Current project; --all for every.",
-        "gerrit_workflow_tools.cli_inbox:main",
+        "gerrit_workflow_tools.cli.commands.inbox:main",
     ),
     "log": (
         "Overview of the local stack vs Gerrit (CI, votes, comments).",
-        "gerrit_workflow_tools.cli_log:main",
+        "gerrit_workflow_tools.cli.commands.log:main",
     ),
     "push": (
         "Push the local stack up to its ready boundary, or all of it, to Gerrit.",
-        "gerrit_workflow_tools.cli_push:main",
+        "gerrit_workflow_tools.cli.commands.push:main",
     ),
-    "rebase": ("Interactive rebase with Gerrit status annotations.", "gerrit_workflow_tools.cli_rebase:main"),
+    "rebase": ("Interactive rebase with Gerrit status annotations.", "gerrit_workflow_tools.cli.commands.rebase:main"),
     "reply": (
         "Answer a comment chain with a draft reply (published with ger push).",
-        "gerrit_workflow_tools.cli_reply:main",
+        "gerrit_workflow_tools.cli.commands.reply:main",
     ),
     "review": (
         "Check a change out to review it (diff staged), walk its chain, vote.",
-        "gerrit_workflow_tools.cli_review:main",
+        "gerrit_workflow_tools.cli.commands.review:main",
     ),
     "resolve": (
         "Resolve a changeish to a local commit and/or Gerrit change.",
-        "gerrit_workflow_tools.cli_resolve:main",
+        "gerrit_workflow_tools.cli.commands.resolve:main",
     ),
     "serve": (
         "Serve review state as JSON over local HTTP, for editor integrations.",
-        "gerrit_workflow_tools.cli_serve:main",
+        "gerrit_workflow_tools.cli.commands.serve:main",
     ),
     "setup": (
         "Interactively configure ger.webUrl, user, and token in git config.",
-        "gerrit_workflow_tools.cli_setup:main",
+        "gerrit_workflow_tools.cli.commands.setup:main",
     ),
     "vscode": (
         "Install the VS Code extension that came with this ger.",
-        "gerrit_workflow_tools.cli_vscode:main",
+        "gerrit_workflow_tools.cli.commands.vscode:main",
     ),
-    "sha": ("Resolve a Change-Id to a commit SHA.", "gerrit_workflow_tools.cli_sha:main"),
-    "show": ("One commit vs Gerrit (status and unresolved comments).", "gerrit_workflow_tools.cli_show:main"),
+    "sha": ("Resolve a Change-Id to a commit SHA.", "gerrit_workflow_tools.cli.commands.sha:main"),
+    "show": ("One commit vs Gerrit (status and unresolved comments).", "gerrit_workflow_tools.cli.commands.show:main"),
 }
 
 # Alternate spellings; not listed in ``ger --help``.
@@ -129,7 +138,7 @@ _HANDLER_CACHE: dict[str, _Handler] = {}
 
 def run_show(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> int:
     """Run ``ger show`` for another command, passing the same Gerrit seam through."""
-    from gerrit_workflow_tools.cli_show import main as show_main
+    from gerrit_workflow_tools.cli.commands.show import main as show_main
 
     return show_main(argv, gerrit=gerrit)
 

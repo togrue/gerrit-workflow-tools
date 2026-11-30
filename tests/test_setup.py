@@ -14,9 +14,9 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_ger import main as ger_main
-from gerrit_workflow_tools.cli_setup import main as setup_main
+from gerrit_workflow_tools.cli.commands.setup import main as setup_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.cli.main import main as ger_main
 from gerrit_workflow_tools.core.gerrit.rest import GerritUnavailableError
 from gerrit_workflow_tools.core.gerrit.setup import web_url_problem
 from gerrit_workflow_tools.core.git.run import git, git_out
@@ -104,7 +104,7 @@ def test_without_a_terminal_it_asks_for_the_flags_and_saves_nothing(
 def test_ger_setup_treats_windows_nul_as_non_interactive(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
     monkeypatch.setattr("sys.platform", "win32")
-    monkeypatch.setattr("gerrit_workflow_tools.cli_terminal._is_windows_console", lambda _stream: False)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.terminal._is_windows_console", lambda _stream: False)
 
     code, _out, err = run_cli(stack_repo, ger_main, ["setup"], monkeypatch)
 

@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `cli_push.py` prompts and prints; `core/push/plan.py` prepares, revises, and executes |
+| **Module** | `cli/commands/push.py` prompts and prints; `core/push/plan.py` prepares, revises, and executes |
 | **Requires** | Gerrit mode: target resolution, Change-Ids; attribute preview / REST strategies need `ger.webUrl` + credentials |
 
 Push the commits of the local stack below the **ready boundary** to Gerrit (`refs/for/<target>`), or run plain **`git push`** in **vanilla** mode when upstream is not on `ger.remote`.

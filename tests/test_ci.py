@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_ci import main as ci_main
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_show import main as show_main
+from gerrit_workflow_tools.cli.commands.ci import main as ci_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.ci.service import TAIL_LINES
 from gerrit_workflow_tools.core.git.run import git, git_out
 from tests.change_store import ChangeStore
@@ -278,7 +278,7 @@ def test_the_last_pushed_builds_raise_no_attention_on_new_code(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The verdict is not about the local code: no ci-failed, but ger log -v still lists the build, labelled."""
-    from gerrit_workflow_tools.cli_log import main as log_main
+    from gerrit_workflow_tools.cli.commands.log import main as log_main
 
     _calc(stack_repo, _CALC)
     store = _store(stack_repo)

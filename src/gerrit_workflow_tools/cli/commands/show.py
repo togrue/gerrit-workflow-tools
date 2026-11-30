@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 
-from gerrit_workflow_tools.cli_args import (
+from gerrit_workflow_tools.cli.args import (
     add_branch_arg,
     add_color_args,
     add_on_off_arg,
@@ -16,10 +16,11 @@ from gerrit_workflow_tools.cli_args import (
     changeish_help,
     output_format,
 )
-from gerrit_workflow_tools.cli_attention import add_attention_query_args, show_revs_with_attention
-from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
-from gerrit_workflow_tools.cli_notes import print_resolution_note
-from gerrit_workflow_tools.cli_terminal import paged
+from gerrit_workflow_tools.cli.attention import add_attention_query_args, show_revs_with_attention
+from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli.notes import print_resolution_note
+from gerrit_workflow_tools.cli.terminal import paged
+from gerrit_workflow_tools.cli.upstream_interactive import require_branch_upstream
 from gerrit_workflow_tools.core.ci.http import CiHttp
 from gerrit_workflow_tools.core.ci.service import CiContentService
 from gerrit_workflow_tools.core.comments.chains import COMMENT_SELECTIONS
@@ -44,8 +45,7 @@ from gerrit_workflow_tools.render.show_json import commit_json_payload
 from gerrit_workflow_tools.render.show_markdown import commit_markdown
 from gerrit_workflow_tools.render.show_text import brief_commit_lines, commit_lines, commit_separator
 from gerrit_workflow_tools.render.style import ANSI_DIM, color_text
-from gerrit_workflow_tools.summary_highlight import SummaryHighlighter, run_summary_highlighter
-from gerrit_workflow_tools.upstream_interactive import require_branch_upstream
+from gerrit_workflow_tools.render.summary_highlight import SummaryHighlighter, run_summary_highlighter
 
 
 DEFAULT_SHOW_CONTEXT_PADDING = 2

@@ -7,9 +7,9 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_comment import main as comment_main
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_show import main as show_main
+from gerrit_workflow_tools.cli.commands.comment import main as comment_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.comments.anchor import Anchor, CommentLocation
 from gerrit_workflow_tools.core.comments.local_store import REF, LocalCommentStore, new_comment
 from gerrit_workflow_tools.core.git.run import git, git_out

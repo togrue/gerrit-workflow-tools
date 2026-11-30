@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_push import main as push_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.push import main as push_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.state import git_dir
@@ -542,7 +542,7 @@ def test_a_conflict_folding_a_fixup_is_named_by_the_commit_it_folds_into(
     (stack_repo / "d.txt").write_text("changed at the tip\n", encoding="utf-8")
     git("commit", "-q", "-a", f"--fixup={target}", cwd=stack_repo)
     fixup = git_out("log", "-1", "--format=%h", cwd=stack_repo)
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 
     monkeypatch.setenv("GIT_EDITOR", "true")
     code, _out, err = run_cli(stack_repo, rebase_main, ["--autosquash"], monkeypatch, gerrit=store)

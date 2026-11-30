@@ -243,8 +243,8 @@ def test_enrich_todo_annotates_with_gerrit_status(stack_repo: Path):
 
 def test_the_todo_says_what_ger_log_says_with_a_legend_and_the_ready_boundary(stack_repo: Path, monkeypatch) -> None:
     """Each line's hints are its `ger log` row's; one comment line says what the tokens mean."""
+    from gerrit_workflow_tools.cli.commands.log import main as log_main
     from gerrit_workflow_tools.cli.rebase.enricher import _enrich_todo
-    from gerrit_workflow_tools.cli_log import main as log_main
     from tests.conftest import run_cli
 
     git("config", "ger.webUrl", "https://g.example", cwd=stack_repo)
@@ -474,7 +474,7 @@ def _make_rebase_interceptor(captured: dict):
 
 
 def test_cli_rebase_sets_sequence_editor_env(stack_repo: Path, monkeypatch):
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 
     captured: dict = {}
     monkeypatch.chdir(stack_repo)
@@ -487,7 +487,7 @@ def test_cli_rebase_sets_sequence_editor_env(stack_repo: Path, monkeypatch):
 
 
 def test_cli_rebase_passes_merge_base_to_git(stack_repo: Path, monkeypatch):
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
     from gerrit_workflow_tools.core.stack.local_stack import merge_base_with_target
 
     monkeypatch.chdir(stack_repo)
@@ -502,7 +502,7 @@ def test_cli_rebase_passes_merge_base_to_git(stack_repo: Path, monkeypatch):
 
 
 def test_cli_rebase_refuses_while_a_rebase_is_stopped(stack_repo: Path, monkeypatch):
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 
     git("checkout", "--detach", "HEAD", cwd=stack_repo)
     write_rebase_head(stack_repo, "feature")
@@ -518,7 +518,7 @@ def test_cli_rebase_refuses_while_a_rebase_is_stopped(stack_repo: Path, monkeypa
 
 def test_cli_rebase_uses_given_rev(stack_repo: Path, monkeypatch):
     """When REV is given, it is resolved and passed as the rebase base."""
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 
     rows = stack_rows_mb_to_head(stack_repo)
     target_sha = rows[0].sha  # Full SHA of the first (oldest) stack commit.
@@ -535,7 +535,7 @@ def test_cli_rebase_uses_given_rev(stack_repo: Path, monkeypatch):
 def test_cli_rebase_accepts_a_gerrit_change_number(stack_repo: Path, monkeypatch):
     """`ger rebase change:<n>` now resolves. It could not before: cli_rebase passed no Gerrit
     implementation, so every by-number changeish failed with 'without a Gerrit client'."""
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
     from gerrit_workflow_tools.core.git.run import git_out
     from gerrit_workflow_tools.core.stack.change_id import extract_valid_change_id
     from tests.change_store import ChangeStore
@@ -558,7 +558,7 @@ def test_cli_rebase_accepts_a_gerrit_change_number(stack_repo: Path, monkeypatch
 
 def test_cli_rebase_does_not_require_the_base_to_be_in_the_stack(stack_repo: Path, monkeypatch):
     """REV is the commit to rebase *from*, so unlike `ger edit` it may sit below the stack."""
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
     from gerrit_workflow_tools.core.git.run import git_out
 
     upstream_tip = git_out("rev-parse", "@{upstream}", cwd=stack_repo)
@@ -572,7 +572,7 @@ def test_cli_rebase_does_not_require_the_base_to_be_in_the_stack(stack_repo: Pat
 
 
 def test_cli_rebase_debug_log_sets_env_flag(stack_repo: Path, monkeypatch):
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 
     captured: dict = {}
     monkeypatch.chdir(stack_repo)
@@ -583,7 +583,7 @@ def test_cli_rebase_debug_log_sets_env_flag(stack_repo: Path, monkeypatch):
 
 
 def test_cli_rebase_onto_remote_passes_remote_ref(stack_repo: Path, monkeypatch):
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
     from gerrit_workflow_tools.core.git.run import git
 
     git("update-ref", "refs/remotes/origin/main", "main", cwd=stack_repo)
@@ -597,7 +597,7 @@ def test_cli_rebase_onto_remote_passes_remote_ref(stack_repo: Path, monkeypatch)
 
 
 def test_cli_rebase_onto_remote_sets_drop_env_when_flag(stack_repo: Path, monkeypatch):
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
     from gerrit_workflow_tools.core.git.run import git
 
     git("update-ref", "refs/remotes/origin/main", "main", cwd=stack_repo)
@@ -611,7 +611,7 @@ def test_cli_rebase_onto_remote_sets_drop_env_when_flag(stack_repo: Path, monkey
 
 def test_cli_rebase_no_forms_override_the_config(stack_repo: Path, monkeypatch):
     """ger.rebaseOntoRemote and ger.rebaseDropMergedEquivalent default on; the --no- forms turn them off."""
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
     from gerrit_workflow_tools.core.git.run import git
 
     git("update-ref", "refs/remotes/origin/main", "main", cwd=stack_repo)

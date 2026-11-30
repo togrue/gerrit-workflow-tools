@@ -7,7 +7,7 @@ import json
 import sys
 from dataclasses import dataclass
 
-from gerrit_workflow_tools.cli_args import (
+from gerrit_workflow_tools.cli.args import (
     add_branch_arg,
     add_change_option,
     add_color_args,
@@ -19,7 +19,8 @@ from gerrit_workflow_tools.cli_args import (
     add_yes_arg,
     read_message,
 )
-from gerrit_workflow_tools.cli_common import ExitCode, confirm_publish, init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli.common import ExitCode, confirm_publish, init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli.upstream_interactive import require_branch_upstream
 from gerrit_workflow_tools.core.comments.chain import InlineComment
 from gerrit_workflow_tools.core.comments.chains import (
     ChainRef,
@@ -48,7 +49,6 @@ from gerrit_workflow_tools.render.comments import (
     first_line,
     format_pending_drafts,
 )
-from gerrit_workflow_tools.upstream_interactive import require_branch_upstream
 
 
 _DONE = "Done"

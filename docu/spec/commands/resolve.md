@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `src/gerrit_workflow_tools/cli_resolve.py` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/resolve.py` |
 | **Requires** | `ger.webUrl`, credentials (when resolving Gerrit-side identifiers) |
 
 Side-effect-free resolver: report what a **changeish** maps to in the current repo and on Gerrit. Useful for debugging ambiguity and for automation pre-flight checks.

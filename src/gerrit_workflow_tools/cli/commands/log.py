@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 
-from gerrit_workflow_tools.cli_args import (
+from gerrit_workflow_tools.cli.args import (
     add_color_args,
     add_follow_merges_args,
     add_on_off_arg,
@@ -13,9 +13,9 @@ from gerrit_workflow_tools.cli_args import (
     add_verbose_and_debug_log_args,
     output_format,
 )
-from gerrit_workflow_tools.cli_attention import require_stack_upstream
-from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, may_prompt, run_cli_command
-from gerrit_workflow_tools.cli_notes import print_note
+from gerrit_workflow_tools.cli.attention import require_stack_upstream
+from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, may_prompt, run_cli_command
+from gerrit_workflow_tools.cli.notes import print_note
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.git.rev_range import resolve_rev_range
 from gerrit_workflow_tools.core.stack.annotated import load_stack_overview
@@ -37,7 +37,7 @@ from gerrit_workflow_tools.render.stack_log import (
 )
 from gerrit_workflow_tools.render.status_fmt import status_legend
 from gerrit_workflow_tools.render.style import is_hyperlink_enabled, terminal_width
-from gerrit_workflow_tools.summary_highlight import run_summary_highlighter
+from gerrit_workflow_tools.render.summary_highlight import run_summary_highlighter
 
 
 _EXAMPLES = """examples:

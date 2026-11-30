@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_sha import main as gsha_main
+from gerrit_workflow_tools.cli.commands.sha import main as gsha_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from tests.conftest import run_cli
 from tests.fixtures import _cid
 

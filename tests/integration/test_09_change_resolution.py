@@ -17,10 +17,10 @@ from unittest.mock import patch
 
 import pytest
 
-from gerrit_workflow_tools.cli_log import main as ger_log_main
-from gerrit_workflow_tools.cli_push import main as ger_push_main
-from gerrit_workflow_tools.cli_resolve import main as ger_resolve_main
-from gerrit_workflow_tools.cli_show import main as ger_show_main
+from gerrit_workflow_tools.cli.commands.log import main as ger_log_main
+from gerrit_workflow_tools.cli.commands.push import main as ger_push_main
+from gerrit_workflow_tools.cli.commands.resolve import main as ger_resolve_main
+from gerrit_workflow_tools.cli.commands.show import main as ger_show_main
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
 from gerrit_workflow_tools.core.gerrit.rest import resolve_gerrit_web_base

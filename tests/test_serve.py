@@ -22,10 +22,10 @@ from unittest.mock import patch
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_serve import main as serve_main
-from gerrit_workflow_tools.cli_show import main as show_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.serve import main as serve_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core import call_trace
 from gerrit_workflow_tools.core.ci.content import CiContent, CiFinding, CiProvenance, introduced_fingerprints
 from gerrit_workflow_tools.core.ci.links import CiLink
@@ -279,7 +279,7 @@ def test_refresh_rereads_the_local_stack_inside_the_trust_window(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``?refresh=1`` (the extension's Refresh) and ``ger --refresh log`` distrust the cache (ADR-0001)."""
-    from gerrit_workflow_tools.cli_ger import main as ger_main
+    from gerrit_workflow_tools.cli.main import main as ger_main
 
     store, keys, rows = _gerrit(stack_repo)
     api = GerApi(stack_repo, gerrit=store)

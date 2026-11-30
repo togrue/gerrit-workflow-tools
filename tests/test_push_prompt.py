@@ -13,10 +13,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from gerrit_workflow_tools.cli.commands.push import main as push_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.cli.push._input_line import parse
 from gerrit_workflow_tools.cli.push._input_prompt import LINE_HELP
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_push import main as push_main
 from gerrit_workflow_tools.core.stack.local_stack import commits_in_range
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import at_older_patchsets, build_details_by_change_id

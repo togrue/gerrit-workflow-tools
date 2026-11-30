@@ -9,24 +9,24 @@ import sys
 from pathlib import Path
 from typing import Literal
 
-from gerrit_workflow_tools.cli.rebase.reword_run import message_from_editor, reword
-from gerrit_workflow_tools.cli.rebase.run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase
-from gerrit_workflow_tools.cli_args import (
+from gerrit_workflow_tools.cli.args import (
     add_color_args,
     add_message_args,
     add_verbose_and_debug_log_args,
     changeish_help,
     read_message,
 )
-from gerrit_workflow_tools.cli_attention import (
+from gerrit_workflow_tools.cli.attention import (
     print_cursor_history,
     print_cursor_status,
     require_stack_upstream,
     set_cursor_from_changeish,
 )
-from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
-from gerrit_workflow_tools.cli_notes import print_stack_commit_notes
-from gerrit_workflow_tools.cli_terminal import stdin_is_terminal
+from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli.notes import print_stack_commit_notes
+from gerrit_workflow_tools.cli.rebase.reword_run import message_from_editor, reword
+from gerrit_workflow_tools.cli.rebase.run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase
+from gerrit_workflow_tools.cli.terminal import stdin_is_terminal
 from gerrit_workflow_tools.core.attention.cursor import AttentionCursors
 from gerrit_workflow_tools.core.attention.edit_walk import (
     EditTarget,
@@ -313,7 +313,7 @@ def _run_interactive_stack_rebase(  # noqa: C901, PLR0912, PLR0915
     walked = args.next_attention or args.first_attention_commit
     moved = default_action == "edit" and walked and returncode == 0
     if moved and settings.show_after_edit:
-        from gerrit_workflow_tools.cli_ger import run_show
+        from gerrit_workflow_tools.cli.main import run_show
 
         show_code = run_show([full], gerrit=gerrit)
         if show_code not in (int(ExitCode.OK), int(ExitCode.REFUSED)):

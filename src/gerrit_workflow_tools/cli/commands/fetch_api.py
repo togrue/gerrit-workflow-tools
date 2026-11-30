@@ -6,8 +6,8 @@ import argparse
 import json
 from urllib.parse import quote, urlsplit
 
-from gerrit_workflow_tools.cli_args import add_verbose_and_debug_log_args
-from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli.args import add_verbose_and_debug_log_args
+from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
 from gerrit_workflow_tools.core.usage import UsageError
 

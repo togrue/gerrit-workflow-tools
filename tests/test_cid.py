@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_changeid import main as gcid_main
-from gerrit_workflow_tools.cli_common import ExitCode
+from gerrit_workflow_tools.cli.commands.change_id import main as gcid_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.stack.change_id import (
     CHANGE_ID_FOOTER_RE,

@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_show import main as gshow_main
+from gerrit_workflow_tools.cli.commands.show import main as gshow_main
 from gerrit_workflow_tools.core.comments.anchor import CommentRange
 from gerrit_workflow_tools.core.comments.chains import build_comment_chains
 from gerrit_workflow_tools.core.comments.suggested_edits import FixReplacement, SuggestedEdit, message_suggestions

@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_ci import main as ci_main
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_show import main as show_main
+from gerrit_workflow_tools.cli.commands.ci import main as ci_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
 from gerrit_workflow_tools.core.git.run import git
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head
@@ -88,7 +88,7 @@ def test_a_detached_head_no_branch_points_at_is_one_message_and_one_exit_code(
     blocked_stack: tuple[Path, ChangeStore], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """ger log failed in git (exit 7) and ger show / ger ci as an unresolved changeish (3): now one usage error."""
-    from gerrit_workflow_tools.cli_common import ExitCode
+    from gerrit_workflow_tools.cli.common import ExitCode
 
     repo, store = blocked_stack
     git("checkout", "-q", "--detach", "HEAD~1", cwd=repo)

@@ -6,7 +6,7 @@ import secrets
 
 import pytest
 
-from gerrit_workflow_tools.cli_push import main as ger_push_main
+from gerrit_workflow_tools.cli.commands.push import main as ger_push_main
 from gerrit_workflow_tools.core.git.run import git
 from tests.conftest import run_cli
 from tests.helpers import force_zero_change_trust_window

@@ -14,11 +14,11 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_edit import main as edit_main, main_reword as reword_main
-from gerrit_workflow_tools.cli_fix import main as fix_main
-from gerrit_workflow_tools.cli_push import main as push_main
-from gerrit_workflow_tools.cli_rebase import main as rebase_main
+from gerrit_workflow_tools.cli.commands.edit import main as edit_main, main_reword as reword_main
+from gerrit_workflow_tools.cli.commands.fix import main as fix_main
+from gerrit_workflow_tools.cli.commands.push import main as push_main
+from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.git.run import git, git_out
 from tests.conftest import run_cli
 from tests.fixtures import configure_gerrit_target

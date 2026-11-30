@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import REFRESH_ENV, init_cli_runtime
+from gerrit_workflow_tools.cli.common import REFRESH_ENV, init_cli_runtime
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.git.state import checked_out_branch_name
 from gerrit_workflow_tools.core.run_context import RunContext

@@ -5,16 +5,16 @@ from __future__ import annotations
 import argparse
 import sys
 
-from gerrit_workflow_tools.cli_args import (
+from gerrit_workflow_tools.cli.args import (
     add_color_args,
     add_patchset_arg,
     add_verbose_and_debug_log_args,
     add_yes_arg,
     changeish_help,
 )
-from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, require_prompt, run_cli_command
-from gerrit_workflow_tools.cli_notes import print_note, print_resolution_note
-from gerrit_workflow_tools.cli_terminal import assume_yes, confirm
+from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, require_prompt, run_cli_command
+from gerrit_workflow_tools.cli.notes import print_note, print_resolution_note
+from gerrit_workflow_tools.cli.terminal import assume_yes, confirm
 from gerrit_workflow_tools.core.checkout.apply import apply_checkout, update_stack
 from gerrit_workflow_tools.core.checkout.plan import (
     CheckoutAction,

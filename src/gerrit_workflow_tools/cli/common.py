@@ -1,6 +1,6 @@
 """The shared CLI runtime: exit codes, the run's bootstrap, and where failures map to codes.
 
-The argparse groups commands share live in :mod:`gerrit_workflow_tools.cli_args`.
+The argparse groups commands share live in :mod:`gerrit_workflow_tools.cli.args`.
 """
 
 from __future__ import annotations
@@ -13,9 +13,11 @@ from contextvars import ContextVar
 from enum import IntEnum
 from pathlib import Path
 
-from gerrit_workflow_tools.cli_args import output_format
-from gerrit_workflow_tools.cli_logging import configure_logging
-from gerrit_workflow_tools.cli_terminal import assume_yes, confirm, stdin_is_terminal
+from gerrit_workflow_tools.cli._registry_trust_prompt import settle_registry_trust
+from gerrit_workflow_tools.cli.args import output_format
+from gerrit_workflow_tools.cli.debug_log import configure_logging
+from gerrit_workflow_tools.cli.terminal import assume_yes, confirm, stdin_is_terminal
+from gerrit_workflow_tools.cli.upstream_interactive import ask_for_needed_upstream, with_suggested_upstream
 from gerrit_workflow_tools.core.attention.reasons import NoEditAttentionError
 from gerrit_workflow_tools.core.call_trace import format_call_trace_summary
 from gerrit_workflow_tools.core.ci.content import CiContentError
@@ -30,14 +32,12 @@ from gerrit_workflow_tools.core.review.checkout import ReviewChainEndError
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.change_id import ChangeIdIssuesError, DuplicateChangeIdError
 from gerrit_workflow_tools.core.usage import Refusal, UsageError
-from gerrit_workflow_tools.registry_trust_prompt import settle_registry_trust
 from gerrit_workflow_tools.render.style import (
     ensure_utf8_stdio,
     init_color_mode,
     init_hyperlink_mode,
     init_terminal_width,
 )
-from gerrit_workflow_tools.upstream_interactive import ask_for_needed_upstream, with_suggested_upstream
 
 
 class ExitCode(IntEnum):

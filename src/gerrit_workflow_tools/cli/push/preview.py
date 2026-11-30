@@ -36,7 +36,7 @@ from gerrit_workflow_tools.render.style import (
     color_short_sha,
     color_text,
 )
-from gerrit_workflow_tools.summary_highlight import SummaryHighlighter
+from gerrit_workflow_tools.render.summary_highlight import SummaryHighlighter
 
 
 def strategy_status_label(strategy: ReviewerStrategy) -> str:

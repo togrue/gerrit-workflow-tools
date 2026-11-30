@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_rebase import main as rebase_main
+from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 from gerrit_workflow_tools.core.git.run import git, git_out
 from tests.conftest import run_cli
 

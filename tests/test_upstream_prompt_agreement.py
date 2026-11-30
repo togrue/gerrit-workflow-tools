@@ -15,12 +15,12 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_ci import main as ci_main
-from gerrit_workflow_tools.cli_comment import main as comment_main
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_reply import main as reply_main
-from gerrit_workflow_tools.cli_show import main as show_main
+from gerrit_workflow_tools.cli.commands.ci import main as ci_main
+from gerrit_workflow_tools.cli.commands.comment import main as comment_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.reply import main as reply_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.git.run import git
 from tests.change_store import ChangeStore
 from tests.conftest import run_cli
@@ -45,14 +45,14 @@ def _without_upstream(repo: Path, monkeypatch: pytest.MonkeyPatch, answer: str |
     """Unset ``feature``'s upstream, fake a terminal, and answer the upstream prompt with *answer*."""
     git("branch", "--unset-upstream", "feature", cwd=repo)
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
-    monkeypatch.setattr("gerrit_workflow_tools.upstream_interactive.prompt_toolkit_can_run", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.upstream_interactive.prompt_toolkit_can_run", lambda: True)
     asked: list[str] = []
 
     def prompt(_cwd: object, branch: str, **_kw: object) -> str | None:
         asked.append(branch)
         return answer
 
-    monkeypatch.setattr("gerrit_workflow_tools.upstream_interactive.prompt_upstream_abbrev_interactive", prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive", prompt)
     return asked
 
 

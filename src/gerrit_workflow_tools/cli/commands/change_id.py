@@ -7,8 +7,9 @@ import sys
 from collections.abc import Iterable
 from pathlib import Path
 
-from gerrit_workflow_tools.cli_args import add_color_args, add_verbose_and_debug_log_args
-from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli.args import add_color_args, add_verbose_and_debug_log_args
+from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli.upstream_interactive import require_branch_upstream
 from gerrit_workflow_tools.core.git.run import GitError
 from gerrit_workflow_tools.core.git.state import current_branch
 from gerrit_workflow_tools.core.rewrite.reword import add_missing_change_ids
@@ -18,7 +19,6 @@ from gerrit_workflow_tools.core.stack.local_stack import Commit, read_commit_row
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.render.style import color_short_sha
-from gerrit_workflow_tools.upstream_interactive import require_branch_upstream
 
 
 def _audit_change_ids(commits: Iterable[Commit], *, print_valid: bool = False) -> None:

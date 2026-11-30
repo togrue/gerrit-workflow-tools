@@ -34,7 +34,7 @@ from gerrit_workflow_tools.render.style import (
     truncate,
     visible_len,
 )
-from gerrit_workflow_tools.summary_highlight import SummaryHighlighter
+from gerrit_workflow_tools.render.summary_highlight import SummaryHighlighter
 
 
 # Fixed width for the abbreviated SHA so status columns line up across commits.

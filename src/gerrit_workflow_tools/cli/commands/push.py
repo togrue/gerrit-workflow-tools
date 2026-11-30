@@ -8,10 +8,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from gerrit_workflow_tools.cli.push.confirm import confirm_gerrit_push, prompt_initial_options
-from gerrit_workflow_tools.cli.push.outcome import finish_and_record, finish_push, print_refusal
-from gerrit_workflow_tools.cli.push.preview import print_nothing_to_push
-from gerrit_workflow_tools.cli_args import (
+from gerrit_workflow_tools.cli.args import (
     add_branch_arg,
     add_color_args,
     add_dry_run_arg,
@@ -19,9 +16,13 @@ from gerrit_workflow_tools.cli_args import (
     add_verbose_and_debug_log_args,
     add_yes_arg,
 )
-from gerrit_workflow_tools.cli_attention import resolve_in_stack
-from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, require_prompt, run_cli_command
-from gerrit_workflow_tools.cli_terminal import assume_yes, confirm, stdin_is_terminal
+from gerrit_workflow_tools.cli.attention import resolve_in_stack
+from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, require_prompt, run_cli_command
+from gerrit_workflow_tools.cli.push.confirm import confirm_gerrit_push, prompt_initial_options
+from gerrit_workflow_tools.cli.push.outcome import finish_and_record, finish_push, print_refusal
+from gerrit_workflow_tools.cli.push.preview import print_nothing_to_push
+from gerrit_workflow_tools.cli.terminal import assume_yes, confirm, stdin_is_terminal
+from gerrit_workflow_tools.cli.upstream_interactive import require_branch_upstream
 from gerrit_workflow_tools.core.gerrit.comments import PUBLISH_GUARD_ENV, publish_blocked
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none
@@ -45,8 +46,7 @@ from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.render.style import ANSI_DIM_GRAY, color_text
-from gerrit_workflow_tools.summary_highlight import branch_summary_highlighter
-from gerrit_workflow_tools.upstream_interactive import require_branch_upstream
+from gerrit_workflow_tools.render.summary_highlight import branch_summary_highlighter
 
 
 logger = logging.getLogger(__name__)

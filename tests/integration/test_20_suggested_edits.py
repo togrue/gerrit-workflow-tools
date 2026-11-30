@@ -18,8 +18,8 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_push import main as ger_push_main
-from gerrit_workflow_tools.cli_show import main as ger_show_main
+from gerrit_workflow_tools.cli.commands.push import main as ger_push_main
+from gerrit_workflow_tools.cli.commands.show import main as ger_show_main
 from tests.conftest import run_cli
 from tests.helpers import force_zero_change_trust_window
 from tests.integration.gerrit_http import GerritHttpSession, quote_change_id

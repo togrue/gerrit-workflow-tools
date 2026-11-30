@@ -32,8 +32,8 @@ from gerrit_workflow_tools.render.style import (
     color_text,
     visible_len,
 )
+from gerrit_workflow_tools.render.summary_highlight import SummaryHighlighter
 from gerrit_workflow_tools.render.wrap import note_lines
-from gerrit_workflow_tools.summary_highlight import SummaryHighlighter
 
 
 # Readable without colour (piped, NO_COLOR): commits above it are what `ger push` sends.

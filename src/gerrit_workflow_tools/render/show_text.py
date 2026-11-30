@@ -20,8 +20,8 @@ from gerrit_workflow_tools.render.comments import box_width, empty_comments_mess
 from gerrit_workflow_tools.render.commit_row import attention_summary, show_headline, votes_text
 from gerrit_workflow_tools.render.status_fmt import chain_blocked_text
 from gerrit_workflow_tools.render.style import ANSI_DIM, ANSI_YELLOW, color_text, format_link, terminal_width
+from gerrit_workflow_tools.render.summary_highlight import SummaryHighlighter
 from gerrit_workflow_tools.render.wrap import wrap_lines
-from gerrit_workflow_tools.summary_highlight import SummaryHighlighter
 
 
 def commit_separator() -> str:

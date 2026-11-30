@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `src/gerrit_workflow_tools/cli_ci.py` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/ci.py` |
 | **Requires** | `ger.webUrl`, credentials; `ger.ciCredential.<host>` when the CI server needs auth |
 | **Design** | [ci-content.md](../ci-content.md) — layering, result shape, caching |
 

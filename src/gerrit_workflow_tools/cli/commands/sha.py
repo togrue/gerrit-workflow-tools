@@ -51,9 +51,10 @@ import json
 import logging
 from pathlib import Path
 
-from gerrit_workflow_tools.cli_args import add_color_args, add_output_format_args, add_verbose_and_debug_log_args
-from gerrit_workflow_tools.cli_attention import add_attention_query_args, resolve_attention_query_or_exit
-from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli.args import add_color_args, add_output_format_args, add_verbose_and_debug_log_args
+from gerrit_workflow_tools.cli.attention import add_attention_query_args, resolve_attention_query_or_exit
+from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli.upstream_interactive import require_branch_upstream
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.git.state import current_branch
 from gerrit_workflow_tools.core.run_context import RunContext
@@ -62,7 +63,6 @@ from gerrit_workflow_tools.core.stack.changeish import no_commit_with_change_id_
 from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range, get_stack_snapshot, read_commit_rows
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.render.style import color_short_sha
-from gerrit_workflow_tools.upstream_interactive import require_branch_upstream
 
 
 logger = logging.getLogger(__name__)

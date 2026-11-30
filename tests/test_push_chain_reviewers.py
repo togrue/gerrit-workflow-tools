@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from gerrit_workflow_tools.cli_push import main as push_main
+from gerrit_workflow_tools.cli.commands.push import main as push_main
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.reviewers.after_push import chain_people

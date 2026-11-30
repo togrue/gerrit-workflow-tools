@@ -13,11 +13,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.push import main as push_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.cli.push._input_line import parse as parse_push_options_line
 from gerrit_workflow_tools.cli.push.options_history import load_push_options_history
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_push import main as push_main
 from gerrit_workflow_tools.core.config.write import set_branch_config
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.git.run import git, git_out
@@ -87,7 +87,7 @@ def test_push_prompts_for_missing_upstream_and_aborts(
     git("branch", "--unset-upstream", "feature", cwd=repo, check=False)
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr(
-        "gerrit_workflow_tools.upstream_interactive.prompt_upstream_abbrev_interactive",
+        "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda _cwd, _branch, **_kw: None,
     )
     code, _out, _err = run_cli(repo, push_main, [], monkeypatch)
@@ -104,7 +104,7 @@ def test_push_sets_missing_upstream_then_continues(
     git("branch", "--unset-upstream", "feature", cwd=repo, check=False)
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr(
-        "gerrit_workflow_tools.upstream_interactive.prompt_upstream_abbrev_interactive",
+        "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda _cwd, _branch, **_kw: "origin/main",
     )
     monkeypatch.setattr("builtins.input", lambda _prompt: "n")
@@ -120,7 +120,7 @@ def test_push_dry_run_never_writes_upstream(stack_repo_unconfigured: Path, monke
     git("branch", "--unset-upstream", "feature", cwd=repo, check=False)
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr(
-        "gerrit_workflow_tools.upstream_interactive.prompt_upstream_abbrev_interactive",
+        "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("--dry-run must not prompt for an upstream")),
     )
     code, _out, err = run_cli(repo, push_main, ["--dry-run"], monkeypatch)
@@ -182,7 +182,7 @@ def test_push_detached_head_does_not_prompt_upstream(stack_repo: Path, monkeypat
     git("checkout", "--detach", "HEAD", cwd=stack_repo)
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr(
-        "gerrit_workflow_tools.upstream_interactive.prompt_upstream_abbrev_interactive",
+        "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("upstream prompt on detached HEAD")),
     )
     code, _out, _err = run_cli(stack_repo, push_main, ["--dry-run"], monkeypatch)
@@ -209,7 +209,7 @@ def test_push_treats_windows_nul_as_non_interactive(stack_repo: Path, monkeypatc
     """On Windows ``isatty()`` is true for ``NUL``, which is what ``</dev/null`` opens."""
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr("gerrit_workflow_tools.cli_terminal._is_windows_console", lambda _stream: False)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.terminal._is_windows_console", lambda _stream: False)
     monkeypatch.setattr("builtins.input", lambda _prompt="": pytest.fail("must not prompt"))
 
     code, _out, err = run_cli(stack_repo, push_main, [], monkeypatch)
@@ -221,7 +221,7 @@ def test_push_treats_windows_nul_as_non_interactive(stack_repo: Path, monkeypatc
 def test_push_i_treats_windows_nul_as_non_interactive(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr("gerrit_workflow_tools.cli_terminal._is_windows_console", lambda _stream: False)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.terminal._is_windows_console", lambda _stream: False)
 
     code, _out, err = run_cli(stack_repo, push_main, ["--dry-run", "-i"], monkeypatch)
 
@@ -1264,8 +1264,8 @@ def test_push_no_private_reaches_private_changes_gerrit_already_has(
 def test_a_verbose_flag_that_does_nothing_is_accepted_but_not_advertised(
     command: str, stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from gerrit_workflow_tools.bash_completion_generator import render_bash_completion_script
-    from gerrit_workflow_tools.cli_ger import main as ger_main
+    from gerrit_workflow_tools.cli.bash_completion_generator import render_bash_completion_script
+    from gerrit_workflow_tools.cli.main import main as ger_main
 
     _code, out, _err = run_cli(stack_repo, ger_main, [command, "--help"], monkeypatch, catch_sys_exit=True)
     assert "--verbose" not in out
@@ -1545,7 +1545,9 @@ def test_a_push_not_sent_takes_the_change_ids_it_added_back(stack_repo: Path, mo
     head = git("rev-parse", "HEAD", cwd=stack_repo).stdout.strip()
     mock_run = MagicMock(return_value=MagicMock(returncode=0, stdout="", stderr=""))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
-    monkeypatch.setattr("gerrit_workflow_tools.cli_push.confirm_gerrit_push", lambda *_a, **_k: int(ExitCode.OK))
+    monkeypatch.setattr(
+        "gerrit_workflow_tools.cli.commands.push.confirm_gerrit_push", lambda *_a, **_k: int(ExitCode.OK)
+    )
 
     code, out, err = run_cli(stack_repo, push_main, ["--all"], monkeypatch)
 
@@ -1596,7 +1598,7 @@ def test_push_dry_run_says_what_it_shows_before_what_it_would_not_do(stack_repo:
         [
             sys.executable,
             "-c",
-            "import sys; from gerrit_workflow_tools.cli_push import main; sys.exit(main())",
+            "import sys; from gerrit_workflow_tools.cli.commands.push import main; sys.exit(main())",
             "--dry-run",
         ],
         cwd=stack_repo,

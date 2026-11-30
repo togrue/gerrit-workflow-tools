@@ -14,9 +14,9 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_inbox import main as inbox_main
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_show import main as show_main
+from gerrit_workflow_tools.cli.commands.inbox import main as inbox_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
 from gerrit_workflow_tools.core.stack.local_stack import Commit
 from gerrit_workflow_tools.server.api import GerApi
 from tests.change_store import ChangeStore
@@ -145,7 +145,7 @@ def test_the_inbox_counts_a_chain_waiting_on_the_reviewer_as_not_needing_you(
 
 
 def test_the_walk_passes_a_commit_whose_comments_your_drafts_answer_and_says_to_push(stack_repo: Path) -> None:
-    from gerrit_workflow_tools.cli_edit import resolve_first_edit_attention_sha
+    from gerrit_workflow_tools.cli.commands.edit import resolve_first_edit_attention_sha
     from gerrit_workflow_tools.core.attention.reasons import NoEditAttentionError
     from gerrit_workflow_tools.core.config.settings import Settings
     from gerrit_workflow_tools.core.run_context import RunContext
@@ -174,7 +174,7 @@ def test_a_commit_held_back_only_by_comments_your_drafts_answer_waits_on_your_pu
 
 def test_the_walk_ends_naming_the_comments_it_passed_over(stack_repo: Path) -> None:
     """A comment waiting on the reviewer is no stop of the walk; its end says so."""
-    from gerrit_workflow_tools.cli_edit import resolve_first_edit_attention_sha
+    from gerrit_workflow_tools.cli.commands.edit import resolve_first_edit_attention_sha
     from gerrit_workflow_tools.core.attention.reasons import NoEditAttentionError
     from gerrit_workflow_tools.core.config.settings import Settings
     from gerrit_workflow_tools.core.run_context import RunContext

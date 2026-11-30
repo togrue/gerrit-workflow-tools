@@ -10,10 +10,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from gerrit_workflow_tools.cli_checkout import main as checkout_main
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_push import main as push_main
+from gerrit_workflow_tools.cli.commands.checkout import main as checkout_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.push import main as push_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.gerrit.patchset import changes_ref
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.stack.local_stack import get_stack_snapshot
@@ -198,7 +198,7 @@ def test_at_a_terminal_the_update_is_asked_and_defaults_to_yes(
 ) -> None:
     ps2 = gerrit.upload(stack_repo, 2, 2, "reworded")
     asked: list[str] = []
-    monkeypatch.setattr("gerrit_workflow_tools.cli_common.stdin_is_terminal", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.common.stdin_is_terminal", lambda: True)
 
     def _answer(prompt: str) -> str:
         asked.append(prompt)

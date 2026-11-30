@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 from typing import Literal
 
-from gerrit_workflow_tools.cli_terminal import stdin_is_terminal
+from gerrit_workflow_tools.cli.terminal import stdin_is_terminal
 from gerrit_workflow_tools.core.git.editor import module_editor_command
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.rewrite.outcome import (

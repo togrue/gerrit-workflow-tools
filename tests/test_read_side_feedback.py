@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_log import main as log_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.render import style
 from tests.change_store import ChangeStore
@@ -185,7 +185,7 @@ def _commented_head(repo: Path, **head: Any) -> tuple[ChangeStore, str]:
 def test_show_comment_boxes_name_the_reply_id_patchset_and_age_and_fit_the_terminal(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from gerrit_workflow_tools.cli_show import main as show_main
+    from gerrit_workflow_tools.cli.commands.show import main as show_main
 
     store, _triplet = _commented_head(stack_repo)
     _on_terminal(monkeypatch, 80)
@@ -204,7 +204,7 @@ def test_show_comment_boxes_name_the_reply_id_patchset_and_age_and_fit_the_termi
 
 
 def test_show_ai_says_how_to_reply_to_each_comment(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from gerrit_workflow_tools.cli_show import main as show_main
+    from gerrit_workflow_tools.cli.commands.show import main as show_main
 
     store, _triplet = _commented_head(stack_repo)
     code, out, err = run_cli(stack_repo, show_main, ["HEAD", "--ai"], monkeypatch, gerrit=store)
@@ -217,7 +217,7 @@ def test_show_ai_says_how_to_reply_to_each_comment(stack_repo: Path, monkeypatch
 def test_show_ai_carries_the_facts_of_the_text_view_under_nested_headings(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from gerrit_workflow_tools.cli_show import main as show_main
+    from gerrit_workflow_tools.cli.commands.show import main as show_main
 
     reviewers = {"REVIEWER": [{"username": "bob", "_account_id": 2}], "CC": [{"username": "carol", "_account_id": 3}]}
     store, _triplet = _commented_head(stack_repo, private=True, work_in_progress=True, reviewers=reviewers)
@@ -234,9 +234,9 @@ def test_show_ai_carries_the_facts_of_the_text_view_under_nested_headings(
 
 def test_read_commands_list_refresh_and_it_asks_gerrit_again(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """``--refresh`` is in the help of the commands that read Gerrit, and bypasses the trust window."""
-    from gerrit_workflow_tools.cli_ci import main as ci_main
-    from gerrit_workflow_tools.cli_config import main as config_main
-    from gerrit_workflow_tools.cli_show import main as show_main
+    from gerrit_workflow_tools.cli.commands.ci import main as ci_main
+    from gerrit_workflow_tools.cli.commands.config import main as config_main
+    from gerrit_workflow_tools.cli.commands.show import main as show_main
 
     for main in (log_main, show_main, ci_main):
         _code, out, _err = run_cli(stack_repo, main, ["--help"], monkeypatch, catch_sys_exit=True)
@@ -256,7 +256,7 @@ def test_read_commands_list_refresh_and_it_asks_gerrit_again(stack_repo: Path, m
 def test_show_header_has_no_padding_and_dates_the_author_by_age(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from gerrit_workflow_tools.cli_show import main as show_main
+    from gerrit_workflow_tools.cli.commands.show import main as show_main
 
     git("config", "ger.stopPattern", "^nothing-matches$", cwd=stack_repo)
     store = _store(stack_repo, [{}, {}, {}, {"cr": 1, "submittable": False}])

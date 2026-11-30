@@ -6,31 +6,31 @@ import argparse
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from gerrit_workflow_tools import (
-    cli_bash_completion,
-    cli_cache,
-    cli_changeid,
-    cli_checkout,
-    cli_ci,
-    cli_comment,
-    cli_config,
-    cli_edit,
-    cli_fetch_api,
-    cli_fix,
-    cli_inbox,
-    cli_log,
-    cli_push,
-    cli_rebase,
-    cli_reply,
-    cli_resolve,
-    cli_review,
-    cli_serve,
-    cli_setup,
-    cli_sha,
-    cli_show,
-    cli_vscode,
+from gerrit_workflow_tools.cli.commands import (
+    bash_completion as cli_bash_completion,
+    cache as cli_cache,
+    change_id as cli_changeid,
+    checkout as cli_checkout,
+    ci as cli_ci,
+    comment as cli_comment,
+    config as cli_config,
+    edit as cli_edit,
+    fetch_api as cli_fetch_api,
+    fix as cli_fix,
+    inbox as cli_inbox,
+    log as cli_log,
+    push as cli_push,
+    rebase as cli_rebase,
+    reply as cli_reply,
+    resolve as cli_resolve,
+    review as cli_review,
+    serve as cli_serve,
+    setup as cli_setup,
+    sha as cli_sha,
+    show as cli_show,
+    vscode as cli_vscode,
 )
-from gerrit_workflow_tools.cli_ger import _ALIASES, _COMMANDS
+from gerrit_workflow_tools.cli.main import _ALIASES, _COMMANDS
 
 
 # Commands whose positionals are not git revisions: "comment" takes a file path (bash's

@@ -35,7 +35,7 @@ integration = [
 default-groups = ["dev"]
 
 [project.scripts]
-ger = "gerrit_workflow_tools.cli_ger:main"
+ger = "gerrit_workflow_tools.cli.main:main"
 
 [tool.hatch.build]
 # The VS Code extension package, put there by scripts/build_release.py (git-ignored, so named here).

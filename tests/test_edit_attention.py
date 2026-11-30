@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_edit import resolve_first_edit_attention_sha
+from gerrit_workflow_tools.cli.commands.edit import resolve_first_edit_attention_sha
 from gerrit_workflow_tools.core.attention.reasons import (
     annotate_attention,
     commit_needs_edit_attention,

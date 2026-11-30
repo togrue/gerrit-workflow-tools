@@ -6,9 +6,9 @@ import secrets
 
 import pytest
 
-from gerrit_workflow_tools.cli_log import main as ger_log_main
-from gerrit_workflow_tools.cli_rebase import main as ger_rebase_main
-from gerrit_workflow_tools.cli_show import main as ger_show_main
+from gerrit_workflow_tools.cli.commands.log import main as ger_log_main
+from gerrit_workflow_tools.cli.commands.rebase import main as ger_rebase_main
+from gerrit_workflow_tools.cli.commands.show import main as ger_show_main
 from gerrit_workflow_tools.core.git.run import git_out
 from tests.conftest import run_cli
 from tests.integration.integration_helpers import prepare_topic_repo

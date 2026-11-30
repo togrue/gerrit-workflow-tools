@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_ci import main as ci_main
-from gerrit_workflow_tools.cli_common import ExitCode
+from gerrit_workflow_tools.cli.commands.ci import main as ci_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.attention.reasons import Attention
 from gerrit_workflow_tools.core.ci.links import CiVerdict
 from gerrit_workflow_tools.core.git.run import git, git_out
@@ -64,7 +64,7 @@ def test_ger_ci_fetches_and_parses_an_unstable_build_log(stack_repo: Path, monke
 
 def test_every_shell_says_unstable(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The verdict reaches ``ger ci --json``, ``ger log --json`` and the text view, in words (not colour alone)."""
-    from gerrit_workflow_tools.cli_log import main as log_main
+    from gerrit_workflow_tools.cli.commands.log import main as log_main
 
     http = FakeCiHttp(jenkins_build(log=UNSTABLE_LOG))
     _code, out, _err = run_cli(stack_repo, ci_main, ["--json"], monkeypatch, gerrit=_store(stack_repo), ci_http=http)

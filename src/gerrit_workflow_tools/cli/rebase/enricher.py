@@ -8,8 +8,8 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-from gerrit_workflow_tools.cli_common import refresh_requested
-from gerrit_workflow_tools.cli_logging import configure_logging
+from gerrit_workflow_tools.cli.common import refresh_requested
+from gerrit_workflow_tools.cli.debug_log import configure_logging
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError

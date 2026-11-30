@@ -10,8 +10,8 @@ import json
 import sys
 from pathlib import Path
 
-from gerrit_workflow_tools.cli_args import read_message
-from gerrit_workflow_tools.cli_common import ExitCode, confirm_publish
+from gerrit_workflow_tools.cli.args import read_message
+from gerrit_workflow_tools.cli.common import ExitCode, confirm_publish
 from gerrit_workflow_tools.core.gerrit.comments import PUBLISH_GUARD_ENV, publish_blocked
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.review.target import (
