@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -239,15 +240,20 @@ def read_commit_rows(cwd: Path | str | None, *log_args: str) -> list[Commit]:
     return rows
 
 
+_SQUASH_TEMPLATE_HEAD = re.compile(r"# This is a combination of \d+ commits\.")
+
+
 def squash_cleaned(subject: str, body: str) -> tuple[str, str]:
     """*subject* and *body* as the message will be once a fold underway is done.
 
     Folding fixups one after the other, ``git rebase`` commits each step with its squash template
     (``# This is a combination of 2 commits.``) and cleans the comments out only at the last.
-    Such a message's first lines are comments; anything else is left as it is.
+    Only a message that opens with that template is cleaned: a committed message whose first lines
+    merely start with ``# `` is left as it is. A git that says the template in another language
+    shows it uncleaned, as git itself does until the fold is done.
     """
     lines = body.splitlines()
-    if len(lines) < 2 or not (lines[0].startswith("# ") and lines[1].startswith("# ")):
+    if len(lines) < 2 or not (_SQUASH_TEMPLATE_HEAD.fullmatch(lines[0]) and lines[1].startswith("# ")):
         return subject, body
     kept = "\n".join(line for line in lines if not line.startswith("#")).strip()
     return " ".join(kept.split("\n\n", 1)[0].split()) or subject, kept
