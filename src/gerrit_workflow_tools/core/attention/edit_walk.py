@@ -1,7 +1,7 @@
 """Edit-attention walk: load the annotated stack and pick resume/next/first targets.
 
-Builds on :mod:`gerrit_workflow_tools.core.attention_cursor` (cursor storage) and
-:mod:`gerrit_workflow_tools.core.attention` (edit-attention reasons).
+Builds on :mod:`gerrit_workflow_tools.core.attention.cursor` (cursor storage) and
+:mod:`gerrit_workflow_tools.core.attention.reasons` (edit-attention reasons).
 """
 
 from __future__ import annotations
@@ -10,19 +10,19 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from gerrit_workflow_tools.core.attention import (
-    Attention,
-    NoEditAttentionError,
-    commit_needs_edit_attention,
-    find_commit_by_change_id,
-    first_commit_needing_edit_attention,
-)
-from gerrit_workflow_tools.core.attention_cursor import (
+from gerrit_workflow_tools.core.attention.cursor import (
     AttentionCursors,
     CursorAction,
     EditAttentionMode,
     prepare_usable_cursor,
     resolve_edit_attention_target,
+)
+from gerrit_workflow_tools.core.attention.reasons import (
+    Attention,
+    NoEditAttentionError,
+    commit_needs_edit_attention,
+    find_commit_by_change_id,
+    first_commit_needing_edit_attention,
 )
 
 
@@ -150,7 +150,7 @@ class CursorStatus:
 
 def describe_cursor_status(run: RunContext, *, branch: str | None) -> CursorStatus:
     """Build a :class:`CursorStatus` for the working branch (may load the stack)."""
-    from gerrit_workflow_tools.core.attention_cursor import format_iso_utc
+    from gerrit_workflow_tools.core.attention.cursor import format_iso_utc
 
     state = AttentionCursors.of(run.worktree).state()
     last_change_id = state.last.change_id if state.last is not None else None

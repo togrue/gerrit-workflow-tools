@@ -4,7 +4,7 @@ Owns branch-local Change-Id cursor storage (``.git/ger/attention-cursor.json``),
 lazy cross-branch adopt, ``.git/ger/attention-history.jsonl``, and pure target selection for
 resume / next / first. Both files sit in the git dir all worktrees share and only ger writes
 them, so reading and writing them costs no ``git`` call.
-Attention *reasons* stay in :mod:`gerrit_workflow_tools.core.attention`.
+Attention *reasons* stay in :mod:`gerrit_workflow_tools.core.attention.reasons`.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
-from gerrit_workflow_tools.core.attention import (
+from gerrit_workflow_tools.core.attention.reasons import (
     commit_needs_edit_attention,
     find_commit_by_change_id,
     first_commit_needing_edit_attention,

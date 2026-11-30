@@ -1,4 +1,4 @@
-"""Every reader of attention agrees with the one verdict in ``core.attention``.
+"""Every reader of attention agrees with the one verdict in ``core.attention.reasons``.
 
 The exit code, ``ger edit --first-attention-commit``, the ``ger log`` hints, the rebase todo
 and the inbox once each decided "build failed" themselves, and drifted (``== -1`` vs
@@ -13,8 +13,8 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.core.attention import Attention, annotate_attention, commit_needs_edit_attention
-from gerrit_workflow_tools.core.attention_strategy import clear_attention_strategy_cache
+from gerrit_workflow_tools.core.attention._strategy import clear_attention_strategy_cache
+from gerrit_workflow_tools.core.attention.reasons import Attention, annotate_attention, commit_needs_edit_attention
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.extensions.registry import clear_extension_registry_cache
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView

@@ -47,7 +47,7 @@ A **Change-Id** or **triplet** matches offline; `change:<n>`, a URL or a `q:` qu
 
 ## Attention walk
 
-**Edit attention** = unresolved comments waiting on you, a failed build (a `Verified -1` among it), or a negative Code-Review vote (`core.attention.EDIT_ATTENTION_REASONS`). A vote, like a failed build, belongs to the patch set it was given on: once you have amended the commit with other code (push pending), Gerrit's vote is on a patch set you replaced, so the walk no longer stops there. Only rebasing it keeps the vote, as Gerrit carries it over. A comment chain stops the walk until it is answered: a draft reply of yours (a reply or Done, [reply.md](reply.md)) answers it, and the commit then waits on your push, which publishes the draft (`drafts-to-publish`), not on an edit.
+**Edit attention** = unresolved comments waiting on you, a failed build (a `Verified -1` among it), or a negative Code-Review vote (`core.attention.reasons.EDIT_ATTENTION_REASONS`). A vote, like a failed build, belongs to the patch set it was given on: once you have amended the commit with other code (push pending), Gerrit's vote is on a patch set you replaced, so the walk no longer stops there. Only rebasing it keeps the vote, as Gerrit carries it over. A comment chain stops the walk until it is answered: a draft reply of yours (a reply or Done, [reply.md](reply.md)) answers it, and the commit then waits on your push, which publishes the draft (`drafts-to-publish`), not on an edit.
 
 Bare `ger edit` (**resume**):
 

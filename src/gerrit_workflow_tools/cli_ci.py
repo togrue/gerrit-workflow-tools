@@ -16,7 +16,7 @@ from gerrit_workflow_tools.cli_args import (
 )
 from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.cli_notes import print_resolution_note
-from gerrit_workflow_tools.core.attention import Attention
+from gerrit_workflow_tools.core.attention.reasons import Attention
 from gerrit_workflow_tools.core.ci.content import BodyMode, CiContent, CiContentError
 from gerrit_workflow_tools.core.ci.http import CiHttp
 from gerrit_workflow_tools.core.ci.service import CiContentService

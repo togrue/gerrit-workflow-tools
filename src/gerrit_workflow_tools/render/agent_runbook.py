@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from gerrit_workflow_tools.core.agent_runbook import RunbookStop
+from gerrit_workflow_tools.core.attention.agent_runbook import RunbookStop
 from gerrit_workflow_tools.core.ci.content import CiFinding
 from gerrit_workflow_tools.core.comment_chain import CommentChain
 from gerrit_workflow_tools.core.words import counted

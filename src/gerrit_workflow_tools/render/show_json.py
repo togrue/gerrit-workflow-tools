@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from gerrit_workflow_tools.core.attention import attention_severity, blocking_reason
+from gerrit_workflow_tools.core.attention.reasons import attention_severity, blocking_reason
 from gerrit_workflow_tools.core.ci.content import CiContent
 from gerrit_workflow_tools.core.comment_chain import CommentChain
 from gerrit_workflow_tools.core.comment_chains import gerrit_inline_comment_url

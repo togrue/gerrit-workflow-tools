@@ -12,8 +12,8 @@ from typing import Any, TypeVar, cast
 
 from gerrit_workflow_tools import __version__
 from gerrit_workflow_tools.cli_common import failure_exit
-from gerrit_workflow_tools.core.agent_runbook import load_holds, plan_runbook
-from gerrit_workflow_tools.core.attention import Attention, commit_needs_edit_attention
+from gerrit_workflow_tools.core.attention.agent_runbook import load_holds, plan_runbook
+from gerrit_workflow_tools.core.attention.reasons import Attention, commit_needs_edit_attention
 from gerrit_workflow_tools.core.ci.content import introduced_fingerprints
 from gerrit_workflow_tools.core.comment_chains import COMMENT_SELECTIONS
 from gerrit_workflow_tools.core.comment_write import new_comment_state

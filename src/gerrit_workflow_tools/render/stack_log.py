@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from gerrit_workflow_tools.core.attention import Attention
+from gerrit_workflow_tools.core.attention.reasons import Attention
 from gerrit_workflow_tools.core.rewrite.rebase_next_step import CONTINUE, reused_note
 from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseProgress, RebaseStop
 from gerrit_workflow_tools.core.rewrite.rebasing_stack import RebaseStep, RebasingStack

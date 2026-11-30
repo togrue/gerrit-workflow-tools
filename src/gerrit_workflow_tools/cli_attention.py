@@ -7,8 +7,8 @@ import sys
 
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_notes import print_stack_commit_notes
-from gerrit_workflow_tools.core.attention_cursor import AttentionCursors, EditAttentionMode
-from gerrit_workflow_tools.core.edit_attention_walk import (
+from gerrit_workflow_tools.core.attention.cursor import AttentionCursors, EditAttentionMode
+from gerrit_workflow_tools.core.attention.edit_walk import (
     change_id_for_stack_sha,
     describe_cursor_status,
     resolve_attention_query,

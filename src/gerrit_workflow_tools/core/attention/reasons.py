@@ -276,7 +276,7 @@ def annotate_attention(
     The first such commit is marked :attr:`LogCommit.blocks_chain` when a commit above it
     is blocked. Same rules as ``ger log``.
     """
-    from gerrit_workflow_tools.core.attention_strategy import (
+    from gerrit_workflow_tools.core.attention._strategy import (
         attention_reasons_via_registry,
         commit_blocks_chain_via_registry,
     )

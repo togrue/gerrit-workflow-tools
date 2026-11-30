@@ -116,7 +116,7 @@ class LogCommit:
     """Every comment chain, resolved or not; ``None`` when there are some and they were not counted."""
     blocks_chain: bool = False
     """The first commit that holds the changes above it back (they carry ``chain-blocked``):
-    attention's verdict, and :func:`core.attention.blocking_reason` says why."""
+    attention's verdict, and :func:`core.attention.reasons.blocking_reason` says why."""
 
     @property
     def comments_to_answer(self) -> int:
@@ -205,7 +205,7 @@ def build_log_commit(
     ``'checks'``, ``'reviewers'``.  An empty set means the commit is fully
     populated from *change* alone.
     """
-    from gerrit_workflow_tools.core.attention import ci_failed
+    from gerrit_workflow_tools.core.attention.reasons import ci_failed
 
     sha, short, summary, change_id = row.sha, row.short_sha, row.subject, row.valid_change_id
 

@@ -10,7 +10,7 @@ import pytest
 
 from gerrit_workflow_tools.cli_ci import main as ci_main
 from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.core.attention import Attention
+from gerrit_workflow_tools.core.attention.reasons import Attention
 from gerrit_workflow_tools.core.ci.links import CiVerdict
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.run_context import RunContext

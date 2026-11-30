@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.core.attention import Attention, as_your_review
+from gerrit_workflow_tools.core.attention.reasons import Attention, as_your_review
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.inbox import TO_REVIEW, build_to_review_query

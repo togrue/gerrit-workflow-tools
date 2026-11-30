@@ -81,7 +81,7 @@ def test_fmt_cr_all_variants():
 
 
 def test_attention_text_variants():
-    from gerrit_workflow_tools.core.attention import annotate_attention
+    from gerrit_workflow_tools.core.attention.reasons import annotate_attention
     from gerrit_workflow_tools.core.stack.change_status import LogCommit
     from gerrit_workflow_tools.render.status_fmt import attention_text
 
@@ -141,7 +141,7 @@ def test_enriched_subject_truncates_long_summary():
 
 
 def test_enriched_subject_missing_change_id():
-    from gerrit_workflow_tools.core.attention import annotate_attention
+    from gerrit_workflow_tools.core.attention.reasons import annotate_attention
     from gerrit_workflow_tools.core.stack.change_status import LogCommit
     from gerrit_workflow_tools.rebase_enricher import _enriched_subject
 
@@ -164,7 +164,7 @@ def test_enriched_subject_missing_change_id():
 
 
 def test_enriched_subject_not_pushed_shows_dash():
-    from gerrit_workflow_tools.core.attention import annotate_attention
+    from gerrit_workflow_tools.core.attention.reasons import annotate_attention
     from gerrit_workflow_tools.core.stack.change_status import LogCommit
     from gerrit_workflow_tools.rebase_enricher import _enriched_subject
 
@@ -671,7 +671,7 @@ def test_compute_merged_equivalent_sha_match(stack_repo: Path):
 
 
 def test_commit_blocks_chain_for_submittability_merged():
-    from gerrit_workflow_tools.core.attention import commit_blocks_chain_for_submittability
+    from gerrit_workflow_tools.core.attention.reasons import commit_blocks_chain_for_submittability
     from gerrit_workflow_tools.core.stack.change_status import LogCommit
 
     def lc(**kw: object) -> LogCommit:

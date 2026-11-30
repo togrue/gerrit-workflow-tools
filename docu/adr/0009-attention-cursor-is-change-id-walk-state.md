@@ -21,4 +21,4 @@ The cursor first lived in git config (`branch.<name>.gerAttentionCursor[At]`, `g
 - Cursor writes happen from successful `ger edit` targeting (and `--set-cursor`), not from `ger show` / `ger sha` attention queries.
 - History is local recovery (`--cursor-history`), not a sync protocol.
 - Reading or moving the cursor costs no `git` call.
-- Core owns storage and selection (`attention_cursor.py`, `edit_attention_walk.py`); the CLI never re-derives edit attention.
+- Core owns storage and selection (`attention/cursor.py`, `attention/edit_walk.py`); the CLI never re-derives edit attention.

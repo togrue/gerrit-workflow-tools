@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any
 
-from gerrit_workflow_tools.core.agent_runbook import set_hold
+from gerrit_workflow_tools.core.attention.agent_runbook import set_hold
 from gerrit_workflow_tools.core.comment_anchor import LocationError
 from gerrit_workflow_tools.core.comment_chain import CommentState
 from gerrit_workflow_tools.core.comment_target import resolve_comment_target, target_at_commit

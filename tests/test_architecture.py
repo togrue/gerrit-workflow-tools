@@ -271,8 +271,8 @@ CONCEPTS = [
     Concept(
         name="attention reason literal",
         pattern=r"""["'](ci-failed|unresolved-comments|no-reviewers|missing-change-id|invalid-change-id|chain-blocked|review-issues|awaiting-review|not-pushed|ahead-of-gerrit|outdated-patchset)["']""",
-        owners={"core/attention.py": "decides attention and names its reasons"},
-        fix="Use core.attention.Attention. Render maps attention_reasons to text; it never re-derives them.",
+        owners={"core/attention/reasons.py": "decides attention and names its reasons"},
+        fix="Use core.attention.reasons.Attention. Render maps attention_reasons to text; it never re-derives them.",
     ),
     Concept(
         name="y/n confirmation parsing",
@@ -418,7 +418,8 @@ def _interfaces() -> dict[str, set[str]]:
 # A deep package does a lot behind few names.
 INTERFACE_BASELINE: dict[str, int] = {
     "(root)": 5,
-    "core": 159,
+    "core": 138,
+    "core/attention": 24,
     "core/ci": 22,
     "core/config": 19,
     "core/extensions": 6,
@@ -479,7 +480,6 @@ def test_private_modules_stay_in_their_package() -> None:
 # Modules of a package only that package uses, still public until the package they
 # belong in exists (docu/architecture.md § Consolidation backlog: packages by concept).
 PUBLIC_INTERNAL_DEBT: dict[str, str] = {
-    "core/attention_strategy.py": "packages by concept",
     "core/local_comments.py": "packages by concept",
     "core/review_chain_graph.py": "packages by concept",
     "core/review_worktree.py": "packages by concept",
@@ -535,7 +535,7 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/cli_review.py": 4,
     "src/gerrit_workflow_tools/core/stack/annotated.py": 2,
     "src/gerrit_workflow_tools/core/stack/annotated_targets.py": 1,
-    "src/gerrit_workflow_tools/core/attention_strategy.py": 1,
+    "src/gerrit_workflow_tools/core/attention/_strategy.py": 1,
     "src/gerrit_workflow_tools/core/call_trace.py": 1,
     "src/gerrit_workflow_tools/core/change_checkout.py": 1,
     "src/gerrit_workflow_tools/core/change_checkout_apply.py": 1,
@@ -545,7 +545,7 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/comment_chains.py": 1,
     "src/gerrit_workflow_tools/core/comment_write.py": 2,
     "src/gerrit_workflow_tools/core/config/form.py": 1,
-    "src/gerrit_workflow_tools/core/edit_attention_walk.py": 1,
+    "src/gerrit_workflow_tools/core/attention/edit_walk.py": 1,
     "src/gerrit_workflow_tools/core/extensions/registry.py": 2,
     "src/gerrit_workflow_tools/core/gerrit/cache/store.py": 1,
     "src/gerrit_workflow_tools/core/gerrit/cache/follow_ups.py": 2,

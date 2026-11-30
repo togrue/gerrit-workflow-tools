@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from gerrit_workflow_tools.core.attention import commit_blocks_chain_for_submittability, determine_attention
+from gerrit_workflow_tools.core.attention.reasons import commit_blocks_chain_for_submittability, determine_attention
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.extensions.registry import ExtensionRegistry
 from gerrit_workflow_tools.core.stack.change_status import LogCommit

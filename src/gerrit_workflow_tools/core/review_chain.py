@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from urllib.parse import urlparse
 
-from gerrit_workflow_tools.core.attention import Attention, ci_failed, comment_reasons
+from gerrit_workflow_tools.core.attention.reasons import Attention, ci_failed, comment_reasons
 from gerrit_workflow_tools.core.comment_chains import ChainTurns
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView, parse_gerrit_time
 from gerrit_workflow_tools.core.review_chain_graph import ChainComponent, chain_components
@@ -188,7 +188,7 @@ def member_attention_reasons(change: ChangeView, turns: ChainTurns | None = None
     """Inbox member reasons — CI, comments, negative vote. No local patchset states.
 
     *turns* says whose turn its unresolved comment chains are
-    (:func:`~gerrit_workflow_tools.core.attention.comment_reasons` decides as for a commit).
+    (:func:`~gerrit_workflow_tools.core.attention.reasons.comment_reasons` decides as for a commit).
     """
     reasons: list[str] = []
     if ci_failed(change.verified):

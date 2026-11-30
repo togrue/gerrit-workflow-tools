@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from gerrit_workflow_tools.core.attention import Attention, as_your_review
+from gerrit_workflow_tools.core.attention.reasons import Attention, as_your_review
 from gerrit_workflow_tools.core.ci.content import CiContent
 from gerrit_workflow_tools.core.ci.service import CiContentService
 from gerrit_workflow_tools.core.comment_chain import CommentChain

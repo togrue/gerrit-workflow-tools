@@ -25,8 +25,8 @@ from gerrit_workflow_tools.cli_attention import (
 from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.cli_notes import print_stack_commit_notes
 from gerrit_workflow_tools.cli_terminal import stdin_is_terminal
-from gerrit_workflow_tools.core.attention_cursor import AttentionCursors
-from gerrit_workflow_tools.core.edit_attention_walk import (
+from gerrit_workflow_tools.core.attention.cursor import AttentionCursors
+from gerrit_workflow_tools.core.attention.edit_walk import (
     EditTarget,
     resolve_edit_target,
     resolve_first_edit_attention_sha,

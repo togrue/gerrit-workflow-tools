@@ -16,7 +16,7 @@ from pathlib import Path
 from gerrit_workflow_tools.cli_args import output_format
 from gerrit_workflow_tools.cli_logging import configure_logging
 from gerrit_workflow_tools.cli_terminal import assume_yes, confirm, stdin_is_terminal
-from gerrit_workflow_tools.core.attention import NoEditAttentionError
+from gerrit_workflow_tools.core.attention.reasons import NoEditAttentionError
 from gerrit_workflow_tools.core.call_trace import format_call_trace_summary
 from gerrit_workflow_tools.core.ci.content import CiContentError
 from gerrit_workflow_tools.core.comment_target import MissingChangeIdError

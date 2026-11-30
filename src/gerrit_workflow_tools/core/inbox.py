@@ -15,7 +15,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from gerrit_workflow_tools.core.attention import EDIT_ATTENTION_REASONS, Attention, Severity, attention_severity
+from gerrit_workflow_tools.core.attention.reasons import EDIT_ATTENTION_REASONS, Attention, Severity, attention_severity
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.project_id import resolve_gerrit_project_name

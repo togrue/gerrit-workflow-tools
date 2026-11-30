@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import asdict
 from datetime import datetime
 
-from gerrit_workflow_tools.core.attention import Attention, attention_severity
+from gerrit_workflow_tools.core.attention.reasons import Attention, attention_severity
 from gerrit_workflow_tools.core.chain_progress import chain_progress, member_progress
 from gerrit_workflow_tools.core.comment_chain import CommentChain, InlineComment
 from gerrit_workflow_tools.core.inbox import (

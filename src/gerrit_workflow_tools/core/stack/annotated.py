@@ -25,7 +25,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
 
-from gerrit_workflow_tools.core.attention import Attention, annotate_attention, chain_blocker
+from gerrit_workflow_tools.core.attention.reasons import Attention, annotate_attention, chain_blocker
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError, format_resolution_note
 from gerrit_workflow_tools.core.gerrit.narrowing import resolution_from_change_rows
 from gerrit_workflow_tools.core.gerrit.rest import GerritUnavailableError

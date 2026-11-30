@@ -60,7 +60,7 @@ flowchart TB
 
   subgraph core [Core domain — core/]
     stack[stack/local_stack.py · stack/ready.py · stack/change_id.py]
-    status[stack/annotated.py · stack/change_status.py · attention.py · comment_chains.py]
+    status[stack/annotated.py · stack/change_status.py · attention/reasons.py · comment_chains.py]
     config[config/settings.py · git/state.py · git/upstream.py]
     git[git/run.py]
     reviewers[reviewers/accounts.py · reviewers/completion.py]
@@ -264,7 +264,7 @@ sequenceDiagram
 
 **Fetch ≠ identity:** the overlay batch-loads with compact `project:P (change:I1 OR …)` queries (no `branch:` in the query). Client-side aliasing binds each requested target-branch triplet to the matching `ChangeInfo` row; other-branch duplicates stay cached under their own ids and are ignored for overlay status. Multi-branch **resolution notes** for `ger log` are derived from the local cache, with no per-Change-Id re-query.
 
-**Status model:** `stack/change_status.py` defines `LogCommit` and the patchset states. `attention.py` owns the **attention** verdict (`determine_attention()`, `ci_failed()`, chain-blocking) and how urgent each reason is (`REASON_SEVERITY`, `attention_severity()`, served as `severity` beside every `attention_reasons`); somebody's change that waits on your review is seen as yours to review (`as_your_review()`), not as its author's; the exit code, edit-attention walks, the trailing hints and the inbox all read `attention_reasons`, and render (and the VS Code extension) only maps reasons to text. `attention_cursor.py` / `edit_attention_walk.py` own the **attention cursor** and resume/next/first selection for `ger edit` / `show` / `sha`.
+**Status model:** `stack/change_status.py` defines `LogCommit` and the patchset states. `attention/reasons.py` owns the **attention** verdict (`determine_attention()`, `ci_failed()`, chain-blocking) and how urgent each reason is (`REASON_SEVERITY`, `attention_severity()`, served as `severity` beside every `attention_reasons`); somebody's change that waits on your review is seen as yours to review (`as_your_review()`), not as its author's; the exit code, edit-attention walks, the trailing hints and the inbox all read `attention_reasons`, and render (and the VS Code extension) only maps reasons to text. `attention/cursor.py` / `attention/edit_walk.py` own the **attention cursor** and resume/next/first selection for `ger edit` / `show` / `sha`.
 
 **Rendering:** `render/commit_row.py` (full rows for log/show) and `render/status_fmt.py` (compact tokens for rebase todo lines) both consume `LogCommit`.
 
@@ -514,10 +514,10 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/stack/code_facts.py` | What the repository knows about the code an overlay compares (`CodeFacts`, `read_code_facts`: one git batch) merged equivalence (`merged_equivalent`), and the files a commit ahead of Gerrit no longer changes (`files_dropped`) |
 | `core/stack/patchset_history.py` | Whether Gerrit's patchset is in a local commit's history (`built_on`: branch, reflog, `lastPush/<branch>`), and ger's record of a patchset it took over (`refs/ger/taken/`, `record_taken`); ADR-0015 |
 | `core/stack/annotated_targets.py` | Commits named on the command line (`ger show`, `ger ci`) judged as the local stack sees them: within the whole stack, and merged when the upstream contains them (`annotate_targets`, `local_stack_or_none`) |
-| `core/attention.py` | Attention: reason names, `determine_attention()`, `ci_failed()`, `comment_reasons()` (unresolved comments, drafts to publish or awaiting a reply, by whose turn), chain-blocking (the commit that blocks, `LogCommit.blocks_chain`, and why: `blocking_reason()`), edit attention |
-| `core/attention_cursor.py` | Attention cursor: Change-Id walk position, TTL, lazy adopt, history |
-| `core/edit_attention_walk.py` | Edit-attention walk: load stack, resume/next/first target, the commit `ger edit` stops on (`EditTarget`), cursor status |
-| `core/attention_strategy.py` | Loading attention strategies from `.ger/attention/` |
+| `core/attention/reasons.py` | Attention: reason names, `determine_attention()`, `ci_failed()`, `comment_reasons()` (unresolved comments, drafts to publish or awaiting a reply, by whose turn), chain-blocking (the commit that blocks, `LogCommit.blocks_chain`, and why: `blocking_reason()`), edit attention |
+| `core/attention/cursor.py` | Attention cursor: Change-Id walk position, TTL, lazy adopt, history |
+| `core/attention/edit_walk.py` | Edit-attention walk: load stack, resume/next/first target, the commit `ger edit` stops on (`EditTarget`), cursor status |
+| `core/attention/_strategy.py` | Loading attention strategies from `.ger/attention/` |
 | `cli_attention.py` | Shared CLI helpers for `--first-attention` / `--next-attention` queries and the attention cursor (`--cursor`, `--cursor-history`, `--set-cursor`) |
 | `core/review_chain.py` | Review chains from `ChangeView`s; whose turn a change you review is (`your_turn_since`: Gerrit's attention set, else your last vote), unreviewed age, wait age |
 | `core/review_chain_graph.py` | A review chain's relation graph: changes linked along first-parent SHAs, base-to-top order, the chain top (`chain_components`) |
@@ -566,7 +566,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/rewrite/reword.py` | Message-only rewrites, every tree kept: `rewrite_messages` (recreate commits with new messages), `move_head`, `reword_commit` (one stack commit, its **Change-Id** kept), `add_missing_change_ids` (`ger change-id --fix`) |
 | `core/rewrite/preview.py` | Whether a rewrite would conflict (or a pick become empty), simulated with `git merge-tree`, worktree untouched: `first_conflict`, `swap_conflicts`, `replay_conflict`, whether a fixup `ger fix` is about to make folds cleanly (`fixup_fold_conflict`, `FoldConflict`), `PickConflict`, `PickStop`, `PreviewUnavailable` |
 | `core/rewrite/_replay_session.py` | A replay of picks in one `git merge-tree --stdin` (git 2.49+), each pick written once the one before answered: `replay_in_one`, `answers_line_by_line`, `ReplayStop` |
-| `core/agent_runbook.py` | The **agent runbook**: `plan_runbook` (stops of the attention walk, what is the agent's and what is not) and **holds** (`load_holds`, `set_hold`) |
+| `core/attention/agent_runbook.py` | The **agent runbook**: `plan_runbook` (stops of the attention walk, what is the agent's and what is not) and **holds** (`load_holds`, `set_hold`) |
 | `core/push/plan.py` | Push plan and push refusal: prepare, revise, execute |
 | `core/push/result.py` | What `git push` answered and what `ger push` did after it: `PushResult`, Gerrit's `no new changes` |
 | `core/push/options.py` | Push options (`PushOptions`) and their magic-ref form on the refspec (`push_refspec`) |

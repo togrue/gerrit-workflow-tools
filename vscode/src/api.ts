@@ -34,7 +34,7 @@ export interface Activity {
   events: EventsStatus;
 }
 
-/** How urgent a change's attention reasons are, as core says (`core/attention.py`, `REASON_SEVERITY`). */
+/** How urgent a change's attention reasons are, as core says (`core/attention/reasons.py`, `REASON_SEVERITY`). */
 export type Severity = "error" | "warning" | "pending" | "ok";
 
 /** Anything that carries attention reasons, and the severity core gave them. */

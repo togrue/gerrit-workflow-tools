@@ -11,16 +11,16 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.core.attention import (
-    annotate_attention,
-    next_commit_needing_edit_attention_after,
-)
-from gerrit_workflow_tools.core.attention_cursor import (
+from gerrit_workflow_tools.core.attention.cursor import (
     AttentionCursors,
     CursorState,
     parse_attention_cursor_ttl,
     prepare_usable_cursor,
     resolve_edit_attention_target,
+)
+from gerrit_workflow_tools.core.attention.reasons import (
+    annotate_attention,
+    next_commit_needing_edit_attention_after,
 )
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import git

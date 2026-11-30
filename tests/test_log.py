@@ -16,7 +16,7 @@ from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_log import main as log_main
 from gerrit_workflow_tools.cli_push import main as push_main
 from gerrit_workflow_tools.cli_show import main as show_main
-from gerrit_workflow_tools.core.attention import determine_attention
+from gerrit_workflow_tools.core.attention.reasons import determine_attention
 from gerrit_workflow_tools.core.config.settings import ConfigError
 from gerrit_workflow_tools.core.git.rev_range import resolve_rev_range
 from gerrit_workflow_tools.core.git.run import git, git_out

@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from pathlib import Path
 
-from gerrit_workflow_tools.core.attention import Attention
+from gerrit_workflow_tools.core.attention.reasons import Attention
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.git.state import am_underway, git_dir, rebase_underway
 from gerrit_workflow_tools.core.rewrite.rebase_state import (

@@ -16,7 +16,7 @@ from gerrit_workflow_tools.cli_edit import (
     resolve_first_edit_attention_sha,
 )
 from gerrit_workflow_tools.cli_rebase import main as rebase_main
-from gerrit_workflow_tools.core.attention_cursor import AttentionCursors
+from gerrit_workflow_tools.core.attention.cursor import AttentionCursors
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.state import Worktree
