@@ -72,7 +72,7 @@ class CiHttp(Protocol):
 
     def get_text(self, url: str, *, headers: Mapping[str, str] | None = None, max_bytes: int = ...) -> HttpText:
         """GET *url*; raise :class:`CiHttpError` on HTTP or network failure."""
-        ...  # pylint: disable=unnecessary-ellipsis
+        ...
 
 
 def authorization_header(credential: str | None) -> dict[str, str]:
@@ -155,4 +155,4 @@ class UrllibCiHttp:
 
 
 class _Readable(Protocol):
-    def read(self, amt: int, /) -> bytes: ...  # pylint: disable=missing-function-docstring
+    def read(self, _amt: int, /) -> bytes: ...

@@ -80,7 +80,7 @@ def prompt_save_reviewers() -> bool:
     return confirm("Save reviewers to branch config?", default=False)
 
 
-def prompt_reviewers_line(
+def prompt_reviewers_line(  # noqa: PLR0913
     cwd: Path | None = None,
     branch: str | None = None,
     *,
@@ -257,7 +257,7 @@ def prompt_initial_options(
     return plan
 
 
-def confirm_gerrit_push(
+def confirm_gerrit_push(  # noqa: C901, PLR0912, PLR0915
     run: RunContext, plan: PushPlan, args: argparse.Namespace, *, summary_highlighter: SummaryHighlighter
 ) -> PushPlan | int:
     """Return the plan to execute, or an exit code when the command should stop.

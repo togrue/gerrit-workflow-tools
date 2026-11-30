@@ -76,7 +76,7 @@ class AnnotatedStack:
         return self.commits
 
 
-def annotate(
+def annotate(  # noqa: PLR0913
     rows: list[Commit],
     *,
     service: GerritService,
@@ -193,7 +193,7 @@ def _stack_rows(
     return rows, None
 
 
-def load_annotated_stack(
+def load_annotated_stack(  # noqa: PLR0913
     run: RunContext,
     rev_range: str | None,
     *,

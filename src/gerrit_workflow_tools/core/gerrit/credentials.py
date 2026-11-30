@@ -46,13 +46,9 @@ def _user_and_key(settings: Settings, web_url: str | None) -> tuple[str | None, 
     return (plain, "ger.user") if plain else (None, scoped)
 
 
-def gerrit_secret_for(settings: Settings, web_url: str) -> str | None:
-    """``ger.<url>.token``, ``….password``, else the unscoped one, which warns: it goes to any host."""
-    return _secret_and_key(settings, web_url)[0]
-
-
 def _secret_and_key(settings: Settings, web_url: str) -> tuple[str | None, str]:
-    """:func:`gerrit_secret_for`, and the key it came from (the per-host token key when there is none)."""
+    """``ger.<url>.token``, ``….password``, else the unscoped one, which warns: it goes to any host.
+    With the key it came from (the per-host token key when there is none)."""
     for name in ("token", "password"):
         key = gerrit_host_key(web_url, name)
         scoped = settings.get(key)

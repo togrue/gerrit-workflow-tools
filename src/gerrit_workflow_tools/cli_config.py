@@ -62,7 +62,7 @@ def _format_parse_errors(errors: tuple[ParseError, ...]) -> str:
     return "\n".join(parts)
 
 
-def _run(argv: list[str] | None) -> int:
+def _run(argv: list[str] | None) -> int:  # noqa: C901, PLR0912
     args = _build_parser().parse_args(argv)
     run = init_cli_runtime(args, repository=False)
     cwd, settings = run.cwd, run.settings

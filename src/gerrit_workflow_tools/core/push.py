@@ -211,7 +211,7 @@ def prepare_vanilla(
     return ["git", "push"]
 
 
-def prepare(
+def prepare(  # noqa: C901, PLR0912, PLR0913
     run: RunContext,
     branch: str,
     *,

@@ -28,7 +28,7 @@ FLOOR_SHARE = 0.95
 PKG_MARK = "/src/gerrit_workflow_tools/"
 
 
-def main() -> None:
+def main() -> None:  # noqa: C901, PLR0912, PLR0915
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--data", default=".coverage", help="coverage data file")
     ap.add_argument("--report", default="overlap-report.md")

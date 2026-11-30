@@ -137,7 +137,7 @@ def run_cli_command(body: Callable[[], int]) -> int:
                     return _report_failure(with_suggested_upstream(error))
                 if not answer:
                     return int(ExitCode.REFUSED)
-            except Exception as error:  # pylint: disable=broad-exception-caught
+            except Exception as error:
                 return _report_failure(error)
     finally:
         _MAY_ASK_FOR_UPSTREAM.reset(scope)

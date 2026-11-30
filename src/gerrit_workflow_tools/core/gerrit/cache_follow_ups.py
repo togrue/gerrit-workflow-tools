@@ -35,7 +35,7 @@ class FollowUpCache:
     def _clock(self) -> int:
         raise NotImplementedError
 
-    def _load_follow_up(
+    def _load_follow_up(  # noqa: PLR0913
         self,
         table: str,
         key: tuple[str, ...],
@@ -72,7 +72,7 @@ class FollowUpCache:
                 (*key, json_dumps(payload), self._clock(), change_updated),
             )
 
-    def load_comments(
+    def load_comments(  # noqa: PLR0913
         self,
         triplet: str,
         *,

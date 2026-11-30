@@ -114,7 +114,7 @@ _CARGO_NOISE = re.compile(r"^(?:test result: FAILED\..*|error: test failed, to r
 _CARGO_LISTED = re.compile(r"^    \S+$")
 
 
-def _cargo_panics(lines: Sequence[str], claimed: set[int]) -> dict[str, tuple[str, int, int, list[str]]]:
+def _cargo_panics(lines: Sequence[str], claimed: set[int]) -> dict[str, tuple[str, int, int, list[str]]]:  # noqa: C901
     """Per test, from its ``---- name stdout ----`` section: where it panicked and what it said."""
     panics: dict[str, tuple[str, int, int, list[str]]] = {}
     name: str | None = None

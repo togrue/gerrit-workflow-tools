@@ -39,7 +39,7 @@ def _upstream_contains(cwd: Path | str, shas: Sequence[str], upstream_tip: str) 
     )
 
 
-def annotate_targets(
+def annotate_targets(  # noqa: PLR0913
     rows: list[Commit],
     *,
     service: GerritService,

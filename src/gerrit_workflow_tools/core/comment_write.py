@@ -75,7 +75,7 @@ def _anchor(cwd: Path, target: CommentTarget, location: CommentLocation) -> Anch
     return anchor_at(cwd, commit, location, lines)
 
 
-def write_comment(
+def write_comment(  # noqa: PLR0913
     cwd: Path,
     service: GerritService | None,
     target: CommentTarget,
@@ -130,7 +130,7 @@ def _not_yours(target: CommentTarget, comment_id: str) -> ChangeResolutionError:
     return ChangeResolutionError(f"no comment {comment_id} of yours on {target.key}")
 
 
-def edit_comment(
+def edit_comment(  # noqa: PLR0913
     cwd: Path,
     service: GerritService | None,
     target: CommentTarget,

@@ -74,7 +74,7 @@ def _failure_lines(failures: Sequence[StateUpdateFailure]) -> list[str]:
     return lines
 
 
-def print_push_outcome(result: PushResult, plan: PushPlan | None) -> None:
+def print_push_outcome(result: PushResult, plan: PushPlan | None) -> None:  # noqa: C901
     """What happened after ``git push``: errors, reviewer assignments, what was set, warnings.
 
     Gerrit refusing an option on a change it already had fails the command, so it is an error.

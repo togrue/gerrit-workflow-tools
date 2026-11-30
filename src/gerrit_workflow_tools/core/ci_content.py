@@ -255,12 +255,12 @@ class CiContentProvider(Protocol):
 
     def matches(self, url: str) -> bool:
         """Whether this provider knows how to fetch *url*."""
-        ...  # pylint: disable=unnecessary-ellipsis
+        ...
 
     def cache_key(self, url: str) -> str:
         """A stable key for what *url* names (usually a canonical build URL)."""
-        ...  # pylint: disable=unnecessary-ellipsis
+        ...
 
     def fetch(self, link: CiLink, ctx: CiFetchContext) -> CiFetched:
         """Fetch and parse *link*; return findings, body and a cache verdict."""
-        ...  # pylint: disable=unnecessary-ellipsis
+        ...

@@ -107,7 +107,7 @@ def test_your_review_replaces_what_the_author_waits_for_from_reviewers() -> None
 def test_a_colleagues_change_in_your_local_stack_still_waits_on_you(stack_repo: Path) -> None:
     """``ger review 900`` puts Alice's change in the local stack: it waits on you there too."""
     store, keys, _rows = _gerrit(stack_repo)
-    top = store._changes[keys[-1]]  # pylint: disable=protected-access
+    top = store._changes[keys[-1]]
     top["owner"] = {"name": "Alice", "email": "alice@example.com", "_account_id": 2}
     top["reviewers"] = {"REVIEWER": [{"_account_id": SELF, "name": "me", "username": "me"}]}
     api = GerApi(stack_repo, gerrit=store)

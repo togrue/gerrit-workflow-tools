@@ -39,7 +39,7 @@ class PushOptions:
     (:attr:`core.push.PushPlan.chain_people`), over REST after the push."""
 
 
-def refspec_option_segments(
+def refspec_option_segments(  # noqa: PLR0913
     *,
     reviewers: Sequence[str],
     strategy: ReviewerStrategy,

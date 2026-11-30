@@ -154,7 +154,7 @@ def _start(
         if stream.status.state is StreamState.OFF and settings.event_stream != "off":
             _say(stream.status)
         return server, stream, top
-    except Exception as error:  # pylint: disable=broad-exception-caught
+    except Exception as error:
         if profile is not None:
             profile.close()
         if failure_exit(error) is not None:

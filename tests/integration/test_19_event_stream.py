@@ -127,10 +127,10 @@ def test_without_the_capability_auto_gives_up_once_and_says_why(
     assert StreamState.LIVE not in [status.state for status in watch.statuses]
 
 
+@pytest.mark.usefixtures("stream_events_group")
 def test_with_the_capability_events_arrive_and_drop_exactly_their_change(
     gerrit_integration_context: GerritIntegrationContext,
     gerrit_dev_session: GerritHttpSession,
-    stream_events_group: str,
     throwaway_ssh: tuple[str, list[str]],
     tmp_path: Path,
 ) -> None:

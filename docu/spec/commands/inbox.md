@@ -304,7 +304,7 @@ Settled in [adr/0004-inbox-is-host-scoped.md](../../adr/0004-inbox-is-host-scope
 
 Query-driven fetch is a sibling of `GerritService.fetch_gerrit_data`: `GerritService.fetch_review_chains(query)`. Chain assembly is a pure function over ChangeInfo payloads (`core/review_chain.py`), testable against `ChangeStore`.
 
-New binding vocabulary lives in [CONTEXT.md](../../../CONTEXT.md): **review chain**, **chain top**, **unreviewed age**, **wait age**, **inbox section**.
+New binding vocabulary lives in [CONTEXT.md](../../CONTEXT.md): **review chain**, **chain top**, **unreviewed age**, **wait age**, **inbox section**.
 
 ---
 

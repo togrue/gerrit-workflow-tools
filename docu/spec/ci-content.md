@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented: [`ger ci`](commands/ci.md) and opt-in [`ger show --ci`](commands/show.md#ci-content). **Introduced findings** remain a follow-up. |
-| **Vocabulary** | [CONTEXT.md](../../CONTEXT.md): **CI content provider**, **CI content**, **CI finding**, **introduced findings** (follow-up) |
+| **Vocabulary** | [CONTEXT.md](../CONTEXT.md): **CI content provider**, **CI content**, **CI finding**, **introduced findings** (follow-up) |
 | **Depends on** | Existing **CI links** / **CI strategy** ([gerrit-ci-strategies.md](../gerrit-ci-strategies.md)) |
 | **Modules** | `core/ci_content.py` (shapes, provider seam) · `core/ci_content_service.py` (fetch, credentials, policy) · `core/ci_content_store.py` · `core/ci_findings.py` and its finder modules · `core/ci_log.py` · `core/ci_paths.py` · `core/ci_jenkins.py` · `core/ci_http.py` · `render/ci_content.py` |
 
@@ -242,4 +242,4 @@ ger ci [options] [CHANGEISH…]
 - [spec/commands/show.md](commands/show.md) — current `ger show`
 - [SPEC.md](../SPEC.md) — command registry / planned commands
 - [commands/ci.md](commands/ci.md) — `ger ci` options, output, exit codes
-- [testenv/README.md](../../testenv/README.md) — Jenkins bench for the built-in provider
+- [tests/ci-bench/README.md](../../tests/ci-bench/README.md) — Jenkins bench for the built-in provider

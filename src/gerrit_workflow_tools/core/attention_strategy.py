@@ -27,7 +27,7 @@ ChainBlockStrategy = Callable[..., bool]
 clear_attention_strategy_cache = _REGISTRY.clear_cache
 
 
-def attention_reasons_via_registry(
+def attention_reasons_via_registry(  # noqa: PLR0913
     root: Path | None,
     *,
     project: str,

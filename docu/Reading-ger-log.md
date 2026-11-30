@@ -70,7 +70,7 @@ Single letter: is this local commit aligned with Gerrit? `ger log --help` lists 
 
 When a commit is **not pushed** (`-`), Verified / Code-Review / comment columns are blank — there is nothing on Gerrit to show. A commit marked `n` shows `v?` and `cr?`: the votes on Gerrit belong to the previous patch set, so they say nothing about this commit yet.
 
-Definitions: [CONTEXT.md § The Gerrit side](../CONTEXT.md#the-gerrit-side).
+Definitions: [CONTEXT.md § The Gerrit side](CONTEXT.md#the-gerrit-side).
 
 ### Verified (`v+1`, `v-1`, `v0`, `v?`)
 

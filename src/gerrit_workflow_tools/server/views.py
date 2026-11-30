@@ -25,12 +25,13 @@ from gerrit_workflow_tools.core.gerrit.change_view import parse_gerrit_time
 from gerrit_workflow_tools.core.gerrit.rest import norm_change_id
 from gerrit_workflow_tools.core.gerrit_show import load_shown_commits, resolve_show_targets
 from gerrit_workflow_tools.core.git_run import commit_sha_or_none
+from gerrit_workflow_tools.core.git_state import rebase_underway
 from gerrit_workflow_tools.core.http_connect import CONNECT_TIMEOUT
 from gerrit_workflow_tools.core.inbox import RebaseHeadline, load_inbox, pick_headline, project_scope
 from gerrit_workflow_tools.core.push_checks import push_blocked
 from gerrit_workflow_tools.core.rebase_abort import abort_loss
 from gerrit_workflow_tools.core.rebase_next_step import go_on_refusal
-from gerrit_workflow_tools.core.rebase_state import RebaseAction, rebase_underway
+from gerrit_workflow_tools.core.rebase_state import RebaseAction
 from gerrit_workflow_tools.core.rebasing_stack import stopped_rebase
 from gerrit_workflow_tools.core.review_chain import host_from_web_base
 from gerrit_workflow_tools.core.review_checkout import find_review, staged_review
@@ -215,7 +216,7 @@ def _soft(load: Callable[[], _T], failed: Callable[[dict[str, Any]], _T]) -> _T:
     """*load*'s answer, or *failed* of ``{"error": …}`` for a known failure: one broken half must not hide the other."""
     try:
         return load()
-    except Exception as error:  # pylint: disable=broad-exception-caught
+    except Exception as error:
         if failure_exit(error) is None:
             raise
         return failed({"error": error_json(error)})
@@ -278,7 +279,7 @@ def chain(ctx: Context, req: Request) -> dict[str, Any]:
     return chain_json(found)
 
 
-def show(ctx: Context, req: Request) -> dict[str, Any]:
+def show(ctx: Context, req: Request) -> dict[str, Any]:  # noqa: C901
     """Overlay, comment chains and (``ci=1``) CI content per target: ``ger show`` as JSON.
 
     With ``stack=1``, or ``chain=1`` (the ``rev`` values are one chain, base first), each

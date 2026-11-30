@@ -50,7 +50,7 @@ class LabelVote:
 
 
 @dataclass
-class LogCommit:  # pylint: disable=too-many-instance-attributes
+class LogCommit:
     """Aggregated local+Gerrit status for a commit shown by CLI status commands."""
 
     sha: str

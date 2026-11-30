@@ -79,7 +79,7 @@ def patchset_delta_files(cwd: Path | str, old: str, new: str) -> tuple[bool, lis
     return True, diff_between(cwd, old, new, list(touched)) if touched else []
 
 
-def load_review_delta(
+def load_review_delta(  # noqa: PLR0913
     service: GerritService,
     cwd: Path | str,
     changeish: str,

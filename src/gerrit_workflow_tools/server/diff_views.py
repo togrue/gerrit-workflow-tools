@@ -74,7 +74,7 @@ def diff(ctx: Context, req: Request) -> dict[str, Any]:
     return commit_files(ctx, rev, sha=target.row.sha, subject=target.row.subject, is_local=target.is_local_commit)
 
 
-def commit_files(
+def commit_files(  # noqa: PLR0913
     ctx: Context,
     changeish: str,
     *,

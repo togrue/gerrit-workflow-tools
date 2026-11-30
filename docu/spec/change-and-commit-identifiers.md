@@ -394,7 +394,7 @@ Read before "simplifying" the resolution rules.
 
 ## See also
 
-- [CONTEXT.md](../../CONTEXT.md) — definitions: changeish, triplet, stack context, resolution note
+- [CONTEXT.md](../CONTEXT.md) — definitions: changeish, triplet, stack context, resolution note
 - [architecture.md](../architecture.md#5-changeish-resolution) — where resolution lives in the code
 - [spec/commands/](commands/) — per-command detail
 - [Configuration.md](../Configuration.md) — `ger.project`, `branch.*.gerTarget`, `ger.remote`

@@ -32,7 +32,6 @@ class ScriptedConnection:
         self._script = script
         self._closed = threading.Event()
         self._failure = "the stream ended"
-        self.closed_by_reader = False
 
     @property
     def closed(self) -> bool:

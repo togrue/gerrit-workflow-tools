@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -10,7 +11,6 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.core import attention_cursor
 from gerrit_workflow_tools.core.attention import (
     annotate_attention,
     next_commit_needing_edit_attention_after,
@@ -187,8 +187,8 @@ def test_cursor_write_waits_out_a_reader_holding_the_file(tmp_path: Path, monkey
             raise refusal
         real_replace(src, dst)
 
-    monkeypatch.setattr(attention_cursor.os, "replace", busy_replace)
-    monkeypatch.setattr(attention_cursor.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(os, "replace", busy_replace)
+    monkeypatch.setattr(time, "sleep", lambda _s: None)
     _cursors(repo).move("main", "Iabc", action="set")
     loaded = _cursors(repo).get("main")
     assert loaded is not None and loaded.change_id == "Iabc"
@@ -202,8 +202,8 @@ def test_failed_cursor_write_leaves_no_temp_file(tmp_path: Path, monkeypatch: py
     def refuse(src: Any, dst: Any) -> None:
         raise PermissionError("in use")
 
-    monkeypatch.setattr(attention_cursor.os, "replace", refuse)
-    monkeypatch.setattr(attention_cursor.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(os, "replace", refuse)
+    monkeypatch.setattr(time, "sleep", lambda _s: None)
     with pytest.raises(PermissionError):
         _cursors(repo).move("main", "Iabc", action="set")
     path = _cursors(repo).path

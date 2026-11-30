@@ -1276,7 +1276,7 @@ def test_a_change_with_no_local_commit_shows_gerrits_whole_message_and_author(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Finding 9 of the 2026-11-25 review walk: outside the review worktree only the subject was shown."""
-    from tests.test_waiting_on_your_review import _store, _theirs  # pylint: disable=import-outside-toplevel
+    from tests.test_waiting_on_your_review import _store, _theirs
 
     change = _theirs(900, asks_you=True)
     [revision] = change["revisions"].values()
@@ -1294,7 +1294,7 @@ def test_a_change_with_no_local_commit_shows_gerrits_whole_message_and_author(
 
 def test_a_diff_line_carries_the_number_ger_comment_takes() -> None:
     """Finding 19 of the 2026-11-25 review walk: `git diff --cached` shows no line numbers."""
-    from gerrit_workflow_tools.core.commit_diff import number_diff  # pylint: disable=import-outside-toplevel
+    from gerrit_workflow_tools.core.commit_diff import number_diff
 
     lines = number_diff(
         [

@@ -252,7 +252,7 @@ def test_reordered_chain_repushes_with_gerrit_relation_chain_in_the_new_order(
         ("squash", 2, 1, (0,), (3, 2)),
     ],
 )
-def test_squashed_chain_repushes_and_the_squashed_away_change_stays_open_on_gerrit(  # pylint: disable=too-many-arguments,too-many-locals
+def test_squashed_chain_repushes_and_the_squashed_away_change_stays_open_on_gerrit(
     tmp_path: Path,
     gerrit_integration_context: GerritIntegrationContext,
     gerrit_admin_session: GerritHttpSession,

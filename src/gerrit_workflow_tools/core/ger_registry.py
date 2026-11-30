@@ -201,7 +201,7 @@ def _load_registry_module_locked(domain_dir: Path, package_name: str, trust: Tru
     for name in [n for n in sys.modules if n.startswith(f"{package_name}.")]:
         del sys.modules[name]  # Helpers of another load of this package: import them from this source.
     pkg = sys.modules.setdefault(package_name, ModuleType(package_name))
-    pkg.__path__ = []  # type: ignore[attr-defined]
+    pkg.__path__ = []
 
     module_name = f"{package_name}.registry"
     try:
@@ -229,7 +229,7 @@ def _callable_from_module(
     if callable(getter):
         try:
             found = getter(project)
-        except Exception as exc:  # pylint: disable=broad-exception-caught
+        except Exception as exc:
             logger.debug("%s(%r) failed: %s", getter_attr, project, exc)
             return None
         return _as_callable(found)
@@ -256,7 +256,7 @@ def _tier_modules(
     )
 
 
-def resolve_tier_callables(
+def resolve_tier_callables(  # noqa: PLR0913
     root: Path | None,
     project: str,
     *,
@@ -280,32 +280,6 @@ def resolve_tier_callables(
     return _tier_callable(local_module), _tier_callable(global_module)
 
 
-def resolve_registry_callable(
-    root: Path | None,
-    project: str,
-    *,
-    domain: str,
-    package_name: str,
-    settings: Settings | None = None,
-    web_base: str | None = None,
-    strategies_attr: str = "STRATEGIES",
-    getter_attr: str = "get_strategy",
-) -> Callable[..., Any] | None:
-    """Return the first matching callable: local, then global, else ``None``."""
-
-    local_callable, global_callable = resolve_tier_callables(
-        root,
-        project,
-        domain=domain,
-        package_name=package_name,
-        settings=settings,
-        web_base=web_base,
-        strategies_attr=strategies_attr,
-        getter_attr=getter_attr,
-    )
-    return local_callable if local_callable is not None else global_callable
-
-
 def run_registry_callables(
     callables: tuple[Callable[..., Any] | None, Callable[..., Any] | None],
     *,
@@ -321,7 +295,7 @@ def run_registry_callables(
             continue
         try:
             return invoke(strategy)
-        except Exception as exc:  # pylint: disable=broad-exception-caught
+        except Exception as exc:
             logger.warning(
                 "%s %s strategy for %r failed: %s; trying next tier",
                 label,
@@ -342,7 +316,7 @@ class ExtensionRegistry:
     strategies_attr: str = "STRATEGIES"
     getter_attr: str = "get_strategy"
 
-    def run(
+    def run(  # noqa: PLR0913
         self,
         root: Path | None,
         project: str,

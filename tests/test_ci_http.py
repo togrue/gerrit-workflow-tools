@@ -19,7 +19,7 @@ LOG = "".join(f"line {i}: compiling module {i}\n" for i in range(60_000))
 
 
 class _Console(BaseHTTPRequestHandler):
-    def do_GET(self) -> None:  # pylint: disable=invalid-name
+    def do_GET(self) -> None:
         body = LOG.encode("utf-8")
         accepts_gzip = "gzip" in (self.headers.get("Accept-Encoding") or "")
         if accepts_gzip and self.path == "/gz":
@@ -31,7 +31,7 @@ class _Console(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def log_message(self, format: str, *args: Any) -> None:  # pylint: disable=redefined-builtin
+    def log_message(self, format: str, *args: Any) -> None:
         pass
 
 

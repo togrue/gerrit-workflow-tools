@@ -23,7 +23,7 @@ class NoEditAttentionError(GitError):
     """An attention walk found nothing to do: the normal end of a walk, not a git failure."""
 
 
-class Attention:  # pylint: disable=too-few-public-methods
+class Attention:
     """Reason names. Plain strings, because attention strategies return plain strings."""
 
     MISSING_CHANGE_ID = "missing-change-id"

@@ -169,7 +169,7 @@ def _discard(
     _emit(changed_comment_json("discarded", gone), text, as_json=as_json)
 
 
-def _edit(
+def _edit(  # noqa: PLR0913
     cwd: Path,
     service: GerritService | None,
     target: CommentTarget,

@@ -64,7 +64,7 @@ def stack_project(cwd: Path | str | None, branch: str | None = None, *, settings
     """The stack context's project, else ``ger.project`` (for work that needs no push destination)."""
     try:
         return resolve_stack_context(cwd, branch, settings=settings).project
-    except Exception:  # pylint: disable=broad-exception-caught
+    except Exception:
         return settings.gerrit_project or ""
 
 

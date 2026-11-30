@@ -117,7 +117,7 @@ def _converse(
     return subprocess.CompletedProcess(cmd, code, _as_text(rest), _as_text(b"".join(errors)))
 
 
-def _run_git(
+def _run_git(  # noqa: PLR0913
     *args: str,
     cwd: Path | str | None = None,
     env: dict[str, str] | None = None,
@@ -218,7 +218,7 @@ def _raise_if_failed(
         )
 
 
-def git(
+def git(  # noqa: PLR0913
     *args: str,
     cwd: Path | str | None = None,
     env: dict[str, str] | None = None,

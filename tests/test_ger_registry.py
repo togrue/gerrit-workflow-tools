@@ -13,8 +13,8 @@ from gerrit_workflow_tools.core.ci_strategy import clear_ci_strategy_cache
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.ger_registry import (
     clear_extension_registry_cache,
-    resolve_registry_callable,
     resolve_tier_callables,
+    run_registry_callables,
 )
 from gerrit_workflow_tools.core.git_run import git
 from gerrit_workflow_tools.core.ready_calc import compute_ready
@@ -55,7 +55,7 @@ STRATEGIES = {"testproj": _extract}
     )
     trust_local_registries(stack_repo)
     clear_ci_strategy_cache()
-    strat = resolve_registry_callable(
+    strat, _ = resolve_tier_callables(
         stack_repo,
         "testproj",
         domain="ci",
@@ -94,7 +94,7 @@ STRATEGIES = {"testproj": _extract}
     trust_local_registries(stack_repo)
     clear_ci_strategy_cache()
     settings = Settings.from_cwd(stack_repo)
-    strat = resolve_registry_callable(
+    tiers = resolve_tier_callables(
         stack_repo,
         "testproj",
         domain="ci",
@@ -102,8 +102,14 @@ STRATEGIES = {"testproj": _extract}
         settings=settings,
         web_base=web,
     )
-    assert strat is not None
-    assert strat(project="testproj", checks=[], messages=[])[0].url == "https://local/console"
+    links = run_registry_callables(
+        tiers,
+        invoke=lambda strat: strat(project="testproj", checks=[], messages=[]),
+        builtin=list,
+        label="CI",
+        project="testproj",
+    )
+    assert links[0].url == "https://local/console"
 
 
 def test_local_without_project_key_falls_through_to_global(
@@ -140,17 +146,6 @@ STRATEGIES = {"testproj": _extract}
     )
     assert local is None
     assert global_ is not None
-    assert (
-        resolve_registry_callable(
-            stack_repo,
-            "testproj",
-            domain="ci",
-            package_name="ger_ci",
-            settings=Settings.from_cwd(stack_repo),
-            web_base=web,
-        )
-        is global_
-    )
 
 
 def test_runtime_local_failure_falls_back_to_global(
@@ -245,17 +240,14 @@ STRATEGIES = {"testproj": _boundary}
     assert rows[1].sha in highlighter.blocked_shas
 
 
-def test_resolve_registry_callable_none_without_files(stack_repo: Path) -> None:
-    assert (
-        resolve_registry_callable(
-            stack_repo,
-            "testproj",
-            domain="ready",
-            package_name="ger_ready",
-            settings=Settings.from_map({}),
-        )
-        is None
-    )
+def test_resolve_tier_callables_none_without_files(stack_repo: Path) -> None:
+    assert resolve_tier_callables(
+        stack_repo,
+        "testproj",
+        domain="ready",
+        package_name="ger_ready",
+        settings=Settings.from_map({}),
+    ) == (None, None)
 
 
 def test_a_registry_loaded_by_two_threads_at_once_loads_for_both(stack_repo: Path) -> None:
@@ -277,7 +269,7 @@ STRATEGIES = {"testproj": lambda **_kw: ["linked"]}
     found: list[object] = []
 
     def load() -> None:
-        strategy = resolve_registry_callable(
+        strategy, _ = resolve_tier_callables(
             stack_repo, "testproj", domain="ci", package_name="ger_ci", settings=settings
         )
         found.append(strategy() if strategy else None)

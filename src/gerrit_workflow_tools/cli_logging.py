@@ -29,7 +29,7 @@ def configure_logging(verbosity: int | bool) -> None:
     True  → DEBUG   (git subprocesses, outcomes, resolved refs/URLs, HTTP URLs/summaries,
                           and the call trace with each response's size)
     """
-    global _CONFIGURED, _DEBUG_LOG_ENABLED  # pylint: disable=global-statement
+    global _CONFIGURED, _DEBUG_LOG_ENABLED
     v = int(verbosity)
     _DEBUG_LOG_ENABLED = bool(v)
     set_call_trace_enabled(_DEBUG_LOG_ENABLED)

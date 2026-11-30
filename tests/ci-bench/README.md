@@ -10,12 +10,12 @@ A feedback loop for `ger` development: a Jenkins next to an existing Gerrit that
 | Demo project | Gerrit project `ci-demo`: Python + `pytest`, builds in under a second |
 
 ## Configure
-Copy the `TESTENV_*` block of [`tests/integration/local.env.example`](../tests/integration/local.env.example)
+Copy the `TESTENV_*` block of [`tests/integration/local.env.example`](../integration/local.env.example)
 into `tests/integration/local.env` (gitignored) and edit it: the ssh host running Docker, the
 hostname you reach Gerrit by, the Jenkins admin password, optional ports and Docker network.
 
 ## One-time setup
-1. `testenv/deploy.sh` copies `jenkins/` to the Docker host, writes its `.env`, generates an
+1. `tests/ci-bench/deploy.sh` copies `jenkins/` to the Docker host, writes its `.env`, generates an
    ssh key pair for Jenkins there and starts the container. It prints the public key.
 2. In Gerrit (as admin):
    - create the user: `ssh -p 29418 <gerrit> gerrit create-account --group "Service Users" --ssh-key - jenkins < key.pub`
@@ -24,12 +24,12 @@ hostname you reach Gerrit by, the Jenkins admin password, optional ports and Doc
      and vote `label-Verified = -1..+1` on `refs/heads/*`. The `Verified` label and
      `streamEvents` for *Service Users* already exist in a stock 3.x `All-Projects`; if not,
      add them.
-3. Push a demo project to `ci-demo` (a `demo/calc.py` with `add`/`divide` and
-   `tests/test_calc.py` works; anything `python3 -m pytest` can run does) and submit it.
+3. Push a demo project to `ci-demo` (a module with `add`/`divide` and a
+   pytest file testing them works; anything `python3 -m pytest` can run does) and submit it.
 
 ## Use
 ```bash
-./testenv/ci_loop.sh       # push a harmless and a breaking change via ger, wait, print ger log
+./tests/ci-bench/ci_loop.sh       # push a harmless and a breaking change via ger, wait, print ger log
 ```
 Expected: the harmless change shows `v+1`, the breaking one `v-1  # build failed`.
 

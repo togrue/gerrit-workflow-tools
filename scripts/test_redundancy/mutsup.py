@@ -122,7 +122,7 @@ class Supervisor:
             except (ValueError, OSError) as e:
                 self.log(f"cfg update ignored: {e}")
 
-    def run(self) -> None:
+    def run(self) -> None:  # noqa: C901, PLR0912, PLR0915
         self.out.mkdir(parents=True, exist_ok=True)
         count = self.out / "count"
         if not count.exists():

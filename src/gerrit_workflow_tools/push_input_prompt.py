@@ -237,7 +237,7 @@ def _bottom_toolbar(text: str, catalog: ReviewerCatalog | None = None) -> Format
     return FormattedText([("fg:#808080", hint)])
 
 
-def prompt_push_options_line(
+def prompt_push_options_line(  # noqa: PLR0913
     *,
     default: str | None = None,
     reviewer_seeds: Iterable[str] = (),
@@ -344,7 +344,7 @@ def prompt_room(rows: int) -> PromptRoom:
     return PromptRoom(menu=0, toolbar=False, note=note)
 
 
-def prompt_branch_push_options(
+def prompt_branch_push_options(  # noqa: PLR0913
     cwd: Path | None = None,
     branch: str | None = None,
     *,

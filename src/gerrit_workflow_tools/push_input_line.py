@@ -268,7 +268,7 @@ def _assignment(state: PushLineState, tok: Token, spans: list[Span], diags: list
         _set_topic(state, value, tok.start, tok.end, diags)
 
 
-def _keyword_value(
+def _keyword_value(  # noqa: PLR0913
     state: PushLineState, kind: SpanKind, tok: Token, nxt: Token | None, spans: list[Span], diags: list[Diagnostic]
 ) -> int:
     """``r alice,bob`` / ``topic x``: the keyword takes the next token. How many tokens it used."""

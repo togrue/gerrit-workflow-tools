@@ -99,7 +99,7 @@ def take_back(cwd: Path | str, before: str, after: str, *, why: str) -> bool:
     return git("update-ref", "-m", why, ref, before, after, cwd=cwd, check=False).returncode == 0
 
 
-def reword_commit(
+def reword_commit(  # noqa: PLR0913
     cwd: Path | str,
     rev: str,
     message: str,

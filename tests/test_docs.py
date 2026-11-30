@@ -12,7 +12,10 @@ rejected or since-renamed things on purpose. ``docu/gerrit/`` is upstream Gerrit
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from gerrit_workflow_tools.cli_ger import _COMMANDS
 
@@ -22,7 +25,7 @@ PKG_DIR = REPO / "src" / "gerrit_workflow_tools"
 
 
 def _living_docs() -> list[Path]:
-    docs = [REPO / name for name in ("AGENTS.md", "CLAUDE.md", "CONTEXT.md", "README.md")]
+    docs = [REPO / name for name in ("AGENTS.md", "CLAUDE.md", "README.md")]
     for root in ("docu", "tests", "contrib", "example"):
         docs += sorted((REPO / root).rglob("*.md"))
     return [p for p in docs if p.is_file() and "docu/gerrit/" not in p.relative_to(REPO).as_posix()]
@@ -181,4 +184,48 @@ def test_spec_registry_matches_registered_commands() -> None:
         "docu/SPEC.md § Command registry must list exactly the commands in cli_ger._COMMANDS.\n"
         f"  registered but not listed: {sorted(registered - listed)}\n"
         f"  listed but not registered: {sorted(listed - registered)}"
+    )
+
+
+# What the repository root may hold. Agents read whatever lies there as a source of truth, so
+# working notes, plans and scratch files go to .temp/ (git-ignored), docs to docu/, test benches
+# to tests/. A new entry here needs a reason it cannot live in one of those.
+ROOT_ENTRIES = {
+    ".gitattributes",
+    ".github",
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    ".vscode",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "LICENSE",
+    "README.md",
+    "check.sh",
+    "contrib",
+    "docu",
+    "example",
+    "pyproject.toml",
+    "scripts",
+    "src",
+    "tests",
+    "uv.lock",
+    "vscode",
+}
+
+
+def test_repository_root_holds_only_the_allowed_entries() -> None:
+    try:
+        listed = subprocess.run(
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("not a git work tree")
+    entries = {line.split("/", 1)[0] for line in listed.splitlines() if line}
+    assert entries <= ROOT_ENTRIES, (
+        f"not allowed at the repository root: {sorted(entries - ROOT_ENTRIES)}. "
+        "Notes go to .temp/ (git-ignored), docs to docu/; see ROOT_ENTRIES in tests/test_docs.py."
     )

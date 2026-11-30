@@ -21,7 +21,7 @@ def _expected_test_name(stem: str) -> str:
     return f"test_{stem}.py"
 
 
-def main() -> int:
+def main() -> int:  # noqa: C901
     py_files = sorted(SRC.rglob("*.py"))
     py_files = [p for p in py_files if p.name != "__init__.py"]
 

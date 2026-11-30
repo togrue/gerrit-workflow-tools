@@ -1,7 +1,7 @@
 name: CI
 
 # Every pull request and every push to dev runs what AGENTS.md "Build and check" asks for:
-# ruff, mypy, the unit tests on Linux and Windows, the extension's tests and its e2e run.
+# ruff, mypy, vulture, the unit tests on Linux and Windows, the extension's tests and its e2e run.
 # Nightly and on demand it also runs the integration tests against a real Gerrit in Docker, and
 # the e2e run against the newest VS Code instead of the pinned one.
 
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   lint:
-    name: ruff and mypy
+    name: ruff, mypy and vulture
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -41,6 +41,10 @@ jobs:
         run: uv run mypy src
       - name: mypy tests
         run: uv run mypy tests
+      - name: vulture
+        run: uv run vulture
+      - name: vulture without the tests
+        run: uv run vulture src scripts tests/vulture_src_whitelist.py
 
   unit:
     name: pytest (${{ matrix.os }}, Python ${{ matrix.python }})

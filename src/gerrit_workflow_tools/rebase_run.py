@@ -102,7 +102,7 @@ def _git_rebase(cwd: Path, *args: str, env: dict[str, str] | None) -> int:
     ).returncode
 
 
-def run_interactive_rebase(
+def run_interactive_rebase(  # noqa: PLR0913
     run: RunContext,
     base: str,
     *,
@@ -268,7 +268,7 @@ def print_dropped(
     _told(said, f"to get it back: {back}")
 
 
-def print_outcome(
+def print_outcome(  # noqa: PLR0913
     outcome: RewriteOutcome,
     *,
     walk_on: str | None,

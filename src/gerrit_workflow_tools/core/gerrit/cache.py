@@ -216,7 +216,7 @@ class GerritCache(FollowUpCache, RememberedFacts):
             out[cid].append(payload)
         return out
 
-    def load_changes(
+    def load_changes(  # noqa: C901
         self,
         triplets: list[str],
         *,

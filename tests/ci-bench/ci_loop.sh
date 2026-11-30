@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Feedback loop: push a harmless and a breaking change of ci-demo with `ger`, wait for Jenkins
-# to vote Verified, print `ger log`. Needs the testenv/jenkins stack and the ci-demo project.
+# to vote Verified, print `ger log`. Needs the tests/ci-bench/jenkins stack and the ci-demo project.
 # Settings come from tests/integration/local.env (TESTENV_*); WAIT=<seconds> to wait for CI.
 set -euo pipefail
 . "$(dirname "$0")/env.sh"

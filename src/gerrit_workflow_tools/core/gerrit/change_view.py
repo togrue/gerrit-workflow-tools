@@ -233,7 +233,7 @@ def _owner_name(owner: object) -> str:
 
 
 @dataclass(frozen=True)
-class ChangeView:  # pylint: disable=too-many-instance-attributes
+class ChangeView:
     """A Gerrit ``ChangeInfo``, normalised. Build with :meth:`from_payload`."""
 
     key: str

@@ -445,8 +445,8 @@ def test_review_says_what_changed_since_your_last_review(
     """Re-reviewing patchset 2 after voting on 1: which files moved, and the diff to run."""
     store, keys, shas = gerrit
     git("config", "ger.user", "me", cwd=stack_repo)
-    store._accounts[7] = {"_account_id": 7, "username": "me"}  # pylint: disable=protected-access
-    store._self_account_id = 7  # pylint: disable=protected-access
+    store._accounts[7] = {"_account_id": 7, "username": "me"}
+    store._self_account_id = 7
     (stack_repo / "late.txt").write_text("added in patchset 2\n", encoding="utf-8")
     git("add", "late.txt", cwd=stack_repo)
     tree = git_out("write-tree", cwd=stack_repo)
@@ -502,7 +502,7 @@ def test_a_detached_head_outside_a_review_still_says_check_out_your_branch(
 
 def _permit(store: ChangeStore, key: str, **labels: list[str]) -> None:
     """Gerrit's ``permitted_labels`` for the caller on *key* (``Code_Review`` for ``Code-Review``)."""
-    row = store._changes[key]  # pylint: disable=protected-access
+    row = store._changes[key]
     row["permitted_labels"] = {label.replace("_", "-"): values for label, values in labels.items()}
 
 
@@ -555,8 +555,8 @@ def test_a_chain_vote_keeps_a_vote_you_gave_and_naming_the_change_replaces_it(
 ) -> None:
     """Finding 2 of the 2026-11-25 review walk: a chain +1 turned the reviewer's own -1 into +1."""
     store, keys, _shas = gerrit
-    store._self_account_id = 1000  # pylint: disable=protected-access  # whose votes are yours
-    store._accounts[1000] = {"_account_id": 1000, "username": "me"}  # pylint: disable=protected-access
+    store._self_account_id = 1000  # whose votes are yours
+    store._accounts[1000] = {"_account_id": 1000, "username": "me"}
     code, _out, err = _review(stack_repo, store, ["--vote", "-1", "--change", "101", "-y"], monkeypatch)
     assert code == ExitCode.OK, err
     _review(stack_repo, store, ["101"], monkeypatch)

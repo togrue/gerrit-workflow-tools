@@ -103,7 +103,7 @@ def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> 
     return run_cli_command(lambda: _run(argv, gerrit=gerrit))
 
 
-def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:  # pylint: disable=too-many-locals
+def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:  # noqa: C901
     parser = _build_parser()
     args = parser.parse_args(argv)
     run = init_cli_runtime(args, gerrit=gerrit)

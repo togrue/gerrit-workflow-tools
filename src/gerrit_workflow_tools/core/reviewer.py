@@ -227,7 +227,7 @@ def resolve_push_reviewers(
         return parse_reviewer_names(",".join(reviewer_flag_segments))
     try:
         rows = list(get_stack_snapshot(cwd, branch, head=branch, first_parent=True, settings=settings).commits)
-    except Exception:  # pylint: disable=broad-exception-caught
+    except Exception:
         rows = []
     scripted = default_reviewers_via_registry(
         repo_toplevel(cwd),

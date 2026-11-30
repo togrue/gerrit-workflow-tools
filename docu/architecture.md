@@ -1,6 +1,6 @@
 # Architecture overview
 
-How **`ger`** is structured, which module owns each concept, and how data flows between layers. Command behavior: [spec/commands/](spec/commands/). Vocabulary: [CONTEXT.md](../CONTEXT.md).
+How **`ger`** is structured, which module owns each concept, and how data flows between layers. Command behavior: [spec/commands/](spec/commands/). Vocabulary: [CONTEXT.md](CONTEXT.md).
 
 ---
 
@@ -139,7 +139,7 @@ Enforced by [`tests/test_architecture.py`](../tests/test_architecture.py), which
 - No module imports another module's `_private` name.
 - One owner per concept: git runs through `core/git_run.py` (ssh, for the event stream, only in `core/gerrit/event_source.py`), commit rows are read by `core/stack.py`, `HttpGerritRest` is built by `GerritService` (on first use) plus the few owners the test names, and a `GerritService` only by `RunContext.open`.
 - Every command builds its runtime with `init_cli_runtime` and wraps its body in `run_cli_command`. `cli_bash_completion.py` is exempt: it runs from shell startup and must not load `core/`.
-- Modules stay at or under 400 lines. Larger ones are pinned at their size and only shrink; so do counts of `# pylint: disable=too-many-*`.
+- Modules stay at or under 400 lines. Larger ones are pinned at their size and only shrink; so do counts of `# noqa` for Ruff's function-size rules (C901, PLR0912, PLR0913, PLR0915). The totals of other `# noqa` codes and of `# type: ignore` per tree may only go down as well. What the tests cannot see, a periodic [rules review](rules-review.md) looks for.
 
 Each rule's known exceptions are listed in the test and tied to an item in the [consolidation backlog](#consolidation-backlog).
 
@@ -584,7 +584,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | Module | Owns |
 |--------|------|
 | `core/gerrit/rest.py` | The `GerritRest` seam: the protocol, `GerritApiError` and `GerritUnavailableError` (Gerrit could not be asked at all), change-id path encoding, `parallel_map`, `self_account_id`, `strip_terminal_controls` (Gerrit text made safe to print; file paths kept as sent) and `printable_path` (a path escaped for printing) |
-| `core/gerrit/credentials.py` | Gerrit credentials, tied to their host: `GerritAuth`, `gerrit_auth_from_settings`, `gerrit_user_for`, `gerrit_secret_for` (`ger.<webUrl>.user` / `….token`; the unscoped `ger.token` with a warning) |
+| `core/gerrit/credentials.py` | Gerrit credentials, tied to their host: `GerritAuth`, `gerrit_auth_from_settings`, `gerrit_user_for` (`ger.<webUrl>.user` / `….token`; the unscoped `ger.token` with a warning) |
 | `core/gerrit/http_rest.py` | `HttpGerritRest`, the seam over HTTP; every response is passed through `strip_terminal_controls` as it is parsed |
 | `core/gerrit/change_queries.py` | Batched change queries over the seam: `OR` chunks under a URL budget, halving, per-ref fallback, freshness probe (`change_freshness_key`) |
 | `core/gerrit/service.py` | `GerritService`: cache-aware batching, trust window, `fetch_gerrit_data`, `fetch_review_chains` |

@@ -74,7 +74,7 @@ class ConfigSection:
     settings: tuple[ResolvedSetting, ...]
 
 
-def _spec(
+def _spec(  # noqa: PLR0913
     key: str,
     section: str,
     description: str,

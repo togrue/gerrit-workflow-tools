@@ -183,7 +183,7 @@ def _prefixed_wrap(text: str, width: int, *, prefix: str) -> list[str]:
     return [f"{prefix}{part}" for part in wrap_lines(text, room)]
 
 
-def _box_content_rows(
+def _box_content_rows(  # noqa: C901, PLR0912
     chain: CommentChain,
     gerrit_url: str | None,
     *,

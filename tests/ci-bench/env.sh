@@ -1,5 +1,5 @@
 # Sourced by deploy.sh and ci_loop.sh: loads tests/integration/local.env and applies defaults.
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LOCAL_ENV="${LOCAL_ENV:-$ROOT/tests/integration/local.env}"
 if [[ -f "$LOCAL_ENV" ]]; then set -a; . "$LOCAL_ENV"; set +a; fi
 : "${TESTENV_SSH:?set TESTENV_SSH (ssh host that runs Docker) in $LOCAL_ENV, see local.env.example}"

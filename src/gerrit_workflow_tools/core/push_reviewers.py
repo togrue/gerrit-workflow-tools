@@ -197,7 +197,7 @@ def _apply_failed(message: str) -> ReviewerApplyResult:
     return ReviewerApplyResult(ok=False, issues=[_not_applied(message)])
 
 
-def apply_reviewer_strategy_after_push_service(
+def apply_reviewer_strategy_after_push_service(  # noqa: C901, PLR0912, PLR0915
     service: GerritService,
     strategy: ReviewerStrategy,
     reviewers: list[str],

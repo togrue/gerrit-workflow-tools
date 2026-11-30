@@ -15,7 +15,7 @@ assumes nothing about living for the length of one command.
 **The vocabulary is binding.** *Local stack*, *ready boundary*, *changeish*, *triplet*,
 *Gerrit overlay*, *annotated stack*, *trust window*. Each of these means exactly one
 thing, in code, tests, docs, commit messages, and conversation. Definitions:
-[CONTEXT.md](CONTEXT.md). Do not invent a synonym for a term that already exists. That
+[docu/CONTEXT.md](docu/CONTEXT.md). Do not invent a synonym for a term that already exists. That
 is how the same concept ends up implemented twice under two names.
 
 **Show what you can.** A command reports everything it can report and fails only on
@@ -36,8 +36,11 @@ leaves the codebase with fewer ways to do a thing than before.
    extract, promote, merge copies. Tests stay green; no feature code in it.
 3. **Build** the change on top, in its own commit. Test through public entry points (a
    command's `main`, a `core/` function), with `ChangeStore` standing in for Gerrit.
-4. **Finish** when ruff, mypy and the full test suite are green and the commit body
-   states the net line change in `src/` (from `git diff --stat`).
+4. **Finish.** Done means `bash check.sh` and the full test suite are green on the commit
+   you hand over, plus `npm test` and `npm run e2e` when `vscode/` changed (see
+   [Build and check](#build-and-check)). The pre-commit hook runs only the fast guardrails
+   and CI runs the rest too late, so a change that has not passed both locally is not
+   done. The commit body states the net line change in `src/` (from `git diff --stat`).
 
 ## Shape
 
@@ -110,9 +113,13 @@ if [ -f ./scripts/pytest-on-remote.sh ]; then
 else
   uv run pytest -q
 fi
-bash check.sh       # ruff format, ruff check --fix, mypy src, mypy tests
+bash check.sh       # ruff format, ruff check --fix, mypy src, mypy tests, vulture (twice)
 cd vscode && npm ci && npm test && npm run e2e   # headless Linux: npm run e2e -- --get-vscode first
 ```
+
+The pytest-on-remote script in the block above is personal and not in the repository: it runs the
+suite on a Linux remote, which is much faster than Windows, and its tracebacks show Linux paths
+(`/home/...`). Without it, `uv run pytest -q` is the way, and the result counts the same.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same on every pull request,
 pytest on Linux and Windows. The integration tests against Gerrit in Docker run nightly and on
@@ -125,7 +132,7 @@ Copies drift silently when each is only tested against itself.
 ## Docs
 
 Docs change in the same commit as the code they describe. When you rename or delete a
-symbol, search `docu/`, `CONTEXT.md` and this file for it. When code and spec disagree,
+symbol, search `docu/` (its `CONTEXT.md` included) and this file for it. When code and spec disagree,
 one of them is wrong: fix it. Record a decision that would otherwise be re-litigated as
 an ADR.
 
@@ -133,7 +140,7 @@ an ADR.
 
 | Question | Read |
 |----------|------|
-| What does this term mean? | [CONTEXT.md](CONTEXT.md) |
+| What does this term mean? | [docu/CONTEXT.md](docu/CONTEXT.md) |
 | Which module owns this concept? | [architecture.md § Module catalog](docu/architecture.md#module-catalog) |
 | What is still duplicated? | [architecture.md § Consolidation backlog](docu/architecture.md#consolidation-backlog) |
 | How should this command behave? | [docu/SPEC.md](docu/SPEC.md), [docu/spec/commands/](docu/spec/commands/) |

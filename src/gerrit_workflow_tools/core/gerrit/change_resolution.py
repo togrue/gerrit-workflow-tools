@@ -109,7 +109,7 @@ def commit_or_change(cwd: Path | str | None, parsed: Changeish) -> tuple[Changei
     return (parsed, sha) if sha is not None or change is None else (change, None)
 
 
-def resolve_changeish(
+def resolve_changeish(  # noqa: PLR0913
     ref: str,
     *,
     client: GerritRest,
@@ -175,7 +175,7 @@ def _local_stack_commit(
     return matches[0] if matches else None
 
 
-def _resolve_on_gerrit(
+def _resolve_on_gerrit(  # noqa: PLR0913
     ref: str,
     *,
     client: GerritRest,
@@ -266,7 +266,7 @@ def _full_sha_in(stack: StackSnapshot, ref: str) -> str | None:
     return next((c.sha for c in stack.commits if c.sha == ref.lower()), None)
 
 
-def resolve_to_stack_sha(
+def resolve_to_stack_sha(  # noqa: C901, PLR0913
     ref: str,
     *,
     cwd: Path | str | None,
@@ -355,7 +355,7 @@ def _triplet_sibling_note(
     return local_sibling_note(LocalSibling(sha=sha, branch=stack.push_branch), branch=parsed.branch)
 
 
-def resolve_stack_changeish(
+def resolve_stack_changeish(  # noqa: PLR0913
     cwd: Path | str | None,
     ref: str,
     *,

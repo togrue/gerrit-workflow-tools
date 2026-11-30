@@ -23,7 +23,7 @@ from gerrit_workflow_tools.render.suggested_fixes import fixes_markdown
 _LOCAL_LABELS_MARKDOWN = {"note": "Note (private)", "local-draft": "Local draft (not on Gerrit)"}
 
 
-def format_comment_chain_markdown(
+def format_comment_chain_markdown(  # noqa: C901
     chain: CommentChain,
     gerrit_url: str | None,
     *,
@@ -77,7 +77,7 @@ def _fix_suggestions_markdown(edits: tuple[SuggestedEdit, ...]) -> list[str]:
     return [line for fix in fixes_markdown(edits) for line in (">", *(f"> {text}".rstrip() for text in fix))]
 
 
-def format_unresolved_section_markdown(
+def format_unresolved_section_markdown(  # noqa: C901
     chains: list[CommentChain],
     gerrit_url: str | None,
     *,

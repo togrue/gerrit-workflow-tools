@@ -118,7 +118,7 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def _check_args(p: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+def _check_args(p: argparse.ArgumentParser, args: argparse.Namespace) -> None:  # noqa: C901
     opens = args.changeish is not None or args.next or args.prev
     marks = args.seen is not None or args.unseen is not None
     if args.all and args.seen is None:
@@ -202,7 +202,7 @@ def next_steps(state: ReviewState, chain: list[int] | None, cwd: Path) -> str:
     return "next: " + " · ".join(steps)
 
 
-def _emit_state(
+def _emit_state(  # noqa: PLR0913
     state: ReviewState,
     *,
     chain: list[int] | None,
@@ -319,7 +319,7 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
     return _act(args, p, init_cli_runtime(args, gerrit=gerrit))
 
 
-def _act(args: argparse.Namespace, p: argparse.ArgumentParser, run: RunContext) -> int:
+def _act(args: argparse.Namespace, p: argparse.ArgumentParser, run: RunContext) -> int:  # noqa: C901, PLR0912
     cwd = run.cwd
     state = find_review(cwd, run.settings)
     if args.status:
