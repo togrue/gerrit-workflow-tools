@@ -2,8 +2,8 @@
 
 Its requests share one :class:`Reachability`: once Gerrit could not be reached, every request
 fails at once with that reason, so local work (a reword, a reorder, the stack itself) is not kept
-waiting for the connect timeout again and again. Meanwhile a thread asks the host every
-:data:`PROBE_SECONDS`; when it takes a connection again the failure is forgotten and the
+waiting for the connect timeout again and again. Meanwhile a thread asks Gerrit every
+:data:`PROBE_SECONDS` (:func:`answers`); when it answers HTTP again the failure is forgotten and the
 **activity sequence** goes up, so a client looks again and finds Gerrit back. A request with
 ``refresh=1`` (the user asked) forgets the failure too, and asks Gerrit itself.
 """

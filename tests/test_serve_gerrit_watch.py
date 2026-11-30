@@ -157,14 +157,48 @@ def test_a_failure_is_about_its_own_host() -> None:
     assert reachability.down(WEB) is None
 
 
-def test_answers_says_whether_the_host_takes_a_connection() -> None:
-    import socket
+def test_answers_says_whether_gerrit_answers_http_any_status_counting() -> None:
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-    with socket.socket() as server:
-        server.bind(("127.0.0.1", 0))
-        server.listen()
-        port = server.getsockname()[1]
-        assert answers(f"https://127.0.0.1:{port}")
+    seen: list[tuple[str, str | None]] = []
+
+    class _Gerrit(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            seen.append((self.path, self.headers.get("Authorization")))
+            self.send_response(404)  # an error status is still Gerrit answering
+            self.end_headers()
+
+        def log_message(self, *_args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Gerrit)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        assert answers(f"http://127.0.0.1:{port}/")
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert seen == [("/config/server/version", None)]  # no account needed, no credentials sent
     # Closed now: refused.
-    assert not answers(f"https://127.0.0.1:{port}", timeout=1)
+    assert not answers(f"http://127.0.0.1:{port}", timeout=1)
     assert not answers("not a url")
+
+
+def test_answers_asks_the_way_every_rest_request_goes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Through the REST transport's own opener, so a proxy the requests take, the probe takes too."""
+    from gerrit_workflow_tools.core import http_connect
+    from gerrit_workflow_tools.core.gerrit import reachability
+
+    # The one opener of the REST transport, with its proxy route: not a client of its own.
+    assert vars(reachability)["urlopen"] is vars(http_rest)["urlopen"] is http_connect.urlopen
+    asked: list[str] = []
+
+    def _through_the_proxy(url: str, *, timeout: float) -> Any:
+        asked.append(url)
+        raise URLError(TimeoutError("timed out"))
+
+    monkeypatch.setattr(reachability, "urlopen", _through_the_proxy)
+    assert not answers(WEB)
+    assert asked == [f"{WEB}/config/server/version"]

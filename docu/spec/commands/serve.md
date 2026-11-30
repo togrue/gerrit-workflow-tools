@@ -179,8 +179,8 @@ Once Gerrit could not be reached (`unreachable`, `no-answer`), every request fai
 that reason instead of waiting for it again: each answers what it can without Gerrit, as it
 would after that wait (`gerrit_unavailable`, the overview's `error`), and local work — the
 stack, a reword, a reorder, an undo — is never kept waiting for the connect timeout. Meanwhile
-the service tries to connect to the host every 15 s; when it takes a connection, the failure is
-forgotten and the **activity sequence** goes up, so a client looks again and finds Gerrit back.
+the service asks Gerrit for `/config/server/version` every 15 s (no credentials, through the
+proxy the requests use); when it answers, with any HTTP status, the failure is forgotten and the **activity sequence** goes up, so a client looks again and finds Gerrit back.
 A request with `refresh=1` asks Gerrit itself. Rejected credentials are not remembered: each
 request asks ([ADR-0016](../../adr/0016-serve-remembers-a-gerrit-that-did-not-answer.md)).
 

@@ -432,7 +432,7 @@ Each request gets a fresh `Context` over its own **run context**: a new read of 
 
 When it can, the service also follows Gerrit's **event stream** (`core/gerrit/event_stream.py`, over `core/gerrit/event_source.py`): one background reader applies each event to the Gerrit cache under the request lock (dropping that change's rows, ADR-0012) and raises the **activity sequence** (`server/activity.py`) that clients long-poll. Without it nothing changes but the sequence, which then never moves.
 
-A Gerrit that does not answer is waited for once, not by every request: the requests share one `Reachability` (`server/gerrit_watch.py`), so after a failure each fails at once with it and local work goes on undelayed, while a background probe asks the host every 15 s and raises the activity sequence once it takes a connection again. `refresh=1` asks Gerrit itself. It remembers a failure, never an answer, so it is no trust window ([ADR-0016](adr/0016-serve-remembers-a-gerrit-that-did-not-answer.md)).
+A Gerrit that does not answer is waited for once, not by every request: the requests share one `Reachability` (`server/gerrit_watch.py`), so after a failure each fails at once with it and local work goes on undelayed, while a background probe asks the host every 15 s and raises the activity sequence once it answers HTTP again (through the requests' own proxy route). `refresh=1` asks Gerrit itself. It remembers a failure, never an answer, so it is no trust window ([ADR-0016](adr/0016-serve-remembers-a-gerrit-that-did-not-answer.md)).
 
 ---
 
@@ -588,7 +588,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/gerrit/rest.py` | The `GerritRest` seam: the protocol, `GerritApiError` and `GerritUnavailableError` (Gerrit could not be asked at all), change-id path encoding, `parallel_map`, `self_account_id`, `strip_terminal_controls` (Gerrit text made safe to print; file paths kept as sent) and `printable_path` (a path escaped for printing) |
 | `core/gerrit/credentials.py` | Gerrit credentials, tied to their host: `GerritAuth`, `gerrit_auth_from_settings`, `gerrit_user_for` (`ger.<webUrl>.user` / `….token`; the unscoped `ger.token` with a warning) |
 | `core/gerrit/http_rest.py` | `HttpGerritRest`, the seam over HTTP; every response is passed through `strip_terminal_controls` as it is parsed |
-| `core/gerrit/reachability.py` | `Reachability`: the last failure to reach a Gerrit, until it answers again (a run's own, or shared by `ger serve`'s requests), and `answers` (does the host take a connection) |
+| `core/gerrit/reachability.py` | `Reachability`: the last failure to reach a Gerrit, until it answers again (a run's own, or shared by `ger serve`'s requests), and `answers` (does Gerrit answer HTTP, asked through the REST transport's opener) |
 | `core/gerrit/change_queries.py` | Batched change queries over the seam: `OR` chunks under a URL budget, halving, per-ref fallback, freshness probe (`change_freshness_key`) |
 | `core/gerrit/service.py` | `GerritService`: cache-aware batching, trust window, `fetch_gerrit_data`, `fetch_review_chains` |
 | `core/gerrit/changes.py` | `ChangeApi`: ChangeInfo payloads through the cache (`get_payloads` by id, `query` for a listing, `by_commit`: light request first, details only for what moved), footer lookups, reviewer writes |

@@ -3,19 +3,20 @@ not each wait for a host that just did not answer.
 
 A CLI run has one client and one reachability for its length: after one failure the rest of the
 run fails at once (``HttpGerritRest``). ``ger serve`` shares one across its requests, so a Gerrit
-that is down costs the connect timeout once, not once per request, and probes the host in the
-background until it answers again (``server/gerrit_watch.py``). It remembers a failure, never an
-answer: nothing Gerrit said is served from it.
+that is down costs the connect timeout once, not once per request, and asks the host in the
+background, over HTTP as every request goes, until it answers again (``server/gerrit_watch.py``).
+It remembers a failure, never an answer: nothing Gerrit said is served from it.
 """
 
 from __future__ import annotations
 
 import threading
 from collections.abc import Callable
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 
 from gerrit_workflow_tools.core.gerrit.rest import GerritUnavailableError
-from gerrit_workflow_tools.core.http_connect import CONNECT_TIMEOUT, connect
+from gerrit_workflow_tools.core.http_connect import CONNECT_TIMEOUT, urlopen
 
 
 class Reachability:
@@ -51,16 +52,23 @@ class Reachability:
         return was_down
 
 
+PROBE_PATH = "config/server/version"
+"""What the probe asks for: Gerrit's version, which needs no account (no ``/a/``, no credentials)."""
+
+
 def answers(web_base: str, *, timeout: float = CONNECT_TIMEOUT) -> bool:
-    """Whether the host of *web_base* takes a connection: the cheapest question that tells a Gerrit
-    that is back from one still down. It sends nothing, credentials least of all."""
-    parts = urlsplit(web_base)
-    if not parts.hostname:
+    """Whether the Gerrit at *web_base* answers HTTP again, asked the way every REST request is.
+
+    Through the same opener (:func:`urlopen`), so a proxy the requests go through is the one the
+    probe goes through too. Any HTTP answer counts, an error status as well: Gerrit is there to
+    say it. Nothing is sent but the path, credentials least of all.
+    """
+    if not urlsplit(web_base).hostname:
         return False
-    port = parts.port or (443 if parts.scheme == "https" else 80)
     try:
-        sock = connect((parts.hostname, port), timeout)
-    except OSError:
+        with urlopen(f"{web_base.rstrip('/')}/{PROBE_PATH}", timeout=timeout):
+            return True
+    except HTTPError:
+        return True
+    except (OSError, ValueError):  # URLError is an OSError: refused, unknown host, no answer
         return False
-    sock.close()
-    return True
