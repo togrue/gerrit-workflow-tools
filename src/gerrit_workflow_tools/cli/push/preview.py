@@ -6,6 +6,7 @@ import re
 import sys
 from collections.abc import Callable
 
+from gerrit_workflow_tools.cli.push._input_line import KW_CHAIN_REVIEWERS
 from gerrit_workflow_tools.core.push.checks import PushBoundary
 from gerrit_workflow_tools.core.push.options import push_argvs, wip_commits
 from gerrit_workflow_tools.core.push.plan import (
@@ -23,7 +24,6 @@ from gerrit_workflow_tools.core.reviewers.accounts import ReviewerStrategy
 from gerrit_workflow_tools.core.reviewers.after_push import PushMark, needs_rest_assignment
 from gerrit_workflow_tools.core.stack.local_stack import Commit
 from gerrit_workflow_tools.core.words import counted
-from gerrit_workflow_tools.push_input_line import KW_CHAIN_REVIEWERS
 from gerrit_workflow_tools.render.style import (
     ANSI_BLUE,
     ANSI_BOLD,

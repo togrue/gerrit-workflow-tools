@@ -8,6 +8,9 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from gerrit_workflow_tools.cli.push.confirm import confirm_gerrit_push, prompt_initial_options
+from gerrit_workflow_tools.cli.push.outcome import finish_and_record, finish_push, print_refusal
+from gerrit_workflow_tools.cli.push.preview import print_nothing_to_push
 from gerrit_workflow_tools.cli_args import (
     add_branch_arg,
     add_color_args,
@@ -41,9 +44,6 @@ from gerrit_workflow_tools.core.rewrite.step_outcome import record_outcome, refu
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.core.words import counted
-from gerrit_workflow_tools.push_confirm import confirm_gerrit_push, prompt_initial_options
-from gerrit_workflow_tools.push_outcome import finish_and_record, finish_push, print_refusal
-from gerrit_workflow_tools.push_preview import print_nothing_to_push
 from gerrit_workflow_tools.render.style import ANSI_DIM_GRAY, color_text
 from gerrit_workflow_tools.summary_highlight import branch_summary_highlighter
 from gerrit_workflow_tools.upstream_interactive import require_branch_upstream
@@ -330,7 +330,7 @@ def _confirm_and_push(  # noqa: PLR0913
     added.sent = True
     code = finish_and_record(cwd, execute(run, confirmed), confirmed)
     if code == 0 and confirmed.options != prepared.options:
-        from gerrit_workflow_tools.push_options_history import remember_push_options
+        from gerrit_workflow_tools.cli.push.options_history import remember_push_options
 
         remember_push_options(cwd, confirmed, settings=settings)
     return code

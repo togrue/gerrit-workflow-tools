@@ -13,11 +13,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from gerrit_workflow_tools.cli.push._input_line import parse
+from gerrit_workflow_tools.cli.push._input_prompt import LINE_HELP
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_push import main as push_main
 from gerrit_workflow_tools.core.stack.local_stack import commits_in_range
-from gerrit_workflow_tools.push_input_line import parse
-from gerrit_workflow_tools.push_input_prompt import LINE_HELP
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import at_older_patchsets, build_details_by_change_id
 from tests.conftest import run_cli
@@ -43,7 +43,7 @@ def _store(stack_repo: Path, *, updated: bool = True, wip: bool = False) -> tupl
 def _answering(monkeypatch: pytest.MonkeyPatch, *answers: str) -> tuple[MagicMock, list[dict[str, object]]]:
     """The confirmation is the push options line, typed *answers* in turn; ``git push`` is mocked."""
     monkeypatch.setattr(sys, "stdin", _Tty())
-    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.options_line_available", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.options_line_available", lambda: True)
     pending, calls = list(answers), []
 
     def _prompt(*_a: object, **kw: object) -> object:
@@ -51,7 +51,7 @@ def _answering(monkeypatch: pytest.MonkeyPatch, *answers: str) -> tuple[MagicMoc
         assert pending, "the prompt opened again with no answer left"
         return parse(pending.pop(0))
 
-    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.prompt_reviewers_line", _prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line", _prompt)
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     return mock_run, calls

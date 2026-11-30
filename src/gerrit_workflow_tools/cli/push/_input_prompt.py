@@ -26,10 +26,7 @@ from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.lexers import Lexer
 from prompt_toolkit.validation import ValidationError, Validator
 
-from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.reviewers.accounts import ReviewerStrategy, branch_reviewers, resolve_push_reviewers
-from gerrit_workflow_tools.core.rewrite.step_outcome import record_outcome
-from gerrit_workflow_tools.push_input_line import (
+from gerrit_workflow_tools.cli.push._input_line import (
     KEYWORDS_HINT,
     KW_CHAIN_REVIEWERS,
     KW_LAZY,
@@ -45,13 +42,16 @@ from gerrit_workflow_tools.push_input_line import (
     apply_session_strategy,
     parse,
 )
-from gerrit_workflow_tools.push_options_history import (
+from gerrit_workflow_tools.cli.push._reviewer_catalog import ReviewerCatalog
+from gerrit_workflow_tools.cli.push.options_history import (
     HistoryCursor,
     load_push_options_history,
     push_options_history_identity,
 )
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.reviewers.accounts import ReviewerStrategy, branch_reviewers, resolve_push_reviewers
+from gerrit_workflow_tools.core.rewrite.step_outcome import record_outcome
 from gerrit_workflow_tools.render.style import is_color_enabled
-from gerrit_workflow_tools.reviewer_catalog import ReviewerCatalog
 
 
 LINE_HELP = """\

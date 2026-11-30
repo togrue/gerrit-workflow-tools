@@ -10,6 +10,15 @@ import logging
 import sys
 from pathlib import Path
 
+from gerrit_workflow_tools.cli.push._input_line import (
+    KW_CHAIN_REVIEWERS,
+    KW_PUBLISH_DRAFTS,
+    ParseResult,
+    PushLineState,
+    format_canonical,
+)
+from gerrit_workflow_tools.cli.push._input_prompt import LINE_HELP
+from gerrit_workflow_tools.cli.push.preview import print_dry_run, print_plan_status, print_push_preview
 from gerrit_workflow_tools.cli_common import ExitCode, require_prompt
 from gerrit_workflow_tools.cli_terminal import ask_choice, confirm, prompt_toolkit_can_run
 from gerrit_workflow_tools.core.config.settings import Settings
@@ -29,15 +38,6 @@ from gerrit_workflow_tools.core.reviewers.after_push import change_ref_of
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.core.words import counted
-from gerrit_workflow_tools.push_input_line import (
-    KW_CHAIN_REVIEWERS,
-    KW_PUBLISH_DRAFTS,
-    ParseResult,
-    PushLineState,
-    format_canonical,
-)
-from gerrit_workflow_tools.push_input_prompt import LINE_HELP
-from gerrit_workflow_tools.push_preview import print_dry_run, print_plan_status, print_push_preview
 from gerrit_workflow_tools.summary_highlight import SummaryHighlighter
 
 
@@ -97,7 +97,7 @@ def prompt_reviewers_line(  # noqa: PLR0913
 
     A *text* is the starting line instead, when the line opens again after help or a refused reviewer.
     """
-    from gerrit_workflow_tools.push_input_prompt import prompt_branch_push_options
+    from gerrit_workflow_tools.cli.push._input_prompt import prompt_branch_push_options
 
     return prompt_branch_push_options(
         cwd,

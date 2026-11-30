@@ -7,9 +7,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from gerrit_workflow_tools import push_input_prompt as pip, push_options_history as hist
+from gerrit_workflow_tools.cli.push import _input_prompt as pip, options_history as hist
+from gerrit_workflow_tools.cli.push._input_line import apply_session_strategy, format_canonical, parse
 from gerrit_workflow_tools.core.gerrit.paths import push_options_history_path
-from gerrit_workflow_tools.push_input_line import apply_session_strategy, format_canonical, parse
 
 
 WEB = "https://gerrit.example.com"

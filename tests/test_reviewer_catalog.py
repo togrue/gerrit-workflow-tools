@@ -4,9 +4,9 @@ import threading
 import time
 from typing import Any
 
-from gerrit_workflow_tools.push_input_line import PushLineState
-from gerrit_workflow_tools.push_input_prompt import _bottom_toolbar
-from gerrit_workflow_tools.reviewer_catalog import _REQUEST_INTERVAL_SECONDS, ReviewerCatalog
+from gerrit_workflow_tools.cli.push._input_line import PushLineState
+from gerrit_workflow_tools.cli.push._input_prompt import _bottom_toolbar
+from gerrit_workflow_tools.cli.push._reviewer_catalog import _REQUEST_INTERVAL_SECONDS, ReviewerCatalog
 
 
 class _FakeClient:
@@ -155,7 +155,7 @@ def test_stale_complete_generation_is_ignored() -> None:
     client = _FakeClient()
     c = ReviewerCatalog(client=client, candidates=[], change_ref="proj~main~I1", start_worker=False)
     try:
-        from gerrit_workflow_tools.reviewer_catalog import _Job
+        from gerrit_workflow_tools.cli.push._reviewer_catalog import _Job
 
         with c._lock:
             c._complete_generation["ben"] = 2

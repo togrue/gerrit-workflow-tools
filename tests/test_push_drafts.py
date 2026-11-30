@@ -9,11 +9,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from gerrit_workflow_tools.cli.push._input_line import parse as parse_push_options_line
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_push import main as push_main
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range
-from gerrit_workflow_tools.push_input_line import parse as parse_push_options_line
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import at_older_patchsets, build_details_by_change_id, web_edit
 from tests.conftest import run_cli
@@ -245,7 +245,7 @@ def test_drafts_on_an_outdated_change_are_named(stack_repo: Path, monkeypatch: p
 def _line_answers(monkeypatch: pytest.MonkeyPatch, answer: str | None) -> list[dict[str, object]]:
     """Make the confirmation the push options line; *answer* is what is typed, ``None`` takes the starting line."""
     monkeypatch.setattr(sys, "stdin", _Tty())
-    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.options_line_available", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.options_line_available", lambda: True)
     monkeypatch.setattr("builtins.input", lambda *_a: pytest.fail("drafts use the push options line too"))
     calls: list[dict[str, object]] = []
 
@@ -253,7 +253,7 @@ def _line_answers(monkeypatch: pytest.MonkeyPatch, answer: str | None) -> list[d
         calls.append(kw)
         return parse_push_options_line(str(kw["suffix"]) if answer is None else answer)
 
-    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.prompt_reviewers_line", _prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line", _prompt)
     return calls
 
 

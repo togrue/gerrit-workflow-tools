@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from gerrit_workflow_tools.cli.push._input_line import KEYWORDS_HINT, PushLineState
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
@@ -29,7 +30,6 @@ from gerrit_workflow_tools.core.reviewers.completion import (
     is_reviewer_login_token,
     slug_from_suggest_or_account_row,
 )
-from gerrit_workflow_tools.push_input_line import KEYWORDS_HINT, PushLineState
 
 
 _DEFAULT_STATUS_HINT = KEYWORDS_HINT

@@ -612,8 +612,8 @@ def test_push_prompt_completes_reviewers_on_the_push_branch_change(
     import sys
     from unittest.mock import MagicMock
 
-    from gerrit_workflow_tools.push_input_line import ParseResult, parse as parse_push_options_line
-    from gerrit_workflow_tools.reviewer_catalog import ReviewerCatalog
+    from gerrit_workflow_tools.cli.push._input_line import ParseResult, parse as parse_push_options_line
+    from gerrit_workflow_tools.cli.push._reviewer_catalog import ReviewerCatalog
 
     store, on_main = _stack_with_dev_siblings(
         stack_repo, accounts={7: {"_account_id": 7, "username": "alice"}}, older_patchsets=True
@@ -632,9 +632,9 @@ def test_push_prompt_completes_reviewers_on_the_push_branch_change(
         return parse_push_options_line("")
 
     monkeypatch.setattr(sys, "stdin", _TtyStdin())
-    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.options_line_available", lambda: True)
-    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.prompt_reviewers_line", _prompt)
-    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.prompt_save_reviewers", lambda: False)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.options_line_available", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line", _prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_save_reviewers", lambda: False)
     monkeypatch.setattr("builtins.input", lambda *_a: pytest.fail("the options line replaces the [Y/n/r] question"))
     pushed = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", pushed)

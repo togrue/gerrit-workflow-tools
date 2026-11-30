@@ -7,6 +7,12 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from gerrit_workflow_tools.cli.push.preview import (
+    print_not_sent,
+    print_ready_boundary_notice,
+    update_line,
+    update_line_head,
+)
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.push.plan import (
@@ -22,12 +28,6 @@ from gerrit_workflow_tools.core.push.unchanged import StateUpdateFailure
 from gerrit_workflow_tools.core.reviewers.after_push import ReviewerApplyChangeOutcome, ReviewerApplyResult
 from gerrit_workflow_tools.core.rewrite.step_outcome import record_outcome
 from gerrit_workflow_tools.core.words import counted
-from gerrit_workflow_tools.push_preview import (
-    print_not_sent,
-    print_ready_boundary_notice,
-    update_line,
-    update_line_head,
-)
 from gerrit_workflow_tools.render.style import ANSI_BOLD, ANSI_CYAN, color_short_sha, color_text
 from gerrit_workflow_tools.summary_highlight import branch_summary_highlighter
 

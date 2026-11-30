@@ -9,11 +9,11 @@ from __future__ import annotations
 import contextlib
 from pathlib import Path
 
+from gerrit_workflow_tools.cli.push._input_line import PushLineState, format_canonical, parse
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.paths import push_options_history_path
 from gerrit_workflow_tools.core.gerrit.stack_context import stack_project
 from gerrit_workflow_tools.core.push.plan import PushPlan
-from gerrit_workflow_tools.push_input_line import PushLineState, format_canonical, parse
 
 
 _HISTORY_LIMIT = 20

@@ -183,7 +183,12 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:  # noqa: 
 
     logger.debug("ger rebase: base=%s onto_remote=%s", base[:8], use_onto_remote)
     code = run_interactive_rebase(
-        run, base, sequence_editor="rebase_enricher", env=env, autosquash=args.autosquash, before=read
+        run,
+        base,
+        sequence_editor="rebase_enricher",
+        env=env,
+        autosquash=args.autosquash,
+        before=read,
     )
     if in_place and code == 0 and not rebase_in_progress(cwd):
         _advise_upstream_moved(run, branch)

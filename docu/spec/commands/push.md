@@ -112,7 +112,7 @@ The preview is built from the plan (`sent_commits` and `state_updates` in `core/
 
 `--dry-run` prints the `git push` line only when the real run would push; when it would only set options over REST, `[dry-run] no git push: Gerrit already has these commits` on stderr. Its `[dry-run]` lines come after the preview and the status line, also when both streams go to one pipe. After the push each update prints `set <sha> # <subject>  …`. A failed update fails the command, so it is an error naming the commit and ending in Gerrit's own reason; the same failure on several commits is one line naming them all (`error: could not set r=nosuchuser on 2 commits (abc1234, def5678): Gerrit HTTP 400: Account 'nosuchuser' not found; nosuchuser does not identify a registered user or group`). A name Gerrit has no account for rarely gets that far: under the `push` strategy it is caught before anything is sent (see Confirmation output), so this is what is left when that check could not ask Gerrit. It exits non-zero, as for reviewers. Without Gerrit's view of the changes (no credentials) nothing can be set, and a `no new changes` push says so. The cached state of every updated change is dropped. A push without these options makes no extra call. Hashtags are not a `ger push` option.
 
-Interactive push line (`push_input_prompt`) can set strategy keywords; see module `push_input_line.py`.
+Interactive push line (`push_input_prompt`) can set strategy keywords; see module `cli/push/_input_line.py`.
 
 ### Push-options history
 
