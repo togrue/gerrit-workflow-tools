@@ -1,4 +1,4 @@
-"""Architecture guardrails: layer direction, one owner per concept, size ratchets.
+"""Architecture guardrails: layer direction, one owner per concept, size and interface ratchets.
 
 Every rule carries a table of known exceptions. Each entry is today's debt and names the
 item in ``docu/architecture.md`` § Consolidation backlog that retires it. The tables only
@@ -353,13 +353,13 @@ def test_commands_use_shared_runtime() -> None:
 
 # --- Ratchets ----------------------------------------------------------------------
 
-MAX_LINES = 400
+MAX_LINES = 800
 
 # Files already over MAX_LINES, pinned at their size. They may only shrink; lower the
 # number when they do. A file here that must grow needs an extraction commit first.
-SIZE_BASELINE = {
-    "reviewer_catalog.py": 472,
-}
+# The cap is loose on purpose: a module is judged by its package's interface (below), not
+# by its length. A tight cap only rewards splitting one concept over several files.
+SIZE_BASELINE: dict[str, int] = {}
 
 
 def test_module_size_ratchet() -> None:
@@ -379,6 +379,144 @@ def test_module_size_ratchet() -> None:
             problems.append(f"{rel}: shrank to {n} lines — {target} in SIZE_BASELINE.")
     problems += [f"{rel}: in SIZE_BASELINE but no longer exists." for rel in SIZE_BASELINE if rel not in SOURCES]
     assert not problems, "\n".join(problems)
+
+
+# --- Package interfaces -------------------------------------------------------------
+#
+# A package is one directory of the source tree; a subpackage is a package of its own.
+# Its interface is what modules outside it import from it: each distinct name, and each
+# module imported whole, counted once. Lazy imports count; the tests do not. A package's
+# __init__.py re-exports nothing: a command imports only the modules it uses, so a run
+# loads only that part of the program.
+
+
+def _package_of(rel: str) -> str:
+    return rel.rpartition("/")[0] or "(root)"
+
+
+def _interfaces() -> dict[str, set[str]]:
+    found: dict[str, set[str]] = {}
+    for i in IMPORTS:
+        package = _package_of(i.target)
+        if _package_of(i.importer) != package:
+            found.setdefault(package, set()).add(f"{i.target}:{i.name or '*'}")
+    return found
+
+
+# The size of each package's interface. A pin may only go down: lower it when the
+# interface shrinks. Raising one, or adding a package, is a design decision for a human.
+# A deep package does a lot behind few names.
+INTERFACE_BASELINE: dict[str, int] = {
+    "(root)": 5,
+    "core": 386,
+    "core/gerrit": 51,
+    "render": 73,
+    "server": 8,
+}
+
+
+def test_package_interface_ratchet() -> None:
+    interfaces = _interfaces()
+    packages = {_package_of(rel) for rel in MODULES}
+    problems: list[str] = []
+    for package in sorted(packages):
+        n = len(interfaces.get(package, set()))
+        pinned = INTERFACE_BASELINE.get(package)
+        if pinned is None:
+            problems.append(f"{package}: a package with no pin; its interface has {n} names.")
+        elif n > pinned:
+            problems.append(
+                f"{package}: its interface grew to {n} names (pinned at {pinned}). Use what it already "
+                f"offers, or move the code that needs more into the package."
+            )
+        elif n < pinned:
+            problems.append(f"{package}: its interface shrank to {n} names — lower its pin in INTERFACE_BASELINE.")
+    problems += [
+        f"{p}: in INTERFACE_BASELINE but no longer a package." for p in INTERFACE_BASELINE if p not in packages
+    ]
+    assert not problems, "\n".join(problems)
+
+
+def _is_private_module(rel: str) -> bool:
+    name = rel.rpartition("/")[2]
+    return name.startswith("_") and not name.startswith("__")
+
+
+def test_private_modules_stay_in_their_package() -> None:
+    found = {
+        f"{i.importer} -> {i.target}"
+        for i in IMPORTS
+        if _is_private_module(i.target) and _package_of(i.importer) != _package_of(i.target)
+    }
+    _check(
+        "private module imported from another package",
+        found,
+        {},
+        "A _module is its package's implementation. Import what the package offers publicly, "
+        "or make the module public, which widens the package's interface.",
+    )
+
+
+# Modules of a package only that package uses, still public until the package they
+# belong in exists (docu/architecture.md § Consolidation backlog: packages by concept).
+PUBLIC_INTERNAL_DEBT: dict[str, str] = {
+    "core/attention_strategy.py": "packages by concept",
+    "core/ci_findings.py": "packages by concept",
+    "core/ci_findings_blocks.py": "packages by concept",
+    "core/ci_findings_located.py": "packages by concept",
+    "core/ci_findings_tests.py": "packages by concept",
+    "core/ci_findings_tests_jvm.py": "packages by concept",
+    "core/ci_jenkins.py": "packages by concept",
+    "core/ci_log.py": "packages by concept",
+    "core/ci_paths.py": "packages by concept",
+    "core/code_facts.py": "packages by concept",
+    "core/config_listing.py": "packages by concept",
+    "core/ger_registry.py": "packages by concept",
+    "core/gerrit/cache_facts.py": "packages by concept",
+    "core/gerrit/cache_follow_ups.py": "packages by concept",
+    "core/gerrit/cache_rows.py": "packages by concept",
+    "core/gerrit/cache_schema.py": "packages by concept",
+    "core/gerrit/change_queries.py": "packages by concept",
+    "core/gerrit/direct_address.py": "packages by concept",
+    "core/gerrit/resolution.py": "packages by concept",
+    "core/git_version.py": "packages by concept",
+    "core/local_comments.py": "packages by concept",
+    "core/patchset_history.py": "packages by concept",
+    "core/ready_calc.py": "packages by concept",
+    "core/replay_session.py": "packages by concept",
+    "core/review_chain_graph.py": "packages by concept",
+    "core/review_worktree.py": "packages by concept",
+    "core/reviewers_strategy.py": "packages by concept",
+    "core/tracked_changes.py": "packages by concept",
+    "render/comments_markdown.py": "packages by concept",
+    "render/detail_lines.py": "packages by concept",
+    "server/actions.py": "packages by concept",
+    "server/diff_views.py": "packages by concept",
+    "server/request.py": "packages by concept",
+    "server/stack_views.py": "packages by concept",
+    "server/vote.py": "packages by concept",
+}
+
+
+def test_modules_only_their_package_uses_are_private() -> None:
+    importers: dict[str, set[str]] = {}
+    for i in IMPORTS:
+        importers.setdefault(i.target, set()).add(i.importer)
+    found = {
+        rel
+        for rel, by in importers.items()
+        if not _is_private_module(rel)
+        and not rel.endswith("__init__.py")
+        and _package_of(rel) != "(root)"
+        and rel not in COMMAND_MODULES
+        and all(_package_of(b) == _package_of(rel) for b in by)
+    }
+    _check(
+        "module used only inside its package is public",
+        found,
+        PUBLIC_INTERNAL_DEBT,
+        "Rename it to _<name>.py: it is the package's implementation, not part of its interface.",
+    )
 
 
 # A noqa comment for one of Ruff's size rules (C901 complexity, PLR0912 branches, PLR0913

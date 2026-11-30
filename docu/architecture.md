@@ -139,7 +139,8 @@ Enforced by [`tests/test_architecture.py`](../tests/test_architecture.py), which
 - No module imports another module's `_private` name.
 - One owner per concept: git runs through `core/git_run.py` (ssh, for the event stream, only in `core/gerrit/event_source.py`), commit rows are read by `core/stack.py`, `HttpGerritRest` is built by `GerritService` (on first use) plus the few owners the test names, and a `GerritService` only by `RunContext.open`.
 - Every command builds its runtime with `init_cli_runtime` and wraps its body in `run_cli_command`. `cli_bash_completion.py` is exempt: it runs from shell startup and must not load `core/`.
-- Modules stay at or under 400 lines. Larger ones are pinned at their size and only shrink; so do counts of `# noqa` for Ruff's function-size rules (C901, PLR0912, PLR0913, PLR0915). The totals of other `# noqa` codes and of `# type: ignore` per tree may only go down as well. What the tests cannot see, a periodic [rules review](rules-review.md) looks for.
+- A package's **interface**, the names modules outside it import from it, is pinned per package and only shrinks: a deep package does much behind few names. A module only its own package uses is private (its file name starts with an underscore), and no other package imports it. A package's `__init__.py` re-exports nothing, so a command loads only the modules it uses.
+- Modules stay at or under 800 lines, loose on purpose: a tight cap only splits one concept over several files. Larger ones are pinned at their size and only shrink; so do counts of `# noqa` for Ruff's function-size rules (C901, PLR0912, PLR0913, PLR0915). The totals of other `# noqa` codes and of `# type: ignore` per tree may only go down as well. What the tests cannot see, a periodic [rules review](rules-review.md) looks for.
 
 Each rule's known exceptions are listed in the test and tied to an item in the [consolidation backlog](#consolidation-backlog).
 
@@ -669,7 +670,8 @@ Concepts that still exist more than once, ranked by how far the copies have **dr
 
 1. **One reviewer normalizer.** Reviewer logic is spread over `core/reviewer.py`, `core/reviewer_completion.py`, `core/push_reviewers.py`, `core/reviewers_strategy.py` and `reviewer_catalog.py`.
 2. **Show resolution vs generic resolution.** `core/gerrit_show.py` wraps `resolve_changeish` and builds a row for a remote-only change itself (through the service's `ChangeApi`, so the cache: every caller passes `changes`, which is now required), next to what `ger resolve` already exposes. `gerrit_show.resolve_range_endpoint_sha` re-implements `change_resolution.resolve_to_stack_sha`.
-3. **Flags defined per command.** A flag several commands take (`--branch`, `-y`, `--dry-run`, `--debug-log`, …) was written out in each, with its own help text, so the same flag drifted apart. Tracked by `test_a_flag_means_one_thing` and `test_help_text_style`.
+3. **Packages by concept.** `core/` grew flat, with the concept in a file-name prefix (`ci_*`, `push_*`, `rebase_*`, …) instead of a package. Modules move into one package per concept; the modules only their package uses become private. Tracked by `PUBLIC_INTERNAL_DEBT` in `test_modules_only_their_package_uses_are_private`.
+4. **Flags defined per command.** A flag several commands take (`--branch`, `-y`, `--dry-run`, `--debug-log`, …) was written out in each, with its own help text, so the same flag drifted apart. Tracked by `test_a_flag_means_one_thing` and `test_help_text_style`.
 
 ---
 

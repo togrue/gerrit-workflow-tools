@@ -18,7 +18,7 @@ labelled `rules-review`; with none, the last 50 commits.
    [consolidation backlog](architecture.md#consolidation-backlog); report only new ones, or
    known ones that grew.
 2. **Baselines that grew.** Any entry added to or raised in `SIZE_BASELINE`,
-   `TOO_MANY_BASELINE` or `SUPPRESSION_BASELINE` in
+   `INTERFACE_BASELINE`, `TOO_MANY_BASELINE` or `SUPPRESSION_BASELINE` in
    [`tests/test_architecture.py`](../tests/test_architecture.py), any new exception in the
    dictionaries the `_check` rules there take, and any new name in vulture's whitelists
    (`pyproject.toml` and [`tests/vulture_src_whitelist.py`](../tests/vulture_src_whitelist.py)).

@@ -31,8 +31,8 @@ leaves the codebase with fewer ways to do a thing than before.
 
 1. **Locate.** Name the owning module for every concept the task touches. If the task
    does not fit the model, say so and propose the extension before writing code.
-2. **Make room.** When the owner lacks the shape you need, or a file you must grow is
-   pinned in the size ratchet, land a behaviour-preserving refactor commit first:
+2. **Make room.** When the owner lacks the shape you need, a file you must grow is
+   pinned in the size ratchet, or a package's interface would grow, land a behaviour-preserving refactor commit first:
    extract, promote, merge copies. Tests stay green; no feature code in it.
 3. **Build** the change on top, in its own commit. Test through public entry points (a
    command's `main`, a `core/` function), with `ChangeStore` standing in for Gerrit.
@@ -85,7 +85,7 @@ Normalise a REST payload once, in `core/`, and reuse the result everywhere.
 ## Guardrails
 
 [`tests/test_architecture.py`](tests/test_architecture.py) pins the layer direction, one
-owner per concept, and the size ratchets. [`tests/test_docs.py`](tests/test_docs.py) keeps
+owner per concept, the size ratchets and each package's interface. [`tests/test_docs.py`](tests/test_docs.py) keeps
 every link, code identifier and catalog in the docs true to the code. Both run in the
 pre-commit hook in about a second.
 
