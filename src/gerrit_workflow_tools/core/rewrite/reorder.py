@@ -3,7 +3,7 @@
 All or nothing: a rewrite that would conflict is refused before anything is touched (see
 :mod:`reorder_preview`), and one that conflicts anyway is aborted, so the branch is either
 as asked or exactly as it was. Runs ``git rebase -i`` with this module as the sequence editor
-(``python -m gerrit_workflow_tools.core.reorder``), which only writes the prepared todo.
+(``python -m gerrit_workflow_tools.core.rewrite.reorder``), which only writes the prepared todo.
 
 A merge commit cannot be replayed by ``git rebase``: it and every commit below it stay where
 they are, and the rewrite starts on top of it. The commits the merge brings in are never walked.
@@ -30,10 +30,10 @@ from gerrit_workflow_tools.core.git.editor import module_editor_command
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none, git
 from gerrit_workflow_tools.core.git.state import checked_out_branch_name
 from gerrit_workflow_tools.core.git.tracked_changes import tracked_changes
-from gerrit_workflow_tools.core.rebase_next_step import rebase_refusal
-from gerrit_workflow_tools.core.rebase_state import unmerged_paths
-from gerrit_workflow_tools.core.reorder_preview import PickConflict, PreviewUnavailable, first_conflict
-from gerrit_workflow_tools.core.rewrite_refusal import submodule_refusal, uncommitted_changes_refusal
+from gerrit_workflow_tools.core.rewrite.preview import PickConflict, PreviewUnavailable, first_conflict
+from gerrit_workflow_tools.core.rewrite.rebase_next_step import rebase_refusal
+from gerrit_workflow_tools.core.rewrite.rebase_state import unmerged_paths
+from gerrit_workflow_tools.core.rewrite.refusal import submodule_refusal, uncommitted_changes_refusal
 from gerrit_workflow_tools.core.stack.local_stack import Commit, get_stack_snapshot, pinned_count, rewrite_base
 from gerrit_workflow_tools.core.usage import Refusal
 
@@ -205,7 +205,7 @@ def rewrite_stack(
         todo = Path(tmp) / "todo"
         todo.write_text("".join(f"{_TODO_WORD[action]} {c.sha}\n" for c, action in replayed), encoding="utf-8")
         env = {
-            "GIT_SEQUENCE_EDITOR": module_editor_command("gerrit_workflow_tools.core.reorder"),
+            "GIT_SEQUENCE_EDITOR": module_editor_command("gerrit_workflow_tools.core.rewrite.reorder"),
             "GIT_EDITOR": "true",
             TODO_ENV: str(todo),
         }

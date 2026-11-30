@@ -20,9 +20,9 @@ from gerrit_workflow_tools.core.config.write import set_branch_config
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.state import git_dir
+from gerrit_workflow_tools.core.rewrite.step_outcome import last_outcome
 from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range
 from gerrit_workflow_tools.core.stack.ready import compute_ready
-from gerrit_workflow_tools.core.step_outcome import last_outcome
 from gerrit_workflow_tools.push_input_line import parse as parse_push_options_line
 from gerrit_workflow_tools.push_options_history import load_push_options_history
 from gerrit_workflow_tools.render.style import ANSI_YELLOW
@@ -1215,7 +1215,7 @@ def test_push_warn_policy_skips_when_fetch_impossible(stack_repo: Path, monkeypa
             raise GitError("git fetch origin failed: simulated fetch failure")
         return git(*args, **kwargs)
 
-    monkeypatch.setattr("gerrit_workflow_tools.core.remote_tip.git", git_fetch_fail)
+    monkeypatch.setattr("gerrit_workflow_tools.core.rewrite.remote_tip.git", git_fetch_fail)
     git("config", "ger.pushRemotePolicy", "warn-not-rebased", cwd=stack_repo)
     code, out, err = run_cli(stack_repo, push_main, ["--dry-run"], monkeypatch)
     assert code == 0, err

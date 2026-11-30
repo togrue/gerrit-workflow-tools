@@ -26,7 +26,7 @@ from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_log import main as log_main
 from gerrit_workflow_tools.cli_serve import main as serve_main
 from gerrit_workflow_tools.cli_show import main as show_main
-from gerrit_workflow_tools.core import call_trace, reorder, reorder_preview
+from gerrit_workflow_tools.core import call_trace
 from gerrit_workflow_tools.core.ci.content import CiContent, CiFinding, CiProvenance, introduced_fingerprints
 from gerrit_workflow_tools.core.ci.links import CiLink
 from gerrit_workflow_tools.core.config.settings import Settings
@@ -35,11 +35,12 @@ from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionErro
 from gerrit_workflow_tools.core.git.commit_diff import commit_diff, show_commit_diff
 from gerrit_workflow_tools.core.git.run import UnknownRevisionError, _run_git, git, git_out
 from gerrit_workflow_tools.core.inbox import DEFAULT_OUTGOING_QUERY, build_to_review_query
-from gerrit_workflow_tools.core.rebase_state import rebase_in_progress
-from gerrit_workflow_tools.core.reorder import ReorderRefusal, StackStep, rewrite_stack
-from gerrit_workflow_tools.core.reorder_preview import PickConflict, PreviewUnavailable, first_conflict, swap_conflicts
 from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError
 from gerrit_workflow_tools.core.review_delta import patchset_delta_files
+from gerrit_workflow_tools.core.rewrite import preview as reorder_preview, reorder
+from gerrit_workflow_tools.core.rewrite.preview import PickConflict, PreviewUnavailable, first_conflict, swap_conflicts
+from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress
+from gerrit_workflow_tools.core.rewrite.reorder import ReorderRefusal, StackStep, rewrite_stack
 from gerrit_workflow_tools.core.stack.local_stack import Commit, read_commit_meta
 from gerrit_workflow_tools.server.api import GerApi
 from gerrit_workflow_tools.server.httpd import GerHttpServer, _Handler, failure_response

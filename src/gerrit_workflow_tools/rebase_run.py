@@ -3,7 +3,7 @@
 Shared by ``ger edit`` / ``ger reword`` and ``ger rebase``, so every ger-started rebase refuses
 and stops the same way. The rebase talks to the terminal itself, without git's own advice
 (:func:`_git_rebase`); this module adds ger's own lines after it: where it stopped and the one
-``next:`` step from :func:`~gerrit_workflow_tools.core.rebase_next_step.stop_next_step`.
+``next:`` step from :func:`~gerrit_workflow_tools.core.rewrite.rebase_next_step.stop_next_step`.
 """
 
 from __future__ import annotations
@@ -17,22 +17,22 @@ from typing import Literal
 from gerrit_workflow_tools.cli_terminal import stdin_is_terminal
 from gerrit_workflow_tools.core.git.editor import module_editor_command
 from gerrit_workflow_tools.core.git.run import git, git_out
-from gerrit_workflow_tools.core.rebase_abort import abort_loss, keep_uncommitted
-from gerrit_workflow_tools.core.rebase_next_step import ABORT, go_on_refusal, stop_next_step, where_head_is
-from gerrit_workflow_tools.core.rebase_state import RebaseAction, RebaseProgress, RebaseStop
-from gerrit_workflow_tools.core.rebasing_stack import RebasingStack, stopped_rebase, stopped_rebase_stack
-from gerrit_workflow_tools.core.rewrite_outcome import (
+from gerrit_workflow_tools.core.rewrite.outcome import (
     DroppedCommit,
     RewriteOutcome,
     dropped_commit,
     rewrite_outcome,
     stack_before,
 )
-from gerrit_workflow_tools.core.rewrite_refusal import history_rewrite_refusal, merge_replay_refusal
+from gerrit_workflow_tools.core.rewrite.rebase_abort import abort_loss, keep_uncommitted
+from gerrit_workflow_tools.core.rewrite.rebase_next_step import ABORT, go_on_refusal, stop_next_step, where_head_is
+from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseAction, RebaseProgress, RebaseStop
+from gerrit_workflow_tools.core.rewrite.rebasing_stack import RebasingStack, stopped_rebase, stopped_rebase_stack
+from gerrit_workflow_tools.core.rewrite.refusal import history_rewrite_refusal, merge_replay_refusal
+from gerrit_workflow_tools.core.rewrite.step_outcome import record_outcome
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.fixups import UNSQUASHED_FIXUP_ADVICE
 from gerrit_workflow_tools.core.stack.local_stack import Commit, read_commit_rows
-from gerrit_workflow_tools.core.step_outcome import record_outcome
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.render.wrap import say
@@ -122,7 +122,7 @@ def run_interactive_rebase(  # noqa: PLR0913
     stack as the caller read it already, else read here.
 
     Refused first (:class:`UsageError`) when ``base..HEAD`` holds a merge, which the rebase would
-    leave out (:func:`~gerrit_workflow_tools.core.rewrite_refusal.merge_replay_refusal`).
+    leave out (:func:`~gerrit_workflow_tools.core.rewrite.refusal.merge_replay_refusal`).
     """
     if refusal := merge_replay_refusal(run.cwd, base, before or ()):
         raise UsageError(refusal)

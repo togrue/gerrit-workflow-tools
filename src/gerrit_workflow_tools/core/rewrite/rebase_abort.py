@@ -19,7 +19,7 @@ from pathlib import Path
 
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.tracked_changes import tracked_changes
-from gerrit_workflow_tools.core.rebase_state import RebaseProgress, RebaseStop
+from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseProgress, RebaseStop
 
 
 @dataclass(frozen=True)

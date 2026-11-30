@@ -14,7 +14,7 @@ from gerrit_workflow_tools.core.push_result import NOTHING_TO_PUSH, PushResult
 from gerrit_workflow_tools.core.push_reviewers import ReviewerApplyChangeOutcome, ReviewerApplyResult
 from gerrit_workflow_tools.core.push_targets import PushedChange
 from gerrit_workflow_tools.core.push_unchanged import StateUpdateFailure
-from gerrit_workflow_tools.core.step_outcome import record_outcome
+from gerrit_workflow_tools.core.rewrite.step_outcome import record_outcome
 from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.push_preview import (
     print_not_sent,

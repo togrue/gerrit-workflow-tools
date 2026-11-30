@@ -33,13 +33,13 @@ from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.git.rev_range import resolve_rev_range
 from gerrit_workflow_tools.core.git.run import GitError, git
 from gerrit_workflow_tools.core.git.upstream import NeedsUpstreamError
-from gerrit_workflow_tools.core.rebase_state import RebaseProgress, rebase_progress
-from gerrit_workflow_tools.core.rebasing_stack import RebasingStack, load_rebasing_stack
+from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseProgress, rebase_progress
+from gerrit_workflow_tools.core.rewrite.rebasing_stack import RebasingStack, load_rebasing_stack
+from gerrit_workflow_tools.core.rewrite.upstream_moved import UpstreamMoved, merged_same, upstream_moved
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus, local_log_commit
 from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range, upstream_tracking_tip_and_display
 from gerrit_workflow_tools.core.stack.ready_strategy import blocked_shas_for_stack, change_ids_push_adds
-from gerrit_workflow_tools.core.upstream_moved import UpstreamMoved, merged_same, upstream_moved
 
 
 @dataclass(frozen=True)

@@ -17,11 +17,11 @@ from gerrit_workflow_tools.core.inbox import (
     not_ready_why,
     section_summary,
 )
-from gerrit_workflow_tools.core.rebase_state import RebaseStop
 from gerrit_workflow_tools.core.review_chain import ChainMember, ReviewChain, format_age
 from gerrit_workflow_tools.core.review_checkout import ReviewState
 from gerrit_workflow_tools.core.review_target import RelatedChange, VoteOption, VotePlan
-from gerrit_workflow_tools.core.step_outcome import StepOutcome
+from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseStop
+from gerrit_workflow_tools.core.rewrite.step_outcome import StepOutcome
 from gerrit_workflow_tools.render.comments import chain_location, draft_transition, drafts_in, first_line
 from gerrit_workflow_tools.render.status_fmt import unresolved_comments_text
 

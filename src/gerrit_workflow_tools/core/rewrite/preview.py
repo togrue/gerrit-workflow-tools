@@ -18,7 +18,7 @@ from enum import Enum
 from pathlib import Path
 
 from gerrit_workflow_tools.core.git.run import git
-from gerrit_workflow_tools.core.replay_session import answers_line_by_line, replay_in_one
+from gerrit_workflow_tools.core.rewrite._replay_session import answers_line_by_line, replay_in_one
 from gerrit_workflow_tools.core.stack.fixups import autosquash_order, fixup_target_sha
 from gerrit_workflow_tools.core.stack.local_stack import Commit, StackSnapshot, pinned_count, rewrite_base
 
@@ -145,7 +145,7 @@ def replay_conflict(  # noqa: C901
     are the commits git replays: those it skips as already upstream are left out by the caller.
     One ``merge-tree`` per pick, each onto the tree the one before it left (*onto_tree*, the
     tree of *onto*, saves a ``rev-parse``); from git 2.49 all of them in one ``merge-tree
-    --stdin`` (:func:`~gerrit_workflow_tools.core.replay_session.replay_in_one`). A git older than
+    --stdin`` (:func:`~gerrit_workflow_tools.core.rewrite._replay_session.replay_in_one`). A git older than
     2.45 takes only commits there: the trees are then written as scratch commits, one
     ``commit-tree`` per pick. *as_trees* gives a pick that is no commit (yet) by its id: its
     ``(parent tree, tree)``, which only the one-process replay takes (else :class:`_NeedsCommits`).

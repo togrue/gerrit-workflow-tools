@@ -28,18 +28,18 @@ from gerrit_workflow_tools.core.git.upstream import branch_has_upstream
 from gerrit_workflow_tools.core.http_connect import CONNECT_TIMEOUT
 from gerrit_workflow_tools.core.inbox import RebaseHeadline, load_inbox, pick_headline, project_scope
 from gerrit_workflow_tools.core.push_checks import push_blocked
-from gerrit_workflow_tools.core.rebase_abort import abort_loss
-from gerrit_workflow_tools.core.rebase_next_step import go_on_refusal
-from gerrit_workflow_tools.core.rebase_state import RebaseAction
-from gerrit_workflow_tools.core.rebasing_stack import stopped_rebase
 from gerrit_workflow_tools.core.review_chain import host_from_web_base
 from gerrit_workflow_tools.core.review_checkout import find_review, staged_review
 from gerrit_workflow_tools.core.review_target import drafts_published_by, related_chain, related_chain_numbers
-from gerrit_workflow_tools.core.rewrite_refusal import review_here_refusal
+from gerrit_workflow_tools.core.rewrite.rebase_abort import abort_loss
+from gerrit_workflow_tools.core.rewrite.rebase_next_step import go_on_refusal
+from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseAction
+from gerrit_workflow_tools.core.rewrite.rebasing_stack import stopped_rebase
+from gerrit_workflow_tools.core.rewrite.refusal import review_here_refusal
+from gerrit_workflow_tools.core.rewrite.step_outcome import current_outcome
 from gerrit_workflow_tools.core.stack.annotated import load_stack_overview
 from gerrit_workflow_tools.core.stack.fixups import fixup_targets
 from gerrit_workflow_tools.core.stack.local_stack import merge_commits, pinned_below
-from gerrit_workflow_tools.core.step_outcome import current_outcome
 from gerrit_workflow_tools.render.agent_runbook import runbook_json
 from gerrit_workflow_tools.render.review_json import (
     chain_json,

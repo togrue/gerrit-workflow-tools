@@ -7,7 +7,7 @@ Written 2026-11-11, after the reorder conflict preview landed.
 
 | Operation | Path today |
 |-----------|-----------|
-| reorder, squash, drop | `core/reorder.py`: preview with `merge-tree` (`core/reorder_preview.py`), then `git rebase -i` with a generated todo |
+| reorder, squash, drop | `core/rewrite/reorder.py`: preview with `merge-tree` (`core/rewrite/preview.py`), then `git rebase -i` with a generated todo |
 | edit, reword | `cli_edit.py`: `git rebase -i` with `rebase_sequence_editor.py` patching one line |
 | rebase onto upstream | `cli_rebase.py`: `git rebase -i` with `rebase_enricher.py` |
 | fix | `git commit --fixup`, folded by a later autosquash |
@@ -21,10 +21,10 @@ drift apart.
 
 Every history edit becomes **plan → simulate → apply → record**:
 
-1. **Plan**: a *stack plan* is the `StackStep` list `core/reorder.py` already has, extended with
+1. **Plan**: a *stack plan* is the `StackStep` list `core/rewrite/reorder.py` already has, extended with
    `edit` (stop here), `reword` (new message), `split`, and a new **base** (for rebasing onto
    upstream). One type for every operation.
-2. **Simulate**: the batched `merge-tree` + tree replay from `reorder_preview.py`, generalised.
+2. **Simulate**: the batched `merge-tree` + tree replay from `rewrite/preview.py`, generalised.
    It builds the whole new chain in the object store (`commit-tree` per pick), worktree untouched.
    Result: either the new head and an old → new commit map, or the first conflict.
 3. **Apply**:
@@ -38,7 +38,7 @@ Every history edit becomes **plan → simulate → apply → record**:
    the attention cursor ([ADR-0009](../adr/0009-attention-cursor-is-change-id-walk-state.md))
    all read the same map.
 
-This moves `reorder.py`, `reorder_preview.py`, the edit/reword sequence editor and the rebase
+This moves `rewrite/reorder.py`, `rewrite/preview.py`, the edit/reword sequence editor and the rebase
 todo generation behind one owner (a new *stack rewrite* module in `core/`), which the module catalog and
 `tests/test_architecture.py` then pin. It needs an ADR: "rewrites are computed in the object
 store; `git rebase` is the fallback for stops and conflicts".

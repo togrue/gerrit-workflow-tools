@@ -1,7 +1,7 @@
 """Rewording a commit from a command: the message from an editor, and what to say once it is done.
 
 ``ger reword`` and ``ger edit --reword`` reword without a rebase
-(:func:`~gerrit_workflow_tools.core.reword.reword_commit`): only messages change, so uncommitted
+(:func:`~gerrit_workflow_tools.core.rewrite.reword.reword_commit`): only messages change, so uncommitted
 changes stay and nothing can conflict. A message left as it was changes nothing at all. Done, it
 says so in the words a finished rebase uses (:func:`~gerrit_workflow_tools.rebase_run.print_outcome`).
 """
@@ -12,9 +12,9 @@ import sys
 
 from gerrit_workflow_tools.core.git.editor import run_git_editor
 from gerrit_workflow_tools.core.git.run import GitError, git_out
-from gerrit_workflow_tools.core.rebase_next_step import rebase_refusal
-from gerrit_workflow_tools.core.reword import message_from_edit, message_to_edit, reword_commit
-from gerrit_workflow_tools.core.rewrite_outcome import rewrite_outcome, stack_before
+from gerrit_workflow_tools.core.rewrite.outcome import rewrite_outcome, stack_before
+from gerrit_workflow_tools.core.rewrite.rebase_next_step import rebase_refusal
+from gerrit_workflow_tools.core.rewrite.reword import message_from_edit, message_to_edit, reword_commit
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.local_stack import Commit, StackSnapshot
 from gerrit_workflow_tools.core.usage import Refusal

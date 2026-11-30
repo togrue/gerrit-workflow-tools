@@ -14,8 +14,8 @@ from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.state import git_dir
 from gerrit_workflow_tools.core.inbox import RebaseHeadline
-from gerrit_workflow_tools.core.rebase_state import RebaseProgress, RebaseStop, rebase_progress
-from gerrit_workflow_tools.core.reorder import ReorderRefusal, UncommittedChanges
+from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseProgress, RebaseStop, rebase_progress
+from gerrit_workflow_tools.core.rewrite.reorder import ReorderRefusal, UncommittedChanges
 from gerrit_workflow_tools.render.review_json import headline_json
 from gerrit_workflow_tools.server import views
 from gerrit_workflow_tools.server.api import GerApi

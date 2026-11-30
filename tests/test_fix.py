@@ -263,7 +263,7 @@ _NOTES = "one\ntwo\nthree\nfour\nfive\nsix\n"
 @pytest.fixture(params=["in-one-process", "pick-by-pick"])
 def replay(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """Each fold check both ways: one ``merge-tree --stdin`` (git 2.49+), and a git that answers only at its end."""
-    from gerrit_workflow_tools.core import reorder_preview
+    from gerrit_workflow_tools.core.rewrite import preview as reorder_preview
 
     if request.param == "pick-by-pick":
         monkeypatch.setattr(reorder_preview, "answers_line_by_line", lambda _cwd: False)

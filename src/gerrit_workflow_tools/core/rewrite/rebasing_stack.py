@@ -1,6 +1,6 @@
 """The **rebasing stack**: the local stack while a rebase is underway, and where it stands on each commit.
 
-How far the rebase got is :mod:`gerrit_workflow_tools.core.rebase_state`; this lays that over the
+How far the rebase got is :mod:`gerrit_workflow_tools.core.rewrite.rebase_state`; this lays that over the
 commits, as they are now on ``HEAD`` and as they were in the todo.
 """
 
@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 
-from gerrit_workflow_tools.core.rebase_state import RebaseProgress, rebase_progress, stop_changes
+from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseProgress, rebase_progress, stop_changes
 from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range, read_commit_rows
 
 

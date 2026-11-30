@@ -34,13 +34,13 @@ from gerrit_workflow_tools.core.edit_attention_walk import (
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.git.run import git_out
 from gerrit_workflow_tools.core.git.state import rebase_underway
-from gerrit_workflow_tools.core.rebase_next_step import attention_stop_hint, rebase_refusal
-from gerrit_workflow_tools.core.rebase_state import RebaseAction, unmerged_paths
 from gerrit_workflow_tools.core.review_checkout import staged_review_refusal
-from gerrit_workflow_tools.core.rewrite_refusal import closed_change_refusal, pinned_target_refusal
+from gerrit_workflow_tools.core.rewrite.rebase_next_step import attention_stop_hint, rebase_refusal
+from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseAction, unmerged_paths
+from gerrit_workflow_tools.core.rewrite.refusal import closed_change_refusal, pinned_target_refusal
+from gerrit_workflow_tools.core.rewrite.step_outcome import refusal_recorded
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.local_stack import pinned_count, rewrite_base
-from gerrit_workflow_tools.core.step_outcome import refusal_recorded
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.rebase_run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase
 from gerrit_workflow_tools.render.status_fmt import attention_text

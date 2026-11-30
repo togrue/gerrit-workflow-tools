@@ -2,7 +2,7 @@
 
 Every ger command that starts or goes on with a rebase ends a stop with these words, and every
 command that must not run on a conflicted index refuses with them, so each reason has one
-wording. Where the rebase stands is :mod:`gerrit_workflow_tools.core.rebase_state`.
+wording. Where the rebase stands is :mod:`gerrit_workflow_tools.core.rewrite.rebase_state`.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from pathlib import Path
 from gerrit_workflow_tools.core.attention import Attention
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.git.state import am_underway, git_dir, rebase_underway
-from gerrit_workflow_tools.core.rebase_state import (
+from gerrit_workflow_tools.core.rewrite.rebase_state import (
     AM_UNDERWAY,
     RebaseAction,
     RebaseProgress,
@@ -175,7 +175,7 @@ def go_on_refusal(
     """Why ``git rebase --<action>`` must not run now, or ``None``: the one check before every ger "go on".
 
     *progress* is where the rebase stopped as ``GET /stack`` serves it
-    (:func:`~gerrit_workflow_tools.core.rebasing_stack.stopped_rebase`), so the CLI and the
+    (:func:`~gerrit_workflow_tools.core.rewrite.rebasing_stack.stopped_rebase`), so the CLI and the
     server go by one verdict (:func:`stop_refusal`). Beyond it: git refuses to continue
     over unstaged changes to tracked files with "You must edit all merge conflicts", whatever the
     stop; this says what to do instead. *walk_on* names the command that also walks on, where a

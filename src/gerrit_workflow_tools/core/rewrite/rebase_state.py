@@ -2,11 +2,11 @@
 
 Every history-moving ger command asks whether a rebase is underway before it starts
 (``rebase_next_step.rebase_refusal``, in the words of every way on). What to do at a stop, and why a
-way on is refused, is :mod:`gerrit_workflow_tools.core.rebase_next_step`. Why a rewrite cannot
-start over your changes is :mod:`gerrit_workflow_tools.core.rewrite_refusal`.
+way on is refused, is :mod:`gerrit_workflow_tools.core.rewrite.rebase_next_step`. Why a rewrite cannot
+start over your changes is :mod:`gerrit_workflow_tools.core.rewrite.refusal`.
 Which branch a stopped rebase belongs to stays with branch resolution in
 :mod:`gerrit_workflow_tools.core.git.state`; the local stack while it runs is
-:mod:`gerrit_workflow_tools.core.rebasing_stack`.
+:mod:`gerrit_workflow_tools.core.rewrite.rebasing_stack`.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ class RebaseStop(Enum):
 class RebaseAction(Enum):
     """A way on from where a rebase underway stopped: ``git rebase --<action>``.
 
-    Not :class:`~gerrit_workflow_tools.core.rebasing_stack.RebaseStep`, where it stands on a commit.
+    Not :class:`~gerrit_workflow_tools.core.rewrite.rebasing_stack.RebaseStep`, where it stands on a commit.
     """
 
     CONTINUE = "continue"
@@ -117,7 +117,7 @@ class RebaseProgress:
         """Stopped on a conflict, and ``HEAD`` moved off where git stopped: a commit made at the stop.
 
         Where that commit is the one it stopped at, the rebasing stack tells so, and the stop is an
-        ``edit`` (:func:`~gerrit_workflow_tools.core.rebasing_stack.stopped_rebase`).
+        ``edit`` (:func:`~gerrit_workflow_tools.core.rewrite.rebasing_stack.stopped_rebase`).
         """
         return self.moved and not self.applied
 
@@ -263,7 +263,7 @@ def _reused_resolutions(cwd: Path | str | None, repo_dir: Path, current: str, un
     unmerged, without conflict markers); one you resolve keeps its entry. The stop's text conflicts
     are told again by one ``git merge-tree``; no git call without rerere.
     """
-    from gerrit_workflow_tools.core.reorder_preview import PreviewUnavailable, text_conflicts
+    from gerrit_workflow_tools.core.rewrite.preview import PreviewUnavailable, text_conflicts
 
     entries = _merge_rr(repo_dir / "MERGE_RR")
     if entries is None:

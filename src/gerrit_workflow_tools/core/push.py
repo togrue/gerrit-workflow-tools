@@ -51,8 +51,8 @@ from gerrit_workflow_tools.core.push_unchanged import (
     planned_updates,
     unreached_options_warning,
 )
-from gerrit_workflow_tools.core.remote_tip import rebase_check
 from gerrit_workflow_tools.core.reviewer import ReviewerStrategy, resolve_push_reviewers
+from gerrit_workflow_tools.core.rewrite.remote_tip import rebase_check
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range
 from gerrit_workflow_tools.core.usage import UsageError

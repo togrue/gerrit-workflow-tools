@@ -7,11 +7,11 @@ from gerrit_workflow_tools.core.ci.content import CiContent
 from gerrit_workflow_tools.core.comment_chain import CommentChain
 from gerrit_workflow_tools.core.comment_chains import gerrit_inline_comment_url
 from gerrit_workflow_tools.core.comment_write import ChangedComment, WrittenComment
-from gerrit_workflow_tools.core.rebase_next_step import stop_refusal
-from gerrit_workflow_tools.core.rebase_state import RebaseAction, RebaseProgress
+from gerrit_workflow_tools.core.rewrite.rebase_next_step import stop_refusal
+from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseAction, RebaseProgress
+from gerrit_workflow_tools.core.rewrite.upstream_moved import UpstreamMoved
 from gerrit_workflow_tools.core.stack.annotated import AnnotatedStack, NextStepKind, StackOverview
 from gerrit_workflow_tools.core.stack.change_status import LogCommit
-from gerrit_workflow_tools.core.upstream_moved import UpstreamMoved
 from gerrit_workflow_tools.render.ci_content import ci_content_json
 
 
@@ -196,7 +196,7 @@ def rebase_json(stack: AnnotatedStack, progress: RebaseProgress | None) -> dict[
     rebase keeps no todo to show it live (the ``apply`` backend): ``ger log`` shows the branch as it
     was before it, unless an explicit range was asked for. ``actions`` are the ways on from this stop
     (:attr:`RebaseProgress.actions`), ``refused`` why each of the others is not
-    (:func:`~gerrit_workflow_tools.core.rebase_next_step.stop_refusal`).
+    (:func:`~gerrit_workflow_tools.core.rewrite.rebase_next_step.stop_refusal`).
     """
     if progress is None:
         return None

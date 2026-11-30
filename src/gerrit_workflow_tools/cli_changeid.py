@@ -11,7 +11,7 @@ from gerrit_workflow_tools.cli_args import add_color_args, add_verbose_and_debug
 from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.core.git.run import GitError
 from gerrit_workflow_tools.core.git.state import current_branch
-from gerrit_workflow_tools.core.reword import add_missing_change_ids
+from gerrit_workflow_tools.core.rewrite.reword import add_missing_change_ids
 from gerrit_workflow_tools.core.stack.change_id import ChangeIdRow, change_id_issues_error, classify_issues
 from gerrit_workflow_tools.core.stack.changeish import is_change_id
 from gerrit_workflow_tools.core.stack.local_stack import Commit, read_commit_rows, rev_spec_stack_base_to_end

@@ -18,7 +18,7 @@ from gerrit_workflow_tools.core.git.state import checked_out_branch_name, git_di
 from gerrit_workflow_tools.core.git.tracked_changes import tracked_changes
 from gerrit_workflow_tools.core.git.upstream import track_remote_branch
 from gerrit_workflow_tools.core.review_worktree import ensure_review_worktree, review_worktree_path
-from gerrit_workflow_tools.core.rewrite_refusal import CheckoutOverEdits, submodule_refusal
+from gerrit_workflow_tools.core.rewrite.refusal import CheckoutOverEdits, submodule_refusal
 from gerrit_workflow_tools.core.stack.changeish import change_label
 from gerrit_workflow_tools.core.usage import Refusal, UsageError
 from gerrit_workflow_tools.core.words import counted

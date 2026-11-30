@@ -25,10 +25,10 @@ from gerrit_workflow_tools.core.git.state import am_underway, current_branch, re
 from gerrit_workflow_tools.core.push_reviewers import chain_people
 from gerrit_workflow_tools.core.push_targets import NextPatchset, next_patchsets
 from gerrit_workflow_tools.core.push_unchanged import AbandonedChange, OutdatedChange, UnchangedChange
-from gerrit_workflow_tools.core.rebase_next_step import FINISH
-from gerrit_workflow_tools.core.rebase_state import AM_UNDERWAY
-from gerrit_workflow_tools.core.remote_tip import git_or_none
-from gerrit_workflow_tools.core.reword import add_missing_change_ids
+from gerrit_workflow_tools.core.rewrite.rebase_next_step import FINISH
+from gerrit_workflow_tools.core.rewrite.rebase_state import AM_UNDERWAY
+from gerrit_workflow_tools.core.rewrite.remote_tip import git_or_none
+from gerrit_workflow_tools.core.rewrite.reword import add_missing_change_ids
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.change_id import parse_change_id_footer
 from gerrit_workflow_tools.core.stack.change_status import (

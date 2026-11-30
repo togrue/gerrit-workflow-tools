@@ -185,7 +185,7 @@ Git's `Successfully rebased and updated refs/heads/…` is not shown. Every ger-
 rebase that finishes (`ger rebase [REV]`, `--autosquash`, `--continue`, `--skip`, `ger edit`,
 `ger reword`, `ger edit -n`) ends with ger's own, against the local stack before it (the stack at
 `HEAD` when ger started the rebase, or at the rebase's `orig-head` for `--continue` / `--skip`);
-`core/rewrite_outcome.py` tells it as data, `rebase_run.print_outcome` says it:
+`core/rewrite/outcome.py` tells it as data, `rebase_run.print_outcome` says it:
 
 ```text
 dropped 6c07cc8 trig: add tan(); its change 2116 stays open on Gerrit

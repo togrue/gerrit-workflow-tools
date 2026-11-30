@@ -4,7 +4,7 @@
 cannot be asked for all at once. From git 2.49 ``merge-tree --stdin`` writes each answer before
 it reads the next line: the whole replay is then one git process, the next line written from the
 last answer. What the picks mean (a conflict, a pick become empty) is
-:mod:`gerrit_workflow_tools.core.reorder_preview`'s.
+:mod:`gerrit_workflow_tools.core.rewrite.preview`'s.
 """
 
 from __future__ import annotations

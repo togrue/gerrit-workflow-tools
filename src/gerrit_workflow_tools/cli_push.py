@@ -36,9 +36,9 @@ from gerrit_workflow_tools.core.push import (
 from gerrit_workflow_tools.core.push_checks import PushBoundary, add_change_ids_for_push, resolve_push_branch
 from gerrit_workflow_tools.core.review_checkout import staged_review_refusal
 from gerrit_workflow_tools.core.reviewer import ReviewerStrategy
-from gerrit_workflow_tools.core.reword import take_back
+from gerrit_workflow_tools.core.rewrite.reword import take_back
+from gerrit_workflow_tools.core.rewrite.step_outcome import record_outcome, refusal_recorded
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.step_outcome import record_outcome, refusal_recorded
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.push_confirm import confirm_gerrit_push, prompt_initial_options

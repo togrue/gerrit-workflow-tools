@@ -146,7 +146,7 @@ class Worktree:
 
 
 def rebase_underway(repo_dir: Path | None) -> bool:
-    """``rebase_in_progress`` (core/rebase_state.py) for a git dir already known
+    """``rebase_in_progress`` (core/rewrite/rebase_state.py) for a git dir already known
     (``run.worktree.repository_dir``).
 
     ``git am`` keeps its state in ``rebase-apply`` too, marked ``applying``; see :func:`am_underway`.

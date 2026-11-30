@@ -16,8 +16,8 @@ from pathlib import Path
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import GitError, commit_sha_or_none, git
 from gerrit_workflow_tools.core.git.state import current_branch
-from gerrit_workflow_tools.core.rebase_state import am_in_progress, rebase_in_progress
-from gerrit_workflow_tools.core.reorder import ReorderRefusal, StackRewrite, refuse_unless_on_the_branch
+from gerrit_workflow_tools.core.rewrite.rebase_state import am_in_progress, rebase_in_progress
+from gerrit_workflow_tools.core.rewrite.reorder import ReorderRefusal, StackRewrite, refuse_unless_on_the_branch
 from gerrit_workflow_tools.core.stack.change_id import (
     append_change_id_footer,
     append_change_id_trailer,

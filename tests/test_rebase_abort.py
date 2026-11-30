@@ -10,9 +10,9 @@ from typing import Any
 import pytest
 
 from gerrit_workflow_tools.core.git.run import git, git_out
-from gerrit_workflow_tools.core.rebase_abort import abort_loss
-from gerrit_workflow_tools.core.rebase_state import rebase_in_progress
-from gerrit_workflow_tools.core.rebasing_stack import stopped_rebase
+from gerrit_workflow_tools.core.rewrite.rebase_abort import abort_loss
+from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress
+from gerrit_workflow_tools.core.rewrite.rebasing_stack import stopped_rebase
 from gerrit_workflow_tools.server.api import GerApi
 from tests.test_rebase_go_on import _rebase, _stopped_on_c_txt
 from tests.test_rebasing_stack import _stop_to_edit, _store

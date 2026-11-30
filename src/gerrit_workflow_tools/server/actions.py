@@ -26,7 +26,6 @@ from gerrit_workflow_tools.core.gerrit.patchset import resolve_patchset
 from gerrit_workflow_tools.core.gerrit_show import gerrit_rest_key, resolve_show_targets
 from gerrit_workflow_tools.core.git.state import checked_out_branch_name
 from gerrit_workflow_tools.core.git.upstream import set_branch_upstream
-from gerrit_workflow_tools.core.reorder import STEP_ACTIONS, StackStep, rewrite_stack, undo_rewrite
 from gerrit_workflow_tools.core.review_checkout import (
     CheckoutOptions,
     ReviewUsageError,
@@ -35,7 +34,8 @@ from gerrit_workflow_tools.core.review_checkout import (
     open_review,
 )
 from gerrit_workflow_tools.core.review_target import related_chain_numbers, review_neighbour
-from gerrit_workflow_tools.core.reword import reword_commit
+from gerrit_workflow_tools.core.rewrite.reorder import STEP_ACTIONS, StackStep, rewrite_stack, undo_rewrite
+from gerrit_workflow_tools.core.rewrite.reword import reword_commit
 from gerrit_workflow_tools.core.stack.annotated import annotate
 from gerrit_workflow_tools.render.review_json import review_state_json
 from gerrit_workflow_tools.render.show_json import changed_comment_json, written_comment_json

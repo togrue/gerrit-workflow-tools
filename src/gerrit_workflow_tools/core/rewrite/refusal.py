@@ -4,7 +4,7 @@ replay a merge commit.
 
 Every history rewrite asks :func:`history_rewrite_refusal` before it starts; ``ger review`` and
 the reorder ask the parts they need, and ``GET /stack`` says beforehand what ``ger review`` would
-refuse here (:func:`review_here_refusal`). A rebase underway is :mod:`gerrit_workflow_tools.core.rebase_state`.
+refuse here (:func:`review_here_refusal`). A rebase underway is :mod:`gerrit_workflow_tools.core.rewrite.rebase_state`.
 ``ger edit``, ``ger reword`` and ``ger fix`` also ask :func:`closed_change_refusal` of their target,
 and ``ger edit`` (edit, drop) and ``ger fix`` :func:`pinned_target_refusal`; every rebase ger starts
 asks :func:`merge_replay_refusal`.
@@ -24,7 +24,7 @@ from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.git.tracked_changes import TrackedChanges, tracked_changes
-from gerrit_workflow_tools.core.rebase_next_step import rebase_refusal
+from gerrit_workflow_tools.core.rewrite.rebase_next_step import rebase_refusal
 from gerrit_workflow_tools.core.stack.local_stack import Commit, StackSnapshot, rewrite_base
 from gerrit_workflow_tools.core.usage import UsageError
 
