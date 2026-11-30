@@ -1,7 +1,7 @@
 """Endpoints of ``ger serve`` that change something: the review checkout, draft replies, the local stack.
 
 None of them publishes to Gerrit: replies are drafts. Publishing is ``ger push``, ``ger review --vote``
-and the vote of :mod:`~gerrit_workflow_tools.server.vote`, each after a person said yes.
+and the vote of :mod:`~gerrit_workflow_tools.server._vote`, each after a person said yes.
 Spec: docu/spec/commands/serve.md.
 """
 
@@ -40,7 +40,7 @@ from gerrit_workflow_tools.core.stack.annotated import annotate
 from gerrit_workflow_tools.render.review_json import review_state_json
 from gerrit_workflow_tools.render.show_json import changed_comment_json, written_comment_json
 from gerrit_workflow_tools.server import views
-from gerrit_workflow_tools.server.request import OBJECT_ID, BadRequest, Context, Request, safe_rev
+from gerrit_workflow_tools.server._request import OBJECT_ID, BadRequest, Context, Request, safe_rev
 
 
 _REVIEW_MODES = ("worktree", "branch")

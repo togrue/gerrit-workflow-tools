@@ -12,6 +12,7 @@ from gerrit_workflow_tools.core.rewrite.upstream_moved import UpstreamMoved
 from gerrit_workflow_tools.core.stack.annotated import NextStep, NextStepKind, StackOverview
 from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.words import counted, plural
+from gerrit_workflow_tools.render._detail_lines import continuation_lines
 from gerrit_workflow_tools.render.commit_row import (
     RowLayout,
     attention_column,
@@ -20,7 +21,6 @@ from gerrit_workflow_tools.render.commit_row import (
     oneline_body,
     oneline_line,
 )
-from gerrit_workflow_tools.render.detail_lines import continuation_lines
 from gerrit_workflow_tools.render.status_fmt import chain_blocked_text, log_labels
 from gerrit_workflow_tools.render.style import (
     ANSI_BOLD,

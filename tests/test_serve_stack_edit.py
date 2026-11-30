@@ -18,9 +18,9 @@ from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseProgress, Reba
 from gerrit_workflow_tools.core.rewrite.reorder import ReorderRefusal, UncommittedChanges
 from gerrit_workflow_tools.render.review_json import headline_json
 from gerrit_workflow_tools.server import views
+from gerrit_workflow_tools.server._request import BadRequest
 from gerrit_workflow_tools.server.api import GerApi
 from gerrit_workflow_tools.server.httpd import failure_response
-from gerrit_workflow_tools.server.request import BadRequest
 from tests.cli_gerrit_mocks import stack_rows_mb_to_head
 from tests.test_serve import _gerrit, _get, _post
 

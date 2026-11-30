@@ -14,10 +14,10 @@ from gerrit_workflow_tools.core.review.chain import format_age
 from gerrit_workflow_tools.core.show import ShownCommit
 from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.core.stack.local_stack import CommitMeta
+from gerrit_workflow_tools.render._detail_lines import continuation_lines
 from gerrit_workflow_tools.render.ci_content import format_ci_section_human
 from gerrit_workflow_tools.render.comments import box_width, empty_comments_message, format_unresolved_section_human
 from gerrit_workflow_tools.render.commit_row import attention_summary, show_headline, votes_text
-from gerrit_workflow_tools.render.detail_lines import continuation_lines
 from gerrit_workflow_tools.render.status_fmt import chain_blocked_text
 from gerrit_workflow_tools.render.style import ANSI_DIM, ANSI_YELLOW, color_text, format_link, terminal_width
 from gerrit_workflow_tools.render.wrap import wrap_lines

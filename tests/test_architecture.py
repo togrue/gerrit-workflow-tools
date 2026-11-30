@@ -482,15 +482,7 @@ def test_private_modules_stay_in_their_package() -> None:
 
 # Modules of a package only that package uses, still public until the package they
 # belong in exists (docu/architecture.md § Consolidation backlog: packages by concept).
-PUBLIC_INTERNAL_DEBT: dict[str, str] = {
-    "render/comments_markdown.py": "packages by concept",
-    "render/detail_lines.py": "packages by concept",
-    "server/actions.py": "packages by concept",
-    "server/diff_views.py": "packages by concept",
-    "server/request.py": "packages by concept",
-    "server/stack_views.py": "packages by concept",
-    "server/vote.py": "packages by concept",
-}
+PUBLIC_INTERNAL_DEBT: dict[str, str] = {}
 
 
 def test_modules_only_their_package_uses_are_private() -> None:
@@ -578,11 +570,11 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/rebase_run.py": 2,
     "src/gerrit_workflow_tools/render/ci_content.py": 1,
     "src/gerrit_workflow_tools/render/comments.py": 2,
-    "src/gerrit_workflow_tools/render/comments_markdown.py": 2,
+    "src/gerrit_workflow_tools/render/_comments_markdown.py": 2,
     "src/gerrit_workflow_tools/render/commit_row.py": 1,
     "src/gerrit_workflow_tools/reviewer_catalog.py": 1,
     "src/gerrit_workflow_tools/server/activity.py": 2,
-    "src/gerrit_workflow_tools/server/diff_views.py": 1,
+    "src/gerrit_workflow_tools/server/_diff_views.py": 1,
     "src/gerrit_workflow_tools/server/httpd.py": 1,
     "src/gerrit_workflow_tools/server/views.py": 1,
     "tests/change_store.py": 4,

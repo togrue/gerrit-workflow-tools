@@ -12,7 +12,7 @@ from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 from gerrit_workflow_tools.core.git.upstream import upstream_choice
 from gerrit_workflow_tools.core.rewrite.preview import PreviewUnavailable, swap_conflicts
 from gerrit_workflow_tools.core.stack.local_stack import get_stack_snapshot, pinned_count, rewrite_base
-from gerrit_workflow_tools.server.request import Context, Request
+from gerrit_workflow_tools.server._request import Context, Request
 
 
 def stack_moves(ctx: Context, _req: Request) -> dict[str, Any]:

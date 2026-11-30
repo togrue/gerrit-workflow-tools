@@ -42,9 +42,9 @@ from gerrit_workflow_tools.core.rewrite.preview import PickConflict, PreviewUnav
 from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress
 from gerrit_workflow_tools.core.rewrite.reorder import ReorderRefusal, StackStep, rewrite_stack
 from gerrit_workflow_tools.core.stack.local_stack import Commit, read_commit_meta
+from gerrit_workflow_tools.server._request import BadRequest, NoRoute
 from gerrit_workflow_tools.server.api import GerApi
 from gerrit_workflow_tools.server.httpd import GerHttpServer, _Handler, failure_response
-from gerrit_workflow_tools.server.request import BadRequest, NoRoute
 from tests.change_store import ChangeStore
 from tests.ci_fakes import JENKINS, FakeCiHttp, jenkins_build
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head, web_edit

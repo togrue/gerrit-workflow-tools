@@ -59,8 +59,8 @@ from gerrit_workflow_tools.render.show_json import (
 )
 from gerrit_workflow_tools.render.show_markdown import commit_markdown
 from gerrit_workflow_tools.render.suggested_fixes import comment_text
-from gerrit_workflow_tools.server.diff_views import add_worktree_places, commit_files
-from gerrit_workflow_tools.server.request import BadRequest, Context, Request, safe_rev
+from gerrit_workflow_tools.server._diff_views import add_worktree_places, commit_files
+from gerrit_workflow_tools.server._request import BadRequest, Context, Request, safe_rev
 
 
 API_VERSION = "1.12.0"

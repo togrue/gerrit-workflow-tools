@@ -15,9 +15,15 @@ from gerrit_workflow_tools.core.ci.http import CiHttp
 from gerrit_workflow_tools.core.config.settings_reuse import SettingsReuse
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.server import actions, diff_views, stack_views, views, vote
+from gerrit_workflow_tools.server import (
+    _actions as actions,
+    _diff_views as diff_views,
+    _stack_views as stack_views,
+    _vote as vote,
+    views,
+)
+from gerrit_workflow_tools.server._request import Context, NoRoute, Request
 from gerrit_workflow_tools.server.activity import Activity
-from gerrit_workflow_tools.server.request import Context, NoRoute, Request
 
 
 PREFIX = f"/api/v{views.API_VERSION.split('.')[0]}"

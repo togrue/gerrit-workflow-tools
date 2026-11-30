@@ -30,9 +30,9 @@ from gerrit_workflow_tools.core.call_trace import (
     reset_call_trace,
 )
 from gerrit_workflow_tools.core.review.checkout import ReviewChainEndError
+from gerrit_workflow_tools.server._request import BadRequest, NoRoute
 from gerrit_workflow_tools.server.api import GerApi
 from gerrit_workflow_tools.server.profile import RequestProfile, ServeProfile
-from gerrit_workflow_tools.server.request import BadRequest, NoRoute
 from gerrit_workflow_tools.server.views import error_json
 
 

@@ -20,7 +20,7 @@ from gerrit_workflow_tools.core.review.reviewed_files import ReviewedPathError, 
 from gerrit_workflow_tools.core.show import resolve_show_targets
 from gerrit_workflow_tools.core.stack.change_id import split_change_id_footer
 from gerrit_workflow_tools.render.review_json import iso_utc
-from gerrit_workflow_tools.server.request import OBJECT_ID, BadRequest, Context, Request, safe_rev
+from gerrit_workflow_tools.server._request import OBJECT_ID, BadRequest, Context, Request, safe_rev
 
 
 def _review_delta(ctx: Context, req: Request, rev: str) -> dict[str, Any]:

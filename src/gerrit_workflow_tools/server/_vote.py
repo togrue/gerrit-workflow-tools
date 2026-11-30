@@ -21,7 +21,7 @@ from gerrit_workflow_tools.core.review.target import (
 )
 from gerrit_workflow_tools.core.review.votes import parse_votes
 from gerrit_workflow_tools.render.review_json import sent_vote_json, vote_plan_json
-from gerrit_workflow_tools.server.request import BadRequest, Context, Request, safe_rev
+from gerrit_workflow_tools.server._request import BadRequest, Context, Request, safe_rev
 
 
 def _changes(ctx: Context, change: str | int, *, chain: bool) -> list[ChangeView]:

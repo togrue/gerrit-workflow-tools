@@ -7,8 +7,8 @@ from gerrit_workflow_tools.core.ci.content import CiContent
 from gerrit_workflow_tools.core.comments.chain import CommentChain
 from gerrit_workflow_tools.core.comments.chains import CommentSelection
 from gerrit_workflow_tools.core.stack.change_status import LogCommit
+from gerrit_workflow_tools.render._comments_markdown import format_unresolved_section_markdown
 from gerrit_workflow_tools.render.ci_content import format_ci_section_markdown
-from gerrit_workflow_tools.render.comments_markdown import format_unresolved_section_markdown
 from gerrit_workflow_tools.render.commit_row import attention_summary, votes_text
 from gerrit_workflow_tools.render.status_fmt import chain_blocked_text, patchset_words
 

@@ -47,7 +47,7 @@ flowchart TB
   subgraph local_service [Local service, the daemon — server/]
     httpd[httpd.py · token, loopback, request lock]
     api[api.py · routes, one run context per request]
-    endpoints[views.py · actions.py · diff_views.py]
+    endpoints[views.py · _actions.py · _diff_views.py]
     activity[activity.py · activity sequence]
   end
 
@@ -418,7 +418,7 @@ flowchart LR
   client[VS Code extension · vscode/]
   httpd[server/httpd.py · token, loopback, errors]
   api[server/api.py · routes, per-request context]
-  ends[server/views.py · server/actions.py · server/vote.py]
+  ends[server/views.py · server/_actions.py · server/_vote.py]
   core[core/ · inbox, annotated stack, show, review checkout, reorder]
   json[render/ JSON builders]
 
@@ -611,11 +611,11 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | Module | Owns |
 |--------|------|
 | `render/commit_row.py` | Full commit line layout for log/show |
-| `render/detail_lines.py` | The detail lines below a commit row: CI pipelines, reviewers, Change-Id |
+| `render/_detail_lines.py` | The detail lines below a commit row: CI pipelines, reviewers, Change-Id |
 | `render/stack_log.py` | `ger log`'s text view: the rows with the ready boundary line (`row_lines`), the summary line (`summary_line`), the core's next steps in words (`next_steps`) and the rebase note (`rebase_note`) |
 | `render/status_fmt.py` | Plain status tokens (patchset, CR, verified, comments) for editable contexts, and the hint words for attention reasons (`attention_hints` for `ger log`, `member_hints` for `ger inbox`) |
 | `render/comments.py` | Inline comment chains in the terminal (boxes), and the words both views share (`chain_location`, `draft_label`, `chain_url`, `drafts_elsewhere`) |
-| `render/comments_markdown.py` | Inline comment chains as Markdown: `ger show --ai` and the agent runbook (`format_comment_chain_markdown`, `format_unresolved_section_markdown`) |
+| `render/_comments_markdown.py` | Inline comment chains as Markdown: `ger show --ai` and the agent runbook (`format_comment_chain_markdown`, `format_unresolved_section_markdown`) |
 | `render/suggested_fixes.py` | Gerrit fix suggestions written out below a comment, one shape for the terminal and Markdown (`shown_fixes`, `fix_rows`, `fixes_markdown`), and a comment's whole text with them (`comment_text`, what `ger serve` sends) |
 | `render/wrap.py` | Word wrap for terminal prose: `ger show`'s comment boxes and commit message, and every `next:` or closing line (`note_lines`; `say` prints one, wrapped on a terminal, one line when piped) |
 | `render/checkout_text.py` | What `ger checkout` says once it checked a change out (`checkout_lines`) |
@@ -652,12 +652,12 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | Module | Owns |
 |--------|------|
 | `server/api.py` | `GerApi`: the route table, the per-request `Context`, `refresh=1`, `handle_unlocked` (the long-poll that must not wait in line, and `/file`: one object read by its id, beside a checkout) |
-| `server/request.py` | `Request` (query, body, path captures), `Context`, `BadRequest`, `safe_rev` (client input never reaches git as an option) |
+| `server/_request.py` | `Request` (query, body, path captures), `Context`, `BadRequest`, `safe_rev` (client input never reaches git as an option) |
 | `server/views.py` | Read endpoints: health, overview, stack (with rebase progress and how far the upstream moved), chain, show, review, agent runbook; `error_json` |
-| `server/stack_views.py` | Read endpoints about moving the local stack: stack moves (conflict preview), the upstream and which to offer |
-| `server/diff_views.py` | Read endpoints about what a change changed: diff (a commit, a patchset, the **review delta**, Gerrit against local), patchsets, file, and Gerrit's per-file *reviewed* flag (`/reviewed`, read and set, through `core/review/reviewed_files.py`) |
-| `server/actions.py` | Endpoints that change something: review checkout, draft reply, hold, stack rewrite, reword and their undo |
-| `server/vote.py` | The vote: what it would send (`GET /vote`, with the votes on offer) and sending it (`POST /vote`), through core's `plan_vote` and `send_vote` |
+| `server/_stack_views.py` | Read endpoints about moving the local stack: stack moves (conflict preview), the upstream and which to offer |
+| `server/_diff_views.py` | Read endpoints about what a change changed: diff (a commit, a patchset, the **review delta**, Gerrit against local), patchsets, file, and Gerrit's per-file *reviewed* flag (`/reviewed`, read and set, through `core/review/reviewed_files.py`) |
+| `server/_actions.py` | Endpoints that change something: review checkout, draft reply, hold, stack rewrite, reword and their undo |
+| `server/_vote.py` | The vote: what it would send (`GET /vote`, with the votes on offer) and sending it (`POST /vote`), through core's `plan_vote` and `send_vote` |
 | `server/httpd.py` | HTTP transport: loopback, bearer token, JSON bodies, `failure_response` (failure to status), a request's trace (`ACTION_HEADER` in, `TRACE_HEADER` out) |
 | `server/profile.py` | `ServeProfile`: `ger serve --profile`, one JSON line per request (received, ran, answered) and per git, Gerrit or CI call it made |
 | `server/activity.py` | The **activity sequence** (`Activity`: raised, long-polled by `GET /activity`) and `follow_events`: the **event stream** wired to it, applied under the request lock |
