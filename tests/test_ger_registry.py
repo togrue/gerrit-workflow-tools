@@ -11,7 +11,7 @@ import pytest
 
 from gerrit_workflow_tools.core.ci.strategy import clear_ci_strategy_cache
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.ger_registry import (
+from gerrit_workflow_tools.core.extensions.registry import (
     clear_extension_registry_cache,
     resolve_tier_callables,
     run_registry_callables,

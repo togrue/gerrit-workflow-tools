@@ -32,11 +32,11 @@ from gerrit_workflow_tools.core.ci.http import CiHttp, Progress, UrllibCiHttp
 from gerrit_workflow_tools.core.ci.links import CiLink, CiPatchset
 from gerrit_workflow_tools.core.ci.store import CiContentStore, StoredCiContent
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.ger_registry import SOURCE_DIGEST
+from gerrit_workflow_tools.core.extensions.registry import SOURCE_DIGEST
+from gerrit_workflow_tools.core.extensions.trust import source_digest
 from gerrit_workflow_tools.core.gerrit.rest import parallel_map
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.git.state import repo_toplevel
-from gerrit_workflow_tools.core.registry_trust import source_digest
 
 
 logger = logging.getLogger(__name__)

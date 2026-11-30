@@ -3,7 +3,7 @@
 Resolution order per domain:
 
 1. **Project-local** — ``<ger.scriptsDir>/<domain>/registry.py`` (default ``.ger``), only when
-   trusted (:mod:`gerrit_workflow_tools.core.registry_trust`); an untrusted one is skipped with a warning
+   trusted (:mod:`gerrit_workflow_tools.core.extensions.trust`); an untrusted one is skipped with a warning
 2. **Global** — ``$XDG_CONFIG_HOME/ger/<host>/<domain>/registry.py`` (default ``~/.config/ger/``)
 3. Caller falls back to built-in behavior when no tier supplies a callable for *project*
 
@@ -28,14 +28,14 @@ from types import ModuleType
 from typing import Any, TypeVar
 
 from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
-from gerrit_workflow_tools.core.gerrit.paths import gerrit_config_dir
-from gerrit_workflow_tools.core.registry_trust import (
+from gerrit_workflow_tools.core.extensions.trust import (
     RegistrySource,
     local_domain_dir,
     local_registry_trusted,
     read_registry_source,
     untrusted_hint,
 )
+from gerrit_workflow_tools.core.gerrit.paths import gerrit_config_dir
 
 
 logger = logging.getLogger(__name__)
@@ -55,7 +55,7 @@ TrustGate = Callable[[str], bool]
 
 SOURCE_DIGEST = "__ger_source_digest__"
 """Global a loaded ``registry.py``, and each helper module it imports, finds its directory's
-:attr:`~gerrit_workflow_tools.core.registry_trust.RegistrySource.digest` under, taken as it loaded."""
+:attr:`~gerrit_workflow_tools.core.extensions.trust.RegistrySource.digest` under, taken as it loaded."""
 
 
 class RegistryLoadError(ConfigError):

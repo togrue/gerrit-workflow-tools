@@ -1,6 +1,6 @@
 """Ask, before a command runs, whether this project's untrusted ``registry.py`` files may run.
 
-The trust model is :mod:`gerrit_workflow_tools.core.registry_trust`; this is its only prompt. A
+The trust model is :mod:`gerrit_workflow_tools.core.extensions.trust`; this is its only prompt. A
 command that may not ask (no terminal, ``--json``, ``--ai``) runs without the registry and says so.
 ``GER_ASSUME_YES`` does not answer this question: it exists for agents, which must not trust a
 checked-out change's code on the user's behalf.
@@ -11,7 +11,7 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable
 
-from gerrit_workflow_tools.core.registry_trust import record_trust, untrusted_hint, untrusted_local_registries
+from gerrit_workflow_tools.core.extensions.trust import record_trust, untrusted_hint, untrusted_local_registries
 from gerrit_workflow_tools.core.run_context import RunContext
 
 

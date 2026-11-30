@@ -418,9 +418,10 @@ def _interfaces() -> dict[str, set[str]]:
 # A deep package does a lot behind few names.
 INTERFACE_BASELINE: dict[str, int] = {
     "(root)": 5,
-    "core": 322,
+    "core": 316,
     "core/ci": 22,
     "core/config": 19,
+    "core/extensions": 6,
     "core/gerrit": 51,
     "core/git": 53,
     "render": 73,
@@ -552,7 +553,7 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/comment_write.py": 2,
     "src/gerrit_workflow_tools/core/config/form.py": 1,
     "src/gerrit_workflow_tools/core/edit_attention_walk.py": 1,
-    "src/gerrit_workflow_tools/core/ger_registry.py": 2,
+    "src/gerrit_workflow_tools/core/extensions/registry.py": 2,
     "src/gerrit_workflow_tools/core/gerrit/cache.py": 1,
     "src/gerrit_workflow_tools/core/gerrit/cache_follow_ups.py": 2,
     "src/gerrit_workflow_tools/core/gerrit/change_resolution.py": 5,

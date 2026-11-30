@@ -13,7 +13,7 @@ from gerrit_workflow_tools.core.ci.build_messages import (
 )
 from gerrit_workflow_tools.core.ci.links import CiLink, CiStrategy
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.ger_registry import ExtensionRegistry
+from gerrit_workflow_tools.core.extensions.registry import ExtensionRegistry
 
 
 if TYPE_CHECKING:

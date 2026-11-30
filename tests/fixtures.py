@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.extensions.trust import record_trust, untrusted_local_registries
 from gerrit_workflow_tools.core.git.run import git
-from gerrit_workflow_tools.core.registry_trust import record_trust, untrusted_local_registries
 
 
 def _cid(seed: str) -> str:

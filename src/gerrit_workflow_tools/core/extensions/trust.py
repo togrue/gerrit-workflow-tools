@@ -58,7 +58,7 @@ def source_digest(paths: Iterable[Path]) -> str:
 class RegistrySource:
     """The Python sources of one registry directory, read once: what is hashed is what runs.
 
-    The loader (:mod:`gerrit_workflow_tools.core.ger_registry`) imports only from :attr:`files`, so
+    The loader (:mod:`gerrit_workflow_tools.core.extensions.registry`) imports only from :attr:`files`, so
     nothing it runs escapes :attr:`digest`: no ``__pycache__`` bytecode (an unchecked hash-based
     ``.pyc`` would otherwise run in place of its source), and no file read after it was hashed.
     """

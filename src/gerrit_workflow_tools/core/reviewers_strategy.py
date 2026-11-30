@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.ger_registry import ExtensionRegistry
+from gerrit_workflow_tools.core.extensions.registry import ExtensionRegistry
 from gerrit_workflow_tools.core.stack import Commit
 
 

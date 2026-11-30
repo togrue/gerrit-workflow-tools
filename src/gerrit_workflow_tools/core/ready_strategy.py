@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING
 
 from gerrit_workflow_tools.core.change_id import validate_change_id_value
 from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.extensions.registry import ExtensionRegistry
 from gerrit_workflow_tools.core.fixups import is_unsquashed_fixup
-from gerrit_workflow_tools.core.ger_registry import ExtensionRegistry
 from gerrit_workflow_tools.core.stack import Commit
 
 

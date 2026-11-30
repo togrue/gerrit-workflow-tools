@@ -18,18 +18,18 @@ import pytest
 from gerrit_workflow_tools.cli_log import main as log_main
 from gerrit_workflow_tools.core.config.keys import ConfigScope
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.ger_registry import (
+from gerrit_workflow_tools.core.extensions.registry import (
     RegistryLoadError,
     clear_extension_registry_cache,
     resolve_tier_callables,
 )
-from gerrit_workflow_tools.core.git.run import git
-from gerrit_workflow_tools.core.registry_trust import (
+from gerrit_workflow_tools.core.extensions.trust import (
     RegistryTooLargeError,
     read_registry_source,
     trust_store_path,
     untrusted_local_registries,
 )
+from gerrit_workflow_tools.core.git.run import git
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head
 from tests.conftest import run_cli
@@ -221,7 +221,7 @@ def test_a_registry_with_too_many_files_is_refused(tmp_path: Path, monkeypatch: 
     d.mkdir()
     for i in range(3):
         (d / f"m{i}.py").write_text("", encoding="utf-8")
-    monkeypatch.setattr("gerrit_workflow_tools.core.registry_trust.MAX_REGISTRY_FILES", 2)
+    monkeypatch.setattr("gerrit_workflow_tools.core.extensions.trust.MAX_REGISTRY_FILES", 2)
 
     with pytest.raises(RegistryTooLargeError):
         read_registry_source(d)
