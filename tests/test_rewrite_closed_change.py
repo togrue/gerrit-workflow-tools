@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_edit import main as gedit_main, main_reword as greword_main
+from gerrit_workflow_tools.cli_edit import main as edit_main, main_reword as reword_main
 from gerrit_workflow_tools.cli_fix import main as fix_main
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.git_run import git, git_out
@@ -22,13 +22,14 @@ from gerrit_workflow_tools.core.stack import Commit
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head
 from tests.conftest import run_cli
+from tests.helpers import plain_git
 from tests.test_gerrit_unavailable import _DownGerrit
 
 
 MERGED = "is already merged on Gerrit"
 ABANDONED = "is abandoned on Gerrit"
 
-COMMANDS = {"edit": gedit_main, "reword": greword_main, "fix": fix_main}
+COMMANDS = {"edit": edit_main, "reword": reword_main, "fix": fix_main}
 
 
 @pytest.fixture
@@ -44,8 +45,8 @@ def rebases(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     real_run = subprocess.run
 
     def recording(cmd, **kwargs):  # type: ignore[no-untyped-def]
-        if isinstance(cmd, list) and cmd[:2] == ["git", "rebase"]:
-            started.append(cmd)
+        if plain_git(cmd)[:2] == ["git", "rebase"]:
+            started.append(plain_git(cmd))
             return subprocess.CompletedProcess(cmd, 0)
         return real_run(cmd, **kwargs)
 
@@ -64,12 +65,15 @@ def _run(
     if command == "fix":
         (repo / "a.txt").write_text("a fix\n", encoding="utf-8")
         git("add", "a.txt", cwd=repo)
-    return run_cli(repo, COMMANDS[command], [*extra, rows[0].sha], monkeypatch, gerrit=gerrit)
+    message = ["-m", "reworded"] if command == "reword" else []  # no terminal: the message is given
+    return run_cli(repo, COMMANDS[command], [*extra, *message, rows[0].sha], monkeypatch, gerrit=gerrit)
 
 
 def _rewrote(command: str, repo: Path, rebases: list[list[str]]) -> bool:
     if command == "fix":
         return git_out("log", "-1", "--format=%s", cwd=repo).startswith("fixup! ")
+    if command == "reword":  # a message-only rewrite, no rebase
+        return "reworded" in git_out("log", "--format=%s", "@{u}..", cwd=repo).splitlines()
     return bool(rebases)
 
 

@@ -29,14 +29,14 @@ Status words: **ships**, **partial** (see the linked spec), **gap** (nothing doe
 |------|-----|-----------|-------|--------|
 | Open the chain | `ger inbox`, `ger show CHANGEISH` | click a chain, *Show Change* | `tests/test_inbox.py`, `tests/test_show.py` | ships |
 | Check out one commit for review (in the review worktree by default) | `ger review CHANGEISH` | *Review Change* | `tests/test_review.py` | ships |
-| Walk up and down the chain | `ger review --next`, `ger review --prev` | click another chain member | `tests/test_review.py`, `tests/test_review_chain.py` | ships |
+| Walk up and down the chain | `ger review CHANGEISH --bottom`, `ger review --next`, `ger review --prev` | click another chain member | `tests/test_review.py`, `tests/test_review_chain.py` | ships |
 | Read the commit's diff in your own tools | `ger review --stage` (the commit's changes staged, so every git view shows them) | *Files* group, *Open Diff* | `tests/test_review.py` | ships |
-| What changed since the patchset you reviewed | — | *Since your review* group (`GET /diff?since=reviewed`) | `tests/test_serve.py` | **gap** in the CLI |
+| What changed since the patchset you reviewed | `ger review CHANGEISH` (the `since your review of patchset N` line and its `git diff`) | *Since your review* group (`GET /diff?since=reviewed`) | `tests/test_review.py`, `tests/test_serve.py` | ships |
 | Read the comment chains | `ger show --comments all` | editor comment threads, *Next Unresolved Comment* | `tests/test_show.py`, `tests/test_show_comments_render.py` | ships |
 | Read a reviewer's suggested edit (Gerrit fix suggestion or ```` ```suggestion ```` block) | `ger show` (`suggested_edits` in `--json`) | in the comment, editor thread and *Change* view | `tests/test_suggested_edits.py`, `tests/test_serve.py` | partial: shown, not applied |
 | Comment on a line or range | `ger comment PATH:LINE -m MSG` | "+" in the editor gutter, *Save Draft* | `tests/test_comment.py` | ships |
 | Reply to a chain | `ger reply CHAIN -m MSG`, `--done` | *Reply as Draft…*, *Reply Done and Resolve as Draft* | `tests/test_reply.py` | ships |
-| Send comments and vote | `ger review --vote CR+1 -m MSG` | runs in the terminal | `tests/test_review.py` | ships |
+| Send comments and vote | `ger review --vote +1 -m MSG`; the whole chain: `ger review --vote +1 --chain`; drafts without a vote: `ger reply --publish CHANGEISH` | runs in the terminal (`GET /vote`, `POST /vote` serve it) | `tests/test_review.py`, `tests/test_serve_vote.py` | ships |
 | Leave the review | `ger review --done` | *Leave Review Checkout* | `tests/test_review.py` | ships |
 | An agent reviews: at most Code-Review+1, and says what it would really give | `GER_NO_PUBLISH=1` stops publishing altogether | — | — | **gap**: no agent vote policy in core |
 
@@ -46,6 +46,7 @@ Status words: **ships**, **partial** (see the linked spec), **gap** (nothing doe
 |------|-----|-----------|-------|--------|
 | Find the commits that need attention | `ger log`, `ger show --first-attention` | *Local stack* view, *Open the Most Important Change* | `tests/test_log.py`, `tests/test_attention_agreement.py` | ships |
 | Work on a change that exists only on Gerrit | `ger checkout CHANGEISH` (a `change-<n>` branch tracking the target branch) | *Check Out to Work On* | `tests/test_checkout.py` | ships |
+| Take every newer patchset Gerrit has for the local stack | `ger checkout --update` | — | `tests/test_checkout.py` | ships |
 | Edit a commit: stop a rebase at it | `ger edit REV`, `ger edit --first-attention-commit`, `ger edit -n` | *Edit Commit Here* | `tests/test_edit.py`, `tests/test_edit_attention.py` | ships |
 | Rebase onto an upstream that moved on, its conflict previewed | `ger log` (the `next:` line), `ger rebase origin/main` | the *origin/main has N new commits* row, *Rebase onto origin/main* | `tests/test_upstream_moved.py`, `tests/test_serve.py` | ships |
 | Go on with a stopped rebase | `ger rebase --continue`, `ger rebase --abort`, `ger rebase --skip` | *Continue*, *Abort*, *Skip* on the *Local stack* banner, the conflicted files under it | `tests/test_rebase_go_on.py` | ships |
@@ -111,7 +112,7 @@ A **gap** names the work that would close it.
 | `ger.openLocation` | UI only | |
 | `ger.nextComment` | UI only | `ger show` lists every unresolved chain |
 | `ger.prevComment` | UI only | |
-| `ger.reply` | `ger reply CHAIN -m MSG` | |
+| `ger.reply` | `ger reply CHAIN -m MSG`, with `--resolve` / `--unresolve` | |
 | `ger.replyDone` | `ger reply CHAIN --done` | |
 | `ger.thread.reply` | `ger reply CHAIN -m MSG --resolve` / `--unresolve` | Save in a thread's reply box, as its Resolved toggle says |
 | `ger.thread.cancel` | UI only | Cancel in a thread's reply box |

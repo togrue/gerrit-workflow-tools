@@ -7,7 +7,6 @@ import sys
 
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_notes import print_stack_commit_notes
-from gerrit_workflow_tools.core.annotated_stack import branches_needing_upstream, resolve_rev_range
 from gerrit_workflow_tools.core.attention_cursor import AttentionCursors, EditAttentionMode
 from gerrit_workflow_tools.core.edit_attention_walk import (
     change_id_for_stack_sha,
@@ -17,8 +16,9 @@ from gerrit_workflow_tools.core.edit_attention_walk import (
 from gerrit_workflow_tools.core.gerrit.change_resolution import StackCommit, resolve_stack_changeish
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.git_run import GitError
+from gerrit_workflow_tools.core.rev_range import branches_needing_upstream, resolve_rev_range
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.upstream_interactive import require_branch_upstream
+from gerrit_workflow_tools.upstream_interactive import require_branch_upstream
 
 
 def add_attention_query_args(parser: argparse.ArgumentParser) -> None:
@@ -27,8 +27,7 @@ def add_attention_query_args(parser: argparse.ArgumentParser) -> None:
     attn.add_argument(
         "--first-attention",
         action="store_true",
-        help="Target the oldest stack commit with edit attention (unresolved comments or CI failed; a vote alone "
-        "does not count).",
+        help="Target the oldest stack commit with edit attention (comments to answer, CI failed or a negative vote).",
     )
     attn.add_argument(
         "-n",
@@ -49,7 +48,13 @@ def require_stack_upstream(run: RunContext, rev_range: str | None = None, *, int
     branch = run.repo.stack_branch
     rev_range = rev_range or resolve_rev_range(None, branch=branch)
     return all(
-        require_branch_upstream(run.cwd, name, settings=run.settings, interactive=interactive)
+        require_branch_upstream(
+            run.cwd,
+            name,
+            settings=run.settings,
+            interactive=interactive,
+            checked_out=name == run.worktree.checked_out_branch,
+        )
         for name in branches_needing_upstream(rev_range, branch=branch)
     )
 

@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Literal
 
 from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.git_run import GitError, abs_cwd, git, git_out
+from gerrit_workflow_tools.core.git_run import abs_cwd, git, git_out
 
 
 logger = logging.getLogger(__name__)
@@ -112,12 +112,19 @@ class Worktree:
             return branch.removeprefix("refs/heads/") or None if branch.startswith("refs/heads/") else None
         return None
 
+    def staged_review_branch(self) -> str | None:
+        """The ``change-<number>`` branch of a review staged here, HEAD at its parent (``ger review``)."""
+        from gerrit_workflow_tools.core.review_checkout import staged_review_branch
+
+        return staged_review_branch(self.repository_dir, self.cwd)
+
     def working_branch(self, *, settings: Settings) -> str | None:
         """Branch whose mode and ``branch.<name>.*`` config apply while HEAD may be detached.
 
         The checked-out branch when there is one. During a rebase, the branch git is
         rebasing, and ``None`` for a detached HEAD's rebase. Otherwise on a detached HEAD, a local
-        branch that points at ``HEAD`` (preferring a Gerrit upstream, then any upstream).
+        branch that points at ``HEAD`` (preferring a Gerrit upstream, then any upstream), except
+        in a staged review: the reviewed change's branch, whose parent HEAD sits at.
         """
         checked = self.branch
         if checked:
@@ -129,6 +136,9 @@ class Worktree:
             # A detached HEAD's rebase: HEAD moves with it, so a branch that happens to point at
             # it now is not the one being worked on. There is none.
             return None
+        reviewed = self.staged_review_branch()
+        if reviewed:
+            return reviewed
         candidates = _branches_pointing_at_head(self.cwd)
         if not candidates:
             return None
@@ -191,21 +201,17 @@ def is_bookkeeping_branch(name: str) -> bool:
 
 
 def _branches_pointing_at_head(cwd: Path | str | None) -> list[str]:
-    p = git("branch", "--points-at", "HEAD", cwd=cwd, check=False)
+    # for-each-ref, not `git branch`: that marks a branch checked out in another worktree `+ name`.
+    p = git("for-each-ref", "--points-at", "HEAD", "--format=%(refname:short)", "refs/heads/", cwd=cwd, check=False)
     if p.returncode != 0:
         return []
-    names: list[str] = []
-    for line in (p.stdout or "").splitlines():
-        name = line.strip().lstrip("* ").strip()
-        if not name or name.startswith("(") or is_bookkeeping_branch(name):
-            continue
-        names.append(name)
-    return names
+    names = (line.strip() for line in (p.stdout or "").splitlines())
+    return [name for name in names if name and not is_bookkeeping_branch(name)]
 
 
 def _push_context_branch_rank(cwd: Path | str | None, branch: str, *, settings: Settings) -> tuple[int, int, str]:
     """Lower is better when choosing a branch for detached-HEAD push config."""
-    from gerrit_workflow_tools.core.upstream_interactive import branch_has_upstream
+    from gerrit_workflow_tools.core.upstream import branch_has_upstream
 
     mode = ger_push_mode(cwd, branch, settings=settings)
     mode_rank = 0 if mode == "gerrit" else (1 if mode == "vanilla" else 2)
@@ -327,72 +333,3 @@ def ger_push_mode(
     if not parsed:
         return None
     return "gerrit" if parsed[0] == settings.gerrit_remote else "vanilla"
-
-
-def head_is_linear_on_remote_gerrit_target(
-    cwd: Path | str | None,
-    branch: str | None = None,
-    *,
-    head: str = "HEAD",
-    settings: Settings,
-) -> tuple[bool, str]:
-    """Return whether *head* contains the remote target tip (linear stack).
-
-    After ``git fetch``, this is equivalent to ``merge-base(head, R) == R`` for *R* the target tip, and to
-    ``git merge-base --is-ancestor R head`` (the fetched target tip must be an ancestor of *head*).
-
-    Returns ``(ok, onto_ref)`` where *onto_ref* is the symbolic remote ref (e.g. ``origin/main``).
-    """
-    onto = resolve_rebase_onto_remote_ref(cwd, branch, settings=settings)
-    p = git("merge-base", "--is-ancestor", onto, head, cwd=cwd, check=False)
-    ok = p.returncode == 0
-    logger.debug(
-        "head_is_linear_on_remote_gerrit_target: onto=%r linear=%s (merge-base --is-ancestor rc=%s)",
-        onto,
-        ok,
-        p.returncode,
-    )
-    return (ok, onto)
-
-
-def _remote_tracking_ref(remote_name: str, target: str) -> str:
-    """The ref ``ger rebase --onto-remote`` tries for the upstream *target*.
-
-    Accepts a bare branch name (``dev`` → ``<remote>/dev``) or an existing remote-tracking
-    form (``origin/dev``) without doubling the remote (``origin/origin/dev``).
-    ``refs/remotes/origin/dev`` is normalized to ``origin/dev``.
-    """
-    ref = target.strip().removeprefix("refs/remotes/")
-    return ref if "/" in ref else f"{remote_name}/{ref}"
-
-
-def resolve_rebase_onto_remote_ref(cwd: Path | str | None, branch: str | None = None, *, settings: Settings) -> str:
-    """
-    Return a ref accepted by ``git rebase -i <ref>`` for rebasing onto the **latest fetched**
-    remote-tracking tip of the configured Gerrit target branch (e.g. ``origin/main``).
-
-    Uses the same effective Gerrit destination as :func:`effective_gerrit_destination_branch`
-    (upstream when its remote is ``ger.remote``). There is no fallback to
-    ``<ger.remote>/main`` when upstream is unavailable.
-    """
-    b = branch or current_branch(cwd)
-    remote_name = settings.gerrit_remote
-    eff = effective_gerrit_destination_branch(cwd, b, settings=settings)
-    if not eff:
-        raise GitError(
-            f"No Gerrit destination branch for `ger rebase --onto-remote` on branch {b!r}. "
-            f"Set upstream to a branch on `{remote_name}` (ger.remote), "
-            f"e.g. `git branch --set-upstream-to={remote_name}/<branch>` after `git fetch`. "
-            f"Fetch so `refs/remotes/{remote_name}/<branch>` exists."
-        )
-
-    ref = _remote_tracking_ref(remote_name, eff)
-    logger.debug("resolve_rebase_onto_remote_ref: branch=%r remote=%r effective=%r ref=%s", b, remote_name, eff, ref)
-    if git("rev-parse", "--verify", ref, cwd=cwd, check=False).returncode == 0:
-        return ref
-
-    hint = (
-        f"Fetch from your Gerrit remote (`ger.remote`, often `{remote_name}`), e.g. "
-        f"`git fetch {remote_name}` so `refs/remotes/{remote_name}/<branch>` exists."
-    )
-    raise GitError(f"No remote-tracking ref found for `ger rebase --onto-remote` (tried {ref}). {hint}")

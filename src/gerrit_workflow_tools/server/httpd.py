@@ -22,12 +22,14 @@ from urllib.parse import SplitResult, parse_qs, unquote, urlsplit
 from gerrit_workflow_tools.cli_common import ExitCode, failure_exit
 from gerrit_workflow_tools.core.call_trace import (
     CallTally,
+    CallTraceEntry,
     call_totals,
+    call_trace_json,
+    collect_calls,
     format_call_trace_summary,
     reset_call_trace,
 )
-from gerrit_workflow_tools.core.reorder import ReorderRefusal
-from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError, ReviewRefusal, ReviewUsageError
+from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError
 from gerrit_workflow_tools.server.api import GerApi
 from gerrit_workflow_tools.server.profile import RequestProfile, ServeProfile
 from gerrit_workflow_tools.server.request import BadRequest, NoRoute
@@ -39,6 +41,10 @@ logger = logging.getLogger(__name__)
 LOOPBACK = "127.0.0.1"
 MAX_BODY_BYTES = 1_000_000
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "[::1]"})
+ACTION_HEADER = "X-Ger-Action"
+"""A client's name for the user action a request serves; the answer then carries :data:`TRACE_HEADER`."""
+TRACE_HEADER = "X-Ger-Trace"
+"""How the request went: run and queue time, its git and Gerrit calls (``call_trace.call_trace_json``)."""
 
 # One failure reason, one status: the shared exit code decides, as it does for the CLI.
 _STATUS_BY_EXIT = {
@@ -50,15 +56,14 @@ _STATUS_BY_EXIT = {
     ExitCode.MISSING_CHANGE_ID: 422,
     ExitCode.DUPLICATE_CHANGE_ID: 422,
     ExitCode.NO_EDIT_ATTENTION: 404,
+    ExitCode.REFUSED: 409,
 }
 
-# Failures the commands map themselves, next to their prompts: (status, code).
+# Failures of the transport, and the end of a review chain, which the service names apart
+# from the CLI's exit: (status, code).
 _OWN_FAILURES: tuple[tuple[type[BaseException], int, str], ...] = (
     (BadRequest, 400, "USAGE"),
     (NoRoute, 404, "NOT_FOUND"),
-    (ReviewUsageError, 400, "USAGE"),
-    (ReviewRefusal, 409, "REFUSED"),
-    (ReorderRefusal, 409, "REFUSED"),
     (ReviewChainEndError, 404, "NOT_FOUND"),
 )
 
@@ -75,16 +80,19 @@ def failure_response(error: BaseException) -> tuple[int, dict[str, Any]]:
     return _STATUS_BY_EXIT.get(failure[0], 500), {"error": error_json(error)}
 
 
-def _log_timing(tally: CallTally, method: str, path: str, *, queued: float, took: float) -> None:
-    """With ``--debug-log``: how long one request queued and ran, and its git and Gerrit calls.
+def _log_timing(
+    tally: CallTally, method: str, path: str, calls: list[CallTraceEntry], *, queued: float, took: float
+) -> None:
+    """With ``--debug-log``: how long one request queued and ran, and its git and Gerrit calls (*calls*).
 
     The calls are also added to *tally*, which says about once a minute how many there were.
     """
+    # What a background thread recorded meanwhile is dropped: the list must not grow while serving.
+    reset_call_trace()
     if not logger.isEnabledFor(logging.DEBUG):
         return
-    trace = format_call_trace_summary()
-    summary = tally.add(call_totals())
-    reset_call_trace()
+    trace = format_call_trace_summary(calls)
+    summary = tally.add(call_totals(calls))
     logger.debug(
         "%s %s: %.0f ms, after %.0f ms queued%s",
         method,
@@ -122,6 +130,15 @@ class _Handler(BaseHTTPRequestHandler):
 
     def log_message(self, format: str, *args: Any) -> None:  # pylint: disable=redefined-builtin
         logger.debug("%s %s", self.address_string(), format % args)
+
+    def handle(self) -> None:
+        """Serve the connection; a client that went away before its answer (it moved on) is no error."""
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError) as gone:
+            self.close_connection = True
+            asked = f"{getattr(self, 'command', None) or '-'} {getattr(self, 'path', None) or '-'}"
+            logger.debug("%s: the client went away before the answer (%s)", asked, gone)
 
     def do_GET(self) -> None:  # pylint: disable=invalid-name
         """Answer a read."""
@@ -162,8 +179,8 @@ class _Handler(BaseHTTPRequestHandler):
         record = profile.new_request(method, unquote(url.path), parse_qs(url.query)) if profile else None
         answer = self._outcome(method, url, record)
         if answer is not None:
-            status, payload, close = answer
-            size = self._send(status, payload, close=close)
+            status, payload, close, trace = answer
+            size = self._send(status, payload, close=close, trace=trace)
             if record is not None:
                 record.status, record.size = status, size
         if profile is not None and record is not None:
@@ -172,45 +189,53 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _outcome(
         self, method: str, url: SplitResult, record: RequestProfile | None
-    ) -> tuple[int, dict[str, Any], bool] | None:
-        """Status, body and whether to close after; ``None`` when the caller left while it queued."""
+    ) -> tuple[int, dict[str, Any], bool, dict[str, Any] | None] | None:
+        """Status, body, whether to close after, and the trace a request that names its action
+        (:data:`ACTION_HEADER`) gets back; ``None`` when the caller left while it queued."""
         refusal = self._refusal()
         if refusal is not None:
-            return refusal[0], {"error": {"code": "FORBIDDEN", "message": refusal[1]}}, True
-        try:
-            body = self._body() if method == "POST" else {}
-            unlocked = self.server.api.handle_unlocked(method, unquote(url.path), parse_qs(url.query))
-            if unlocked is not None:
-                if record is not None:
-                    record.unlocked = True
-                return 200, unlocked, False
-            asked = time.perf_counter()
-            with self.server.api_lock:
-                if method == "GET" and self._caller_left():
-                    # Called off while it queued (the Change view moved on): nobody reads the answer.
+            return refusal[0], {"error": {"code": "FORBIDDEN", "message": refusal[1]}}, True, None
+        asked = started = time.perf_counter()
+        action = self.headers.get(ACTION_HEADER)
+        unlocked: dict[str, Any] | None = None
+        with collect_calls() as calls:
+            try:
+                body = self._body() if method == "POST" else {}
+                unlocked = self.server.api.handle_unlocked(method, unquote(url.path), parse_qs(url.query))
+                if unlocked is not None:
                     if record is not None:
-                        record.started = time.time()  # all of its time was queueing; it never ran
-                    self.close_connection = True
-                    return None
-                started = time.perf_counter()
-                reset_call_trace()
-                profile = self.server.profile
-                running = profile.running(record) if profile is not None and record is not None else nullcontext()
-                try:
-                    with running:
-                        payload = self.server.api.handle(method, unquote(url.path), parse_qs(url.query), body)
-                finally:
-                    _log_timing(
-                        self.server.tally,
-                        method,
-                        url.path,
-                        queued=started - asked,
-                        took=time.perf_counter() - started,
-                    )
-            return 200, payload, False
-        except Exception as error:  # pylint: disable=broad-exception-caught
-            status, payload = failure_response(error)
-            return status, payload, False
+                        record.unlocked = True
+                    payload = unlocked
+                else:
+                    with self.server.api_lock:
+                        if method == "GET" and self._caller_left():
+                            # Called off while it queued (the Change view moved on): nobody reads the answer.
+                            if record is not None:
+                                record.started = time.time()  # all of its time was queueing; it never ran
+                            self.close_connection = True
+                            return None
+                        started = time.perf_counter()
+                        profile = self.server.profile
+                        running = (
+                            profile.running(record) if profile is not None and record is not None else nullcontext()
+                        )
+                        with running:
+                            payload = self.server.api.handle(method, unquote(url.path), parse_qs(url.query), body)
+                status = 200
+            except Exception as error:  # pylint: disable=broad-exception-caught
+                status, payload = failure_response(error)
+        took = time.perf_counter() - started
+        if unlocked is None:
+            _log_timing(self.server.tally, method, url.path, calls, queued=started - asked, took=took)
+        trace: dict[str, Any] | None = None
+        if action is not None:
+            trace = {
+                "action": action[:64],
+                "ms": round(took * 1000, 1),
+                "queued_ms": round((started - asked) * 1000, 1),
+            }
+            trace.update(call_trace_json(calls))
+        return status, payload, False, trace
 
     def _caller_left(self) -> bool:
         """Whether the client closed the connection: it then reads as at end, with no next request."""
@@ -220,13 +245,17 @@ class _Handler(BaseHTTPRequestHandler):
         except OSError:
             return True
 
-    def _send(self, status: int, payload: dict[str, Any], *, close: bool = False) -> int:
-        """Answer with *payload*; returns the body's size in bytes."""
+    def _send(
+        self, status: int, payload: dict[str, Any], *, close: bool = False, trace: dict[str, Any] | None = None
+    ) -> int:
+        """Answer with *payload*, and *trace* in :data:`TRACE_HEADER`; returns the body's size in bytes."""
         data = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        if trace is not None:
+            self.send_header(TRACE_HEADER, json.dumps(trace, separators=(",", ":")))
         if close:
             self.send_header("Connection", "close")
             self.close_connection = True

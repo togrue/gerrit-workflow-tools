@@ -4,17 +4,15 @@ from __future__ import annotations
 
 import contextlib
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from gerrit_workflow_tools.core.change_id import change_id_of_rev
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.gerrit.comments import publish_blocked
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
-from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError, build_triplet
-from gerrit_workflow_tools.core.gerrit_project_id import resolve_gerrit_project_name
+from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.git_run import GitError, git
 from gerrit_workflow_tools.core.git_state import (
     LAST_PUSH_PREFIX,
@@ -28,21 +26,24 @@ from gerrit_workflow_tools.core.push_checks import (
     push_blocked,
     push_boundary,
     push_ready,
-    rebase_check,
     side_commits_warning,
 )
-from gerrit_workflow_tools.core.push_options import PushOptions, push_refspec
+from gerrit_workflow_tools.core.push_options import PushOptions, push_argvs
 from gerrit_workflow_tools.core.push_result import PushResult, gerrit_rejection, push_rejected_no_new_changes, result_of
 from gerrit_workflow_tools.core.push_reviewers import (
     PushMark,
     ReviewerApplyResult,
+    add_chain_people,
     apply_reviewer_strategy_after_push_service,
     change_refs_for_commits,
     credential_error,
     needs_rest_assignment,
     push_marks,
+    unknown_reviewers,
 )
+from gerrit_workflow_tools.core.push_targets import NextPatchset, pushed_changes
 from gerrit_workflow_tools.core.push_unchanged import (
+    AbandonedChange,
     OutdatedChange,
     StateUpdate,
     UnchangedChange,
@@ -50,6 +51,7 @@ from gerrit_workflow_tools.core.push_unchanged import (
     planned_updates,
     unreached_options_warning,
 )
+from gerrit_workflow_tools.core.remote_tip import rebase_check
 from gerrit_workflow_tools.core.reviewer import ReviewerStrategy, resolve_push_reviewers
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack import Commit, commits_in_range
@@ -73,12 +75,21 @@ class PushPlan:
     """Commits Gerrit already has as current patchsets: push options reach them over REST."""
     outdated: tuple[OutdatedChange, ...] = ()
     """Commits Gerrit already has as older patchsets: not sent, so Gerrit keeps its newer one."""
+    abandoned: tuple[AbandonedChange, ...] = ()
+    """Commits Gerrit has as patch sets of abandoned changes: not sent, and nothing is set on them."""
+    next_patchsets: Mapping[str, NextPatchset] | None = None
+    """What each sent commit becomes, by SHA (see :attr:`ExistingChanges.next_patchsets`)."""
     drafts: dict[str, int] = field(default_factory=dict)
     """Your unpublished drafts per pushed commit (short SHA -> count). On a commit Gerrit already has
     at that commit, they are published over REST, as Gerrit's ``publish-comments`` does on the rest."""
     wip_from: str | None = None
     """The first commit pushed as work-in-progress; those below it go up ready. ``None``: the options
     decide for every commit."""
+    known_reviewers: frozenset[str] = frozenset()
+    """Who already reviews one of the pushed changes: names Gerrit has an account for, known without asking."""
+    chain_people: tuple[str, ...] = ()
+    """The people who review the rest of the chain, proposed for the changes the push creates when it
+    names no reviewers (:func:`chain_people`); :attr:`PushOptions.chain_reviewers` says whether they get them."""
 
 
 @dataclass(frozen=True)
@@ -88,67 +99,37 @@ class PushRefusal:
     warnings: tuple[str, ...] = ()
 
 
-def change_ref_of(cwd: Path, plan: PushPlan, rev: str, *, settings: Settings) -> str | None:
-    """The push branch's triplet for the change *rev* carries; ``None`` without a Change-Id or project.
-
-    What the push prompt's reviewer completion asks Gerrit about: never the bare Change-Id,
-    which Gerrit answers with 404 ("Multiple changes found") once it is on a second branch.
-    """
-    change_id = change_id_of_rev(cwd, rev)
-    project = resolve_gerrit_project_name(cwd, settings=settings) if change_id else None
-    return build_triplet(project, plan.push_branch, change_id) if change_id and project else None
-
-
-def push_argv(plan: PushPlan) -> list[str]:
-    return ["git", "push", plan.remote, push_refspec(plan.tip_sha, plan.push_branch, plan.options)]
-
-
-def wip_commits(plan: PushPlan) -> tuple[Commit, ...]:
-    """The commits *plan* pushes as work-in-progress: from :attr:`PushPlan.wip_from` up, else all or none."""
-    if plan.wip_from is None:
-        return plan.commits if plan.options.wip else ()
-    shas = [commit.sha for commit in plan.commits]
-    return plan.commits[shas.index(plan.wip_from) :]
-
-
-def push_argvs(plan: PushPlan) -> list[list[str]]:
-    """The ``git push`` runs for *plan*: one, or two when only its top is WIP.
-
-    Gerrit applies ``%wip`` to every change a push creates or updates, so a ready lower part
-    goes first and the WIP top second (where the lower commits are already Gerrit's, unchanged).
-    """
-    wip = wip_commits(plan)
-    if plan.wip_from is None or not wip:
-        return [push_argv(plan)]
-    as_wip = replace(plan.options, wip=True, ready=False)
-    if len(wip) == len(plan.commits):
-        return [["git", "push", plan.remote, push_refspec(plan.tip_sha, plan.push_branch, as_wip)]]
-    ready_tip = plan.commits[len(plan.commits) - len(wip) - 1].sha
-    as_ready = replace(plan.options, wip=False)
-    return [
-        ["git", "push", plan.remote, push_refspec(ready_tip, plan.push_branch, as_ready)],
-        ["git", "push", plan.remote, push_refspec(plan.tip_sha, plan.push_branch, as_wip)],
-    ]
-
-
 def run_git_push(cmd: list[str], cwd: Path | str | None) -> Any:
     return git(*cmd[1:], cwd=cwd, check=False)
 
 
 def revise(plan: PushPlan, options: PushOptions, *, settings: Settings) -> PushPlan:
-    """Take new push options; the drafts decision, ``--ready`` and ``--no-private`` (the options line says
-    none of them) are kept.
+    """Take new push options; the drafts and chain reviewers decisions, ``--ready`` and ``--no-private``
+    (the options line says none of them) are kept.
 
     A line asking for WIP drops ``--ready``, one asking for private drops ``--no-private``: each pair contradicts.
     """
     ready = plan.options.ready and not options.wip
     public = plan.options.remove_private and not options.private
-    options = replace(options, publish_comments=plan.options.publish_comments, ready=ready, remove_private=public)
+    kept = plan.options
+    options = replace(
+        options,
+        publish_comments=kept.publish_comments,
+        chain_reviewers=kept.chain_reviewers,
+        ready=ready,
+        remove_private=public,
+    )
     return replace(
         plan,
         options=options,
         credential_error=credential_error(options.strategy, options.reviewers, settings),
     )
+
+
+def unknown_plan_reviewers(run: RunContext, plan: PushPlan) -> tuple[str, ...]:
+    """The reviewers *plan* asks for that Gerrit has no account for (:func:`unknown_reviewers`)."""
+    options = plan.options
+    return unknown_reviewers(run.gerrit, options.strategy, options.reviewers, present=plan.known_reviewers)
 
 
 def changes_nothing(plan: PushPlan) -> bool:
@@ -160,7 +141,20 @@ def changes_nothing(plan: PushPlan) -> bool:
 def sent_commits(plan: PushPlan) -> tuple[Commit, ...]:
     """The commits *plan* gives Gerrit as new patch sets: all but those already one of their change's patch sets."""
     known = {change.commit.sha for change in plan.unchanged} | {change.commit.sha for change in plan.outdated}
+    known |= {change.commit.sha for change in plan.abandoned}
     return tuple(commit for commit in plan.commits if commit.sha not in known)
+
+
+def created_commits(plan: PushPlan) -> tuple[Commit, ...]:
+    """The commits *plan* makes new changes of; none while Gerrit was not asked (nobody knows)."""
+    if plan.next_patchsets is None:
+        return ()
+    return tuple(commit for commit in sent_commits(plan) if commit.sha not in plan.next_patchsets)
+
+
+def chain_reviewers_with(plan: PushPlan, on: bool) -> PushPlan:
+    """*plan* giving the changes it creates the chain's people (:attr:`PushPlan.chain_people`), or not."""
+    return replace(plan, options=replace(plan.options, chain_reviewers=on and bool(plan.chain_people)))
 
 
 def _reviewed_commits(plan: PushPlan) -> tuple[Commit, ...]:
@@ -181,8 +175,14 @@ def publishable_drafts(plan: PushPlan) -> int:
     """
     if publish_blocked():
         return 0
-    outdated = {change.commit.short_sha for change in plan.outdated}  # Gerrit keeps its newer patch set there
-    return sum(count for sha, count in plan.drafts.items() if sha not in outdated)
+    return sum(count for sha, count in plan.drafts.items() if sha not in kept_drafts_shas(plan))
+
+
+def kept_drafts_shas(plan: PushPlan) -> set[str]:
+    """Short SHAs whose drafts no push reaches: outdated (Gerrit keeps its newer patch set) or abandoned."""
+    return {change.commit.short_sha for change in plan.outdated} | {
+        change.commit.short_sha for change in plan.abandoned
+    }
 
 
 def publish_drafts_with(plan: PushPlan, publish: bool) -> PushPlan:
@@ -232,10 +232,13 @@ def prepare(
     publish_comments: bool = False,
     force: bool = False,
     wip_from: str | None = None,
+    chain_reviewers: bool = True,
 ) -> PushPlan | PushRefusal:
     cwd, settings = run.cwd, run.settings
     if topic and "," in topic:
         raise UsageError(f"invalid topic {topic!r}: a comma separates push options")
+    if topic is not None and not topic.strip():
+        raise UsageError("--topic needs a name: a push cannot clear a change's topic (do that in the web UI)")
     if blocked := push_blocked(run.worktree.repository_dir, branch):
         raise UsageError(blocked.message)
     destination = effective_gerrit_destination_branch(cwd, branch, settings=settings)
@@ -275,7 +278,9 @@ def prepare(
         held = push_ready(run, branch, all_commits=False, until=until, until_sha=until_sha, first_parent=first_parent)
         wip_from = held.boundary_sha
     if not ready.push_tip_sha or not ready.push_range:
-        return PushRefusal("error: nothing to push (empty ready prefix)", boundary=boundary, warnings=warnings)
+        return PushRefusal(
+            "error: nothing to push (no commit below the ready boundary)", boundary=boundary, warnings=warnings
+        )
     try:
         commits = commits_in_range(cwd, ready.push_range, first_parent=first_parent)
         existing = check_existing_changes(run, commits)
@@ -285,7 +290,9 @@ def prepare(
         return PushRefusal(f"error: {exc}", warnings=warnings)
     if wip_from is not None and wip_from not in {commit.sha for commit in commits}:
         if not all_commits:
-            raise UsageError(f"--wip-from {wip_from[:8]} is not among the commits this push sends")
+            raise UsageError(
+                f"--wip-from {wip_from[:8]} is not among the commits this push sends{boundary.beyond(until)}"
+            )
         wip_from = None
     if first_parent and (side := side_commits_warning(cwd, ready.push_range, remote=settings.gerrit_remote)):
         warnings = (*warnings, side)
@@ -305,9 +312,15 @@ def prepare(
         update_last_pushed=update_last_pushed,
         unchanged=existing.unchanged,
         outdated=existing.outdated,
+        abandoned=existing.abandoned,
+        next_patchsets=existing.next_patchsets,
         drafts=dict(existing.drafts),
         wip_from=wip_from,
+        known_reviewers=existing.reviewers,
     )
+    # A change created in a reviewed chain gets its people, unless the push names reviewers of its own.
+    if not options.reviewers and created_commits(plan) and existing.people:
+        plan = chain_reviewers_with(replace(plan, chain_people=existing.people), chain_reviewers)
     return publish_drafts_with(plan, publish_comments)
 
 
@@ -327,21 +340,27 @@ def execute(run: RunContext, plan: PushPlan | Sequence[str]) -> PushResult:
     if rejected:
         captured = PushResult(returncode=0, nothing_sent=True)
     _forget_pushed_changes(run, plan)
+    pushed = () if rejected else pushed_changes(run, sent_commits(plan))
     reviewers, error = _apply_reviewers(run, plan)
+    people = None
+    if plan.options.chain_reviewers and not rejected and (created := created_commits(plan)):
+        people = add_chain_people(run.gerrit, plan.chain_people, change_refs_for_commits(run, created))
     updates = state_updates(plan)
     failures = apply_updates(run.gerrit, updates) if updates else []
     failed_updates = {failure.update for failure in failures}
     unreached = unreached_options_warning(plan.options, plan.unchanged, plan.outdated, rejected=rejected)
     note = "\n".join(filter(None, (_update_last_pushed(cwd, plan), unreached)))
-    failed = bool(error) or bool(failures) or (reviewers is not None and not reviewers.ok)
+    failed = bool(error) or bool(failures) or any(r is not None and not r.ok for r in (reviewers, people))
     return replace(
         captured,
         returncode=int(failed),
         error_message=error,
         reviewers=reviewers,
+        chain_reviewers=people,
         warning=note or None,
         updated=tuple(update for update in updates if update not in failed_updates),
         update_failures=tuple(failures),
+        pushed=pushed,
     )
 
 

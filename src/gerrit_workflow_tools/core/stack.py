@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from gerrit_workflow_tools.core.change_id import parse_change_id_footer, validate_change_id_value
@@ -18,12 +19,10 @@ from gerrit_workflow_tools.core.git_run import (
     unknown_revision_error,
 )
 from gerrit_workflow_tools.core.git_state import configured_upstream_abbrev, resolve_branch_for_branch_config
-from gerrit_workflow_tools.core.upstream import missing_upstream_error
+from gerrit_workflow_tools.core.upstream import gone_upstream, missing_upstream_error
 
 
 logger = logging.getLogger(__name__)
-
-_FIXUP_PREFIX = "fixup! "
 
 
 def _resolve_stack_branch(
@@ -52,14 +51,17 @@ def upstream_tracking_tip_and_display(
     """
     snap = settings if settings is not None else Settings.from_cwd(cwd)
     b = _resolve_stack_branch(cwd, branch, settings=snap)
-    display = configured_upstream_abbrev(snap, b)
+    display = configured = configured_upstream_abbrev(snap, b)
     if not display:
         upstream_sym = f"{b}@{{upstream}}" if b != "HEAD" else "@{upstream}"
         upstream_name = git("rev-parse", "--abbrev-ref", upstream_sym, cwd=cwd, check=False)
         if upstream_name.returncode != 0:
-            raise missing_upstream_error(b)
+            raise missing_upstream_error(b, gone=gone_upstream(cwd, b))
         display = upstream_name.stdout.strip()
     upstream_ref = git("rev-parse", "--verify", display, cwd=cwd, check=False)
+    if upstream_ref.returncode != 0 and configured and b != "HEAD":
+        # Configured, but no such remote-tracking branch: said as gone, as `require_branch_upstream` says it.
+        raise missing_upstream_error(b, gone=configured)
     if upstream_ref.returncode != 0:
         raise GitError(
             f"Upstream {display!r} for branch {b!r} does not resolve to a ref. "
@@ -86,6 +88,10 @@ class Commit:
 
     Kept raw so Change-Id validation can report a malformed footer as malformed rather
     than as missing. Anything about to send this to Gerrit reads :attr:`valid_change_id`."""
+    tree: str = field(default="", compare=False)
+    """The commit's tree, ``""`` where the reader did not ask for it."""
+    parents: tuple[str, ...] | None = field(default=None, compare=False)
+    """The commit's parents, ``None`` where the reader did not ask for them: a merge has two or more."""
 
     @property
     def valid_change_id(self) -> str | None:
@@ -182,7 +188,9 @@ def rev_spec_stack_base_to_end(
 # Field separator in `git log --format` (ASCII RS). Avoids NUL in argv (Windows
 # subprocess rejects embedded nulls); %x1e is expanded by git, not by the shell.
 _RS = "\x1e"
-_COMMIT_ROW_FMT = "%H%x1e%h%x1e%s%x1e%B%x1e"
+_COMMIT_ROW_FMT = "%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e"
+"""Tree and parents ride along: which commits are merges, where a rewrite starts and what a pick
+merges onto are then known without asking git again."""
 # %ad/%cd are raw "unix_ts tz" under --date=raw (matches commit object / Change-Id hook).
 _REWRITE_ROW_FMT = "%H%x1e%T%x1e%P%x1e%an%x1e%ae%x1e%ad%x1e%cn%x1e%ce%x1e%cd%x1e%s%x1e%B%x1e"
 
@@ -215,16 +223,40 @@ def read_commit_rows(cwd: Path | str | None, *log_args: str) -> list[Commit]:
     The one commit reader: a single ``git log`` in ``git log`` order. Raises :class:`GitError`
     when git fails.
     """
-    return [
-        Commit(
-            sha=sha.strip(),
-            short_sha=short_sha.strip(),
-            subject=subject.strip(),
-            body=body.strip(),
-            change_id=parse_change_id_footer(body.strip()),
+    rows = []
+    for sha, short_sha, tree, parents, subject, body in _log_records(cwd, _COMMIT_ROW_FMT, 6, *log_args):
+        subject, body = squash_cleaned(subject.strip(), body.strip())
+        rows.append(
+            Commit(
+                sha=sha.strip(),
+                short_sha=short_sha.strip(),
+                subject=subject,
+                body=body,
+                change_id=parse_change_id_footer(body),
+                tree=tree.strip(),
+                parents=tuple(parents.split()),
+            )
         )
-        for sha, short_sha, subject, body in _log_records(cwd, _COMMIT_ROW_FMT, 4, *log_args)
-    ]
+    return rows
+
+
+_SQUASH_TEMPLATE_HEAD = re.compile(r"# This is a combination of \d+ commits\.")
+
+
+def squash_cleaned(subject: str, body: str) -> tuple[str, str]:
+    """*subject* and *body* as the message will be once a fold underway is done.
+
+    Folding fixups one after the other, ``git rebase`` commits each step with its squash template
+    (``# This is a combination of 2 commits.``) and cleans the comments out only at the last.
+    Only a message that opens with that template is cleaned: a committed message whose first lines
+    merely start with ``# `` is left as it is. A git that says the template in another language
+    shows it uncleaned, as git itself does until the fold is done.
+    """
+    lines = body.splitlines()
+    if len(lines) < 2 or not (_SQUASH_TEMPLATE_HEAD.fullmatch(lines[0]) and lines[1].startswith("# ")):
+        return subject, body
+    kept = "\n".join(line for line in lines if not line.startswith("#")).strip()
+    return " ".join(kept.split("\n\n", 1)[0].split()) or subject, kept
 
 
 @dataclass(frozen=True)
@@ -237,8 +269,8 @@ class CommitMeta:
 
 
 def read_commit_meta(cwd: Path | str | None, sha: str) -> CommitMeta:
-    """``Author <email>``, the author date and the message body of *sha*, from one ``git show``."""
-    lines = git_out("show", "-s", "--no-patch", "--format=%an%n%ae%n%ad%n%B", sha, cwd=cwd).splitlines()
+    """``Author <email>``, the author date (ISO 8601) and the message body of *sha*, from one ``git show``."""
+    lines = git_out("show", "-s", "--no-patch", "--format=%an%n%ae%n%aI%n%B", sha, cwd=cwd).splitlines()
     while lines and lines[-1] == "":
         lines.pop()
     author, email, date = [*lines, "", "", ""][:3]
@@ -318,8 +350,12 @@ def pinned_count(cwd: Path | str | None, commits: Sequence[Commit]) -> int:
 
     ``git rebase`` cannot recreate a merge, so the commits from the bottom up to the newest
     merge stay where they are; the ones above it can still be reordered, folded or dropped.
+    No git call when the rows came with their parents (:func:`read_commit_rows`).
     """
-    return pinned_below([c.sha for c in commits], merge_commits(cwd, [c.sha for c in commits]))
+    shas = [c.sha for c in commits]
+    if all(c.parents is not None for c in commits):  # read with the rows: no git call
+        return pinned_below(shas, frozenset(c.sha for c in commits if len(c.parents or ()) > 1))
+    return pinned_below(shas, merge_commits(cwd, shas))
 
 
 def pinned_below(shas: Sequence[str], merges: frozenset[str]) -> int:
@@ -339,26 +375,6 @@ def rewrite_base(cwd: Path | str | None, snapshot: StackSnapshot, pinned: int) -
         return snapshot.commits[pinned - 1].sha
     if not snapshot.commits:
         return commit_sha_or_none(cwd, "HEAD") or snapshot.upstream_tip
+    if (parents := snapshot.commits[0].parents) is not None:  # read with the rows
+        return parents[0] if parents else snapshot.upstream_tip
     return commit_sha_or_none(cwd, f"{snapshot.commits[0].sha}^") or snapshot.upstream_tip
-
-
-UNSQUASHED_FIXUP_ADVICE = "squash it with `ger rebase --autosquash`"
-
-
-def is_unsquashed_fixup(subject: str) -> bool:
-    """A ``fixup!``/``squash!`` commit still in the stack: the one test ``ger log`` and ``ger push`` share."""
-    return subject.startswith((_FIXUP_PREFIX, "squash! "))
-
-
-def fixup_target_sha(commits: Sequence[Commit], sha: str) -> str:
-    """The commit a new fixup of *sha* should name: the original when *sha* is itself a fixup.
-
-    *commits* is oldest first. Returns *sha* when it is not a fixup or its original is not there.
-    """
-    index = next((i for i, commit in enumerate(commits) if commit.sha == sha), None)
-    if index is None or not commits[index].subject.startswith(_FIXUP_PREFIX):
-        return sha
-    subject = commits[index].subject
-    while subject.startswith(_FIXUP_PREFIX):
-        subject = subject.removeprefix(_FIXUP_PREFIX)
-    return next((commit.sha for commit in reversed(commits[:index]) if commit.subject == subject), sha)

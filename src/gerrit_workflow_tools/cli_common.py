@@ -1,12 +1,6 @@
-"""Shared CLI helpers and argparse conventions for ``gerrit_workflow_tools`` CLIs.
+"""The shared CLI runtime: exit codes, the run's bootstrap, and where failures map to codes.
 
-Help text style (``help=`` on parsers and arguments):
-
-- Imperative mood, sentence case, and end each string with a period (consistent).
-- When a flag only affects package logging, phrase it as "Log … to stderr".
-- Shared flag text lives in ``HELP_*`` constants in this module; CLIs should use them.
-- Use :func:`add_verbose_and_debug_log_args` for ``-v``/``--verbose`` and ``--debug-log``
-  (diagnostic logging to stderr); do not use ``--verbose`` for logging.
+The argparse groups commands share live in :mod:`gerrit_workflow_tools.cli_args`.
 """
 
 from __future__ import annotations
@@ -14,61 +8,51 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from contextvars import ContextVar
 from enum import IntEnum
 from pathlib import Path
-from typing import TypeVar
 
+from gerrit_workflow_tools.cli_args import output_format
 from gerrit_workflow_tools.cli_logging import configure_logging
-from gerrit_workflow_tools.cli_style import (
-    ensure_utf8_stdio,
-    init_color_mode,
-    init_hyperlink_mode,
-)
+from gerrit_workflow_tools.cli_terminal import assume_yes, confirm, stdin_is_terminal
 from gerrit_workflow_tools.core.attention import NoEditAttentionError
-from gerrit_workflow_tools.core.call_trace import print_call_trace_summary
-from gerrit_workflow_tools.core.changeish import as_change_only
+from gerrit_workflow_tools.core.call_trace import format_call_trace_summary
+from gerrit_workflow_tools.core.change_id import ChangeIdIssuesError, DuplicateChangeIdError
 from gerrit_workflow_tools.core.ci_content import CiContentError
 from gerrit_workflow_tools.core.comment_target import MissingChangeIdError
 from gerrit_workflow_tools.core.config import ConfigError, Settings
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeAmbiguousError, ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest
+from gerrit_workflow_tools.core.gerrit.stack_context import NoWorkingBranchError
 from gerrit_workflow_tools.core.git_run import GitError, UnknownRevisionError
+from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.upstream import NeedsUpstreamError
-from gerrit_workflow_tools.core.upstream_interactive import ask_for_needed_upstream, stdin_is_terminal
-from gerrit_workflow_tools.core.usage import UsageError
+from gerrit_workflow_tools.core.usage import Refusal, UsageError
 from gerrit_workflow_tools.registry_trust_prompt import settle_registry_trust
-from gerrit_workflow_tools.summary_highlight import SummaryHighlighter, build_summary_highlighter
-
-
-_T = TypeVar("_T")
-
-HELP_JSON = "Write machine-readable JSON to stdout."
-HELP_COLOR = "Colorize output: always, auto, or never."
-HELP_HYPERLINKS = "Emit OSC 8 terminal hyperlinks: always, auto, or never."
-HELP_DEBUG_LOG = (
-    "Log diagnostics to stderr (git commands, outcomes, resolved refs/URLs, decisions, and a "
-    "timing summary of the git, Gerrit and CI calls with the size of each response)."
+from gerrit_workflow_tools.render.style import (
+    ensure_utf8_stdio,
+    init_color_mode,
+    init_hyperlink_mode,
+    init_terminal_width,
 )
+from gerrit_workflow_tools.upstream_interactive import ask_for_needed_upstream, with_suggested_upstream
 
 
 class ExitCode(IntEnum):
-    """One exit code per distinct failure reason, shared by every ``ger`` command.
+    """The exit codes of every ``ger`` command: ``0``, it completed; any other, something went wrong.
 
-    Codes are semantic, not per-command: the same reason exits the same way whichever
-    command hit it. ``0`` means the command did what was asked, whatever state it reports;
-    every other code is a reason it did not. ``0``-``2`` are fixed by convention (argparse exits ``2`` on bad
-    arguments); the rest split what used to be lumped together or reused.
+    That is the contract. The non-zero members name the kind of failure for whoever reads the
+    code (and ``ger serve`` sends the name as an error's ``code``); their values are not a promise.
 
     Contract: [docu/spec/exit-codes.md](../../docu/spec/exit-codes.md).
     """
 
     OK = 0
     REFUSED = 1
-    """Did not go ahead: the user declined a prompt, or ger will not proceed without the
-    user's decision. A command that ran and merely reports attention exits ``OK``."""
+    """Did not go ahead: ger will not proceed without the user's decision. A no at a command's
+    own confirmation is the user's choice and exits ``OK``, as does a command that merely reports attention."""
     USAGE = 2
     NOT_FOUND = 3
     """A changeish, Change-Id or git revision resolved to nothing."""
@@ -90,18 +74,24 @@ class ExitCode(IntEnum):
     """A **CI link**'s content could not be fetched or parsed where a command required it (``ger ci``)."""
 
 
-# Ordered longest-subclass-first: ChangeAmbiguousError and MissingChangeIdError derive from ChangeResolutionError,
+# Ordered longest-subclass-first: ChangeAmbiguousError, MissingChangeIdError and NoWorkingBranchError derive from
+# ChangeResolutionError, DuplicateChangeIdError from ChangeIdIssuesError,
 # and ConfigError from ValueError, so the more specific entry has to be matched first.
 _FAILURE_EXITS: tuple[tuple[type[BaseException], ExitCode, str], ...] = (
     (ChangeAmbiguousError, ExitCode.AMBIGUOUS, "error"),
+    (DuplicateChangeIdError, ExitCode.DUPLICATE_CHANGE_ID, "error"),
+    (ChangeIdIssuesError, ExitCode.MISSING_CHANGE_ID, "error"),
     (MissingChangeIdError, ExitCode.MISSING_CHANGE_ID, "error"),
+    (NoWorkingBranchError, ExitCode.USAGE, "error"),
     (ChangeResolutionError, ExitCode.NOT_FOUND, "error"),
     (GerritApiError, ExitCode.GERRIT, "gerrit error"),
     (ConfigError, ExitCode.CONFIG, "error"),
     (UsageError, ExitCode.USAGE, "error"),
+    (Refusal, ExitCode.REFUSED, "error"),
     (UnknownRevisionError, ExitCode.NOT_FOUND, "error"),
     # A walk with nowhere left to go: reported without an "error:" prefix, since scripts loop on it.
     (NoEditAttentionError, ExitCode.NO_EDIT_ATTENTION, ""),
+    (ReviewChainEndError, ExitCode.NO_EDIT_ATTENTION, "error"),
     (CiContentError, ExitCode.CI_CONTENT, "ci error"),
     (GitError, ExitCode.GIT, "error"),
 )
@@ -144,7 +134,7 @@ def run_cli_command(body: Callable[[], int]) -> int:
             except NeedsUpstreamError as error:
                 answer = ask_for_needed_upstream(error, asked) if _MAY_ASK_FOR_UPSTREAM.get() else None
                 if answer is None:
-                    return _report_failure(error)
+                    return _report_failure(with_suggested_upstream(error))
                 if not answer:
                     return int(ExitCode.REFUSED)
             except Exception as error:  # pylint: disable=broad-exception-caught
@@ -152,6 +142,14 @@ def run_cli_command(body: Callable[[], int]) -> int:
     finally:
         _MAY_ASK_FOR_UPSTREAM.reset(scope)
         print_call_trace_summary()
+
+
+def print_call_trace_summary() -> None:
+    """Print the ``--debug-log`` timing report to stderr when tracing collected any calls."""
+    summary = format_call_trace_summary()
+    if summary:
+        sys.stdout.flush()
+        print(f"\n{summary}", file=sys.stderr)
 
 
 def _report_failure(error: Exception) -> int:
@@ -165,112 +163,35 @@ def _report_failure(error: Exception) -> int:
     return int(code)
 
 
-def ask_choice(prompt: str, answers: Mapping[str, _T], *, hint: str | None = None, on_eof: _T | None = None) -> _T:
-    """Ask until the lower-cased reply is a key of *answers*; return what it maps to.
+def require_prompt(args: argparse.Namespace, *, instead: str) -> None:
+    """Raise :class:`UsageError` (exit ``2``) unless the command may ask (:func:`may_prompt`).
 
-    End of input or Ctrl-C returns *on_eof* when one is given, and otherwise propagates.
+    The one answer to a question nobody is there to answer: ``no prompt to answer (non-interactive,
+    --json or --ai): pass <instead>``, where *instead* names the flags that answer it (``-y to push``).
     """
-    while True:
-        try:
-            reply = input(prompt).strip().lower()
-        except (EOFError, KeyboardInterrupt):
-            if on_eof is None:
-                raise
-            print()
-            return on_eof
-        if reply in answers:
-            return answers[reply]
-        if hint:
-            print(hint, file=sys.stderr)
+    if not may_prompt(args):
+        raise UsageError(f"no prompt to answer (non-interactive, --json or --ai): pass {instead}")
 
 
-def read_message(messages: list[str] | None, file: str | None) -> str:
-    """Message text from repeated ``-m`` (one paragraph each) or ``-F FILE`` (``-``: stdin), stripped."""
-    if file is not None:
-        text = sys.stdin.read() if file == "-" else Path(file).read_text(encoding="utf-8")
-    else:
-        text = "\n\n".join(messages or [])
-    return text.strip()
+def say_cancelled() -> None:
+    """The one word a command says when the user declined its prompt; it then exits ``OK``: their choice."""
+    sys.stdout.flush()
+    print("cancelled", file=sys.stderr)
 
 
-def confirm(question: str, *, default: bool) -> bool:
-    """Ask a yes/no *question*. Enter takes *default*; anything else unknown asks again."""
-    suffix = "[Y/n]" if default else "[y/N]"
-    answers = {"y": True, "yes": True, "n": False, "no": False, "": default}
-    return ask_choice(f"{question} {suffix}: ", answers, on_eof=False)
+def confirm_publish(args: argparse.Namespace, what: str) -> bool:
+    """Whether to publish *what*: ``-y`` (or ``GER_ASSUME_YES``), else a yes at ``Publish <what>?``.
 
-
-def add_follow_merges_args(parser: argparse.ArgumentParser) -> None:
-    """Register ``--follow-merges`` (used by commands that display a local stack)."""
-    parser.add_argument(
-        "--follow-merges",
-        action="store_true",
-        default=False,
-        help=(
-            "Traverse all commit parents (including merge commits) instead of "
-            "only the first-parent chain. By default only the first-parent chain "
-            "is shown, matching Gerrit's relation-chain semantics."
-        ),
-    )
-
-
-_CHANGEISH_FORMS = "Change-Id (I…), change:<n>, triplet, refs/changes/… ref or Gerrit URL"
-
-
-def changeish_help(what: str, *, change_only: bool = False) -> str:
-    """Help for a **changeish** argument; one wording, so every command tells the same truth.
-
-    *change_only* is for arguments that can only ever name a Gerrit change (``ger checkout``,
-    ``ger review``): a bare number is then that change. Everywhere else it is a git revision first.
+    Without a prompt to answer (no terminal, ``--json``, ``--ai``) it raises :class:`UsageError`: pass ``-y``.
+    A no says ``cancelled``; the caller exits ``OK``.
     """
-    if change_only:
-        return f"{what}: a change number, {_CHANGEISH_FORMS}."
-    return f"{what}: a git revision (a bare number too: write change:<n> for a change), {_CHANGEISH_FORMS}."
-
-
-def add_change_option(parser: argparse.ArgumentParser | argparse._ArgumentGroup, help_text: str) -> None:
-    """Register ``--change CHANGEISH``: it only ever names a Gerrit change, so a bare number is one.
-
-    One registration for every command, so ``--change 692`` means change 692 everywhere.
-    """
-    parser.add_argument(
-        "--change",
-        metavar="CHANGEISH",
-        default=None,
-        type=as_change_only,
-        help=f"{help_text} A change number, {_CHANGEISH_FORMS}.",
-    )
-
-
-def add_output_format_args(parser: argparse.ArgumentParser, *, ai_view: str | None = None) -> None:
-    """Register mutually exclusive ``--json`` / ``--format`` / ``--ai``; read the choice with :func:`output_format`.
-
-    Every command with ``--json`` takes ``--ai`` (``--format ai``): text for a model to read, never a prompt.
-    *ai_view* says what that is when the command has a view of its own for it; ``"markdown"`` makes it
-    the command's Markdown view and offers ``--format markdown`` too. Without one, ``ai`` is the human
-    output with colour and hyperlinks off.
-    """
-    fmt = parser.add_mutually_exclusive_group()
-    fmt.add_argument("--json", action="store_true", dest="json_", help=HELP_JSON)
-    markdown = ai_view == "markdown"
-    choices = ("human", "markdown", "ai") if markdown else ("human", "ai")
-    view = "the Markdown view" if markdown else ai_view or "the human output without colour or hyperlinks"
-    fmt.add_argument(
-        "--format",
-        choices=choices,
-        dest="format_",
-        help=f"Output format (default: human). 'ai': {view}, for a model; it never prompts.",
-    )
-    fmt.add_argument("--ai", action="store_const", const="ai", dest="format_", help="Alias for --format ai.")
-    parser.set_defaults(ai_view_="markdown" if markdown else "ai")
-
-
-def output_format(args: argparse.Namespace) -> str:
-    """``json``, ``markdown``, ``ai`` or ``human``, from the flags :func:`add_output_format_args` registered."""
-    if getattr(args, "json_", False):
-        return "json"
-    fmt = getattr(args, "format_", None) or "human"
-    return str(args.ai_view_) if fmt == "ai" else fmt
+    if args.yes or assume_yes():
+        return True
+    require_prompt(args, instead="-y to publish")
+    if confirm(f"Publish {what}?", default=False):
+        return True
+    say_cancelled()
+    return False
 
 
 def may_prompt(args: argparse.Namespace) -> bool:
@@ -278,64 +199,9 @@ def may_prompt(args: argparse.Namespace) -> bool:
     return output_format(args) == "human" and stdin_is_terminal()
 
 
-def add_color_args(parser: argparse.ArgumentParser) -> None:
-    """Register shared color-output and hyperlink flags."""
-    parser.add_argument(
-        "--color",
-        choices=("always", "auto", "never"),
-        default="auto",
-        metavar="WHEN",
-        help=HELP_COLOR,
-    )
-    parser.add_argument(
-        "--hyperlinks",
-        choices=("always", "auto", "never"),
-        default="auto",
-        metavar="WHEN",
-        help=HELP_HYPERLINKS,
-    )
-
-
-def add_verbose_and_debug_log_args(
-    parser: argparse.ArgumentParser,
-    *,
-    debug_log_help: str | None = None,
-    verbose_help: str | None = None,
-    verbose_count: bool = False,
-) -> None:
-    """Register ``-v``/``--verbose`` and ``--debug-log``.
-
-    Pass *verbose_help* when a command uses ``--verbose`` for richer output. Without it
-    ``-v`` does nothing, so it is accepted (scripts may pass it) but not advertised: no help
-    line, no completion. With *verbose_count*, ``-v`` may be repeated (e.g. ``-vv``);
-    ``args.verbose`` is an ``int`` (0 when omitted).
-    """
-    v_help = verbose_help or argparse.SUPPRESS
-    parser.add_argument(
-        "-v",
-        "--verbose",
-        action="count" if verbose_count else "store_true",
-        default=0 if verbose_count else False,
-        help=v_help,
-    )
-    parser.add_argument(
-        "--debug-log",
-        action="store_true",
-        help=debug_log_help or HELP_DEBUG_LOG,
-    )
-
-
 # Set by `ger --refresh` (cli_ger) for this process and the git-run editors it starts,
 # such as the rebase enricher. Read here, once per run, and nowhere below.
 REFRESH_ENV = "GER_CACHE_REFRESH"
-
-
-ASSUME_YES_ENV = "GER_ASSUME_YES"
-
-
-def assume_yes() -> bool:
-    """Whether ``GER_ASSUME_YES`` answers every confirmation with yes, as ``-y`` does (agent sandboxes)."""
-    return os.environ.get(ASSUME_YES_ENV, "").strip().lower() in ("1", "true", "yes")
 
 
 def refresh_requested() -> bool:
@@ -345,8 +211,8 @@ def refresh_requested() -> bool:
 
 def init_cli_runtime(
     args: argparse.Namespace, *, repository: bool = True, gerrit: GerritRest | None = None
-) -> tuple[RunContext, SummaryHighlighter]:
-    """Configure logging/color from parsed *args*; return the **run context** and the summary highlighter.
+) -> RunContext:
+    """Configure logging/color from parsed *args*; return the **run context**.
 
     Commands without ``--debug-log`` or ``--color`` get logging off and color on ``auto``.
     Outside a git repository a command that needs one (*repository*, the default) fails here,
@@ -365,10 +231,12 @@ def init_cli_runtime(
     plain = getattr(args, "format_", None) == "ai"  # Text for a model, Markdown or not: no colour, no links.
     init_color_mode(color="never" if plain else getattr(args, "color", "auto"))
     init_hyperlink_mode(hyperlinks="never" if plain else getattr(args, "hyperlinks", "auto"))
+    init_terminal_width(plain=plain)
     settings = Settings.from_cwd(cwd)
     _MAY_ASK_FOR_UPSTREAM.set(may_prompt(args) and not getattr(args, "dry_run", False))
     if repository and not settings.in_repository:
         raise GitError("not a git repository; run ger inside a clone")
-    run = RunContext.open(cwd, settings=settings, gerrit=gerrit, refresh=refresh_requested())
+    refresh = refresh_requested() or bool(getattr(args, "refresh", False))
+    run = RunContext.open(cwd, settings=settings, gerrit=gerrit, refresh=refresh)
     settle_registry_trust(run, confirm=confirm if may_prompt(args) else None)
-    return run, build_summary_highlighter(settings)
+    return run

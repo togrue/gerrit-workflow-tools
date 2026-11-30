@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from gerrit_workflow_tools.core.attention import (
+    Attention,
     NoEditAttentionError,
     commit_needs_edit_attention,
     find_commit_by_change_id,
@@ -41,6 +42,7 @@ __all__ = [
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack import Commit, StackSnapshot, get_stack_snapshot
+from gerrit_workflow_tools.core.words import counted
 
 
 if TYPE_CHECKING:
@@ -48,7 +50,22 @@ if TYPE_CHECKING:
     from gerrit_workflow_tools.core.gerrit.change_resolution import StackCommit
 
 
-_NO_EDIT_ATTENTION = "no commit needs edit attention (unresolved comments or build failed)"
+_NO_EDIT_ATTENTION = "no commit needs edit attention (comments to answer, a failed build or a negative vote)"
+
+
+def _nothing_to_edit(commits: list[LogCommit]) -> NoEditAttentionError:
+    """The walk's end, naming what it passed over: comments your drafts answer (your push
+    publishes them) and comments waiting on the other side are not edit attention; ``ger log`` shows them."""
+    lines = [_NO_EDIT_ATTENTION]
+    for reason, what, where in (
+        (Attention.DRAFTS_TO_PUBLISH, "drafts to publish", "ger push"),
+        (Attention.AWAITING_REPLY, "comments waiting on a reply", "ger show"),
+    ):
+        passed = [c for c in commits if reason in c.attention_reasons and not commit_needs_edit_attention(c)]
+        if passed:
+            have = f"{counted(len(passed), 'commit')} {'has' if len(passed) == 1 else 'have'}"
+            lines.append(f"{have} {what}: {where}" + (f" {passed[0].short_sha}" if where == "ger show" else ""))
+    return NoEditAttentionError("\n".join(lines))
 
 
 def load_edit_attention_stack(run: RunContext, *, rows: Sequence[Commit] | None = None) -> AnnotatedStack:
@@ -70,11 +87,11 @@ def load_edit_attention_stack(run: RunContext, *, rows: Sequence[Commit] | None 
 
 
 def resolve_first_edit_attention_sha(run: RunContext) -> str:
-    """Return full SHA of the oldest commit with unresolved comments or a failed build."""
+    """Return full SHA of the oldest commit that needs edit attention."""
     stack_view = load_edit_attention_stack(run)
     target = first_commit_needing_edit_attention(stack_view.commits)
     if target is None:
-        raise NoEditAttentionError(_NO_EDIT_ATTENTION)
+        raise _nothing_to_edit(stack_view.commits)
     return target.sha
 
 
@@ -110,7 +127,7 @@ def resolve_edit_attention_commit(
         after_change_id=after_change_id,
     )
     if target is None:
-        raise NoEditAttentionError(_NO_EDIT_ATTENTION)
+        raise _nothing_to_edit(stack_view.commits)
 
     if update_cursor and target.change_id and branch is not None:
         AttentionCursors.of(run.worktree).move(branch, target.change_id, action=mode, sha=target.sha)

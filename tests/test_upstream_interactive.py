@@ -6,12 +6,12 @@ from typing import TextIO, cast
 
 import pytest
 
+from gerrit_workflow_tools.cli_terminal import _is_windows_console
 from gerrit_workflow_tools.core.config import ConfigError, Settings
 from gerrit_workflow_tools.core.git_run import git, git_out
 from gerrit_workflow_tools.core.git_state import is_detached_head
 from gerrit_workflow_tools.core.upstream import branch_has_upstream, read_recent_upstream_abbrevs
-from gerrit_workflow_tools.core.upstream_interactive import (
-    _is_windows_console,
+from gerrit_workflow_tools.upstream_interactive import (
     ensure_branch_upstream_interactive,
     prompt_upstream_abbrev_interactive,
     require_branch_upstream,
@@ -59,9 +59,9 @@ def test_ensure_branch_upstream_interactive_sets_upstream(tmp_path: Path, monkey
     assert not branch_has_upstream(repo, "feature")
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     # On Windows the prompt also needs stdout to be a console, which pytest's capture is not.
-    monkeypatch.setattr("gerrit_workflow_tools.core.upstream_interactive._is_windows_console", lambda _stream: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli_terminal._is_windows_console", lambda _stream: True)
     monkeypatch.setattr(
-        "gerrit_workflow_tools.core.upstream_interactive.prompt_upstream_abbrev_interactive",
+        "gerrit_workflow_tools.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda _cwd, _branch, **_kw: "origin/main",
     )
     assert ensure_branch_upstream_interactive(repo, "feature", settings=Settings.from_cwd(repo))
@@ -77,7 +77,7 @@ def test_ensure_branch_upstream_interactive_detached_skips_prompt(
     assert is_detached_head(repo)
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr(
-        "gerrit_workflow_tools.core.upstream_interactive.prompt_upstream_abbrev_interactive",
+        "gerrit_workflow_tools.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("prompt must not run on detached HEAD")),
     )
     assert not ensure_branch_upstream_interactive(repo, "feature", settings=Settings.from_cwd(repo))
@@ -120,7 +120,7 @@ def test_missing_upstream_without_a_console_reports_instead_of_prompting(
     repo = _make_repo_with_origin(tmp_path)
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr("gerrit_workflow_tools.core.upstream_interactive._is_windows_console", lambda _stream: False)
+    monkeypatch.setattr("gerrit_workflow_tools.cli_terminal._is_windows_console", lambda _stream: False)
 
     with pytest.raises(ConfigError, match="No upstream configured"):
         require_branch_upstream(repo, "feature", settings=Settings.from_cwd(repo))
@@ -137,3 +137,43 @@ def test_off_windows_a_tty_is_trusted_without_asking_the_console_api(monkeypatch
     monkeypatch.setattr(sys, "platform", "linux")
 
     assert _is_windows_console(cast(TextIO, _NoConsoleApi()))
+
+
+def test_an_upstream_that_is_configured_and_gone_is_said_as_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """State 20 of the outside-the-happy-path run: git said "[origin/no-such-branch: gone]", ger "no upstream"."""
+    from gerrit_workflow_tools.core.upstream import upstream_choice
+
+    repo = _make_repo_with_origin(tmp_path)
+    git("config", "branch.feature.remote", "origin", cwd=repo)
+    git("config", "branch.feature.merge", "refs/heads/no-such-branch", cwd=repo)
+    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+
+    with pytest.raises(ConfigError) as caught:
+        require_branch_upstream(repo, "feature", settings=Settings.from_cwd(repo))
+
+    assert str(caught.value).startswith(
+        "The upstream origin/no-such-branch of branch 'feature' is gone: it is configured, but no such "
+        "remote-tracking branch is there (deleted on the remote, or pruned)."
+    )
+    choice = upstream_choice(repo, "feature", settings=Settings.from_cwd(repo))
+    assert (choice.current, choice.gone) == (None, "origin/no-such-branch")
+
+
+def test_edit_on_a_checked_out_branch_whose_upstream_is_gone_says_it_is_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The checked-out branch's upstream comes from config without a git call; reading its tip says it is gone."""
+    from gerrit_workflow_tools.cli_edit import main as edit_main
+    from tests.conftest import run_cli
+
+    repo = _make_repo_with_origin(tmp_path)
+    git("config", "branch.feature.remote", "origin", cwd=repo)
+    git("config", "branch.feature.merge", "refs/heads/no-such-branch", cwd=repo)
+    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+
+    code, _out, err = run_cli(repo, edit_main, ["HEAD"], monkeypatch)
+
+    assert code != 0
+    assert "The upstream origin/no-such-branch of branch 'feature' is gone" in err, err

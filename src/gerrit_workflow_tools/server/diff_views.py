@@ -5,15 +5,20 @@ Spec: docu/spec/commands/serve.md.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import asdict
+from pathlib import Path
 from typing import Any
 
+from gerrit_workflow_tools.core.anchor_mapping import WorktreeMap
 from gerrit_workflow_tools.core.change_id import split_change_id_footer
+from gerrit_workflow_tools.core.comment_chain import CommentChain
 from gerrit_workflow_tools.core.commit_diff import EMPTY_TREE, file_text, show_commit_diff
 from gerrit_workflow_tools.core.gerrit_patchset import fetch_patchset, resolve_change, resolve_patchset
 from gerrit_workflow_tools.core.gerrit_show import resolve_show_targets
 from gerrit_workflow_tools.core.git_run import commit_sha_or_none
 from gerrit_workflow_tools.core.review_delta import last_reviewed_patch_set, load_review_delta
+from gerrit_workflow_tools.core.reviewed_files import ReviewedPathError, mark_reviewed, reviewed_files
 from gerrit_workflow_tools.render.review_json import iso_utc
 from gerrit_workflow_tools.server.request import OBJECT_ID, BadRequest, Context, Request, safe_rev
 
@@ -121,12 +126,65 @@ def patchsets(ctx: Context, req: Request) -> dict[str, Any]:
     }
 
 
-def file(ctx: Context, req: Request) -> dict[str, Any]:
-    """Text of ``path`` at commit ``rev`` (an object id from ``/diff``); ``content`` is ``null`` when absent."""
+def file(cwd: Path, req: Request) -> dict[str, Any]:
+    """Text of ``path`` at commit ``rev`` (an object id from ``/diff``); ``content`` is ``null`` when absent.
+
+    Reads one immutable object, nothing else: it runs beside the request being served (a checkout
+    that moves the working tree cannot change what a commit id names).
+    """
     rev, path = req.one("rev") or "", req.one("path") or ""
     if not OBJECT_ID.fullmatch(rev):
         raise BadRequest("rev must be a commit id, as /diff returns it")
     if not path or path.startswith(("-", "/")) or "\0" in path:
         raise BadRequest("path is missing or not a repository path")
-    content = None if rev == EMPTY_TREE else file_text(ctx.cwd, rev, path)
+    content = None if rev == EMPTY_TREE else file_text(cwd, rev, path)
     return {"rev": rev, "path": path, "content": content}
+
+
+def reviewed(ctx: Context, req: Request) -> dict[str, Any]:
+    """The files of patchset ``patchset`` of change ``change`` (numbers) you marked reviewed on Gerrit."""
+    change, patch_set = _change_patchset(req.number("change"), req.number("patchset"))
+    return {"change": change, "patch_set": patch_set, "reviewed": reviewed_files(ctx.service.rest, change, patch_set)}
+
+
+def mark_reviewed_files(ctx: Context, req: Request) -> dict[str, Any]:
+    """Mark ``path`` (or each of ``paths``) of that patchset reviewed on Gerrit (``reviewed`` true, the
+    default), or clear the mark: one request here, one to Gerrit per path (it has no call for several)."""
+    change, patch_set = _change_patchset(req.body_field("change", int), req.body_field("patchset", int))
+    one, several = req.body_field("path", str), req.body_field("paths", list)
+    if (one is None) == (several is None) or (several is not None and not all(isinstance(p, str) for p in several)):
+        raise BadRequest("give path, a repository path, or paths, a list of them")
+    flag = req.body_field("reviewed", bool) is not False
+    try:
+        marked = mark_reviewed(ctx.service.rest, change, patch_set, [one] if one is not None else several, flag)
+    except ReviewedPathError as error:
+        raise BadRequest(str(error)) from error
+    answer: dict[str, Any] = {"change": change, "patch_set": patch_set, "reviewed": flag}
+    return {**answer, "path": one} if one is not None else {**answer, "paths": marked}
+
+
+def _change_patchset(change: int | None, patch_set: int | None) -> tuple[int, int]:
+    """Both as Gerrit numbers them, or :class:`BadRequest`: no change is resolved, so it costs one request."""
+    if change is None or change <= 0 or patch_set is None or patch_set <= 0:
+        raise BadRequest("change and patchset are the change's number and a patchset number")
+    return change, patch_set
+
+
+def add_worktree_places(cwd: Path, served: list[dict[str, Any]], chains: Sequence[CommentChain]) -> None:
+    """Where each open Gerrit chain of a local commit sits in the working files, ``worktree``; and
+    for each replacement its comments suggest, its range there (``worktree``, while those lines are
+    unchanged) and the text it replaces in the commented version (``original``). ``null`` where it
+    cannot be told. Mapped from the version each comment was written on (``commit_id``)."""
+    places = WorktreeMap(cwd)
+    for payload, chain in zip(served, chains, strict=True):
+        root = chain.comments[0] if chain.comments else None
+        commit = root.commit_id if root and not chain.local and not chain.resolved and chain.line else None
+        placed = places.place(commit, chain.path, chain.start_line or chain.line or 1, chain.line or 1)
+        payload["worktree"] = asdict(placed) if placed else None
+        for entry, comment in zip(payload["comments"], chain.comments, strict=True):
+            for edit_json, edit in zip(entry.get("suggested_edits", []), comment.suggested_edits, strict=True):
+                for rep_json, rep in zip(edit_json["replacements"], edit.replacements, strict=True):
+                    at = comment.commit_id if commit else None
+                    rng = places.range(at, rep.path, rep.range)
+                    rep_json["worktree"] = rng.as_gerrit() if rng else None
+                    rep_json["original"] = places.text(at, rep.path, rep.range)

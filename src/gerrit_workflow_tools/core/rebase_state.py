@@ -1,9 +1,9 @@
-"""A rebase underway: how far it got, the refusals and the next step.
+"""A rebase underway: whether one is, how far it got and why it stopped.
 
-Every history-moving ger command asks here whether a rebase is underway before it starts, and
-every ger-started rebase that stops on a conflict ends with :func:`conflict_next_step`, so each
-reason has one wording. Why a rewrite cannot start over your changes is
-:mod:`gerrit_workflow_tools.core.rewrite_refusal`.
+Every history-moving ger command asks whether a rebase is underway before it starts
+(``rebase_next_step.rebase_refusal``, in the words of every way on). What to do at a stop, and why a
+way on is refused, is :mod:`gerrit_workflow_tools.core.rebase_next_step`. Why a rewrite cannot
+start over your changes is :mod:`gerrit_workflow_tools.core.rewrite_refusal`.
 Which branch a stopped rebase belongs to stays with branch resolution in
 :mod:`gerrit_workflow_tools.core.git_state`; the local stack while it runs is
 :mod:`gerrit_workflow_tools.core.rebasing_stack`.
@@ -98,6 +98,19 @@ class RebaseProgress:
     clean: bool = False
     """The index and work tree hold nothing ``git rebase --skip`` would throw away; told only
     where the commit it stopped at was committed by hand (:attr:`committed_by_hand`)."""
+    folding_into: str | None = None
+    """Stopped on a ``fixup``/``squash`` not applied yet: the commit it folds into (``HEAD``, the
+    target as folded so far). The stop is about that commit's change, not the ``fixup!`` commit's."""
+    reused: tuple[str, ...] = ()
+    """Paths of this stop's conflict that git rerere resolved with a resolution recorded before:
+    staged already, or written into the file and still unmerged. Nobody has looked at them yet."""
+    uncommitted: tuple[str, ...] = ()
+    """Tracked files changed in the work tree and not staged, at a stop with the commit applied whole
+    or between commits: an edit saved, not amended. ``git rebase --continue`` refuses over them (it
+    amends what is staged), and ``git rebase --abort`` would throw them away."""
+    staged: tuple[str, ...] = ()
+    """Tracked files staged against ``HEAD`` at such a stop: ``git rebase --continue`` amends them
+    into the commit it stopped at, without a word, so a client lists them before Continue."""
 
     @property
     def committed_by_hand(self) -> bool:
@@ -127,7 +140,8 @@ class RebaseProgress:
     def actions(self) -> tuple[RebaseAction, ...]:
         """The ways on from this stop, by one verdict for ``ger rebase``, ``ger edit -n`` and ``ger serve``.
 
-        Abort always. Continue unless paths are still unmerged. Skip at a stop on a conflict
+        Abort always. Continue unless paths are still unmerged, or files are changed and not
+        committed at a stop with the commit applied (git refuses over them). Skip at a stop on a conflict
         (resolved or not), where it leaves out the commit not applied yet: at any other stop the
         commit is already in, and ``git rebase --skip`` would only throw away what is not committed.
         Where the conflict's resolution was committed by hand as another commit, Skip goes on from
@@ -135,41 +149,11 @@ class RebaseProgress:
         to continue with (git would say "No changes"), so Skip is its only way on.
         """
         settled_by_hand = self.committed_by_hand and self.clean
-        go_on = () if self.unmerged or (settled_by_hand and not self.keeps_todo) else (RebaseAction.CONTINUE,)
+        held = self.unmerged or self.uncommitted or (settled_by_hand and not self.keeps_todo)
+        go_on = () if held else (RebaseAction.CONTINUE,)
         on_conflict = self.stop in (RebaseStop.CONFLICT, RebaseStop.RESOLVED)
         skip = (RebaseAction.SKIP,) if on_conflict or settled_by_hand else ()
         return (*go_on, RebaseAction.ABORT, *skip)
-
-    def refusal(self, action: RebaseAction, *, walk_on: str | None = None) -> str | None:
-        """Why *action* is not a way on from this stop (:attr:`actions`), or ``None`` when it is.
-
-        Told from the stop alone; ``ger rebase`` also refuses to continue over unstaged changes
-        (:func:`go_on_refusal`). *walk_on* names the command that also walks on, where a walk is underway.
-        """
-        if action in self.actions:
-            return None
-        if action is RebaseAction.CONTINUE:
-            if self.unmerged:
-                return f"the index has unresolved conflicts; {_resolve_step(self.unmerged, walk_on)}"
-            return (
-                "the commit it stopped on was committed by hand, so nothing is left to apply and "
-                "`git rebase --continue` would stop again: `git rebase --skip` goes on from HEAD, "
-                "or `git rebase --abort`"
-            )
-        if self.committed_by_hand:
-            return (
-                "--skip leaves out the commit the rebase stopped on, but it was committed by hand "
-                "(HEAD has moved on from where it stopped): `git rebase --skip` would keep that commit and "
-                "throw away your uncommitted changes; commit them or `git stash` them first, "
-                "or `git rebase --abort`"
-            )
-        why = _SKIP_REFUSALS.get(self.stop) if self.stop else None
-        return (
-            f"--skip leaves out a commit the rebase stopped on with a conflict, but "
-            f"{why or 'ger cannot tell where it stopped'}: "
-            "`git rebase --skip` would only throw away your uncommitted changes; "
-            "go on with `git rebase --continue`, or `git rebase --abort`"
-        )
 
 
 _FOLDING = frozenset({"squash", "s", "fixup", "f"})
@@ -247,6 +231,10 @@ def rebase_progress(cwd: Path | str | None, *, repo_dir: Path | None = None) -> 
     settled = frozenset(sha for sha in (*done[:-1], *_rewritten(state / "rewritten-list"), onto, amend) if sha)
     # Detached while it runs, so HEAD names a commit: one git did not leave there was made by hand.
     moved = not applied and _state_word(repo_dir / "HEAD") not in settled
+    if applied:  # one `git status` says both what is unmerged and what the stop holds
+        unmerged, staged, unstaged = _stop_status(cwd)
+    else:
+        unmerged, staged, unstaged = unmerged_paths(cwd), (), ()
     return RebaseProgress(
         done=tuple(sha for sha in done[:-1] if sha),
         current=current,
@@ -255,12 +243,55 @@ def rebase_progress(cwd: Path | str | None, *, repo_dir: Path | None = None) -> 
         branch=_rebased_branch(state),
         onto=onto,
         orig_head=_state_word(state / "orig-head"),
-        unmerged=tuple(unmerged_paths(cwd)),
+        unmerged=tuple(unmerged),
         amend=amend,
         settled=settled,
         moved=moved,
         clean=moved and _nothing_uncommitted(cwd),
+        folding_into=(amend or _state_word(repo_dir / "HEAD")) if folding and not applied and not moved else None,
+        reused=_reused_resolutions(cwd, repo_dir, current, unmerged) if current and not applied and not moved else (),
+        uncommitted=unstaged,
+        staged=staged,
     )
+
+
+def _reused_resolutions(cwd: Path | str | None, repo_dir: Path, current: str, unmerged: list[str]) -> tuple[str, ...]:
+    """The paths git rerere resolved at the stop on *current* from a resolution it recorded before.
+
+    rerere lists each text conflict it tracks in ``MERGE_RR`` until the commit, and drops one the
+    moment it puts a recorded resolution in (staged with ``rerere.autoUpdate``, else left
+    unmerged, without conflict markers); one you resolve keeps its entry. The stop's text conflicts
+    are told again by one ``git merge-tree``; no git call without rerere.
+    """
+    from gerrit_workflow_tools.core.reorder_preview import PreviewUnavailable, text_conflicts
+
+    entries = _merge_rr(repo_dir / "MERGE_RR")
+    if entries is None:
+        return ()
+    try:
+        conflicted = text_conflicts(cwd or ".", "HEAD", current)
+    except PreviewUnavailable:
+        return ()
+    top = Path(cwd or ".")
+    return tuple(p for p in conflicted if p not in entries and (p not in unmerged or not _has_markers(top / p)))
+
+
+def _has_markers(path: Path) -> bool:
+    try:
+        return any(
+            line.startswith("<<<<<<< ") for line in path.read_text(encoding="utf-8", errors="replace").splitlines()
+        )
+    except OSError:
+        return True
+
+
+def _merge_rr(path: Path) -> set[str] | None:
+    """The paths rerere's ``MERGE_RR`` tracks; ``None`` without one (rerere is off)."""
+    try:
+        records = path.read_text(encoding="utf-8", errors="replace").split("\0")
+    except OSError:
+        return None
+    return {name for _entry, tab, name in (record.partition("\t") for record in records) if tab}
 
 
 def _apply_progress(cwd: Path | str | None, repo_dir: Path) -> RebaseProgress:
@@ -285,6 +316,35 @@ def _apply_progress(cwd: Path | str | None, repo_dir: Path) -> RebaseProgress:
     )
 
 
+def stop_changes(cwd: Path | str | None) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Tracked files staged against ``HEAD``, and those whose work tree differs from the index, a
+    submodule's state left out: what an edit stop holds that Continue amends in, and what it would
+    not. One ``git status``, compared by content, the index not written."""
+    _unmerged, staged, unstaged = _stop_status(cwd)
+    return staged, unstaged
+
+
+_UNMERGED = frozenset({"DD", "AU", "UD", "UA", "DU", "AA", "UU"})
+"""``git status`` codes of an unmerged path (``git status --help``, short format)."""
+
+
+def _stop_status(cwd: Path | str | None) -> tuple[list[str], tuple[str, ...], tuple[str, ...]]:
+    """:func:`unmerged_paths` and :func:`stop_changes` from one ``git status``: a conflicted path,
+    a submodule's too, is listed whatever ``--ignore-submodules`` says, as ``--diff-filter=U`` lists it."""
+    out = git(
+        "--no-optional-locks",
+        *("status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=no", "--ignore-submodules=all"),
+        cwd=cwd,
+        check=False,
+    ).stdout
+    # -z: each entry is ``XY path``, the path as is; X is the index against HEAD, Y the work tree against the index.
+    entries = [(entry[0], entry[1], entry[3:]) for entry in (out or "").split("\0") if len(entry) > 3]
+    unmerged = [path for x, y, path in entries if x + y in _UNMERGED]
+    staged = tuple(path for x, _y, path in entries if x not in " ?!")
+    unstaged = tuple(path for _x, y, path in entries if y not in " ?!")
+    return unmerged, staged, unstaged
+
+
 def _nothing_uncommitted(cwd: Path | str | None) -> bool:
     """Whether ``git rebase --skip`` would throw nothing away: no tracked change, no submodule staged or replaced."""
     changes = tracked_changes(cwd)
@@ -295,101 +355,15 @@ AM_UNDERWAY = "a `git am` is in progress; finish it (`git am --continue`) or `gi
 """What is underway while ``git am`` applies patches: every refusal over it starts so."""
 
 
-def rebase_refusal(cwd: Path | str | None, *, repo_dir: Path | None = None) -> str | None:
-    """Why a command that moves branches cannot start during a rebase or a ``git am``, or ``None``.
-
-    *repo_dir* is the git dir when the caller already knows it (``run.worktree.repository_dir``).
-    """
-    repo_dir = repo_dir if repo_dir is not None else git_dir(cwd)
-    if rebase_underway(repo_dir):
-        return "a rebase is already in progress; run `git rebase --continue` or `git rebase --abort` first"
-    if am_underway(repo_dir):
-        return f"{AM_UNDERWAY} first"
-    return None
-
-
 def unmerged_paths(cwd: Path | str | None) -> list[str]:
     """Paths the index holds as unresolved conflicts (``git diff --diff-filter=U``), as they are named.
 
     Read NUL-delimited (``-z``), so a name with a non-ASCII letter, a tab or a quote is the literal
     path, not git's C-quoted ``"caf\\303\\251.txt"``: callers open it and show it.
     """
-    return _nul_paths(git("diff", "--name-only", "-z", "--diff-filter=U", cwd=cwd, check=False).stdout)
+    return nul_paths(git("diff", "--name-only", "-z", "--diff-filter=U", cwd=cwd, check=False).stdout)
 
 
-def _nul_paths(out: str | None) -> list[str]:
+def nul_paths(out: str | None) -> list[str]:
     """The paths of a ``--name-only -z`` listing."""
     return [path for path in (out or "").split("\0") if path]
-
-
-def _walks_on(walk_on: str | None) -> str:
-    """How *walk_on* differs from ``git rebase --continue``: it also goes on to the next attention stop."""
-    return f"; `{walk_on}` finishes and goes on to the next commit needing attention" if walk_on else ""
-
-
-def conflict_next_step(cwd: Path | str | None, *, walk_on: str | None = None) -> str | None:
-    """The one next step after a rebase stopped on a conflict, or ``None`` when none is stopped on one.
-
-    Every ger command that starts or continues a rebase prints this when it stops on a conflict,
-    and every command that must not run on a conflicted index refuses with it. ``git rebase
-    --continue`` finishes; *walk_on* names the command that also walks on, where a walk is underway.
-    """
-    paths = unmerged_paths(cwd)
-    if not paths:
-        return None
-    if not rebase_in_progress(cwd):
-        return f"resolve the conflicts in {', '.join(paths)} and `git add` them, then finish the merge or pick"
-    return _resolve_step(paths, walk_on)
-
-
-def _resolve_step(paths: tuple[str, ...] | list[str], walk_on: str | None) -> str:
-    """:func:`conflict_next_step` of a rebase stopped with *paths* unmerged."""
-    return (
-        f"resolve the conflicts in {', '.join(paths)}, `git add` them, then `git rebase --continue` to finish"
-        f"{_walks_on(walk_on)}; `git rebase --abort` goes back to where the rebase started"
-    )
-
-
-def _unstaged_paths(cwd: Path | str | None) -> list[str]:
-    """Tracked paths whose work tree differs from the index, a submodule's own state left out: git's own check.
-
-    ``git rebase --continue`` refreshes the index first, then asks ``diff-files``, so a file only
-    touched, or changed only in line endings ``core.autocrlf`` takes back, is no change.
-    """
-    git("update-index", "-q", "--refresh", cwd=cwd, check=False)
-    return _nul_paths(git("diff-files", "--name-only", "-z", "--ignore-submodules", cwd=cwd, check=False).stdout)
-
-
-_SKIP_REFUSALS = {
-    RebaseStop.EDIT: "it stopped with the commit applied (an `edit`, or a conflict's resolution committed by hand)",
-    RebaseStop.SPLIT: "it stopped with the commit applied (a split)",
-    RebaseStop.PAUSED: "it stopped between commits (`exec`, `break`), with no commit to leave out",
-}
-
-
-def go_on_refusal(
-    cwd: Path | str | None, action: RebaseAction, progress: RebaseProgress | None, *, walk_on: str | None = None
-) -> str | None:
-    """Why ``git rebase --<action>`` must not run now, or ``None``: the one check before every ger "go on".
-
-    *progress* is where the rebase stopped as ``GET /stack`` serves it
-    (:func:`~gerrit_workflow_tools.core.rebasing_stack.stopped_rebase`), so the CLI and the
-    server go by one verdict (:meth:`RebaseProgress.refusal`). Beyond it: git refuses to continue
-    over unstaged changes to tracked files with "You must edit all merge conflicts", whatever the
-    stop; this says what to do instead. *walk_on* names the command that also walks on, where a
-    walk is underway.
-    """
-    if progress is None:
-        return f"no rebase is in progress: {AM_UNDERWAY}" if am_in_progress(cwd) else "no rebase is in progress"
-    if refusal := progress.refusal(action, walk_on=walk_on):
-        return refusal
-    if action is RebaseAction.CONTINUE and (paths := _unstaged_paths(cwd)):
-        on_conflict = progress.stop in (RebaseStop.CONFLICT, RebaseStop.RESOLVED)
-        take = "`git add` them" if on_conflict else "amend them in (`git commit --amend -a`)"
-        return f"you have unstaged changes to {', '.join(paths)}; {take} or `git stash` them, then continue"
-    return None
-
-
-def edit_stop_next_step(walk_on: str) -> str:
-    """The next step at a commit an edit stopped on: amend, then finish, or finish and walk on with *walk_on*."""
-    return f"amend it, then `git rebase --continue` to finish{_walks_on(walk_on)}"

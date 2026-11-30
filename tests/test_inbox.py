@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -10,16 +11,6 @@ import pytest
 
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_inbox import main as inbox_main
-from gerrit_workflow_tools.cli_style import (
-    ANSI_BOLD,
-    ANSI_CYAN,
-    ANSI_DIM,
-    ANSI_RED,
-    ANSI_RESET,
-    ANSI_YELLOW,
-    GERRIT_LINK_LABEL,
-    strip_ansi,
-)
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.gerrit.rest import LIGHT_QUERY_OPTIONS, LOG_QUERY_OPTIONS
 from gerrit_workflow_tools.core.gerrit.service import GerritService
@@ -31,6 +22,16 @@ from gerrit_workflow_tools.core.inbox import (
     project_scope,
 )
 from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.render.style import (
+    ANSI_BOLD,
+    ANSI_CYAN,
+    ANSI_DIM,
+    ANSI_RED,
+    ANSI_RESET,
+    ANSI_YELLOW,
+    GERRIT_LINK_LABEL,
+    strip_ansi,
+)
 from tests.change_store import ChangeStore
 from tests.conftest import json_stdout, run_cli
 
@@ -281,14 +282,17 @@ def test_inbox_colorizes_identity_status_wait_and_context(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # Relative to now: the two ages must read differently whatever the day ("waiting 2d, active 1h");
+    # fixed dates read the same once both round to one age, and "active" is then left out.
+    gerrit_time = lambda ago: (datetime.now(timezone.utc) - ago).strftime("%Y-%m-%d %H:%M:%S.000000000")  # noqa: E731
     top = _change(
         number=4400,
         sha="ccc",
         parent="origin",
         subject="fix: retry backoff",
         owner="bob",
-        updated="2026-08-18 08:00:00.000000000",
-        attention_since="2026-08-17 12:00:00.000000000",
+        updated=gerrit_time(timedelta(hours=1)),
+        attention_since=gerrit_time(timedelta(days=2)),
         comments=2,
         cr=1,
     )
@@ -583,7 +587,8 @@ def test_all_drops_the_project_filter(tmp_path: Path, monkeypatch: pytest.Monkey
     clone = _in_clone(tmp_path, "myproject")
     store = _store(_mine(8, "myproject"), _mine(9, "elsewhere"), stub=[])
     store.stub_query(DEFAULT_OUTGOING_QUERY, [_mine(8, "myproject"), _mine(9, "elsewhere")])
-    code, out, err = run_cli(clone, inbox_main, ["--all", "--outgoing", "--color=never"], monkeypatch, gerrit=store)
+    argv = ["--all", "--outgoing", "-v", "--color=never"]
+    code, out, err = run_cli(clone, inbox_main, argv, monkeypatch, gerrit=store)
     assert code == int(ExitCode.OK), err
     assert "project: all projects" in out
     assert "━━ Outgoing  2 chains · 0 need you" in out
@@ -702,3 +707,45 @@ def test_the_bar_is_greener_the_closer_the_chain_is_to_merged(tmp_path: Path, mo
     assert chain["progress"] == {"submittable": 2, "approved": 1, "comments": 1, "blocked": 1, "unreviewed": 2}
     assert [m["progress"] for m in chain["members"]][:3] == ["submittable", "submittable", "approved"]
     assert [m["submittable"] for m in chain["members"]][:3] == [True, True, False]
+
+
+def test_to_review_says_how_many_chains_it_leaves_out_as_not_ready(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ready = _change(number=4420, sha="r1", parent="origin", subject="ready", updated="2026-08-18 08:00:00.000000000")
+    unready = _change(
+        number=4421, sha="r2", parent="origin", subject="no CI yet", updated="2026-08-18 08:00:00.000000000"
+    )
+    store = _store(ready, unready, stub=[ready])
+    store.stub_query(
+        build_to_review_query(Settings.from_cwd(tmp_path), projects=[], include_unready=True), [ready, unready]
+    )
+    code, out, err = run_cli(tmp_path, inbox_main, ["--color=never"], monkeypatch, gerrit=store)
+    assert code == int(ExitCode.OK), err
+    assert "━━ To review  1 chain · 1 not ready (--unready shows it)" in out
+    assert "no CI yet" not in out
+
+
+def test_the_footer_names_the_command_that_starts_the_longest_waiting_chain_at_its_base(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = _change(number=4440, sha="b1", parent="origin", subject="base", updated="2026-08-18 08:00:00.000000000")
+    top = _change(number=4441, sha="b2", parent="b1", subject="top", updated="2026-08-18 08:00:00.000000000")
+    code, out, err = run_cli(tmp_path, inbox_main, ["--color=never"], monkeypatch, gerrit=_store(base, top))
+    assert code == int(ExitCode.OK), err
+    assert "next: ger review c4441 --bottom, then --next" in out
+
+
+def test_a_change_holding_drafts_of_yours_says_so_with_one_query(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Drafts nobody sees until published: the member they are on says so (one has:draft query)."""
+    base = _change(number=4450, sha="d1", parent="origin", subject="base", updated="2026-08-18 08:00:00.000000000")
+    top = _change(number=4451, sha="d2", parent="d1", subject="top", updated="2026-08-18 08:00:00.000000000")
+    store = _store(base, top)
+    store.set_drafts(str(base["id"]), {"a.py": [{"id": "d", "line": 1, "message": "hm", "patch_set": 1}]})
+    code, out, err = run_cli(tmp_path, inbox_main, ["--color=never"], monkeypatch, gerrit=store)
+    assert code == int(ExitCode.OK), err
+    [line] = [line for line in out.splitlines() if " c4450 " in line]
+    assert line.endswith("drafts of yours"), line
+    assert [q for q in store.queries() if "has:draft" in q] == ["has:draft"]

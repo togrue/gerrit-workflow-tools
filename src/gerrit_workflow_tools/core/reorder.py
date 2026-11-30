@@ -29,11 +29,13 @@ from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.git_editor import module_editor_command
 from gerrit_workflow_tools.core.git_run import commit_sha_or_none, git
 from gerrit_workflow_tools.core.git_state import checked_out_branch_name
-from gerrit_workflow_tools.core.rebase_state import rebase_refusal, unmerged_paths
+from gerrit_workflow_tools.core.rebase_next_step import rebase_refusal
+from gerrit_workflow_tools.core.rebase_state import unmerged_paths
 from gerrit_workflow_tools.core.reorder_preview import PickConflict, PreviewUnavailable, first_conflict
 from gerrit_workflow_tools.core.rewrite_refusal import submodule_refusal, uncommitted_changes_refusal
 from gerrit_workflow_tools.core.stack import Commit, get_stack_snapshot, pinned_count, rewrite_base
 from gerrit_workflow_tools.core.tracked_changes import tracked_changes
+from gerrit_workflow_tools.core.usage import Refusal
 
 
 TODO_ENV = "GER_REORDER_TODO"
@@ -52,7 +54,7 @@ _TODO_WORD: dict[StepAction, str] = {
 }
 
 
-class ReorderRefusal(RuntimeError):
+class ReorderRefusal(Refusal):
     """The stack was left as it was: the request, the worktree, or a conflict stands in the way."""
 
     reason: str | None = None
@@ -226,9 +228,20 @@ def rewrite_stack(
     return StackRewrite(commits, head, stash_kept=stash_kept)
 
 
-def reorder_stack(cwd: Path | str, order: Sequence[str], *, settings: Settings) -> list[Commit]:
-    """Put the local stack into *order* (oldest first), every commit kept. See :func:`rewrite_stack`."""
-    return rewrite_stack(cwd, [StackStep(sha) for sha in order], settings=settings).commits
+def fold_fixup(cwd: Path | str, target: Commit, *, settings: Settings) -> tuple[StackRewrite, Commit]:
+    """Fold the fixup at the stack's tip into *target* right away, as ``git rebase --autosquash`` would.
+
+    Uncommitted changes are stashed for it and put back. Returns the rewrite and the folded commit.
+    Raises :class:`ReorderRefusal`, the stack as it was, where :func:`rewrite_stack` would.
+    """
+    stack = get_stack_snapshot(cwd, settings=settings).commits
+    order = [StackStep(c.sha) for c in stack[:-1]]
+    at = next((i for i, c in enumerate(stack) if c.sha == target.sha), None)
+    if at is None:
+        raise ReorderRefusal(f"{target.short_sha} is no longer in the local stack")
+    steps = [*order[: at + 1], StackStep(stack[-1].sha, "fixup"), *order[at + 1 :]]
+    rewrite = rewrite_stack(cwd, steps, settings=settings, autostash=True)
+    return rewrite, rewrite.commits[at]
 
 
 def undo_rewrite(cwd: Path | str, rewrite_head: str, previous_head: str) -> None:

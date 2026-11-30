@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from gerrit_workflow_tools.core.change_id import ChangeIdRow, first_change_id_boundary
 from gerrit_workflow_tools.core.changeish import not_in_stack_message
 from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.fixups import UNSQUASHED_FIXUP_ADVICE, is_unsquashed_fixup
 from gerrit_workflow_tools.core.gerrit.change_resolution import local_commit_sha
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.git_state import repo_toplevel
@@ -17,7 +18,7 @@ from gerrit_workflow_tools.core.ready_strategy import (
     BoundaryResult,
     find_ready_boundary_via_registry,
 )
-from gerrit_workflow_tools.core.stack import UNSQUASHED_FIXUP_ADVICE, Commit, get_stack_snapshot, is_unsquashed_fixup
+from gerrit_workflow_tools.core.stack import Commit, get_stack_snapshot
 from gerrit_workflow_tools.core.usage import UsageError
 
 
@@ -37,6 +38,9 @@ class ReadyResult:
     target_tip: str
     push_tip_sha: str | None
     push_range: str | None  # "upstream_tip..tip" (target_tip field holds upstream tip SHA)
+    all_lifts_boundary: bool = False
+    """The stop pattern or a ready strategy set the boundary, so ``--all`` pushes past it (a Change-Id error
+    holds even then)."""
 
 
 def change_id_boundary_for_commits(commits: list[Commit]) -> BoundaryResult:
@@ -106,6 +110,7 @@ def _ready_result_from_block(
             target_tip=target_tip,
             push_tip_sha=None,
             push_range=None,
+            all_lifts_boundary=all_lifts_boundary,
         )
 
     tip_idx = pushable_count - 1
@@ -129,6 +134,7 @@ def _ready_result_from_block(
         target_tip=target_tip,
         push_tip_sha=tip,
         push_range=f"{target_tip}..{tip}",
+        all_lifts_boundary=all_lifts_boundary,
     )
 
 

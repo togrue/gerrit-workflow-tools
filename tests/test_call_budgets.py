@@ -153,7 +153,8 @@ def test_log_ahead_of_gerrit_does_not_scale_with_stack_size(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Every commit rebased past its patch set: whether its code is the same is asked in one batch."""
+    """Every commit rebased past its patch set: whether its code is the same is asked in one batch
+    (three calls), and whether Gerrit's patch set is in its history in another (three: ADR-0015)."""
     counts: list[int] = []
     for n in (5, 20):
         monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / f"cache{n}"))
@@ -165,7 +166,7 @@ def test_log_ahead_of_gerrit_does_not_scale_with_stack_size(
         assert code in (0, 1), err
         assert "commit 1" in out
         counts.append(run.call_count)
-    assert counts[1] == counts[0] <= _LOG_GIT_BUDGET + 3, counts
+    assert counts[1] == counts[0] <= _LOG_GIT_BUDGET + 6, counts
 
 
 def test_log_during_a_rebase_does_not_scale_with_stack_size(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -310,20 +311,27 @@ def test_no_request_asks_gerrit_for_the_diffstat(stack_repo: Path, monkeypatch: 
     assert "SKIP_DIFFSTAT" in LOG_QUERY_OPTIONS  # what GET changes/<id> sends
 
 
+# ``ger fix``, exactly: the config, the worktree (``rev-parse``), the index's tree (``write-tree``: it
+# refuses unresolved conflicts, says whether anything is staged, and is the fixup the fold check
+# replays), the upstream's tip, the stack's ``log`` (its rows carry trees and parents), one
+# ``merge-tree --stdin`` for the whole fold check (git 2.49+; the fixup goes in as its trees, so no
+# scratch commit), and ``git commit`` itself (its hooks run; its summary line is the closing line).
+# The first run on a machine asks ``git version`` once more; ger keeps the answer.
 def _fix_twice(
-    stack_repo: Path, monkeypatch: pytest.MonkeyPatch, store: ChangeStore, target: str, *, git_calls: int
+    stack_repo: Path, monkeypatch: pytest.MonkeyPatch, store: ChangeStore, target: str, *, git_calls: tuple[int, int]
 ) -> list[int]:
-    """Run ``ger fix TARGET`` cold, then warm, each in exactly *git_calls* git calls; the Gerrit calls each run made."""
+    """Run ``ger fix TARGET`` cold, then warm, in exactly *git_calls* git calls each; the Gerrit calls each run made."""
     made: list[int] = []
-    for attempt in ("cold", "warm"):
+    for attempt, calls in zip(("cold", "warm"), git_calls, strict=True):
         (stack_repo / "a.txt").write_text(f"fix budget {attempt}\n", encoding="utf-8")
         git("add", "a.txt", cwd=stack_repo)
         before = len(store.calls)
         with _count_git() as run:
             code, _out, err = run_cli(stack_repo, fix_main, [target], monkeypatch, gerrit=store)
         assert code == 0, err
-        assert run.call_count == git_calls, (
-            f"git subprocesses={run.call_count} budget={git_calls}; args={[c.args[:4] for c in run.call_args_list]}"
+        assert run.call_count == calls, (
+            f"{attempt}: git subprocesses={run.call_count} budget={calls}; "
+            f"args={[c.args[:4] for c in run.call_args_list]}"
         )
         assert git_out("log", "-1", "--format=%s", cwd=stack_repo).startswith("fixup! ")
         made.append(len(store.calls) - before)
@@ -343,9 +351,13 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
     assert cid
     store = ChangeStore(build_details_by_change_id(rows))
 
-    # A SHA is verified as a commit first; a Change-Id is found among the stack's rows.
+    # A full SHA and a Change-Id are both found among the stack's rows: neither is asked of git.
     made = _fix_twice(
-        web_stack_repo, monkeypatch, store, cid if by_change_id else rows[1].sha, git_calls=9 if by_change_id else 10
+        web_stack_repo,
+        monkeypatch,
+        store,
+        cid if by_change_id else rows[1].sha,
+        git_calls=(8, 7),  # cold: `git version` is asked once, then kept
     )
 
     assert made == [1, 0], store.calls
@@ -356,14 +368,20 @@ def test_fix_asks_gerrit_at_most_once_and_not_at_all_when_warm(
 # one either reads what nothing in the run has read yet or changes the repository; pinned exactly so
 # a reader that asks git again for what the run already knows shows up here. The attention cursor
 # costs none: ger keeps it in a file of its own, not git config. A stack with a merge is rewritten
-# from that merge up, so each path asks which stack commits are merges (``rev-list``) and, before
-# the rebase, whether any is left below the base.
+# from that merge up; which commits are merges, and the commit the rewrite starts from, come with the
+# stack's rows (their parents), so neither costs a call. The checked-out branch's upstream is read
+# from the config the run loaded: no ``show-ref`` and no ``@{upstream}``.
+# Past the rebase, ger says where it stopped and what was staged there: one ``status`` (what is
+# unmerged, staged and not) and the rebasing stack (its ``log``, and a ``log --no-walk`` of the
+# stopped commit and the todo, which also names the commit in ``stopped at``). A reword rebases
+# nothing: it recreates the commits above with ``commit-tree``, from the stack and the message the
+# target was found with (here the message stays, so nothing is written).
 _EDIT_GIT_CALLS = {
-    "walk": 12,
-    "rev": 13,
-    "reword": 15,
-    "next": 21,
-    "next-after": 22,
+    "walk": 10,
+    "rev": 11,
+    "reword": 5,
+    "next": 18,
+    "next-after": 19,
 }
 
 
@@ -397,7 +415,7 @@ def test_edit_git_calls(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch, c
 
 
 # ``ger show --next-attention AFTER`` (and ``ger sha``) reads the stack once, like ``ger edit -n AFTER``.
-_SHOW_NEXT_AFTER_GIT_CALLS = 16
+_SHOW_NEXT_AFTER_GIT_CALLS = 13
 
 
 def test_show_next_attention_after_git_calls(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -520,9 +538,11 @@ def test_show_asks_who_carries_the_change_id_once_and_needs_no_probe(
     queries(log_main, ["--color=never"])
 
     clock["t"] = 1020
-    (lookup,) = queries(show_main, ["HEAD", "--color=never"])
+    # HEAD is judged within its stack, as ger log judges it: one light probe for the rest of the stack.
+    lookup, stack = queries(show_main, ["HEAD", "--color=never"])
     assert lookup.args[0].startswith("change:I"), lookup.args[0]
     assert lookup.kwargs["options"] == list(LIGHT_QUERY_OPTIONS)  # the cached change is what it is held against
+    assert stack.kwargs["options"] == list(LIGHT_QUERY_OPTIONS)
 
     clock["t"] = 1025
     assert queries(show_main, ["HEAD", "--color=never"]) == []
@@ -535,18 +555,21 @@ def test_show_asks_who_carries_the_change_id_once_and_needs_no_probe(
 def test_show_on_a_cold_cache_asks_for_the_change_once_in_full(
     web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With nothing cached for the Change-Id, the lookup asks for the details too: no second query for the stack.
+    """With nothing cached for the Change-Id, the lookup asks for the details too: no second query for that change.
 
-    A light answer is only worth asking for when there is a cached row to hold it against.
+    A light answer is only worth asking for when there is a cached row to hold it against. The rest
+    of the stack, which HEAD is judged within (as ``ger log`` judges it), is one more query.
     """
     store = ChangeStore(build_details_by_change_id(stack_rows_mb_to_head(web_stack_repo)))
 
     code, _out, err = run_cli(web_stack_repo, show_main, ["HEAD", "--color=never"], monkeypatch, gerrit=store)
 
     assert code == 0, err
-    (lookup,) = store.calls_to("query_changes")
+    lookup, stack = store.calls_to("query_changes")
     assert lookup.args[0].startswith("change:I"), lookup.args[0]
     assert lookup.kwargs["options"] == list(LOG_QUERY_OPTIONS)
+    head = stack_rows_mb_to_head(web_stack_repo)[-1].change_id
+    assert head and head not in stack.args[0], "HEAD's change is not asked for twice"
     assert store.calls_to("get_change") == []
 
 
@@ -591,7 +614,8 @@ def test_the_editor_poll_stays_within_its_git_budget_and_asks_gerrit_lightly(
     for now in (1001, 1200):  # inside the trust window, then past it
         clock["t"] = now
         _git, overview_calls = _poll(api, store, "/overview")
-        assert _light(overview_calls) and len(overview_calls) <= 3, overview_calls
+        # Probe, outgoing, to review, and to review with the unready: what the inbox heading counts as not ready.
+        assert _light(overview_calls) and len(overview_calls) <= 4, overview_calls
         _git, stack_calls = _poll(api, store, "/stack")
         assert stack_calls == [], stack_calls
 

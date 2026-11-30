@@ -35,7 +35,7 @@ flowchart TB
   end
 
   subgraph cli [CLI layer — src/gerrit_workflow_tools/cli_*.py]
-    common[cli_common.py · cli_style.py]
+    common[cli_common.py]
     commands[cli_log · cli_show · cli_push · cli_edit · …]
     serve_cmd[cli_serve.py]
   end
@@ -54,14 +54,14 @@ flowchart TB
   subgraph presentation [Presentation — render/ + package root]
     render[render/commit_row.py · render/status_fmt.py · render/comments.py]
     highlight[summary_highlight.py]
-    push_ui[push_input_line.py · push_input_prompt.py · push_options_history.py]
+    push_ui[push_confirm.py · push_input_line.py · push_input_prompt.py · push_options_history.py]
     rebase_hook[rebase_enricher.py · rebase_sequence_editor.py]
   end
 
   subgraph core [Core domain — core/]
     stack[stack.py · ready_calc.py · change_id.py]
     status[annotated_stack.py · gerrit_change_status.py · attention.py · comment_chains.py]
-    config[config.py · git_state.py · upstream.py · upstream_interactive.py]
+    config[config.py · git_state.py · upstream.py]
     git[git_run.py]
     reviewers[reviewer.py · reviewer_completion.py]
     push_core[push.py · push_reviewers.py · gerrit_show.py]
@@ -112,9 +112,9 @@ flowchart TB
 
 | Layer | Location | Responsibility |
 |-------|----------|----------------|
-| **Entry** | `cli_ger.py` | Lazy command dispatch, global `--refresh` → `GER_CACHE_REFRESH` |
-| **CLI** | `cli_*.py`, `cli_common.py`, `cli_style.py` | Argparse, exit codes, stderr/stdout UX, logging/color init |
-| **Presentation** | `render/`, `summary_highlight.py`, push/rebase helpers | Column layout, ANSI tokens, interactive push prompt, `GIT_SEQUENCE_EDITOR` wrappers |
+| **Entry** | `cli_ger.py` | Lazy command dispatch, global `--refresh` → `GER_CACHE_REFRESH`, `GER_TRACE` (`call_trace.run_traced`) |
+| **CLI** | `cli_*.py`, `cli_common.py`, `cli_args.py` | Argparse, exit codes, stderr/stdout UX, logging/color init |
+| **Presentation** | `render/`, `summary_highlight.py`, push/rebase helpers | Column layout, ANSI color and hyperlinks (`render/style.py`), interactive push prompt, `GIT_SEQUENCE_EDITOR` wrappers |
 | **Service** | `server/` | A peer of the CLI layer: HTTP in, core call, JSON out. Imports core, `render/` JSON builders and `cli_common.failure_exit`; nothing imports it but `cli_serve.py` |
 | **Core** | `core/` (except `core/gerrit/`) | Stack math, config, Change-Id rules, status model, git subprocess wrapper |
 | **Gerrit integration** | `core/gerrit/` | REST HTTP, caching, batch fetch, changeish resolution, `GerritService` |
@@ -194,7 +194,7 @@ flowchart LR
 
 `git_state.py` answers what the repository currently looks like — branch, HEAD, upstream, and the Gerrit push destination; `rebase_state.py`, one step above it, answers whether a rebase is underway and what that means for the next command. It may read settings; `config.py` never queries repository state, so the dependency runs one way.
 
-`upstream.py` knows which upstream a branch should have: what its reflog says it was created from, else the nearest branch of the Gerrit remote (one `for-each-ref` measures them all), plus the upstreams picked before; and it sets one. `upstream_interactive.py` prompts with that suggestion when a branch lacks `@{upstream}`: up front in log, push, edit, rebase, change-id, sha and `show --stack`, and for every command through `run_cli_command`, which asks when a `NeedsUpstreamError` (raised by `missing_upstream_error`, and by `resolve_stack_context` as `NoDestinationBranchError`) reaches it and runs the command again. `ger serve` offers the same suggestion through `GET /stack/upstream`.
+`upstream.py` knows which upstream a branch should have: what its reflog says it was created from, else the nearest branch of the Gerrit remote (one `for-each-ref` measures them all), plus the upstreams picked before; and it sets one. `upstream_interactive.py` (package root, CLI side) prompts with that suggestion when a branch lacks `@{upstream}`: up front in log, push, edit, rebase, change-id, sha and `show --stack`, and for every command through `run_cli_command`, which asks when a `NeedsUpstreamError` (raised by `missing_upstream_error`, and by `resolve_stack_context` as `NoDestinationBranchError`) reaches it and runs the command again. `ger serve` offers the same suggestion through `GET /stack/upstream`.
 
 ---
 
@@ -259,7 +259,7 @@ sequenceDiagram
 
 **Shared pipeline:** `GerritService.fetch_gerrit_data` is the local-stack enrichment entry point used by `ger log`, `ger show`, and the rebase enricher. `GerritService.fetch_review_chains` is the query-driven sibling used by `ger inbox` — it must not resolve stack context.
 
-**Annotated stack:** `core/annotated_stack.py` composes the local stack, the overlay and attention. `annotate(rows, service=…, cwd=…)` serves callers that already have rows (`ger log`, `ger show`, the rebase enricher); `load_annotated_stack(run, rev_range, …)` serves callers that start from a revision range (`ger log`, `ger edit --first-attention-commit`); with none it loads the run's local stack, the **rebasing stack** while a rebase is underway (`AnnotatedStack.rebase`), which `ger log` and `GET /stack` both show. It neither prints nor prompts.
+**Annotated stack:** `core/annotated_stack.py` composes the local stack, the overlay and attention. `annotate(rows, service=…, cwd=…)` serves callers that already have rows (`ger log`, `ger show`, the rebase enricher); `load_annotated_stack(run, rev_range, …)` serves callers that start from a revision range (`ger log`, `ger edit --first-attention-commit`); with none it loads the run's local stack, the **rebasing stack** while a rebase is underway (`AnnotatedStack.rebase`), which `ger log` and `GET /stack` both show. `load_stack_overview` is that answer whole (`StackOverview`): the annotated stack with the ready boundary's verdict (`blocked`, `ready`), the rebase underway and how far the upstream moved, each computed once; `ger log` and `GET /stack` both take it. It neither prints nor prompts.
 
 **Fetch ≠ identity:** the overlay batch-loads with compact `project:P (change:I1 OR …)` queries (no `branch:` in the query). Client-side aliasing binds each requested target-branch triplet to the matching `ChangeInfo` row; other-branch duplicates stay cached under their own ids and are ignored for overlay status. Multi-branch **resolution notes** for `ger log` are derived from the local cache, with no per-Change-Id re-query.
 
@@ -336,7 +336,7 @@ sequenceDiagram
   end
 ```
 
-`core/push.py` returns a push plan or a push refusal and accepts a revised plan when reviewer options change. `execute` is the only call that runs `git push`. The confirm loop stays in the command ([ADR-0008](adr/0008-push-confirm-loop-stays-in-the-command.md)); the prompts it calls (`-i`, the options line, the save-reviewers question) live in `push_preview.py`. Push-specific UI lives in `push_input_line.py` (line editor state) and `push_input_prompt.py` (prompt-toolkit). Reviewer catalog/completion: `reviewer_catalog.py`, `core/reviewer_completion.py`. The refspec segments those lines edit are `refspec_option_segments` in `core/push_options.py`.
+`core/push.py` returns a push plan or a push refusal and accepts a revised plan when reviewer options change. `execute` is the only call that runs `git push`. The confirm loop stays in the command ([ADR-0008](adr/0008-push-confirm-loop-stays-in-the-command.md)): it and the prompts it calls (`-i`, the options line, the Y/n/r question, the save-reviewers question) live in `push_confirm.py`, and what they show (commit list, boundary notice, status line) in `push_preview.py`. Push-specific UI lives in `push_input_line.py` (line editor state) and `push_input_prompt.py` (prompt-toolkit). Reviewer catalog/completion: `reviewer_catalog.py`, `core/reviewer_completion.py`. The refspec segments those lines edit are `refspec_option_segments` in `core/push_options.py`.
 
 ---
 
@@ -417,7 +417,7 @@ flowchart LR
   client[VS Code extension · vscode/]
   httpd[server/httpd.py · token, loopback, errors]
   api[server/api.py · routes, per-request context]
-  ends[server/views.py · server/actions.py]
+  ends[server/views.py · server/actions.py · server/vote.py]
   core[core/ · inbox, annotated stack, show, review checkout, reorder]
   json[render/ JSON builders]
 
@@ -443,9 +443,10 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | Module | Owns |
 |--------|------|
 | `cli_ger.py` | Dispatcher: the command registry `_COMMANDS`, aliases, global `--refresh` |
-| `cli_common.py` | Shared runtime: `ExitCode`, `init_cli_runtime` (the run context; `refresh_requested`), `run_cli_command`, `failure_exit` (which failure is worth which code), shared argparse groups (`add_output_format_args`: `--json` / `--format` / `--ai`, read back by `output_format`), `confirm` |
-| `cli_style.py` | ANSI color and hyperlink helpers, UTF-8 stdio |
+| `cli_common.py` | Shared runtime: `ExitCode`, `init_cli_runtime` (the run context; `refresh_requested`), `run_cli_command`, `failure_exit` (which failure is worth which code), `may_prompt` (whether a command may ask), `require_prompt` (the one answer, exit 2, when a required prompt has nobody to ask), `say_cancelled` (the one word for a declined prompt), `confirm_publish` (the one publish confirmation: `-y`, a prompt, or exit 2 without one) |
+| `cli_args.py` | The argparse groups several commands share, one definition per flag, and the help-text style: `add_output_format_args` (`--json` / `--format` / `--ai`, read back by `output_format`), `add_message_args` (`-m` / `-F`, read back by `read_message`), `add_change_option`, `changeish_help`, `add_color_args`, `add_verbose_and_debug_log_args`, `add_follow_merges_args` |
 | `cli_notes.py` | Transparency notes on stderr, dimmed: `print_note`, `print_resolution_note` (how a changeish resolved) |
+| `cli_terminal.py` | Asking at the terminal: whether the CLI can ask (`stdin_is_terminal`, `prompt_toolkit_can_run`: Windows `NUL` is no console; `assume_yes`: `GER_ASSUME_YES`) and the plain questions every prompt's reply is parsed by (`ask_choice`, `confirm`) |
 | `cli_logging.py` | Diagnostic logging for `--debug-log`: `configure_logging` (package log level, the call trace) |
 | `cli_log.py` | `ger log` |
 | `cli_inbox.py` | `ger inbox` |
@@ -454,7 +455,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `cli_reply.py` | `ger reply` |
 | `cli_comment.py` | `ger comment` |
 | `cli_review.py` | `ger review` |
-| `cli_checkout.py` | `ger checkout`: the update question and what it says |
+| `cli_checkout.py` | `ger checkout`: the update question |
 | `cli_push.py` | `ger push` |
 | `cli_edit.py` | `ger edit`, `ger reword` |
 | `cli_rebase.py` | `ger rebase` |
@@ -476,56 +477,70 @@ One row per module, by package-relative path. **Owns** is the concept the module
 |--------|------|
 | `core/run_context.py` | The **run context**: `RunContext` (the repository and the Gerrit service of one command run or one request; `run.cwd`, `run.settings`, `run.worktree` and `run.stack` read through them) |
 | `core/repository.py` | The repository a run works in, each answer read once for the run: `Repository` (its `worktree`, `working_branch`, `stack_branch`, `root` and **stack context**, `stack`) |
-| `core/votes.py` | The vote grammar (`CR+1`, `V=-1`): `parse_votes` for every command that votes |
-| `core/usage.py` | `UsageError`: the command cannot run as asked (bad input, or a state it refuses to start from), exit `USAGE` |
-| `core/git_run.py` | Running git: the subprocess wrapper (`git`, `git_out`, `commit_sha_or_none`, `GitError`) |
+| `core/votes.py` | The vote grammar (`+1` for Code-Review, `CR+1`, `V=-1`): `parse_votes` for every command that votes, `format_votes`, `votes_ruled_out` against a change's `ChangeView.permitted_votes`, and `your_votes`, whose votes a change holds |
+| `core/words.py` | How a count is said, for core's messages and render's lines alike: `counted` (`1 draft`, `2 drafts`; never `draft(s)`) and `plural` (the noun alone) |
+| `core/usage.py` | `UsageError`: the command cannot run as asked (bad input, or a state it refuses to start from), exit `USAGE`; `Refusal`: ger will not go on without the user's decision (`ReviewRefusal`, `CheckoutRefusal`, `ReorderRefusal`), exit `REFUSED`, HTTP 409 |
+| `core/git_run.py` | Running git: the subprocess wrapper (`git`, `git_out`, `commit_sha_or_none`, `GitError`), and `GitPipe` for a git that answers request by request |
+| `core/git_version.py` | Which git runs (`git_version`): asked once per git executable, kept in ger's cache |
 | `core/config.py` | `Settings`: one `git config --list --show-scope` snapshot (values + winning scope) |
 | `core/config_listing.py` | `read_config_listing`: running and parsing `git config --list` with scopes and origins, the one place ger asks git for its whole configuration |
 | `core/settings_reuse.py` | `SettingsReuse`: `ger serve`'s **Settings** snapshot, kept while a stat shows every file it came from unchanged ([ADR-0015](adr/0015-serve-keeps-settings-while-their-files-are-unchanged.md)) |
 | `core/config_keys.py` | The git config keys ger owns: `ConfigScope`, how git spells a key, built-in defaults, and `LEGACY_KEYS` (the `gerrit.*` / `inbox.*` names before `ger.*`) |
-| `core/config_write.py` | Write helpers for branch / attention-cursor git config keys |
+| `core/config_write.py` | Write helpers for branch / attention-cursor git config keys; `migrate_legacy_keys` and `scope_unscoped_secrets` (`ger config --migrate`, `ger setup`) |
 | `core/config_form.py` | Editable settings catalog for `ger config`: sections, defaults, resolution |
 | `core/config_editor_file.py` | Temp-file key=value render/parse/diff for `ger config` |
-| `core/git_editor.py` | Resolve and run `GIT_EDITOR` / `core.editor` / `VISUAL` / `EDITOR`; `module_editor_command` for a `GIT_SEQUENCE_EDITOR` that is one of our modules; `run_editor_cli` runs an editor's own command-line program, or the npm that builds its extension |
+| `core/git_editor.py` | Resolve and run `GIT_EDITOR` / `core.editor` / `VISUAL` / `EDITOR`; `module_editor_command` for a `GIT_SEQUENCE_EDITOR` that is one of our modules; `run_editor_cli` runs an editor's own command-line program, or the npm that builds its extension; `run_git_pager` shows text through git's pager |
 | `core/editor_extension.py` | The VS Code extension that goes with ger: the one a release bundles (`bundled_extension`), a checkout's sources (`source_extension`) and packaging them (`build_extension`), the editor's CLI (`find_editor_cli`), and installing it |
 | `core/git_state.py` | Repository state: branch, HEAD, upstream, Gerrit push destination, and the branch a stopped rebase belongs to |
+| `core/remote_tip.py` | The fetched remote-tracking tip of the Gerrit target: what `ger rebase --onto-remote` rebases onto, and whether the stack is linear on it |
 | `core/tracked_changes.py` | What the index and work tree hold of yours, by what `git stash` saves of it (`tracked_changes`, `TrackedChanges`): changes to tracked files, submodules staged at another commit, submodules a file replaced. A submodule's own state is none of them |
-| `core/rebase_state.py` | A rebase underway: whether one is, how far it got and why it stopped (`rebase_progress`, `RebaseProgress`, `RebaseStop`), the refusal it causes (`rebase_refusal`) and the one next step after a conflict (`conflict_next_step`) |
-| `core/rewrite_refusal.py` | Why rewriting the local stack, or a switch, cannot start: the one wording each rewrite shares (`history_rewrite_refusal`), its parts over what the index and work tree hold (`uncommitted_changes_refusal`, `submodule_refusal`), a target whose change Gerrit already closed (`closed_change_refusal`, for `ger edit` / `reword` / `fix`), a target a merge pins (`pinned_target_refusal`, same three), and a merge a rebase would leave out (`merge_replay_refusal`, every ger-started rebase) |
+| `core/rebase_state.py` | A rebase underway: whether one is, how far it got, why it stopped and, on a fixup, what it folds into (`rebase_progress`, `RebaseProgress`, `RebaseStop`) |
+| `core/rebase_next_step.py` | What to do at a rebase underway, in one set of words (`CONTINUE`, `SKIP`, `ABORT`, `FINISH`): the refusal a rebase underway causes (`rebase_refusal`), the one next step after a conflict (`conflict_next_step`) or at an edit stop (`edit_stop_next_step`), and why a way on is refused (`stop_refusal` from the stop alone, `go_on_refusal` before every ger "go on") |
+| `core/rebase_abort.py` | What `git rebase --abort` would throw away at the stop a rebase is at (`abort_loss`, `AbortLoss`: files not committed, commits made in the rebase the branch before it lacks, a resolved conflict) and keeping the first in a stash before it runs (`keep_uncommitted`) |
+| `core/step_outcome.py` | The **step outcome**: the closing words of the last `ger rebase --continue/--skip/--abort`, `ger edit -n` or `ger push`, left in the worktree's git dir for `GET /stack` to serve (`record_outcome`, `last_outcome`, `refusal_recorded`, `StepOutcome`) |
+| `core/rewrite_refusal.py` | Why rewriting the local stack, or a switch, cannot start: the one wording each rewrite shares (`history_rewrite_refusal`), its parts over what the index and work tree hold (`uncommitted_changes_refusal`, `submodule_refusal`, `CheckoutOverEdits`), what `ger review` would refuse here, said beforehand (`review_here_refusal`), a target whose change Gerrit already closed (`closed_change_refusal`, for `ger edit` / `reword` / `fix`), a target a merge pins (`pinned_target_refusal`, same three), and a merge a rebase would leave out (`merge_replay_refusal`, every ger-started rebase) |
 | `core/rebasing_stack.py` | The **rebasing stack**: the local stack while a rebase is underway, each commit with its **rebase step** (`load_rebasing_stack`, `RebasingStack`, `RebaseStep`), and where the rebase stopped as `GET /stack` serves it, the stop `ger rebase --continue|--skip` refuses by (`stopped_rebase`) |
-| `core/call_trace.py` | git/Gerrit/CI call timing and response sizes for `--debug-log`; `set_call_observer`, the hook `ger serve --profile` listens on |
+| `core/call_trace.py` | git/Gerrit/CI call timing and response sizes (`record_call`): for `--debug-log`, as text (`format_call_trace_summary`; `cli_common.print_call_trace_summary` prints it), and per piece of work (`collect_calls`: a `ger serve` request, a command under `GER_TRACE`, `run_traced`), as JSON (`call_trace_json`); `set_call_observer`, the hook `ger serve --profile` listens on |
 | `core/changeish.py` | The changeish grammar: what an input naming a commit or change looks like |
-| `core/change_id.py` | Change-Id footer: `parse_change_id_footer` (raw footer value), `validate_change_id_value`, `extract_valid_change_id`, `change_id_of_rev`, `classify_issues`, generate and fix |
-| `core/stack.py` | Local stack: `Commit` (the one commit-row type), `get_stack_snapshot` (the one stack loader), `read_commit_rows`, `read_commit_meta`, `read_rewrite_rows`, ranges, merge-base |
+| `core/change_id.py` | Change-Id footer: `parse_change_id_footer` (raw footer value), `validate_change_id_value`, `extract_valid_change_id`, `change_id_of_rev`, `classify_issues` and the errors its issues are worth (`change_id_issues_error`: `ChangeIdIssuesError`, `DuplicateChangeIdError`), generate and fix |
+| `core/stack.py` | Local stack: `Commit` (the one commit-row type), `get_stack_snapshot` (the one stack loader), `read_commit_rows` (a fold's squash template read as the message will be: `squash_cleaned`), `read_commit_meta`, `read_rewrite_rows`, ranges, merge-base |
+| `core/fixups.py` | `fixup!`/`squash!` commits of a stack: the one test for them (`is_unsquashed_fixup`), what each folds into (`fixup_targets`, `fixup_target_sha`) and their autosquash order (`autosquash_order`) |
 | `core/ready_calc.py` | Ready boundary and push range |
 | `core/ready_strategy.py` | Loading ready-boundary strategies from `.ger/ready/` |
-| `core/annotated_stack.py` | Annotated stack: local stack + Gerrit overlay + attention |
-| `core/gerrit_change_status.py` | `LogCommit`, patchset status |
-| `core/code_facts.py` | What the repository knows about the code an overlay compares (`CodeFacts`, `read_code_facts`: one git batch) and merged equivalence (`merged_equivalent`) |
-| `core/attention.py` | Attention: reason names, `determine_attention()`, `ci_failed()`, chain-blocking, edit attention |
+| `core/annotated_stack.py` | Annotated stack: local stack + Gerrit overlay + attention; the stack overview `ger log` and `GET /stack` answer from (`load_stack_overview`), with what `ger push` would upload (`StackOverview.to_upload`) and the stack's next steps (`StackOverview.next_steps`: `NextStep`, `NextStepKind`) |
+| `core/rev_range.py` | The revision range a stack is read from: the default for a branch or a bare ref (`resolve_rev_range`), and the branches whose `@{upstream}` a range needs (`branches_needing_upstream`). Runs no git and never prompts |
+| `core/gerrit_change_status.py` | `LogCommit`, patchset status, whether a `newer` commit has **diverged** (`is_diverged`) |
+| `core/code_facts.py` | What the repository knows about the code an overlay compares (`CodeFacts`, `read_code_facts`: one git batch) merged equivalence (`merged_equivalent`), and the files a commit ahead of Gerrit no longer changes (`files_dropped`) |
+| `core/patchset_history.py` | Whether Gerrit's patchset is in a local commit's history (`built_on`: branch, reflog, `lastPush/<branch>`), and ger's record of a patchset it took over (`refs/ger/taken/`, `record_taken`); ADR-0015 |
+| `core/annotated_targets.py` | Commits named on the command line (`ger show`, `ger ci`) judged as the local stack sees them: within the whole stack, and merged when the upstream contains them (`annotate_targets`, `local_stack_or_none`) |
+| `core/attention.py` | Attention: reason names, `determine_attention()`, `ci_failed()`, `comment_reasons()` (unresolved comments, drafts to publish or awaiting a reply, by whose turn), chain-blocking (the commit that blocks, `LogCommit.blocks_chain`, and why: `blocking_reason()`), edit attention |
 | `core/attention_cursor.py` | Attention cursor: Change-Id walk position, TTL, lazy adopt, history |
 | `core/edit_attention_walk.py` | Edit-attention walk: load stack, resume/next/first target, the commit `ger edit` stops on (`EditTarget`), cursor status |
 | `core/attention_strategy.py` | Loading attention strategies from `.ger/attention/` |
 | `cli_attention.py` | Shared CLI helpers for `--first-attention` / `--next-attention` queries and the attention cursor (`--cursor`, `--cursor-history`, `--set-cursor`) |
-| `core/review_chain.py` | Review chains from `ChangeView`s; unreviewed age, wait age |
-| `core/inbox.py` | The inbox: **inbox section** queries (`build_to_review_query`), `load_inbox` (both sections), `section_summary`, what an outgoing chain waits on its author for (`author_action`), the **headline** (`pick_headline`; a rebase underway, handed in as a `RebaseHeadline`, leads it), and which changes wait on your review (`waiting_on_your_review`: the *to review* query, narrowed to them; `to_review_needs_you_as_reviewer`: whether only changes that list you can match) |
+| `core/review_chain.py` | Review chains from `ChangeView`s; whose turn a change you review is (`your_turn_since`: Gerrit's attention set, else your last vote), unreviewed age, wait age |
+| `core/review_chain_graph.py` | A review chain's relation graph: changes linked along first-parent SHAs, base-to-top order, the chain top (`chain_components`) |
+| `core/inbox.py` | The inbox: **inbox section** queries (`build_to_review_query`), `load_inbox` (both sections), `section_summary`, what an outgoing chain waits on its author for (`author_action`), the **headline** (`pick_headline`; a rebase underway, handed in as a `RebaseHeadline`, leads it), and which changes you review and whose turn each is (`review_turns`: the *to review* query, narrowed to them; `to_review_needs_you_as_reviewer`: whether only changes that list you can match) |
 | `core/chain_progress.py` | **Chain progress**: where each change of a review chain stands on its way in (`member_progress`: submittable, approved, comments, blocked, unreviewed) and how many stand where (`chain_progress`): `ger inbox`'s chain bar |
 | `core/gerrit_patchset.py` | One Gerrit patchset: which one a changeish names (`resolve_change`, `resolve_patchset`, `GerritPatchset`), its `refs/changes/…` ref, fetching it |
-| `core/review_target.py` | The review chain a review walks: `related_chain_numbers` |
-| `core/change_checkout.py` | Checking a change out to work on it: the **local version** (`find_local_versions`), what to do with it (`plan_checkout`, `choose_action`), and doing it (`apply_checkout`, rebasing the commits above an updated version) |
-| `core/review_checkout.py` | Review checkout: the review worktree, `change-<number>` branches, staging, review state, walking a chain |
-| `core/comment_chains.py` | Inline comment threads, resolved and unresolved |
+| `core/review_target.py` | What a review acts on: the review chain it walks (`related_chain_numbers`), the changes a vote goes to (`vote_changes`, `changes_by_number`, `vote_targets`: drafts and ruled-out votes per change), and the vote: `plan_vote` (a `VotePlan`), `send_vote`. `ger review --vote` and `ger serve` share both |
+| `core/change_checkout.py` | Checking a change out to work on it: the **local version** (`find_local_versions`), what to do with it (`plan_checkout`, `choose_action`), which commits above it take Gerrit's patchset (`gerrit_above`) |
+| `core/change_checkout_apply.py` | Doing what `ger checkout` decided (`apply_checkout`): moving the local version onto the patchset, taking the commits above as Gerrit has them or rebasing them, merging your edits into it; every outdated commit of the local stack (`update_stack`) |
+| `core/review_checkout.py` | Review checkout: `change-<number>` branches, staging, review state, walking a chain |
+| `core/review_worktree.py` | The review worktree's folder: its path, creating it, a left-over folder moved aside, anything else refused |
+| `core/comment_chain.py` | The comment chain as data: `CommentChain`, `InlineComment`, `ContextLine`, whose turn it is (`ChainTurn`) and a comment's state (`CommentState`) |
+| `core/comment_chains.py` | Inline comment threads, resolved and unresolved; whose **turn** each is (`chain_turn`, `chain_turns`: to answer, answered by your drafts, waiting on the other side); how a chain is named (`ChainRef`: id, id prefix, `PATH:LINE`, URL) |
 | `core/suggested_edits.py` | A comment's suggested edits: Gerrit fix suggestions and ```` ```suggestion ```` blocks of its text, in one shape |
 | `core/comment_anchor.py` | Where a new comment sits: the LOCATION grammar, its check against a commit, the anchored text |
-| `core/anchor_mapping.py` | Re-anchoring: where a local comment's anchor lands on another version of its file, moved or outdated (ADR-0011) |
-| `core/comment_target.py` | Which change, commit and patchset a new comment is written on |
+| `core/anchor_mapping.py` | Re-anchoring: where a local comment's anchor lands on another version of its file, moved or outdated (ADR-0011); the same line mapping between two commits (`map_commit_lines`) for CI findings of the last pushed patchset |
+| `core/comment_target.py` | Which change, commit and patchset a new comment is written on; a file only the change under review elsewhere has (`reviewed_elsewhere_target`) |
 | `core/comment_write.py` | Writing your own comments: starting a chain (a Gerrit draft, a local draft or a note), editing and discarding one not yet published |
 | `core/local_comments.py` | The local comment store: notes and local drafts under `refs/ger/comments` (ADR-0010) |
 | `core/gerrit_message_parsing.py` | Parsing Gerrit change messages, including CI URLs |
 | `core/ci_links.py` | CI failure names and transformed build links |
 | `core/ci_strategy.py` | Loading CI link strategies and **CI content providers** from `.ger/ci/` |
 | `core/ci_content.py` | **CI content** shapes (`CiContent`, `CiFinding` and its severity, provenance, cache verdict), which warnings are collapsed (`collapse_warnings`), the `CiContentProvider` seam, and **introduced findings** (`introduced_fingerprints`) |
-| `core/ci_content_service.py` | `CiContentService`: CI content for CI links — provider match, credentials, cache policy, body shape, finding paths resolved per commit |
+| `core/ci_content_service.py` | `CiContentService`: CI content for CI links — provider match, credentials, cache policy, body shape, finding paths resolved per commit; a moved-on commit's findings marked as the last pushed patchset's and mapped onto it (`fetch_for_commits`) |
 | `core/ci_content_store.py` | `CiContentStore`: size-bounded LRU store of immutable CI content, apart from the Gerrit cache |
 | `core/ci_findings.py` | Ordered finders that turn a CI log into **CI findings** (`find_ci_findings`): the finder order, build-driver verdicts and the generic fallback |
 | `core/ci_log.py` | A CI log as clean lines (`clean_log_lines`: CI-system line prefixes removed), the workspace directories it names (`workspace_roots`), and what finders share: the `Finder` type, the path and level fragments |
@@ -536,29 +551,33 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/ci_paths.py` | Resolving **CI finding** paths to the files of a commit (`tracked_paths`, `resolve_finding_paths`) |
 | `core/ci_jenkins.py` | The built-in Jenkins CI content provider |
 | `core/ci_http.py` | `CiHttp`: the HTTP seam CI content providers fetch through; `UrllibCiHttp`, CI credential headers |
-| `core/http_connect.py` | Opening connections to a host with several addresses: `connect` races them and remembers the one that answered, `urlopen` uses it and follows a redirect to another origin without the credentials |
+| `core/gerrit_setup.py` | The Gerrit connection a first run sets up, checked before `ger setup` saves it: the web URL's form (`web_url_problem`) and the plain-http opt-in (`needs_insecure_opt_in`), a run on the values as they would be saved (`run_with`) and who its credentials sign in as (`signed_in`, `SignedIn`) |
+| `core/http_connect.py` | Opening connections to a host with several addresses: `connect` races them and remembers the one that answered, `urlopen` uses it and follows a redirect to another origin without the credentials, and why a connection failed, in a few words (`why_unreachable`) |
 | `core/ger_registry.py` | The shared two-tier loader for `.ger/<domain>/` extension registries; the local tier only when trusted. Imports a registry and its helpers only from its `RegistrySource`, never from disk or bytecode |
 | `core/registry_trust.py` | Whether a project-local registry may run: `ger.scriptsDir` from uncloned config, or a trusted digest of its code (`record_trust`, `untrusted_local_registries`); `RegistrySource` (`read_registry_source`: a registry's sources, read once, what is hashed is what runs); `source_digest` |
 | `core/gerrit_show.py` | `ger show` row resolution, including remote-only changes; `load_shown_commits` (overlay, comment chains and CI content per target; a change that waits on your review leads with that) |
 | `core/gerrit_project_id.py` | Gerrit project from config or remote URL |
-| `core/commit_diff.py` | What one commit changed: `commit_diff` (files against the first parent), `diff_between` and `file_text` |
+| `core/commit_diff.py` | What one commit changed: `commit_diff` (files against the first parent), `diff_between`, `file_text`, and its unified diff with each line numbered (`numbered_diff`) |
 | `core/review_delta.py` | The **review delta**: `last_reviewed_patch_set`, `load_review_delta` (the patchset you reviewed against the current one, another patchset, or the local commit) |
-| `core/reorder.py` | Rewriting the local stack, all or nothing: `rewrite_stack` (reorder, fold, drop; `autostash`), `reorder_stack`, `undo_rewrite`, `ReorderRefusal`; also the sequence editor that run uses |
-| `core/reword.py` | Message-only rewrites, every tree kept: `rewrite_messages` (recreate commits with new messages), `move_head`, `reword_commit` (one stack commit, its **Change-Id** kept) |
-| `core/reorder_preview.py` | Whether a rewrite would conflict (or a pick become empty), simulated with `git merge-tree`, worktree untouched: `first_conflict`, `swap_conflicts`, `replay_conflict`, `PickConflict`, `PickStop`, `PreviewUnavailable` |
+| `core/reviewed_files.py` | Gerrit's per-file *reviewed* flag of one patchset (`reviewed_files`, `mark_reviewed`): `ger review --seen` and `ger serve`'s `/reviewed` share it |
+| `core/reorder.py` | Rewriting the local stack, all or nothing: `rewrite_stack` (reorder, fold, drop; `autostash`), `fold_fixup` (`ger fix --autosquash`), `undo_rewrite`, `ReorderRefusal`; also the sequence editor that run uses |
+| `core/rewrite_outcome.py` | What a finished rewrite of the local stack did, as data (`rewrite_outcome`, `RewriteOutcome`): commits rewritten, how many of them now ahead of Gerrit (from the cache, no request), fixups squashed, commits already upstream, and the commits it dropped (`DroppedCommit`, `dropped_commit`), against the stack before it (`stack_before`) |
+| `core/reword.py` | Message-only rewrites, every tree kept: `rewrite_messages` (recreate commits with new messages), `move_head`, `reword_commit` (one stack commit, its **Change-Id** kept), `add_missing_change_ids` (`ger change-id --fix`) |
+| `core/reorder_preview.py` | Whether a rewrite would conflict (or a pick become empty), simulated with `git merge-tree`, worktree untouched: `first_conflict`, `swap_conflicts`, `replay_conflict`, whether a fixup `ger fix` is about to make folds cleanly (`fixup_fold_conflict`, `FoldConflict`), `PickConflict`, `PickStop`, `PreviewUnavailable` |
+| `core/replay_session.py` | A replay of picks in one `git merge-tree --stdin` (git 2.49+), each pick written once the one before answered: `replay_in_one`, `answers_line_by_line`, `ReplayStop` |
 | `core/agent_runbook.py` | The **agent runbook**: `plan_runbook` (stops of the attention walk, what is the agent's and what is not) and **holds** (`load_holds`, `set_hold`) |
 | `core/push.py` | Push plan and push refusal: prepare, revise, execute |
 | `core/push_result.py` | What `git push` answered and what `ger push` did after it: `PushResult`, Gerrit's `no new changes` |
 | `core/push_options.py` | Push options (`PushOptions`) and their magic-ref form on the refspec (`push_refspec`) |
 | `core/push_unchanged.py` | Push options on changes Gerrit already has at that commit: `planned_updates` (only what differs), `apply_updates` over REST, `OutdatedChange` (Gerrit has a newer patch set: nothing is set), and the warning when options reached nothing |
-| `core/push_checks.py` | What a push looks at before it runs: the branch it pushes, its ready prefix and boundary, the remote rebase check, what Gerrit already holds, the commits a merge brings in that `git push` uploads unlisted (`side_commits_warning`) |
+| `core/push_targets.py` | What each commit a push sends becomes on Gerrit: a new change, or the next patch set of one (`NextPatchset`: rebase only or code changed, owner, reviewers, files it no longer changes), read from what the push loads anyway; after it, `pushed_changes`: the patch set each became, for the closing lines |
+| `core/push_checks.py` | What a push looks at before it runs: the branch it pushes, its ready boundary and the commits below it, the remote rebase check, what Gerrit already holds, the commits a merge brings in that `git push` uploads unlisted (`side_commits_warning`) |
 | `core/push_reviewers.py` | Post-push reviewer strategies and the reviewer marks a push preview reads |
 | `core/reviewer.py` | `ReviewerAccount`, reviewer-name parsing and resolution to account ids, and who a push asks for |
 | `core/reviewer_completion.py` | Account search for completion UIs |
 | `core/reviewers_strategy.py` | Loading default-reviewer strategies from `.ger/reviewers/` |
 | `core/upstream.py` | Which upstream a branch has and should have (the suggestion, recent picks), and setting it |
 | `core/upstream_moved.py` | How far the upstream moved on past the local stack (`behind`), the one command that rebases onto it, and where that rebase would stop (simulated on every call); what `--drop-merged-equivalent` drops: `upstream_moved`, `UpstreamMoved`, `merged_with_same_code` |
-| `core/upstream_interactive.py` | Prompting for a missing upstream, and whether a prompt can run at all: `stdin_is_terminal`, `prompt_toolkit_can_run` (core that prompts — see backlog) |
 
 ### Gerrit integration (`core/gerrit/`)
 
@@ -570,7 +589,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/gerrit/change_queries.py` | Batched change queries over the seam: `OR` chunks under a URL budget, halving, per-ref fallback, freshness probe (`change_freshness_key`) |
 | `core/gerrit/service.py` | `GerritService`: cache-aware batching, trust window, `fetch_gerrit_data`, `fetch_review_chains` |
 | `core/gerrit/changes.py` | `ChangeApi`: ChangeInfo payloads through the cache (`get_payloads` by id, `query` for a listing, `by_commit`: light request first, details only for what moved), footer lookups, reviewer writes |
-| `core/gerrit/comments.py` | `CommentApi`: inline comments for a change through the follow-up cache |
+| `core/gerrit/comments.py` | `CommentApi`: inline comments for a change through the follow-up cache; which changes hold drafts of yours (`drafted_changes`, one `has:draft` query, `DraftedChanges` asked once per call; `draft_counts`); whose turn a change's unresolved chains are, your drafts counted (`turns`, `turns_by_change`) |
 | `core/gerrit/cache.py` | `GerritCache`: SQLite persistence of ChangeInfo keyed by triplet; the trust window (`load_changes`), `reconcile` (which rows are current, from freshness tokens), invalidation |
 | `core/gerrit/cache_follow_ups.py` | `FollowUpCache` (mixed into `GerritCache`): a change's comments and Checks rows, valid while its freshness token stands; `DEFAULT_CHANGE_TRUST_WINDOW_SECONDS` |
 | `core/gerrit/cache_facts.py` | `RememberedFacts` (mixed into `GerritCache`): host capabilities, the user's account id, settled commits, each with its lifetime |
@@ -591,40 +610,54 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | Module | Owns |
 |--------|------|
 | `render/commit_row.py` | Full commit line layout for log/show |
+| `render/detail_lines.py` | The detail lines below a commit row: CI pipelines, reviewers, Change-Id |
+| `render/stack_log.py` | `ger log`'s text view: the rows with the ready boundary line (`row_lines`), the summary line (`summary_line`), the core's next steps in words (`next_steps`) and the rebase note (`rebase_note`) |
 | `render/status_fmt.py` | Plain status tokens (patchset, CR, verified, comments) for editable contexts, and the hint words for attention reasons (`attention_hints` for `ger log`, `member_hints` for `ger inbox`) |
-| `render/comments.py` | Inline comment chains, human and Markdown |
+| `render/comments.py` | Inline comment chains in the terminal (boxes), and the words both views share (`chain_location`, `draft_label`, `chain_url`, `drafts_elsewhere`) |
+| `render/comments_markdown.py` | Inline comment chains as Markdown: `ger show --ai` and the agent runbook (`format_comment_chain_markdown`, `format_unresolved_section_markdown`) |
 | `render/suggested_fixes.py` | Gerrit fix suggestions written out below a comment, one shape for the terminal and Markdown (`shown_fixes`, `fix_rows`, `fixes_markdown`), and a comment's whole text with them (`comment_text`, what `ger serve` sends) |
-| `render/wrap.py` | Word wrap for `ger show` prose: comment boxes and the commit message |
+| `render/wrap.py` | Word wrap for terminal prose: `ger show`'s comment boxes and commit message, and every `next:` or closing line (`note_lines`; `say` prints one, wrapped on a terminal, one line when piped) |
+| `render/checkout_text.py` | What `ger checkout` says once it checked a change out (`checkout_lines`) |
+| `render/show_text.py` | `ger show`'s human text for one commit (`commit_lines`), the brief one of a multi-commit view (`brief_commit_lines`) and the line between them (`commit_separator`) |
 | `render/show_markdown.py` | `ger show`'s Markdown (`--ai`) for one commit: `commit_markdown` |
+| `render/diff_text.py` | A commit's diff for a reviewer: git's colours and each line's new-side number in a gutter (`diff_lines`; `ger show --diff`) |
+| `render/inbox_text.py` | `ger inbox`'s human text: a row per review chain by inbox section, and each section's summary (`render_inbox_text`) |
 | `render/ai_text.py` | `--ai` text for `ger log` (`stack_ai_lines`) and `ger inbox` (`inbox_ai_lines`): one plain line per commit or chain, in `status_fmt`'s words |
 | `render/show_json.py` | JSON for one commit's overlay state: `log_commit_json` (shared by `ger log` and `ger show`), comment chains |
 | `render/agent_runbook.py` | The agent runbook as Markdown (`runbook_markdown`) and JSON (`runbook_json`) |
-| `render/review_json.py` | JSON for **review chains** (`chain_json`), the **headline** (`headline_json`) and the **review state** (`review_state_json`) |
+| `render/review_json.py` | JSON for **review chains** (`chain_json`), the **inbox sections** (`sections_json`, for `ger inbox --json` and `GET /overview`), the **headline** (`headline_json`) and the **review state** (`review_state_json`) |
 | `render/ci_content.py` | **CI content** projections: JSON, human and Markdown, grouped by CI link label |
+| `render/style.py` | ANSI color and hyperlink helpers, the run's color and hyperlink mode, UTF-8 stdio |
 | `render/download_meter.py` | The stderr meter for bytes still arriving (`DownloadMeter`) |
-| `summary_highlight.py` | Subject highlighting from stop/warning patterns, and the highlighter for a branch's stack |
-| `push_preview.py` | What `ger push` shows and asks: commit list, boundary notice, status line, the confirmation question |
+| `summary_highlight.py` | Subject highlighting from stop/warning patterns: the run's highlighter (`run_summary_highlighter`) and the one for a branch's stack |
+| `review_vote.py` | What `ger review --vote` lists and asks (`vote`): your drafts and the votes, per change; core plans and sends |
+| `push_preview.py` | What `ger push` shows before it pushes: commit list, boundary notice, status line, the dry run |
+| `push_confirm.py` | What `ger push` asks: the confirm loop (ADR-0008), the push-options line, the Y/n/r question, `-i`, saving reviewers |
 | `push_outcome.py` | What `ger push` reports once `git push` ran (git's own output, errors, what it assigned, what it set over REST), or why it refused |
 | `push_input_line.py` | Push options line: parsing and formatting |
 | `push_input_prompt.py` | Interactive push UI (prompt-toolkit) |
+| `upstream_interactive.py` | Prompting for a missing upstream with `core/upstream.py`'s suggestion: `require_branch_upstream` up front, `ask_for_needed_upstream` from `run_cli_command` |
 | `registry_trust_prompt.py` | `settle_registry_trust`: before a command runs, asks whether untrusted project registries may run, or warns that they will not |
 | `push_options_history.py` | Push-options history per Gerrit host and project, and Up/Down recall |
 | `reviewer_catalog.py` | Reviewer discovery and soft validation for the push prompt |
 | `rebase_enricher.py` | `GIT_SEQUENCE_EDITOR`: annotate the rebase todo with Gerrit status |
 | `rebase_sequence_editor.py` | `GIT_SEQUENCE_EDITOR`: patch one `pick` line for `ger edit` |
-| `rebase_run.py` | Running `git rebase` from a command: `require_history_rewrite` before, `run_interactive_rebase` / `go_on_with_rebase` (refused first by `rebase_state.go_on_refusal`, of the stop `rebasing_stack.stopped_rebase` reads) and the conflict next step after |
+| `rebase_run.py` | Running `git rebase` from a command: `require_history_rewrite` before, `run_interactive_rebase` / `go_on_with_rebase` (refused first by `rebase_next_step.go_on_refusal`, of the stop `rebasing_stack.stopped_rebase` reads) and the conflict next step after; git's own advice kept off its stderr (`_git_rebase`, the one way a command runs a rebase the user sees) |
+| `reword_run.py` | Rewording a commit from a command (`ger reword`, `ger edit --reword`), with no rebase: the message from the user's editor (`message_from_editor`), the reword itself through `core/reword.py`, and what it says once done (`reword`) |
 | `bash_completion_generator.py` | Bash completion generated from live argparse definitions |
 
 ### Local service (`server/`)
 
 | Module | Owns |
 |--------|------|
-| `server/api.py` | `GerApi`: the route table, the per-request `Context`, `refresh=1`, `handle_unlocked` (the long-poll that must not wait in line) |
+| `server/api.py` | `GerApi`: the route table, the per-request `Context`, `refresh=1`, `handle_unlocked` (the long-poll that must not wait in line, and `/file`: one object read by its id, beside a checkout) |
 | `server/request.py` | `Request` (query, body, path captures), `Context`, `BadRequest`, `safe_rev` (client input never reaches git as an option) |
-| `server/views.py` | Read endpoints: health, overview, stack (with rebase progress and how far the upstream moved), stack moves (conflict preview), chain, show, review, agent runbook; `error_json` |
-| `server/diff_views.py` | Read endpoints about what a change changed: diff (a commit, a patchset, the **review delta**, Gerrit against local), patchsets, file |
+| `server/views.py` | Read endpoints: health, overview, stack (with rebase progress and how far the upstream moved), chain, show, review, agent runbook; `error_json` |
+| `server/stack_views.py` | Read endpoints about moving the local stack: stack moves (conflict preview), the upstream and which to offer |
+| `server/diff_views.py` | Read endpoints about what a change changed: diff (a commit, a patchset, the **review delta**, Gerrit against local), patchsets, file, and Gerrit's per-file *reviewed* flag (`/reviewed`, read and set, through `core/reviewed_files.py`) |
 | `server/actions.py` | Endpoints that change something: review checkout, draft reply, hold, stack rewrite, reword and their undo |
-| `server/httpd.py` | HTTP transport: loopback, bearer token, JSON bodies, `failure_response` (failure to status) |
+| `server/vote.py` | The vote: what it would send (`GET /vote`, with the votes on offer) and sending it (`POST /vote`), through core's `plan_vote` and `send_vote` |
+| `server/httpd.py` | HTTP transport: loopback, bearer token, JSON bodies, `failure_response` (failure to status), a request's trace (`ACTION_HEADER` in, `TRACE_HEADER` out) |
 | `server/profile.py` | `ServeProfile`: `ger serve --profile`, one JSON line per request (received, ran, answered) and per git, Gerrit or CI call it made |
 | `server/activity.py` | The **activity sequence** (`Activity`: raised, long-polled by `GET /activity`) and `follow_events`: the **event stream** wired to it, applied under the request lock |
 
@@ -635,9 +668,8 @@ One row per module, by package-relative path. **Owns** is the concept the module
 Concepts that still exist more than once, ranked by how far the copies have **drifted** — divergence is the cost, not line count. Each item names the exceptions that track it in [`tests/test_architecture.py`](../tests/test_architecture.py); fixing the item means deleting them. Resolve each drift to *one* stated behaviour, and record a choice that would otherwise be re-suggested as an ADR.
 
 1. **One reviewer normalizer.** Reviewer logic is spread over `core/reviewer.py`, `core/reviewer_completion.py`, `core/push_reviewers.py`, `core/reviewers_strategy.py` and `reviewer_catalog.py`.
-2. **Styling below the CLI.** `render/commit_row.py`, `render/comments.py`, `summary_highlight.py` and `push_input_prompt.py` import `cli_style.py`. Moving the ANSI helpers into `render/` makes presentation depend only downward. *Tracked by:* `test_render_does_not_import_cli`.
-3. **Core that talks to the terminal.** `core/upstream_interactive.py` prompts for an upstream; `core/call_trace.py` prints its summary. The prompt belongs in the CLI; the summary can be returned as data. *Tracked by:* `test_core_has_no_terminal_io`.
-4. **Show resolution vs generic resolution.** `core/gerrit_show.py` wraps `resolve_changeish` but calls `GerritRest.get_change` itself to build a row for remote-only changes, next to what `ger resolve` already exposes. `gerrit_show.resolve_range_endpoint_sha` re-implements `change_resolution.resolve_to_stack_sha`, and `cli_show` hands `service.rest` to it, so show rows skip the cache.
+2. **Show resolution vs generic resolution.** `core/gerrit_show.py` wraps `resolve_changeish` and builds a row for a remote-only change itself (through the service's `ChangeApi`, so the cache: every caller passes `changes`, which is now required), next to what `ger resolve` already exposes. `gerrit_show.resolve_range_endpoint_sha` re-implements `change_resolution.resolve_to_stack_sha`.
+3. **Flags defined per command.** A flag several commands take (`--branch`, `-y`, `--dry-run`, `--debug-log`, …) was written out in each, with its own help text, so the same flag drifted apart. Tracked by `test_a_flag_means_one_thing` and `test_help_text_style`.
 
 ---
 
@@ -655,7 +687,7 @@ contract between engine and shell is worth keeping clean.
 1. **Operations live in core.** Every user-visible operation is one core function from a
    request dataclass to a result dataclass. A command is *parse → call → render text*; an
    endpoint is *parse → call → serialise*. Neither composes an answer from several core
-   modules, as `server/views.py`, `cli_log.py` and `cli_show.py` do today.
+   modules, as `server/views.py` and `cli_show.py` still do today (`ger log` and `GET /stack` share `load_stack_overview`).
 2. **One contract, generated.** `--json` and HTTP serialise the same result types. The
    TypeScript types of `vscode/` are generated from them, not mirrored by hand. The contract
    is not presentation: the JSON builders (`render/show_json.py`, `render/review_json.py`,
@@ -682,8 +714,8 @@ contract between engine and shell is worth keeping clean.
    service. Parity is about what can be done, not about command names: reorder, squash and drop
    are `ger rebase` on the command line and a drag in the editor. A capability offered by only
    one shell is a written exception with a reason, agreed by the maintainer, in a guardrail of
-   `tests/test_architecture.py`. Known gaps today: push, vote and publish are not served; undo
-   and the conflict preview have no command.
+   `tests/test_architecture.py`. Known gaps today: push is not served; undo and the conflict
+   preview have no command.
 6. **State lives in git and the Gerrit cache, never in the process**
    ([ADR-0014](adr/0014-memos-live-on-the-run.md)). The service gets faster through memos keyed
    by object id, a snapshot checked against its files on every use

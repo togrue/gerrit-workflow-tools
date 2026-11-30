@@ -23,14 +23,16 @@ Each command spec lists its **implementation module** (e.g. `cli_log.py`) so rev
 
 - **Entry:** `ger <command> [options]` — see `cli_ger.py` for the authoritative command list.
 - **`ger --help`** — lists every registered command once, in sections: *daily commands* (`log`, `show`, `edit` / `reword` on one line, `fix`, `inbox`, `push`, `rebase`, `reply`, `review`, `checkout`, `comment`, `ci`), *setup* (`setup`, `config`, `vscode`, `bash-completion`) and *scripting and agents* (`resolve`, `sha`, `change-id`, `fetch-api`, `serve`, `cache`); then the *common tasks* index (job → command) and notes on running without a terminal. The sections are `_SECTIONS` in `cli_ger.py`.
-- **`ger --refresh`** — sets `GER_CACHE_REFRESH=1` for the invoked command (bypass stale Gerrit cache reads).
+- **`ger --refresh`** — sets `GER_CACHE_REFRESH=1` for the invoked command (bypass stale Gerrit cache reads). It may stand anywhere on the line (`ger log --refresh`), and every command that reads Gerrit lists it in its `--help` (`cli_args.add_verbose_and_debug_log_args`; not `config`, `cache` or `fetch-api`, which have no cache to bypass).
 - **`GER_ASSUME_YES=1`** — answers every confirmation as `-y` does (`ger push`, `ger reply --publish`, `ger review --vote`), for agent sandboxes and scripts that have no terminal. It decides nothing a prompt would not ask: drafts still need `--publish-comments` to go out with a push, a diverged change still needs `--force`, and `GER_NO_PUBLISH` still blocks publishing.
+- **`GER_TRACE=<file>`** — appends one JSON line to `<file>` when a command returns: `{"kind": "cli", "t", "argv", "exit", "ms"}` and its git subprocesses and Gerrit requests, counted and timed, with the slowest of them (`call_trace.run_traced`; the shape of [`ger serve`'s trace header](spec/commands/serve.md#tracing-a-request)). Not for `ger serve`, which traces each request, nor `ger bash-completion`. A client that traces its own actions can write them to the same file, so a ger command it runs in a terminal is measured beside the action that started it. Git processes git starts itself (a rebase's) are not counted.
+- **`ger --version`** (`-V`) — prints `ger <version>` and exits `0`.
 - **Aliases** (not shown in `ger --help`): `changeid` → `change-id`; `restack` / `stack` → `rebase`.
 - **Per-command help:** `ger <command> --help` — options there override narrative spec if they differ (then fix the spec).
 
 ### Output formats
 
-Every command that prints something worth parsing takes one shared group, `cli_common.add_output_format_args`: `--json`, `--format`, `--ai`, mutually exclusive. `tests/test_output_formats.py` pins that a command with `--json` has the other two.
+Every command that prints something worth parsing takes one shared group, `cli_args.add_output_format_args`: `--json`, `--format`, `--ai`, mutually exclusive. `tests/test_output_formats.py` pins that a command with `--json` has the other two.
 
 | Format | Flag | Meaning |
 |--------|------|---------|
@@ -46,9 +48,16 @@ Every command that prints something worth parsing takes one shared group, `cli_c
 
 Under `--ai` colour and hyperlinks are off on stderr too (notes, the CI download meter), Markdown view or not. Neither `--json` nor `--ai` output ever prompts, terminal or not (`cli_common.may_prompt`): a question takes its non-interactive answer, the same as without a terminal (`ger review` checks out in a worktree, `ger fix` stages nothing, `ger reply --publish` and `ger review --vote` need `-y`, `ger log` reports a missing upstream instead of asking for one).
 
+**Closing lines wrap between words.** Every `next:` line, note and closing line a command prints
+(`next: …`, `stopped at …`, `rebase finished: …`, `ger checkout`'s result line, `ger inbox`'s and
+`ger review`'s `next:`) goes through one helper, `render/wrap.say`: on a terminal it breaks between
+words to the width of the terminal it writes to, never inside a `` `command` `` nor inside one step
+of a `` · ``-separated list, and indents the rest under the text after `next: ` (two spaces for any
+other line). Piped or redirected, each stays one line.
+
 ### A missing upstream
 
-Every command that needs the working branch's upstream asks for it on a terminal, rather than failing, whichever path led there: the **local stack** (`ger log`, `show --stack`), or the stack's **target branch** for a changeish such as `HEAD` (`ger show`, `ci`, `comment`, `fix`, `reply`). It asks once per branch, offering what the branch was created from (else the nearest branch of the Gerrit remote), sets the answer with `git branch --set-upstream-to`, and runs the command again from the start. `cli_common.run_cli_command` does this for every command, on a `core.upstream.NeedsUpstreamError`. Declining exits `1` (`REFUSED`). It never asks under `--json` or `--ai`, under `--dry-run` (which writes nothing), under `ger push -y`, or without a terminal: then the command reports the missing upstream and exits as before (`6`, or `3` when the target branch could not be found). A command that can do without the upstream (`ger show 12345`) never asks.
+Every command that needs the working branch's upstream asks for it on a terminal, rather than failing, whichever path led there: the **local stack** (`ger log`, `show --stack`), or the stack's **target branch** for a changeish such as `HEAD` (`ger show`, `ci`, `comment`, `fix`, `reply`). It asks once per branch, offering what the branch was created from (else the nearest branch of the Gerrit remote), sets the answer with `git branch --set-upstream-to`, and runs the command again from the start. `cli_common.run_cli_command` does this for every command, on a `core.upstream.NeedsUpstreamError`. Declining exits `1` (`REFUSED`). It never asks under `--json` or `--ai`, under `--dry-run` (which writes nothing), under `ger push -y`, or without a terminal: then the command reports the missing upstream and exits as before (`6`, or `3` when the target branch could not be found), naming the command that sets what the prompt would have offered: `git branch --set-upstream-to=origin/main feature  # the branch was created from it` (`upstream_interactive.with_suggested_upstream`; with nothing to suggest, a `<remote>/<branch>` example). The prompt itself has the guess prefilled and says so: `Enter accepts origin/main (the branch was created from it), Ctrl-C aborts; TAB completes other remote branches.` A command that can do without the upstream (`ger show 12345`) never asks.
 
 ### Shared concepts
 

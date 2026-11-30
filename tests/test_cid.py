@@ -297,6 +297,7 @@ def test_gcid_check_reports_every_issue_oldest_first(stack_repo, monkeypatch):
     assert out == ""
     lines = err.strip().splitlines()
     assert len(lines) == 2, err
+    assert all(line.startswith("error: commit ") for line in lines), "every issue its own error line"
     assert lines[0].endswith("no Change-Id in commit message")
     assert lines[1].endswith("invalid Change-Id: 'Ibad'")
 
@@ -390,6 +391,19 @@ def test_gcid_fix_skips_commit_with_valid_last_line_change_id(fix_repo, monkeypa
     assert after[2].count("Change-Id:") == 1
 
 
+def test_gcid_fix_gives_the_newer_of_two_duplicates_a_new_change_id(fix_repo, monkeypatch):
+    """A copied commit carries another's Change-Id: --fix renews the newer one, with no hook needed."""
+    repo = fix_repo
+    taken = "I" + "f" * 40
+    git("commit", "-q", "--allow-empty", "-m", f"a copy\n\nChange-Id: {taken}", cwd=repo)
+    code, _out, err = run_cli(repo, gcid_main, ["--fix"], monkeypatch)
+    assert code == 0, err
+    assert 'Fixed "a copy"' in err
+    after = _stack_bodies(repo)
+    assert f"Change-Id: {taken}" in after[2], "the older one keeps it"
+    assert f"Change-Id: {taken}" not in after[-1] and "Change-Id: I" in after[-1]
+
+
 def test_gcid_fix_rejects_check_combo(stack_repo, monkeypatch):
     code, out, err = run_cli(stack_repo, gcid_main, ["--fix", "--check"], monkeypatch)
     assert code == 2
@@ -466,3 +480,29 @@ def test_split_change_id_footer_takes_the_footer_out_and_append_puts_it_back_as_
         text, change_id = split_change_id_footer(message)
         assert change_id is not None
         assert append_change_id_trailer(text, change_id) == message
+
+
+def test_gcid_range_prints_the_good_and_reports_every_bad_commit_as_check_does(stack_repo, monkeypatch):
+    """A range never drops a commit silently: each bad one is named, as --check names it."""
+    git("commit", "--allow-empty", "-q", "--no-verify", "-m", "no footer", cwd=stack_repo)
+    git("commit", "--allow-empty", "-q", "--no-verify", "-m", "garbage\n\nChange-Id: Ibad", cwd=stack_repo)
+    code, out, err = run_cli(stack_repo, gcid_main, ["HEAD~3..HEAD"], monkeypatch)
+    _check_code, _check_out, check_err = run_cli(stack_repo, gcid_main, ["--check"], monkeypatch)
+    assert code == ExitCode.MISSING_CHANGE_ID
+    assert out.strip() == _cid("4")
+    assert err == check_err
+
+
+def test_gcid_check_says_all_is_well_on_a_terminal(stack_repo, monkeypatch):
+    import io
+    import sys
+
+    class _Terminal(io.StringIO):
+        def isatty(self) -> bool:
+            return True
+
+    monkeypatch.chdir(stack_repo)
+    out = _Terminal()
+    monkeypatch.setattr(sys, "stdout", out)
+    assert gcid_main(["--check"]) == 0
+    assert out.getvalue().strip() == "4 commits, all Change-Ids valid"

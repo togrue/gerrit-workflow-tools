@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 
-from gerrit_workflow_tools.core.rebase_state import RebaseProgress, rebase_progress
+from gerrit_workflow_tools.core.rebase_state import RebaseProgress, rebase_progress, stop_changes
 from gerrit_workflow_tools.core.stack import Commit, commits_in_range, read_commit_rows
 
 
@@ -38,11 +38,20 @@ class RebasingStack:
     rebase: RebaseProgress
     commits: tuple[Commit, ...] = ()
     steps: tuple[RebaseStep | None, ...] = ()
+    stopped_at: Commit | None = None
+    """The commit the rebase stopped at as it was before the rebase (:attr:`RebaseProgress.current`):
+    what ``stopped at …`` names."""
 
     @property
     def current(self) -> Commit | None:
         """The commit the rebase stopped at, as the stack shows it."""
         return next((c for c, step in zip(self.commits, self.steps, strict=True) if step is RebaseStep.CURRENT), None)
+
+    @property
+    def folding_into(self) -> Commit | None:
+        """The commit a stopped fixup or squash folds into (:attr:`RebaseProgress.folding_into`), as shown."""
+        target = self.rebase.folding_into
+        return next((c for c in self.commits if target and c.sha == target), None)
 
 
 def _same_change(a: Commit, b: Commit) -> bool:
@@ -101,7 +110,9 @@ def load_rebasing_stack(
     rows: list[Commit] = []
     if (at := _stopped_on_head(replayed, start, made_at, rebase, was)) is not None:
         steps[at] = RebaseStep.CURRENT
-        rebase = replace(rebase, applied=True, moved=at < len(replayed) - 1)
+        # Applied, the progress read them already (rebase_progress); else HEAD moved on by hand.
+        staged, unstaged = (rebase.staged, rebase.uncommitted) if rebase.applied else stop_changes(cwd)
+        rebase = replace(rebase, applied=True, moved=at < len(replayed) - 1, uncommitted=unstaged, staged=staged)
     elif rebase.applied and rebase.amend is not None:
         rebase = replace(rebase, moved=True)  # applied, then reset away: maybe split into new commits
     elif was is not None and not rebase.applied:
@@ -109,7 +120,7 @@ def load_rebasing_stack(
         steps.append(RebaseStep.CURRENT)
     todo = [row for row in found if row is not None]
     steps += [RebaseStep.TODO] * len(todo)
-    return RebasingStack(rebase=rebase, commits=(*replayed, *rows, *todo), steps=tuple(steps))
+    return RebasingStack(rebase=rebase, commits=(*replayed, *rows, *todo), steps=tuple(steps), stopped_at=was)
 
 
 def stopped_rebase(cwd: Path | str | None, *, repo_dir: Path | None = None) -> RebaseProgress | None:
@@ -120,7 +131,16 @@ def stopped_rebase(cwd: Path | str | None, *, repo_dir: Path | None = None) -> R
     ``onto``: what ``ger rebase --continue|--skip`` and ``ger edit -n`` go by, so they refuse what
     ``rebase.actions`` leaves out. One ``git log`` and one ``git show`` more, on a rebase that keeps a todo.
     """
+    stopped = stopped_rebase_stack(cwd, repo_dir=repo_dir)
+    return stopped.rebase if isinstance(stopped, RebasingStack) else stopped
+
+
+def stopped_rebase_stack(
+    cwd: Path | str | None, *, repo_dir: Path | None = None
+) -> RebasingStack | RebaseProgress | None:
+    """:func:`stopped_rebase` with the rebasing stack it was read through, where it was: a rebase
+    that keeps a todo. Else the bare progress, or ``None`` without a rebase underway."""
     progress = rebase_progress(cwd, repo_dir=repo_dir)
     if progress is None or not progress.keeps_todo or progress.onto is None:
         return progress
-    return load_rebasing_stack(cwd, progress.onto, progress).rebase
+    return load_rebasing_stack(cwd, progress.onto, progress)

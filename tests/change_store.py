@@ -229,6 +229,7 @@ class ChangeStore:
         self._groups = {name.casefold(): list(members) for name, members in (groups or {}).items()}
         self._comments: dict[str, dict[str, list[dict[str, Any]]]] = dict(comments or {})
         self._drafts: dict[str, dict[str, list[dict[str, Any]]]] = {}
+        self._reviewed: dict[tuple[str, str], set[str]] = {}
         self._related: dict[str, list[dict[str, Any]]] = {}
         self._checks: dict[str, list[dict[str, Any]]] = dict(checks or {})
         self._messages: dict[str, list[dict[str, Any]]] = dict(messages or {})
@@ -347,7 +348,9 @@ class ChangeStore:
         """
         if "has:draft" in query:
             drafted = {key for key, file_map in self._drafts.items() if any(file_map.values())}
-            return [row for row in self._query_rows(query.replace("has:draft", "")) if str(row.get("id")) in drafted]
+            rest = query.replace("has:draft", "").strip()
+            rows = self._query_rows(rest) if rest else list(self._changes.values())
+            return [row for row in rows if str(row.get("id")) in drafted]
         since_match = re.search(r'since:"([^"]+)"', query) or re.search(r"since:(\S+)", query)
         if since_match:
             since_val = since_match.group(1).rstrip(")")
@@ -536,13 +539,26 @@ class ChangeStore:
             return payload
         return {path: [_without_comment_context(row) for row in rows] for path, rows in payload.items()}
 
-    def list_drafts(self, change_id: str) -> dict[str, list[dict[str, Any]]]:
-        """Return the caller's drafts grouped by file path, like ``GET changes/<id>/drafts``."""
-        self._record("list_drafts", change_id)
+    def list_drafts(self, change_id: str, *, context_padding: int | None = None) -> dict[str, list[dict[str, Any]]]:
+        """Return the caller's drafts grouped by file path, like ``GET changes/<id>/drafts``; their
+        seeded ``context_lines`` only when asked with *context_padding*, as Gerrit sends them."""
+        self._record("list_drafts", change_id, context_padding=context_padding)
+        drop = set() if context_padding is not None else {"context_lines"}
         return {
-            path: [dict(row) for row in rows]
+            path: [{k: v for k, v in row.items() if k not in drop} for row in rows]
             for path, rows in self._drafts.get(self._require_unique_change_ref(change_id), {}).items()
         }
+
+    def list_reviewed_files(self, change_id: str, revision: int | str) -> list[str]:
+        """The paths marked reviewed on *revision*, sorted, as ``files?reviewed`` lists them."""
+        self._record("list_reviewed_files", change_id, revision)
+        return sorted(self._reviewed.get((self._require_unique_change_ref(change_id), str(revision)), set()))
+
+    def set_file_reviewed(self, change_id: str, revision: int | str, path: str, reviewed: bool) -> None:
+        """Mark *path* reviewed on *revision*, or clear it; Gerrit takes any path."""
+        self._record("set_file_reviewed", change_id, revision, path, reviewed)
+        marked = self._reviewed.setdefault((self._require_unique_change_ref(change_id), str(revision)), set())
+        (marked.add if reviewed else marked.discard)(path)
 
     def put_draft(
         self, change_id: str, revision: int | str, comment: dict[str, Any], *, draft_id: str | None = None
@@ -581,8 +597,9 @@ class ChangeStore:
         )
         key = self._require_unique_change_ref(change_id)
         payload_labels = self._unique_row_or_raise(change_id).setdefault("labels", {})
+        voter = {"_account_id": self._self_account_id} if self._self_account_id is not None else {}
         for name, value in (labels or {}).items():
-            payload_labels[name] = {"value": value, "all": [{"value": value}]}
+            payload_labels[name] = {"value": value, "all": [{"value": value, **voter}]}
         published = self._comments.setdefault(key, {})
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f000")
         if message:
@@ -597,10 +614,16 @@ class ChangeStore:
             published.setdefault(path, []).extend({**row, "updated": stamp} for row in chosen)
         return {}
 
-    def upload_patchset(self, change_ref: str, sha: str, number: int) -> None:
-        """Make *sha* the change's new current patchset *number*, as a push from elsewhere would."""
+    def upload_patchset(self, change_ref: str, sha: str, number: int, *, parent: str | None = None) -> None:
+        """Make *sha* the change's new current patchset *number*, as a push from elsewhere would.
+
+        *parent* is its parent commit, as ``CURRENT_COMMIT`` reports it (the relation chain's parent).
+        """
         row = self._row_or_raise(change_ref)
-        row["revisions"] = {**row.get("revisions", {}), sha: {"_number": number}}
+        revision: dict[str, Any] = {"_number": number}
+        if parent is not None:
+            revision["commit"] = {"parents": [{"commit": parent}]}
+        row["revisions"] = {**row.get("revisions", {}), sha: revision}
         row["current_revision"] = sha
 
     def set_related(self, change_ref: str, rows: list[dict[str, Any]]) -> None:

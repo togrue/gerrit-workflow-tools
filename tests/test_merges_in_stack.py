@@ -108,7 +108,6 @@ def test_ger_rebase_in_place_rebases_above_the_merge_and_keeps_it(
     ("main_fn", "argv", "what"),
     [
         (edit_main, ["--drop"], "edit --drop"),
-        (reword_main, [], "reword"),
         (edit_main, [], "edit"),
     ],
 )
@@ -124,13 +123,19 @@ def test_rewriting_a_commit_below_the_merge_refuses(
     assert git("rev-parse", "-q", "--verify", "REBASE_HEAD", cwd=merged, check=False).returncode != 0
 
 
-def test_rewording_the_merge_itself_says_it_is_a_merge(merged: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    head = git_out("rev-parse", "HEAD", cwd=merged)
-    code, _out, err = run_cli(merged, reword_main, [_merge(merged)], monkeypatch)
-    assert code == ExitCode.USAGE, err
-    assert "is a merge commit, and ger does not replay merges" in err
-    assert "could not find commit" not in err
-    assert git_out("rev-parse", "HEAD", cwd=merged) == head
+@pytest.mark.parametrize("at_merge", [False, True], ids=["below", "the-merge"])
+def test_rewording_at_or_below_the_merge_keeps_the_merge(
+    merged: Path, monkeypatch: pytest.MonkeyPatch, at_merge: bool
+) -> None:
+    """A reword is no rebase: the commits above are recreated as they are, a merge with both its parents."""
+    target = _merge(merged) if at_merge else _below_merge(merged)
+    subject = git_out("log", "-1", "--format=%s", target, cwd=merged)
+    monkeypatch.setenv("GIT_EDITOR", "sed -i 1s/^/reworded:\\ /")
+    code, _out, err = run_cli(merged, reword_main, [target], monkeypatch)
+    assert code == 0, err
+    assert f"reworded: {subject}" in git_out("log", "--format=%s", cwd=merged).splitlines()
+    assert git_out("log", "-1", "--format=%s", cwd=merged) == "C"
+    assert len(git_out("log", "-1", "--format=%P", "HEAD^", cwd=merged).split()) == 2, "the merge is kept"
 
 
 def test_the_commit_above_the_merge_is_rewritten_and_the_merge_kept(

@@ -5,26 +5,21 @@ from __future__ import annotations
 import argparse
 import json
 
-from gerrit_workflow_tools.cli_common import (
-    ExitCode,
+from gerrit_workflow_tools.cli_args import (
     add_color_args,
     add_output_format_args,
     add_verbose_and_debug_log_args,
     changeish_help,
-    init_cli_runtime,
-    run_cli_command,
 )
+from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.cli_notes import print_resolution_note
-from gerrit_workflow_tools.core.changeish import unresolved_change_message
+from gerrit_workflow_tools.core.changeish import change_label, unresolved_change_message
 from gerrit_workflow_tools.core.gerrit.change_resolution import (
     ChangeResolutionError,
     Resolution,
     resolve_changeish,
 )
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
-
-
-_EXIT_USAGE = 2
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -42,7 +37,6 @@ def _build_parser() -> argparse.ArgumentParser:
     add_color_args(p)
     add_verbose_and_debug_log_args(
         p,
-        debug_log_help="Log resolution diagnostics to stderr.",
     )
     return p
 
@@ -52,7 +46,7 @@ def _print_text_resolution(resolution: Resolution) -> None:
         print(f"local SHA: {resolution.local_sha}")
     if resolution.selected is not None:
         sel = resolution.selected
-        print(f"Gerrit change: #{sel.number} {sel.triplet} (branch {sel.branch}, status {sel.status})")
+        print(f"Gerrit change: {change_label(sel.number)} {sel.triplet} (branch {sel.branch}, status {sel.status})")
     elif resolution.local_sha is None:
         print("(no local commit or Gerrit change resolved)")
 
@@ -65,7 +59,7 @@ def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> 
 def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
     p = _build_parser()
     args = p.parse_args(argv)
-    run, _summary_highlighter = init_cli_runtime(args, gerrit=gerrit)
+    run = init_cli_runtime(args, gerrit=gerrit)
     cwd, settings = run.cwd, run.settings
 
     service = run.gerrit

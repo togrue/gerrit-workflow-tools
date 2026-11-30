@@ -5,13 +5,8 @@ from pathlib import Path
 
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.git_run import git, git_out
-from gerrit_workflow_tools.core.git_state import (
-    Worktree,
-    effective_gerrit_destination_branch,
-    head_is_linear_on_remote_gerrit_target,
-    resolve_rebase_onto_remote_ref,
-    resolve_working_branch,
-)
+from gerrit_workflow_tools.core.git_state import Worktree, effective_gerrit_destination_branch, resolve_working_branch
+from gerrit_workflow_tools.core.remote_tip import head_is_linear_on_remote_gerrit_target, resolve_rebase_onto_remote_ref
 from tests.helpers import write_rebase_head
 
 
@@ -37,6 +32,13 @@ def test_resolve_working_branch_prefers_rebase_branch_over_points_at_head(stack_
     write_rebase_head(stack_repo, "rebasing", state_dir="rebase-merge")
 
     assert resolve_working_branch(stack_repo, settings=Settings.from_cwd(stack_repo)) == "rebasing"
+
+
+def test_a_branch_checked_out_in_another_worktree_is_still_the_working_branch(stack_repo: Path) -> None:
+    """``git branch --points-at`` marks it ``+ feature``; that is the branch, not its name."""
+    other = stack_repo.parent / "other"
+    git("worktree", "add", "-q", "--detach", str(other), "feature", cwd=stack_repo)
+    assert resolve_working_branch(other, settings=Settings.from_cwd(other)) == "feature"
 
 
 def test_resolve_rebase_onto_remote_ref(stack_repo: Path) -> None:

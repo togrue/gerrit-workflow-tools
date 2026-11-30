@@ -8,7 +8,7 @@ import sys
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from gerrit_workflow_tools.cli_style import ensure_utf8_stdio
+from gerrit_workflow_tools.render.style import ensure_utf8_stdio
 
 
 if TYPE_CHECKING:
@@ -37,13 +37,13 @@ _COMMANDS: dict[str, tuple[str, str]] = {
         "gerrit_workflow_tools.cli_comment:main",
     ),
     "config": (
-        "Full-screen editor for ger settings, grouped by command.",
+        "Edit ger settings in your git editor, as a key=value file grouped by command.",
         "gerrit_workflow_tools.cli_config:main",
     ),
     "change-id": ("Print or validate Change-Ids for commits or ranges.", "gerrit_workflow_tools.cli_changeid:main"),
     "edit": ("Interactive rebase: edit, reword, or drop a stack commit.", "gerrit_workflow_tools.cli_edit:main"),
     "reword": (
-        "Interactive rebase: reword, edit, or drop a stack commit.",
+        "Reword a stack commit, no rebase (-m / -F, or your editor); or edit or drop it.",
         "gerrit_workflow_tools.cli_edit:main_reword",
     ),
     "fetch-api": ("GET a Gerrit REST path with configured user and token.", "gerrit_workflow_tools.cli_fetch_api:main"),
@@ -53,10 +53,13 @@ _COMMANDS: dict[str, tuple[str, str]] = {
         "gerrit_workflow_tools.cli_inbox:main",
     ),
     "log": (
-        "Overview of the local commit chain vs Gerrit (CI, votes, comments).",
+        "Overview of the local stack vs Gerrit (CI, votes, comments).",
         "gerrit_workflow_tools.cli_log:main",
     ),
-    "push": ("Push the ready prefix or full stack to Gerrit.", "gerrit_workflow_tools.cli_push:main"),
+    "push": (
+        "Push the local stack up to its ready boundary, or all of it, to Gerrit.",
+        "gerrit_workflow_tools.cli_push:main",
+    ),
     "rebase": ("Interactive rebase with Gerrit status annotations.", "gerrit_workflow_tools.cli_rebase:main"),
     "reply": (
         "Answer a comment chain with a draft reply (published with ger push).",
@@ -158,8 +161,8 @@ def _usage() -> str:
         [
             "",
             "Without a terminal, commands that ask (push, checkout, reply --publish, review --vote) take -y,",
-            "or set GER_ASSUME_YES=1 once; every command with --json also takes --ai (compact text for agents).",
-            "Run ger <command> --help for command-specific options.",
+            "or set GER_ASSUME_YES=1 once. Commands that report state (log, show, inbox, resolve, ...) take --json,",
+            "and with it --ai: compact text for agents. Run ger <command> --help for its options; ger --version.",
         ]
     )
     return "\n".join(lines)
@@ -172,7 +175,7 @@ _TASKS = (
     ("change an older commit of the stack", "edit the files, ger fix REV -a, ger rebase --autosquash"),
     ("bottom merged / target moved on", "ger rebase --onto-remote --drop-merged-equivalent"),
     ("take over newer patchsets from Gerrit", "ger checkout CHANGE --update (merges a local amend)"),
-    ("answer a comment", "ger reply ID -m TEXT [--resolve]; sent by ger push or ger reply --publish"),
+    ("answer a comment", "ger reply PATH:LINE -m TEXT | --done; sent by ger push or ger reply --publish"),
     ("post a note or vote", "ger reply --publish CHANGE --keep-drafts -m TEXT [--vote CR+1]"),
     (
         "publish your drafts",
@@ -207,6 +210,10 @@ def _did_you_mean(cmd: str) -> str:
     return f"; did you mean {close[0]!r}?" if close else ""
 
 
+_UNTRACED = frozenset({"serve", "bash-completion"})
+"""Not traced with ``GER_TRACE``: ``ger serve`` traces each request instead, completion must stay fast."""
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry for ``ger``: dispatch ``ger <command>`` to the matching tool."""
     try:
@@ -223,6 +230,11 @@ def main(argv: list[str] | None = None) -> int:
         if argv[0] in ("-h", "--help"):
             print(_usage())
             return 0
+        if argv[0] in ("-V", "--version"):
+            from gerrit_workflow_tools import __version__
+
+            print(f"ger {__version__}")
+            return 0
         cmd = _ALIASES.get(argv[0], argv[0])
         if cmd not in _COMMANDS:
             print(f"error: unknown command {cmd!r}{_did_you_mean(cmd)}", file=sys.stderr)
@@ -235,6 +247,11 @@ def main(argv: list[str] | None = None) -> int:
         if handler is None:
             handler = _load_handler(import_path)
             _HANDLER_CACHE[cmd] = handler
+        trace_file = os.environ.get("GER_TRACE")
+        if trace_file and cmd not in _UNTRACED:
+            from gerrit_workflow_tools.core.call_trace import run_traced
+
+            return run_traced(trace_file, [cmd, *argv[1:]], lambda: handler(argv[1:]))
         return handler(argv[1:])
     except KeyboardInterrupt:
         return 130

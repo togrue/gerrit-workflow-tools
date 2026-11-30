@@ -15,18 +15,21 @@ from pathlib import Path
 import pytest
 
 from gerrit_workflow_tools.cli_changeid import main as change_id_main
-from gerrit_workflow_tools.cli_common import ExitCode
+from gerrit_workflow_tools.cli_common import ExitCode, run_cli_command
 from gerrit_workflow_tools.cli_edit import main as edit_main, main_reword
 from gerrit_workflow_tools.cli_fix import main as fix_main
 from gerrit_workflow_tools.cli_log import main as log_main
 from gerrit_workflow_tools.cli_push import main as push_main
 from gerrit_workflow_tools.cli_rebase import main as rebase_main
 from gerrit_workflow_tools.cli_show import main as show_main
+from gerrit_workflow_tools.core.change_checkout import CheckoutRefusal
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.git_run import git
 from gerrit_workflow_tools.core.reorder import ReorderRefusal, StackStep, UncommittedChanges, rewrite_stack
+from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError, ReviewRefusal, ReviewUsageError
 from gerrit_workflow_tools.core.rewrite_refusal import history_rewrite_refusal
 from gerrit_workflow_tools.core.stack import get_stack_snapshot
+from gerrit_workflow_tools.server.httpd import failure_response
 from tests.change_store import ChangeStore
 from tests.conftest import run_cli
 from tests.helpers import add_submodule
@@ -67,10 +70,12 @@ def test_a_missing_upstream_reads_the_same_in_log_and_push(
     code, _out, err = run_cli(stack_repo, main_fn, argv, monkeypatch)
     assert code == ExitCode.CONFIG
     assert err.startswith("error: No upstream configured for branch 'feature'.")
-    assert "git branch --set-upstream-to=<remote>/<branch>" in err
+    # The command to run, with what the prompt would have offered: no placeholders to fill in.
+    assert "Set it with:\n  git branch --set-upstream-to=origin/feature feature  # nearest: " in err
 
 
-@pytest.mark.parametrize(("main_fn", "argv"), [(edit_main, ["HEAD~1"]), (main_reword, ["HEAD~1"]), (rebase_main, [])])
+# Not `ger reword`: it rewrites messages only, so uncommitted changes are no obstacle (tests/test_reword.py).
+@pytest.mark.parametrize(("main_fn", "argv"), [(edit_main, ["HEAD~1"]), (rebase_main, [])])
 def test_every_history_rewrite_refuses_a_dirty_tree_the_same_way(
     main_fn: Callable[..., int], argv: list[str], stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -149,7 +154,8 @@ def test_a_history_rewrite_counts_as_uncommitted_exactly_what_git_stash_would_sa
     assert code == (ExitCode.USAGE if git_would_stash else ExitCode.OK), err
 
 
-@pytest.mark.parametrize(("main_fn", "argv"), [(edit_main, ["HEAD~1"]), (main_reword, ["HEAD~1"]), (rebase_main, [])])
+# Not `ger reword`: it rewrites messages only, so uncommitted changes are no obstacle (tests/test_reword.py).
+@pytest.mark.parametrize(("main_fn", "argv"), [(edit_main, ["HEAD~1"]), (rebase_main, [])])
 def test_a_submodule_staged_at_another_commit_stops_a_history_rewrite_without_asking_for_a_stash(
     main_fn: Callable[..., int], argv: list[str], stack_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -185,7 +191,8 @@ def test_the_unstage_command_for_two_staged_submodules_runs_as_given(
     assert history_rewrite_refusal(stack_repo) is None
 
 
-@pytest.mark.parametrize(("main_fn", "argv"), [(edit_main, ["HEAD~1"]), (main_reword, ["HEAD~1"]), (rebase_main, [])])
+# Not `ger reword`: it rewrites messages only, so uncommitted changes are no obstacle (tests/test_reword.py).
+@pytest.mark.parametrize(("main_fn", "argv"), [(edit_main, ["HEAD~1"]), (rebase_main, [])])
 def test_a_submodule_staged_below_the_stack_stops_a_history_rewrite_up_front(
     main_fn: Callable[..., int], argv: list[str], stack_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -256,7 +263,7 @@ def test_errors_come_after_what_the_command_printed(stack_repo: Path, monkeypatc
     code = push_main([], gerrit=ChangeStore({}))
     text = shared.getvalue()
     assert code == ExitCode.USAGE
-    assert text.rstrip().endswith("error: non-interactive stdin: use --yes (-y) to push without a confirmation prompt")
+    assert text.rstrip().endswith("error: no prompt to answer (non-interactive, --json or --ai): pass -y to push")
     assert "About to push" in text
 
 
@@ -313,7 +320,7 @@ def _stop_on_a_conflict(repo: Path, monkeypatch: pytest.MonkeyPatch) -> str:
 def test_a_conflict_in_an_attention_walk_names_finishing_and_walking_on_apart(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """``git rebase --continue`` only finishes; ``ger edit -n`` is named as the way on to the next stop.
+    """``ger rebase --continue`` only finishes; ``ger edit -n`` is named as the way on to the next stop.
 
     ``ger edit -n`` refuses as ``ger rebase --continue`` does, before git says it cannot go on.
     """
@@ -322,9 +329,9 @@ def test_a_conflict_in_an_attention_walk_names_finishing_and_walking_on_apart(
     assert code == ExitCode.USAGE
     assert err.rstrip().endswith(
         "error: the index has unresolved conflicts; resolve the conflicts in grow.txt, `git add` them, "
-        "then `git rebase --continue` to finish; "
+        "then `ger rebase --continue` to finish; "
         "`ger edit -n` finishes and goes on to the next commit needing attention; "
-        "`git rebase --abort` goes back to where the rebase started"
+        "`ger rebase --skip` leaves this commit out, `ger rebase --abort` goes back to where the rebase started"
     )
 
 
@@ -334,8 +341,8 @@ def test_a_rebase_stopped_on_a_conflict_says_how_on_and_nothing_commits_or_pushe
     """The next step names resolving and ``git add``; ``ger fix`` and ``ger push`` refuse until then."""
     err = _stop_on_a_conflict(stack_repo, monkeypatch)
     step = (
-        "resolve the conflicts in grow.txt, `git add` them, then `git rebase --continue` to finish; "
-        "`git rebase --abort` goes back to where the rebase started"
+        "resolve the conflicts in grow.txt, `git add` them, then `ger rebase --continue` to finish; "
+        "`ger rebase --skip` leaves this commit out, `ger rebase --abort` goes back to where the rebase started"
     )
     assert err.rstrip().endswith(f"next: {step}")
     head = git("rev-parse", "HEAD", cwd=stack_repo).stdout
@@ -351,3 +358,45 @@ def test_a_rebase_stopped_on_a_conflict_says_how_on_and_nothing_commits_or_pushe
         code, _out, push_err = run_cli(stack_repo, push_main, argv, monkeypatch, gerrit=ChangeStore({}))
         assert code == ExitCode.USAGE
         assert "a rebase is in progress, and 'feature' still points at the commits from before it" in push_err
+
+
+@pytest.mark.parametrize(
+    ("error", "code", "status", "name"),
+    [
+        (ReviewRefusal("in the way"), ExitCode.REFUSED, 409, "REFUSED"),
+        (CheckoutRefusal("in the way"), ExitCode.REFUSED, 409, "REFUSED"),
+        (ReorderRefusal("in the way"), ExitCode.REFUSED, 409, "REFUSED"),
+        (ReviewUsageError("in the way"), ExitCode.USAGE, 400, "USAGE"),
+        # The CLI loops on it like an attention walk; the service calls it a missing change.
+        (ReviewChainEndError("in the way"), ExitCode.NO_EDIT_ATTENTION, 404, "NOT_FOUND"),
+    ],
+)
+def test_a_core_refusal_exits_and_answers_the_same_from_every_command(
+    error: Exception, code: ExitCode, status: int, name: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def body() -> int:
+        raise error
+
+    assert run_cli_command(body) == code
+    assert capsys.readouterr().err == "error: in the way\n"
+    answer_status, body_json = failure_response(error)
+    assert (answer_status, body_json["error"]["code"], body_json["error"]["message"]) == (status, name, "in the way")
+
+
+def test_the_upstream_prompt_says_what_enter_does(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The guess is prefilled: Enter takes it, Ctrl-C leaves. No 'empty line to abort' riddle."""
+    git("branch", "--unset-upstream", cwd=web_stack_repo, check=False)
+    monkeypatch.setattr("gerrit_workflow_tools.cli_common.stdin_is_terminal", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.upstream_interactive.prompt_toolkit_can_run", lambda: True)
+
+    def _session(*_args: object, **_kwargs: object) -> object:
+        class _Session:
+            def prompt(self, *_a: object, **_kw: object) -> str:
+                raise KeyboardInterrupt
+
+        return _Session()
+
+    monkeypatch.setattr("prompt_toolkit.PromptSession", _session)
+    code, _out, err = run_cli(web_stack_repo, log_main, [], monkeypatch)
+    assert code == ExitCode.REFUSED
+    assert "Enter accepts origin/" in err and ", Ctrl-C aborts; TAB completes other remote branches." in err

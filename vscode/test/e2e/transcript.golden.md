@@ -3,10 +3,10 @@
 ## On start
 
 ```
-status bar | $(error) CI failed: 102
+status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing
 state  | ready
 events | live
-chains | CI failed on 102: test! temporary experiment
+chains | 2 unresolved comments on 101: Extract command routing
 chains | Outgoing — 1 chain · 1 needs you
 chains |   103 — 4/4 submittable · idle <age> · in your stack · the same as on Gerrit  [====]  {chain url local}
 chains |     = Cleanup after experiment — 103 · in your stack · the same as on Gerrit  [review +2, ci bad]  {change url local}
@@ -32,17 +32,16 @@ editor | (none)
 ```
 (nothing said or done outside the views)
 --- on screen:
-+ change | title: Change 102
-+ change | CI failed — V-1 CR+2
-+ change | Commit message — test! temporary experiment  (editable)
++ change | title: Change 101
++ change | Unresolved comments — V+1 CR+2 💬2
++ change | Commit message — Extract command routing  (editable)
 + change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 + change | Files — 1 · +1 −0
-+ change |   c.txt — added +1 −0
-+ change | Comments — none
-+ change | CI
-+ change |   Widget #55 — 2 findings
-+ change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6 · introduced here
-+ change |     FAILURE — generic · introduced here
++ change |   b.txt — added +1 −0
++ change | Comments — 2 unresolved of 3
++ change |   Please rename this. — b.txt:1 · Alice Reviewer  [open]
++ change |   Is this the right design? — b.txt:1 · Bob Architect  [open]
++ change |   Looks good overall. — whole change · Alice Reviewer  [resolved]
 - change | title: (nothing shown)
 - change | Select a change in Review chains or a commit in Local stack to see its commit message, files, comments and CI findings.
 ```
@@ -116,19 +115,18 @@ status bar message: $(check) Refreshed from Gerrit
 + change | Waiting for your review — V+1
 + change | Commit message — Add retry to the uploader  (read-only)
 + change | Comparing — Base commit → Patchset 1 (current) · default: Against its base commit
-- change | title: Change 102
-- change | CI failed — V-1 CR+2
-- change | Commit message — test! temporary experiment  (editable)
+- change | title: Change 101
+- change | Unresolved comments — V+1 CR+2 💬2
+- change | Commit message — Extract command routing  (editable)
 - change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 + change |   uploader.txt — added +1 −0
 + change | Comments — 1 unresolved of 1
 + change |   Should it back off between retries? — uploader.txt:1 · Bob Architect  [open]
-- change |   c.txt — added +1 −0
-- change | Comments — none
-- change | CI
-- change |   Widget #55 — 2 findings
-- change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6 · introduced here
-- change |     FAILURE — generic · introduced here
+- change |   b.txt — added +1 −0
+- change | Comments — 2 unresolved of 3
+- change |   Please rename this. — b.txt:1 · Alice Reviewer  [open]
+- change |   Is this the right design? — b.txt:1 · Bob Architect  [open]
+- change |   Looks good overall. — whole change · Alice Reviewer  [resolved]
 ```
 
 ## 7. Inline Open in Gerrit on change 900
@@ -173,7 +171,7 @@ progress (notification): Collecting comments and CI findings
 dialog (info): The comments and CI findings of 900: Add retry to the uploader, as a brief for the agent.  [Copy to Clipboard] [Check Out to Work On] [Cancel]
     detail: This change is not checked out here, so the agent starts on your current branch and can only read the brief: its comments and CI findings. To have it amend the change, check it out to work on it first, then hand the commit over. Nothing is pushed or published.
     → pressed "Copy to Clipboard"
-clipboard: 13 lines, starting "## <sha> — Add retry to the uploader"
+clipboard: 16 lines, starting "## <sha> — Add retry to the uploader"
 notification (info): Copied. Paste it into your agent, or set `ger.agentCommand` to start the agent from here.
 --- on screen:
 + editor | Preview ger-brief-<id>.md (webview)
@@ -274,10 +272,10 @@ notification (info): No review checkout is open here.
 + chains | The program that runs ger was not found. Install it (in a terminal, with uv or pipx), then press Retry.  [Install ger]  [Retry]
 + chains | Already installed? Set **ger.executable** to how to run it (for example `uv run ger`, or the full path of the program).  [Open Settings]
 + stack  | Your local stack shows here once ger runs. Review chains says what is missing and what to do next.
-- status bar | $(error) CI failed: 102
+- status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing
 - state  | ready
 - events | live
-- chains | CI failed on 102: test! temporary experiment
+- chains | 2 unresolved comments on 101: Extract command routing
 - chains | Outgoing — 1 chain · 1 needs you
 - chains |   103 — 4/4 submittable · idle <age> · in your stack · the same as on Gerrit  [====]  {chain url local}
 - chains |     = Cleanup after experiment — 103 · in your stack · the same as on Gerrit  [review +2, ci bad]  {change url local}
@@ -329,10 +327,10 @@ status bar message: $(terminal) Installing ger with uv in the ger terminal: Retr
 ```
 (nothing said or done outside the views)
 --- on screen:
-+ status bar | $(error) CI failed: 102
++ status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing
 + state  | ready
 + events | live
-+ chains | CI failed on 102: test! temporary experiment
++ chains | 2 unresolved comments on 101: Extract command routing
 + chains | Outgoing — 1 chain · 1 needs you
 + chains |   103 — 4/4 submittable · idle <age> · in your stack · the same as on Gerrit  [====]  {chain url local}
 + chains |     = Cleanup after experiment — 103 · in your stack · the same as on Gerrit  [review +2, ci bad]  {change url local}
@@ -565,7 +563,7 @@ status bar message: $(check) Kept for you: the agent leaves this comment alone
 
 ```
 progress (notification): Collecting comments and CI findings
-dialog (info): 2 commits: 1 comment and 2 CI findings for the agent. 1 comment kept for you.  [Copy to Clipboard] [Cancel]
+dialog (info): 2 commits: 1 comment and 1 CI finding for the agent. 1 comment kept for you.  [Copy to Clipboard] [Cancel]
     detail: The agent amends commits and writes draft replies. Nothing is pushed or published: you review what it did and push it yourself.
     → pressed "Copy to Clipboard"
 clipboard: 73 lines, starting "# Address the review feedback on this stack"
@@ -597,6 +595,12 @@ input box: Reply to Alice Reviewer — b.txt:1
     → typed "Renamed it." and pressed Enter
 status bar message: $(check) Draft saved. Publish it with ger push.
 --- on screen:
++ status bar | $(comment-unresolved) 1 unresolved comment on 101: Extract command routing
+- status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing
++ chains | 1 unresolved comment on 101: Extract command routing
+- chains | 2 unresolved comments on 101: Extract command routing
++ change | Unresolved comments, drafts to publish with the push — V+1 CR+2 💬2
+- change | Unresolved comments — V+1 CR+2 💬2
 + change |   Please rename this. — b.txt:1 · Alice Reviewer · 1 reply  [open]
 + change |     you — [draft] Renamed it.
 - change |   Please rename this. — b.txt:1 · Alice Reviewer  [open]
@@ -625,6 +629,12 @@ status bar message: $(check) Draft updated. Publish it with ger push.
 ```
 status bar message: $(check) Draft saved, resolving the comment. Publish it with ger push.
 --- on screen:
++ status bar | $(error) CI failed: 102
+- status bar | $(comment-unresolved) 1 unresolved comment on 101: Extract command routing
++ chains | CI failed on 102: test! temporary experiment
+- chains | 1 unresolved comment on 101: Extract command routing
++ change | Drafts to publish with the push — V+1 CR+2 💬2
+- change | Unresolved comments, drafts to publish with the push — V+1 CR+2 💬2
 + change |   Is this the right design? — your draft resolves it · b.txt:1 · Bob Architect · 1 reply  [open]
 + change |     you — [draft] Done
 - change |   Is this the right design? — b.txt:1 · Bob Architect  [open]
@@ -863,14 +873,13 @@ browser opens: https://g.example/c/testproj/+/101
 + change | CI failed — V-1 CR+2
 + change | Commit message — test! temporary experiment  (editable)
 - change | title: Change 101
-- change | Unresolved comments — V+1 CR+2 💬2
+- change | Drafts to publish with the push — V+1 CR+2 💬2
 - change | Commit message — Extract command routing  (editable)
 + change |   c.txt — added +1 −0
 + change | Comments — none
 + change | CI
-+ change |   Widget #55 — 2 findings
++ change |   Widget #55 — 1 finding
 + change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6 · introduced here
-+ change |     FAILURE — generic · introduced here
 - change |   b.txt — added +1 −0
 - change | Comments — 2 unresolved of 3 · 3 of yours, not published
 - change |   This file needs a header. — your draft · b.txt  [yours]
@@ -890,7 +899,7 @@ browser opens: https://g.example/c/testproj/+/101
 
 ```
 progress (notification): Collecting comments and CI findings
-dialog (info): 1 commit: 0 comments and 2 CI findings for the agent.  [Copy to Clipboard] [Cancel]
+dialog (info): 1 commit: 0 comments and 1 CI finding for the agent.  [Copy to Clipboard] [Cancel]
     detail: The agent amends commits and writes draft replies. Nothing is pushed or published: you review what it did and push it yourself.
     → cancelled
 --- on screen:
@@ -961,9 +970,7 @@ notification (info): Stack reordered. Push to update Gerrit.  [Undo]
 + change | Local changes not pushed, CI failed — V-1 CR+2
 - change | CI failed — V-1 CR+2
 + change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
-+ change |     FAILURE — generic
 - change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6 · introduced here
-- change |     FAILURE — generic · introduced here
 ```
 
 ## 67. Drag "Refactor parser init" to the bottom, then Undo
@@ -1169,10 +1176,6 @@ notification (info): Dropped "Rework d.txt".  [Undo]
 - stack  | test! temporary experiment — HEAD · <sha> · held back · only rebased since the last push  [review +2, ci bad]
 + change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 - change | Local changes not pushed, CI failed — V-1 CR+2
-- change | CI
-- change |   Widget #55 — 2 findings
-- change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
-- change |     FAILURE — generic
 ```
 
 ## 80. Local stack › … › Set Upstream Branch… › Escape
@@ -1193,12 +1196,12 @@ picker: Upstream for feature — "The local stack is the commits above it; ger p
 **Expect:** The report opens first, as an untitled JSON document to read: what the three views show, with names, paths, text and ids replaced. A notification says so, and that nothing has left the machine. Copy and Open GitHub Issue puts the report on the clipboard and opens a new issue that has only the versions in it and says to paste the report.
 
 ```
-untitled json document opens: 730 lines, starting
+untitled json document opens: 759 lines, starting
     {
       "about": "What the ger views showed, for a bug report. Names, paths, text and ids are replaced by made-up ones of the same shape; states, counts and the extension's own words are kept. No log, no settings, no folder names.",
 notification (info): This is the report, and all that would be shared: names, paths, text and ids in it are replaced. Nothing has left this machine.  [Copy and Open GitHub Issue] [Save to File…]
     → pressed "Copy and Open GitHub Issue"
-clipboard: 730 lines, starting "{"
+clipboard: 759 lines, starting "{"
 browser opens: https://github.com/togrue/gerrit-workflow-tools/issues/new?labels=vscode&body=<!-- What happened, and what did you expect%3F -->
 
 
@@ -1222,13 +1225,13 @@ status bar message: $(check) Report copied: paste it into the issue that opens i
 **Expect:** The report opens again to read; Save to File… asks where, suggesting ger-report.json, and the status bar says where it was saved. Nothing is copied and no browser opens.
 
 ```
-untitled json document opens: 730 lines, starting
+untitled json document opens: 759 lines, starting
     {
       "about": "What the ger views showed, for a bug report. Names, paths, text and ids are replaced by made-up ones of the same shape; states, counts and the extension's own words are kept. No log, no settings, no folder names.",
 notification (info): This is the report, and all that would be shared: names, paths, text and ids in it are replaced. Nothing has left this machine.  [Copy and Open GitHub Issue] [Save to File…]
     → pressed "Save to File…"
 save dialog: suggests ger-report.json
-    → saved 730 lines as ~/ger-report.json
+    → saved 759 lines as ~/ger-report.json
 status bar message: $(check) Report saved to ~/ger-report.json
 --- on screen:
 (no change)
@@ -1239,7 +1242,7 @@ status bar message: $(check) Report saved to ~/ger-report.json
 **Expect:** The user may have taken things out of the report before closing it, so nothing is copied, not the original either, and no browser opens; a notification says nothing was shared and to run Report Issue… again.
 
 ```
-untitled json document opens: 730 lines, starting
+untitled json document opens: 759 lines, starting
     {
       "about": "What the ger views showed, for a bug report. Names, paths, text and ids are replaced by made-up ones of the same shape; states, counts and the extension's own words are kept. No log, no settings, no folder names.",
     → closed without saving
@@ -1275,10 +1278,12 @@ notification (warning): Still out of date: fake ger: down for this test
 **Expect:** The warning mark goes and the views show what Gerrit says now (the fake Gerrit starts afresh from the repository, so the amended top commit is no longer ahead of it); its event stream is followed again.
 
 ```
-+ status bar | $(error) CI failed: 102
+notification (info): 2 unresolved comments on 101: Extract command routing  [Open]
+    → dismissed
++ status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing
 - status bar | $(error) CI failed: 102 $(warning)
 + events | live
-+ chains | CI failed on 102: Refactor parser init
++ chains | 2 unresolved comments on 101: Extract command routing
 - events | (not said)
 - chains | CI failed on 102: test! temporary experiment
 + chains |   103 — 4/4 submittable · idle <age> · in your stack · the same as on Gerrit  [====]  {chain url local}
@@ -1312,10 +1317,10 @@ notification (warning): Still out of date: fake ger: down for this test
 + chains | ger serve speaks API 2.0, the extension needs 1.1: update the extension, or install the ger release that matches it.
 + chains | ger and this extension do not speak the same version of the `ger serve` API, so nothing can be shown. The line above says which one to update.  [Install the Matching ger]  [Retry]  [Show Log]
 + stack  | ger serve speaks API 2.0, the extension needs 1.1: update the extension, or install the ger release that matches it.
-- status bar | $(error) CI failed: 102
+- status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing
 - state  | ready
 - events | live
-- chains | CI failed on 102: Refactor parser init
+- chains | 2 unresolved comments on 101: Extract command routing
 - chains | Outgoing — 1 chain · 1 needs you
 - chains |   103 — 4/4 submittable · idle <age> · in your stack · the same as on Gerrit  [====]  {chain url local}
 - chains |     = test! temporary experiment — 103 · in your stack · the same as on Gerrit  [review +2, ci bad]  {change url local}
@@ -1336,6 +1341,9 @@ notification (warning): Still out of date: fake ger: down for this test
 - change | Files — 1 · +1 −0
 - change |   c.txt — added +1 −0
 - change | Comments — none
+- change | CI
+- change |   Widget #55 — 1 finding
+- change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 ```
 
 ## Meanwhile: ger is back at the matching release, and you press Retry
@@ -1345,10 +1353,10 @@ notification (warning): Still out of date: fake ger: down for this test
 ```
 progress (notification): Restarting ger serve
 status bar message: $(check) Refreshed from Gerrit
-+ status bar | $(error) CI failed: 102
++ status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing
 + state  | ready
 + events | live
-+ chains | CI failed on 102: Refactor parser init
++ chains | 2 unresolved comments on 101: Extract command routing
 + chains | Outgoing — 1 chain · 1 needs you
 + chains |   103 — 4/4 submittable · idle <age> · in your stack · the same as on Gerrit  [====]  {chain url local}
 + chains |     = test! temporary experiment — 103 · in your stack · the same as on Gerrit  [review +2, ci bad]  {change url local}
@@ -1370,9 +1378,8 @@ status bar message: $(check) Refreshed from Gerrit
 + change |   c.txt — added +1 −0
 + change | Comments — none
 + change | CI
-+ change |   Widget #55 — 2 findings
++ change |   Widget #55 — 1 finding
 + change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6 · also fails on the parent
-+ change |     FAILURE — generic · also fails on the parent
 - status bar | $(warning) Gerrit
 - state  | incompatible
 - events | (not said)
@@ -1388,8 +1395,8 @@ status bar message: $(check) Refreshed from Gerrit
 **Expect:** With no click and no poll, Review chains shows the new unresolved comment on 900 within a few seconds; nothing is said.
 
 ```
-+ status bar | $(error) CI failed: 102  $(bell-dot) 1
-- status bar | $(error) CI failed: 102
++ status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
+- status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing
 + chains |   900 — ● new activity · 0/1 submittable · alice · waiting <age>  [~]  {chain url}
 + chains |     ~ Add retry to the uploader — 900 · 2 unresolved comments  [comments 2, ci good]  {change url}
 - chains |   900 — 0/1 submittable · alice · waiting <age>  [.]  {chain url}
@@ -1422,9 +1429,9 @@ status bar message: $(check) Refreshed from Gerrit
 
 ```
 + status bar | $(warning) Rebase stopped at 103  $(bell-dot) 1
-- status bar | $(error) CI failed: 102  $(bell-dot) 1
+- status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 + chains | Rebase stopped at 103: test! temporary experiment
-- chains | CI failed on 102: Refactor parser init
+- chains | 2 unresolved comments on 101: Extract command routing
 + stack  | A rebase is in progress  [Continue] [Abort]
 + stack  | Add e.txt — <sha> · held back · not on Gerrit  (dim)
 + stack  | ▶ test! temporary experiment — HEAD · <sha> · held back · the same as on Gerrit  [review +2, ci bad]
@@ -1454,9 +1461,8 @@ change | Files — 1 · +1 −0
 change |   c.txt — added +1 −0
 change | Comments — none
 change | CI
-change |   Widget #55 — 2 findings
+change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6 · also fails on the parent
-change |     FAILURE — generic · also fails on the parent
 change | (the commit shown is HEAD)
 ```
 
@@ -1477,10 +1483,8 @@ change | (the commit shown is HEAD)
 + change |   c.txt — added +2 −0
 - change | Files — 1 · +1 −0
 - change |   c.txt — added +1 −0
-- change | CI
-- change |   Widget #55 — 2 findings
++ change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 - change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6 · also fails on the parent
-- change |     FAILURE — generic · also fails on the parent
 --- shown now:
 status bar | $(warning) Rebase stopped at 103  $(bell-dot) 1
 stack header | feature (rebasing) → origin/main
@@ -1502,6 +1506,9 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is HEAD)
 ```
 
@@ -1512,9 +1519,9 @@ change | (the commit shown is HEAD)
 ```
 terminal "ger": runs `ger rebase --continue`
 status bar message: $(terminal) ger rebase --continue runs in the ger terminal: the views follow once the rebase moves on
-+ status bar | $(error) CI failed: 102  $(bell-dot) 1
++ status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 - status bar | $(warning) Rebase stopped at 103  $(bell-dot) 1
-+ chains | CI failed on 102: Refactor parser init
++ chains | 2 unresolved comments on 101: Extract command routing
 - chains | Rebase stopped at 103: test! temporary experiment
 + stack  | Add e.txt — HEAD · <sha> · held back · not on Gerrit
 + stack  | test! temporary experiment — <sha> · code changed · held back · its code changed since the last push  [last pushed review +2, last pushed ci bad]
@@ -1524,7 +1531,7 @@ status bar message: $(terminal) ger rebase --continue runs in the ger terminal: 
 + change | Commit message — test! temporary experiment  (editable)
 - change | Commit message — test! temporary experiment  (read-only)
 --- shown now:
-status bar | $(error) CI failed: 102  $(bell-dot) 1
+status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 stack header | feature → origin/main
 stack  | Add e.txt — HEAD · <sha> · held back · not on Gerrit
 stack  | test! temporary experiment — <sha> · code changed · held back · its code changed since the last push  [last pushed review +2, last pushed ci bad]
@@ -1543,6 +1550,9 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is below HEAD)
 ```
 
@@ -1552,9 +1562,9 @@ change | (the commit shown is below HEAD)
 
 ```
 + status bar | $(warning) Rebase stopped at 102  $(bell-dot) 1
-- status bar | $(error) CI failed: 102  $(bell-dot) 1
+- status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 + chains | Rebase stopped at 102: Refactor parser init
-- chains | CI failed on 102: Refactor parser init
+- chains | 2 unresolved comments on 101: Extract command routing
 + chains |     = Refactor parser init — 102 · in your stack · its code changed since the last push  [review +2, ci bad]  {change url local}
 - chains |     = Refactor parser init — 102 · in your stack · the same as on Gerrit  [review +2, ci bad]  {change url local}
 + stack  | A rebase is in progress  [Continue] [Abort]
@@ -1587,6 +1597,9 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is only on the branch as it was before)
 ```
 
@@ -1630,6 +1643,9 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is HEAD)
 ```
 
@@ -1662,6 +1678,9 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is HEAD)
 ```
 
@@ -1702,6 +1721,9 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is HEAD)
 ```
 
@@ -1712,9 +1734,9 @@ change | (the commit shown is HEAD)
 ```
 terminal "ger": runs `ger rebase --continue`
 status bar message: $(terminal) ger rebase --continue runs in the ger terminal: the views follow once the rebase moves on
-+ status bar | $(error) CI failed: 102  $(bell-dot) 1
++ status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 - status bar | $(warning) Conflict resolved in "Add e.txt"  $(bell-dot) 1
-+ chains | CI failed on 102: Refactor parser init
++ chains | 2 unresolved comments on 101: Extract command routing
 - chains | Conflict resolved in "Add e.txt"
 + stack  | Add e.txt — HEAD · <sha> · held back · not on Gerrit
 + stack  | test! temporary experiment — <sha> · code changed · held back · its code changed since the last push  [last pushed review +2, last pushed ci bad]
@@ -1724,7 +1746,7 @@ status bar message: $(terminal) ger rebase --continue runs in the ger terminal: 
 + change | Commit message — test! temporary experiment  (editable)
 - change | Commit message — test! temporary experiment  (read-only)
 --- shown now:
-status bar | $(error) CI failed: 102  $(bell-dot) 1
+status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 stack header | feature → origin/main
 stack  | Add e.txt — HEAD · <sha> · held back · not on Gerrit
 stack  | test! temporary experiment — <sha> · code changed · held back · its code changed since the last push  [last pushed review +2, last pushed ci bad]
@@ -1743,6 +1765,9 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is below HEAD)
 ```
 
@@ -1753,7 +1778,7 @@ change | (the commit shown is below HEAD)
 ```
 + stack  | origin/main has 1 new commit — "test! temporary experiment" would conflict in c.txt  [Rebase onto origin/main]
 --- shown now:
-status bar | $(error) CI failed: 102  $(bell-dot) 1
+status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 stack header | feature → origin/main
 stack  | origin/main has 1 new commit — "test! temporary experiment" would conflict in c.txt  [Rebase onto origin/main]
 stack  | Add e.txt — HEAD · <sha> · held back · not on Gerrit
@@ -1773,6 +1798,9 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is below HEAD)
 ```
 
@@ -1784,9 +1812,9 @@ change | (the commit shown is below HEAD)
 terminal "ger": runs `ger rebase origin/main`
 status bar message: $(terminal) ger rebase origin/main runs in the ger terminal: it shows the todo, then replays the stack onto origin/main
 + status bar | $(error) Conflict in 103  $(bell-dot) 1
-- status bar | $(error) CI failed: 102  $(bell-dot) 1
+- status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 + chains | Conflict in 103: test! temporary experiment
-- chains | CI failed on 102: Refactor parser init
+- chains | 2 unresolved comments on 101: Extract command routing
 + chains |     = Extract command routing — 101 · in your stack · only rebased since the last push  [comments 2, review +2, ci good]  {change url local}
 + chains |     = Cleanup after experiment — 100 · in your stack · only rebased since the last push  [review +2, ci good]  {change url local}
 - chains |     = Extract command routing — 101 · in your stack · the same as on Gerrit  [comments 2, review +2, ci good]  {change url local}
@@ -1836,6 +1864,9 @@ change |   ⚠ c.txt — conflicted
 change | Files, as before the rebase — 1 · +2 −0
 change |   c.txt — added +2 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is only on the branch as it was before)
 ```
 
@@ -1872,6 +1903,9 @@ change |   ⚠ c.txt — conflicted
 change | Files, as before the rebase — 1 · +2 −0
 change |   c.txt — added +2 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is only on the branch as it was before)
 ```
 
@@ -1881,13 +1915,13 @@ change | (the commit shown is only on the branch as it was before)
 
 ```
 dialog (warning): Finish the rebase first  [Abort] [Cancel]
-    detail: A rebase is in progress, and 'feature' still points at the commits from before it; finish it (`git rebase --continue`) or `git rebase --abort`, then push.
+    detail: A rebase is in progress, and 'feature' still points at the commits from before it; finish it (`ger rebase --continue`) or `ger rebase --abort`, then push.
     → pressed "Abort"
 terminal "ger": runs `ger rebase --abort`
 status bar message: $(terminal) ger rebase --abort runs in the ger terminal: the branch goes back to where it was before the rebase
-+ status bar | $(error) CI failed: 102  $(bell-dot) 1
++ status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 - status bar | $(error) Conflict in 103  $(bell-dot) 1
-+ chains | CI failed on 102: Refactor parser init
++ chains | 2 unresolved comments on 101: Extract command routing
 - chains | Conflict in 103: test! temporary experiment
 + chains |     = Extract command routing — 101 · in your stack · the same as on Gerrit  [comments 2, review +2, ci good]  {change url local}
 + chains |     = Cleanup after experiment — 100 · in your stack · the same as on Gerrit  [review +2, ci good]  {change url local}
@@ -1915,7 +1949,7 @@ status bar message: $(terminal) ger rebase --abort runs in the ger terminal: the
 - change |   ⚠ c.txt — conflicted
 - change | Files, as before the rebase — 1 · +2 −0
 --- shown now:
-status bar | $(error) CI failed: 102  $(bell-dot) 1
+status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 stack header | feature → origin/main
 stack  | origin/main has 1 new commit — "test! temporary experiment" would conflict in c.txt  [Rebase onto origin/main]
 stack  | Add e.txt — HEAD · <sha> · held back · not on Gerrit
@@ -1935,6 +1969,9 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is below HEAD)
 ```
 
@@ -1944,9 +1981,9 @@ change | (the commit shown is below HEAD)
 
 ```
 + status bar | $(warning) Rebase stopped at 102  $(bell-dot) 1
-- status bar | $(error) CI failed: 102  $(bell-dot) 1
+- status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 + chains | Rebase stopped at 102: Refactor parser init
-- chains | CI failed on 102: Refactor parser init
+- chains | 2 unresolved comments on 101: Extract command routing
 + stack  | A rebase is in progress  [Continue] [Abort]
 + stack  | Add e.txt — <sha> · held back · not on Gerrit  (dim)
 + stack  | test! temporary experiment — <sha> · code changed · held back · its code changed since the last push  [last pushed review +2, last pushed ci bad]  (dim)
@@ -1978,6 +2015,9 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is only on the branch as it was before)
 ```
 
@@ -1996,6 +2036,9 @@ change | (the commit shown is only on the branch as it was before)
 + change |   e.txt — modified +1 −0
 - change | Files — 1 · +2 −0
 - change |   c.txt — added +2 −0
+- change | CI
+- change |   Widget #55 — 1 finding
+- change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 --- shown now:
 status bar | $(warning) Rebase stopped at 102  $(bell-dot) 1
 stack header | feature (rebasing) → origin/main
@@ -2068,6 +2111,9 @@ diff tab | e.txt (<sha>) (ger-file on the right, active)
 + change |   e.txt — added +1 −0
 - change | Files — 1 · +1 −0
 - change |   e.txt — modified +1 −0
++ change | CI
++ change |   Widget #55 — 1 finding
++ change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 --- shown now:
 status bar | $(warning) Rebase stopped at 102  $(bell-dot) 1
 stack header | feature (rebasing) → origin/main
@@ -2090,6 +2136,9 @@ change | Files — 2 · +2 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +1 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is HEAD)
 diff tab | e.txt (<sha>) (ger-file on the right, active)
 ```
@@ -2123,6 +2172,9 @@ change | Files — 2 · +2 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +1 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is HEAD)
 diff tab | e.txt (<sha>) (ger-file on the right)
 ```
@@ -2156,6 +2208,9 @@ change | Files — 2 · +2 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +1 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is HEAD)
 diff tab | e.txt (<sha>) (ger-file on the right)
 ```
@@ -2170,13 +2225,14 @@ dialog (warning): Save e.txt first? ger rebase --continue then says what it stil
     → pressed "Save All"
 terminal "ger": runs `ger rebase --continue`
 status bar message: $(terminal) ger rebase --continue runs in the ger terminal: the views follow once the rebase moves on
-ger terminal | error: you have unstaged changes to e.txt; amend them in (`git commit --amend -a`) or `git stash` them, then continue
+ger terminal | error: you have unstaged changes to e.txt; amend them in (`git commit --amend -a`) or `git stash` them, then `ger rebase --continue`
 ger terminal | (exit 2)
-(no change)
++ stack  | A rebase is in progress  [Abort]
+- stack  | A rebase is in progress  [Continue] [Abort]
 --- shown now:
 status bar | $(warning) Rebase stopped at 102  $(bell-dot) 1
 stack header | feature (rebasing) → origin/main
-stack  | A rebase is in progress  [Continue] [Abort]
+stack  | A rebase is in progress  [Abort]
 stack  | Add e.txt — <sha> · held back · not on Gerrit  (dim)
 stack  | test! temporary experiment — <sha> · code changed · held back · its code changed since the last push  [last pushed review +2, last pushed ci bad]  (dim)
 stack  | ▶ Refactor parser init — HEAD · <sha> · code changed · its code changed since the last push  [last pushed review +2, last pushed ci bad]
@@ -2195,6 +2251,9 @@ change | Files — 2 · +2 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +1 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is HEAD)
 diff tab | e.txt (<sha>) (ger-file on the right)
 ```
@@ -2204,15 +2263,15 @@ diff tab | e.txt (<sha>) (ger-file on the right)
 **Expect:** The rebase finishes: "Refactor parser init" and the two above it have new SHAs. The diff tab of "Add e.txt" stays open, as it still shows that commit as it was, and its title says it is stale.
 
 ```
-+ status bar | $(error) CI failed: 102  $(bell-dot) 1
++ status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 - status bar | $(warning) Rebase stopped at 102  $(bell-dot) 1
-+ chains | CI failed on 102: Refactor parser init
++ chains | 2 unresolved comments on 101: Extract command routing
 - chains | Rebase stopped at 102: Refactor parser init
 + stack  | origin/main has 1 new commit — "test! temporary experiment" would conflict in c.txt  [Rebase onto origin/main]
 + stack  | Add e.txt — HEAD · <sha> · held back · not on Gerrit
 + stack  | test! temporary experiment — <sha> · code changed · held back · its code changed since the last push  [last pushed review +2, last pushed ci bad]
 + stack  | Refactor parser init — <sha> · code changed · its code changed since the last push  [last pushed review +2, last pushed ci bad]
-- stack  | A rebase is in progress  [Continue] [Abort]
+- stack  | A rebase is in progress  [Abort]
 - stack  | Add e.txt — <sha> · held back · not on Gerrit  (dim)
 - stack  | test! temporary experiment — <sha> · code changed · held back · its code changed since the last push  [last pushed review +2, last pushed ci bad]  (dim)
 - stack  | ▶ Refactor parser init — HEAD · <sha> · code changed · its code changed since the last push  [last pushed review +2, last pushed ci bad]
@@ -2223,7 +2282,7 @@ diff tab | e.txt (<sha>) (ger-file on the right)
 + change |   e.txt — added +2 −0
 - change |   e.txt — added +1 −0
 --- shown now:
-status bar | $(error) CI failed: 102  $(bell-dot) 1
+status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 stack header | feature → origin/main
 stack  | origin/main has 1 new commit — "test! temporary experiment" would conflict in c.txt  [Rebase onto origin/main]
 stack  | Add e.txt — HEAD · <sha> · held back · not on Gerrit
@@ -2244,6 +2303,9 @@ change | Files — 2 · +3 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +2 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is below HEAD)
 diff tab | e.txt (<sha>) — stale (ger-file on the right)
 ```
@@ -2255,7 +2317,7 @@ diff tab | e.txt (<sha>) — stale (ger-file on the right)
 ```
 (no change)
 --- shown now:
-status bar | $(error) CI failed: 102  $(bell-dot) 1
+status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 stack header | feature → origin/main
 stack  | origin/main has 1 new commit — "test! temporary experiment" would conflict in c.txt  [Rebase onto origin/main]
 stack  | Add e.txt — HEAD · <sha> · held back · not on Gerrit
@@ -2276,6 +2338,9 @@ change | Files — 2 · +3 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +2 −0
 change | Comments — none
+change | CI
+change |   Widget #55 — 1 finding
+change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 change | (the commit shown is below HEAD)
 ```
 
@@ -2295,8 +2360,11 @@ change | (the commit shown is below HEAD)
 - change | Files — 2 · +3 −0
 - change |   a.txt — added +1 −0
 - change |   e.txt — added +2 −0
+- change | CI
+- change |   Widget #55 — 1 finding
+- change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 --- shown now:
-status bar | $(error) CI failed: 102  $(bell-dot) 1
+status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 stack header | feature → origin/main
 stack  | origin/main has 1 new commit — "test! temporary experiment" would conflict in c.txt  [Rebase onto origin/main]
 stack  | Add e.txt — HEAD · <sha> · held back · not on Gerrit
@@ -2327,7 +2395,7 @@ change | (the commit shown is HEAD)
 + editor | e.txt (<sha>) (diff, ger-file ↔ file)
 - editor | e.txt (file, line 2)
 --- shown now:
-status bar | $(error) CI failed: 102  $(bell-dot) 1
+status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 stack header | feature → origin/main
 stack  | origin/main has 1 new commit — "test! temporary experiment" would conflict in c.txt  [Rebase onto origin/main]
 stack  | Add e.txt — HEAD · <sha> · held back · not on Gerrit
@@ -2358,7 +2426,7 @@ diff tab | e.txt (<sha>) (file on the right, active)
 ```
 (no change)
 --- shown now:
-status bar | $(error) CI failed: 102  $(bell-dot) 1
+status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 stack header | feature → origin/main
 stack  | origin/main has 1 new commit — "test! temporary experiment" would conflict in c.txt  [Rebase onto origin/main]
 stack  | Add e.txt — HEAD · <sha> · held back · not on Gerrit
@@ -2390,9 +2458,9 @@ diff tab | e.txt (<sha>) (file on the right, unsaved, active)
 
 ```
 + status bar | $(error) Conflict in 103  $(bell-dot) 1
-- status bar | $(error) CI failed: 102  $(bell-dot) 1
+- status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 + chains | Conflict in 103: test! temporary experiment
-- chains | CI failed on 102: Refactor parser init
+- chains | 2 unresolved comments on 101: Extract command routing
 + chains |     = Extract command routing — 101 · in your stack · only rebased since the last push  [comments 2, review +2, ci good]  {change url local}
 + chains |     = Cleanup after experiment — 100 · in your stack · only rebased since the last push  [review +2, ci good]  {change url local}
 - chains |     = Extract command routing — 101 · in your stack · the same as on Gerrit  [comments 2, review +2, ci good]  {change url local}
@@ -2615,9 +2683,9 @@ change | (the commit shown is only on the branch as it was before)
 ```
 terminal "ger": runs `ger rebase --continue`
 status bar message: $(terminal) ger rebase --continue runs in the ger terminal: the views follow once the rebase moves on
-+ status bar | $(error) CI failed: 102  $(bell-dot) 1
++ status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 - status bar | $(warning) Conflict resolved in 103  $(bell-dot) 1
-+ chains | CI failed on 102: Refactor parser init
++ chains | 2 unresolved comments on 101: Extract command routing
 - chains | Conflict resolved in 103: test! temporary experiment
 + stack  | Add e.txt — HEAD · <sha> · held back · not on Gerrit
 + stack  | test! temporary experiment — <sha> · code changed · held back · its code changed since the last push  [last pushed review +2, last pushed ci bad]
@@ -2636,7 +2704,7 @@ status bar message: $(terminal) ger rebase --continue runs in the ger terminal: 
 - change |   e.txt — modified +1 −0
 - change | Comments — none
 --- shown now:
-status bar | $(error) CI failed: 102  $(bell-dot) 1
+status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 stack header | feature → origin/main
 stack  | Add e.txt — HEAD · <sha> · held back · not on Gerrit
 stack  | test! temporary experiment — <sha> · code changed · held back · its code changed since the last push  [last pushed review +2, last pushed ci bad]
@@ -2656,10 +2724,10 @@ change | (the commit shown is none)
 ## At the end
 
 ```
-status bar | $(error) CI failed: 102  $(bell-dot) 1
+status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 state  | ready
 events | live
-chains | CI failed on 102: Refactor parser init
+chains | 2 unresolved comments on 101: Extract command routing
 chains | Outgoing — 1 chain · 1 needs you
 chains |   103 — 4/4 submittable · idle <age> · in your stack · its code changed since the last push  [====]  {chain url local}
 chains |     = test! temporary experiment — 103 · in your stack · its code changed since the last push  [review +2, ci bad]  {change url local}

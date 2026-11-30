@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import socket
 import time
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -14,7 +13,7 @@ from urllib.request import Request
 
 from gerrit_workflow_tools.core.call_trace import gerrit_request_label_from_url, record_call
 from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.gerrit.credentials import GerritAuth, gerrit_auth_from_settings
+from gerrit_workflow_tools.core.gerrit.credentials import GerritAuth, credential_keys, gerrit_auth_from_settings
 from gerrit_workflow_tools.core.gerrit.rest import (
     LOG_QUERY_OPTIONS,
     GerritApiError,
@@ -25,10 +24,13 @@ from gerrit_workflow_tools.core.gerrit.rest import (
     resolve_gerrit_web_base,
     strip_terminal_controls,
 )
-from gerrit_workflow_tools.core.http_connect import urlopen
+from gerrit_workflow_tools.core.http_connect import timed_out, urlopen, why_unreachable
+from gerrit_workflow_tools.core.words import counted
 
 
 logger = logging.getLogger(__name__)
+READ_TIMEOUT = 60
+"""Seconds Gerrit has to send the next part of an answer; connecting has less (``CONNECT_TIMEOUT``)."""
 
 
 def _change_path(change_id: str, suffix: str = "") -> str:
@@ -63,20 +65,6 @@ def _error_body(error: HTTPError) -> str:
         return ""
 
 
-def _why_unreachable(error: OSError) -> str:
-    """A few words on why a connection failed, without the platform's localized prose."""
-    reason = error.reason if isinstance(error, URLError) else error
-    if isinstance(reason, ConnectionRefusedError):
-        return "connection refused"
-    if isinstance(reason, (TimeoutError, socket.timeout)):
-        return "timed out"
-    if isinstance(reason, socket.gaierror):
-        return "unknown host"
-    if isinstance(reason, OSError) and reason.strerror:
-        return reason.strerror
-    return str(reason)
-
-
 class HttpGerritRest:
     """HTTP client for Gerrit REST ``/a/`` endpoints using git-config credentials."""
 
@@ -88,6 +76,9 @@ class HttpGerritRest:
         """
         self.web_base = web_base.rstrip("/")
         self.auth = auth
+        # Gerrit could not be reached: later requests of this client fail at once, not each after its
+        # own wait. A client lives for one run (a command, a ger serve request): the next asks again.
+        self._unreachable: GerritUnavailableError | None = None
 
     @property
     def host(self) -> str:
@@ -131,7 +122,21 @@ class HttpGerritRest:
         params: dict[str, str] | list[tuple[str, str]] | None = None,
         json_body: dict[str, Any] | None = None,
     ) -> Any:
-        url = self._url(path, params=params)
+        raw = self._request(self._url(path, params=params), method=method, json_body=json_body)
+        if not raw.strip():
+            return {}
+        try:
+            # The one place Gerrit text enters: cleaned here, the cache, every dataclass and
+            # ``ger serve`` see only printable text.
+            parsed = strip_terminal_controls(json.loads(_strip_magic_json_prefix(raw)))
+        except json.JSONDecodeError as e:
+            raise GerritApiError(f"invalid JSON from Gerrit: {e}") from e
+        return parsed
+
+    def _request(self, url: str, *, method: str = "GET", json_body: dict[str, Any] | None = None) -> str:
+        """One request to *url* with the credentials; the answer's text. Every failure is a :class:`GerritApiError`."""
+        if self._unreachable is not None:
+            raise self._unreachable
         headers = self._auth_headers()
         data: bytes | None = None
         if json_body is not None:
@@ -144,7 +149,7 @@ class HttpGerritRest:
         status: int | None = None
         body: bytes | None = None
         try:
-            with urlopen(req, timeout=120) as resp:
+            with urlopen(req, timeout=READ_TIMEOUT) as resp:
                 body = resp.read()
                 status = getattr(resp, "status", None)
             raw = body.decode("utf-8", errors="replace")
@@ -153,26 +158,25 @@ class HttpGerritRest:
             if e.code == 401:
                 raise GerritUnavailableError(
                     f"Gerrit at {self.host} rejected the credentials (HTTP 401); "
-                    f"check ger.{self.web_base}.user and ger.{self.web_base}.token, or run `ger setup`",
+                    f"check {credential_keys(self.auth, self.web_base)}, or run `ger setup`",
                     status=e.code,
+                    reason="credentials",
                 ) from e
             reason = gerrit_error_reason(_error_body(e), str(e.reason))
             logger.info("%s %s -> HTTP %s: %s", method, url, e.code, reason)
             raise GerritApiError(f"Gerrit HTTP {e.code}: {reason}", status=e.code, reason=reason) from e
         except (URLError, OSError) as e:
-            raise GerritUnavailableError(f"Gerrit unreachable at {self.host} ({_why_unreachable(e)})") from e
+            waited = time.perf_counter() - t0
+            words = (
+                f"Gerrit at {self.host} does not answer (waited {waited:.0f} s)"
+                if timed_out(e)
+                else f"Gerrit unreachable at {self.host} ({why_unreachable(e)})"
+            )
+            self._unreachable = GerritUnavailableError(words, reason="no-answer" if timed_out(e) else "unreachable")
+            raise self._unreachable from e
         finally:
             record_call("gerrit", label, time.perf_counter() - t0, None if body is None else len(body), outcome=status)
-
-        if not raw.strip():
-            return {}
-        try:
-            # The one place Gerrit text enters: cleaned here, the cache, every dataclass and
-            # ``ger serve`` see only printable text.
-            parsed = strip_terminal_controls(json.loads(_strip_magic_json_prefix(raw)))
-        except json.JSONDecodeError as e:
-            raise GerritApiError(f"invalid JSON from Gerrit: {e}") from e
-        return parsed
+        return raw
 
     def get_json(
         self,
@@ -196,7 +200,7 @@ class HttpGerritRest:
         if not isinstance(data, list):
             raise GerritApiError(f"unexpected {what} response")
         rows = [row for row in data if isinstance(row, dict)]
-        logger.info("%s -> %d row(s)", what, len(rows))
+        logger.info("%s -> %s", what, counted(len(rows), "row"))
         return rows
 
     def query_changes(
@@ -318,9 +322,13 @@ class HttpGerritRest:
                 params["context-padding"] = str(context_padding)
         return _file_map(self._request_dict("comments", _change_path(change_id, "/comments"), params=params))
 
-    def list_drafts(self, change_id: str) -> dict[str, list[dict[str, Any]]]:
-        """GET ``changes/<id>/drafts``: the caller's drafts on every patchset, grouped by file path."""
-        return _file_map(self._request_dict("drafts", _change_path(change_id, "/drafts")))
+    def list_drafts(self, change_id: str, *, context_padding: int | None = None) -> dict[str, list[dict[str, Any]]]:
+        """GET ``changes/<id>/drafts``: the caller's drafts on every patchset, grouped by file path;
+        with *context_padding*, each with its ``context_lines``."""
+        params = (
+            None if context_padding is None else {"enable-context": "true", "context-padding": str(context_padding)}
+        )
+        return _file_map(self._request_dict("drafts", _change_path(change_id, "/drafts"), params=params))
 
     def put_draft(
         self, change_id: str, revision: int | str, comment: dict[str, Any], *, draft_id: str | None = None
@@ -352,6 +360,18 @@ class HttpGerritRest:
             review.update(labels=dict(labels))
         path = _change_path(change_id, "/revisions/current/review")
         return self._request_dict("publish drafts", path, method="POST", json_body=review)
+
+    def list_reviewed_files(self, change_id: str, revision: int | str) -> list[str]:
+        """GET ``changes/<id>/revisions/<rev>/files?reviewed``: the paths, not FileInfo rows."""
+        data = self._request_json(_change_path(change_id, f"/revisions/{revision}/files/"), params={"reviewed": "true"})
+        if not isinstance(data, list):
+            raise GerritApiError("unexpected reviewed files response")
+        return [path for path in data if isinstance(path, str)]
+
+    def set_file_reviewed(self, change_id: str, revision: int | str, path: str, reviewed: bool) -> None:
+        """PUT (mark) or DELETE (clear) ``changes/<id>/revisions/<rev>/files/<path>/reviewed``."""
+        suffix = f"/revisions/{revision}/files/{encode_gerrit_path_segment(path)}/reviewed"
+        self._request_json(_change_path(change_id, suffix), method="PUT" if reviewed else "DELETE")
 
     def get_related(self, change_id: str, revision: int | str = "current") -> dict[str, Any]:
         """GET ``changes/<id>/revisions/<rev>/related``."""

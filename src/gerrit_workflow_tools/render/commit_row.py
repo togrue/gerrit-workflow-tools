@@ -3,9 +3,22 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
-from gerrit_workflow_tools.cli_style import (
+from gerrit_workflow_tools.core.attention import Attention
+from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
+from gerrit_workflow_tools.render.status_fmt import (
+    MERGED,
+    PRIVATE,
+    SUBMITTABLE,
+    attention_hints,
+    code_review_token,
+    comments_token,
+    patchset_token,
+    primary_attention_hint,
+    verified_token,
+)
+from gerrit_workflow_tools.render.style import (
     ANSI_DIM,
     ANSI_DIM_GRAY,
     ANSI_GREEN,
@@ -18,21 +31,8 @@ from gerrit_workflow_tools.cli_style import (
     color_text,
     format_link,
     is_color_enabled,
-    is_hyperlink_enabled,
+    truncate,
     visible_len,
-)
-from gerrit_workflow_tools.core.attention import Attention
-from gerrit_workflow_tools.core.ci_links import CiLink, CiPipeline
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
-from gerrit_workflow_tools.render.status_fmt import (
-    PRIVATE,
-    SUBMITTABLE,
-    attention_hints,
-    code_review_token,
-    comments_token,
-    patchset_token,
-    primary_attention_hint,
-    verified_token,
 )
 from gerrit_workflow_tools.summary_highlight import SummaryHighlighter
 
@@ -40,7 +40,8 @@ from gerrit_workflow_tools.summary_highlight import SummaryHighlighter
 # Fixed width for the abbreviated SHA so status columns line up across commits.
 _STATUS_SHA_COL_WIDTH = 8
 
-_DETAIL_LABEL_WIDTH = len("Change-Id:")
+# A subject cut to fit the terminal keeps at least this much, even if the row then wraps.
+MIN_SUBJECT_WIDTH = 20
 
 _PATCHSET_COLOR: dict[str, str] = {
     "a": ANSI_DIM,
@@ -88,10 +89,13 @@ def _status_sha_column(label: str) -> str:
 
 
 def fmt_summary_strike(summary: str) -> str:
-    """Strike through the commit summary (ANSI SGR 9, or combining chars without a TTY)."""
+    """Strike through the commit summary (ANSI SGR 9) when colour is on; else plain, so ``grep`` still finds it.
+
+    The ``# abandoned`` hint says it either way.
+    """
     if is_color_enabled():
         return f"{ANSI_STRIKE}{summary}{ANSI_RESET}"
-    return "".join(f"{c}̶" for c in summary)
+    return summary
 
 
 def fmt_patchset_column(commit: LogCommit) -> str:
@@ -112,10 +116,11 @@ def fmt_code_review(cr: int | None) -> str:
     return color_text(tok, _CODE_REVIEW_COLOR.get(tok, ANSI_DIM))
 
 
-def fmt_comments(count: int) -> str:
-    """Three-char comment indicator with ANSI color."""
+def fmt_comments(count: int, to_answer: int | None = None) -> str:
+    """Three-char comment indicator with ANSI color: dim when none of them is left to answer (*to_answer*,
+    else every one is): each waits on the other side or on your push."""
     tok = comments_token(count)
-    return color_text(tok, ANSI_YELLOW if count > 0 else ANSI_DIM)
+    return color_text(tok, ANSI_YELLOW if (count if to_answer is None else to_answer) > 0 else ANSI_DIM)
 
 
 def primary_line_prefix(commit: LogCommit, layout: RowLayout = DEFAULT_LAYOUT) -> str:
@@ -125,7 +130,7 @@ def primary_line_prefix(commit: LogCommit, layout: RowLayout = DEFAULT_LAYOUT) -
     if commit.pushed:
         verified = fmt_verified(commit.verified)
         cr = fmt_code_review(commit.code_review)
-        comments = fmt_comments(commit.comments_unresolved)
+        comments = fmt_comments(commit.comments_unresolved, commit.comments_to_answer)
     else:
         verified = "   "
         cr = "    "
@@ -136,14 +141,6 @@ def primary_line_prefix(commit: LogCommit, layout: RowLayout = DEFAULT_LAYOUT) -
 def continuation_indent(commit: LogCommit, layout: RowLayout = DEFAULT_LAYOUT) -> int:
     """Column where the subject starts; continuation lines align using visible_len on the prefix."""
     return visible_len(primary_line_prefix(commit, layout))
-
-
-def _detail_label(text: str) -> str:
-    return color_text(text.ljust(_DETAIL_LABEL_WIDTH), ANSI_DIM)
-
-
-def _detail_value_pad() -> str:
-    return " " * (_DETAIL_LABEL_WIDTH + 1)
 
 
 def primary_line(
@@ -158,106 +155,6 @@ def primary_line(
     return f"{primary_line_prefix(commit, layout)}{summ}"
 
 
-def _ci_state_color(state: str, *, outdated: bool = False) -> str:
-    if outdated:
-        return ANSI_DIM_GRAY
-    if state == "FAILED":
-        return ANSI_RED
-    if state == "SUCCESSFUL":
-        return ANSI_GREEN
-    return ANSI_DIM
-
-
-def _format_ci_link_body(link: CiLink) -> str:
-    """OSC 8 label when hyperlinks are on; otherwise ``label url``."""
-    if is_hyperlink_enabled():
-        return format_link(link.url, label=link.label)
-    return f"{link.label} {link.url}"
-
-
-def _format_ci_pipeline_item(pipeline: CiPipeline) -> str:
-    color = _ci_state_color(pipeline.state, outdated=pipeline.outdated)
-    if pipeline.url and is_hyperlink_enabled():
-        return color_text(format_link(pipeline.url, label=pipeline.label), color)
-    if pipeline.url:
-        return color_text(f"{pipeline.label} {pipeline.url}", color)
-    return color_text(pipeline.label, color)
-
-
-def _pipelines_for_display(commit: LogCommit, *, verbose_level: int = 1) -> list[CiPipeline]:
-    if commit.ci_pipelines:
-        pipelines = commit.ci_pipelines
-    elif commit.ci_links:
-        pipelines = [CiPipeline(label=link.label, state="FAILED", url=link.url) for link in commit.ci_links]
-    else:
-        pipelines = [CiPipeline(label=name, state="FAILED", url=None) for name in commit.ci_failures]
-
-    if verbose_level >= 2:
-        return pipelines
-    return [p for p in pipelines if p.state == "FAILED" or p.outdated]
-
-
-def format_ci_lines(commit: LogCommit, *, verbose_level: int = 1) -> list[str]:
-    """Indented CI continuation lines, or empty when there is no CI data."""
-    pipelines = _pipelines_for_display(commit, verbose_level=verbose_level)
-    if not pipelines:
-        return []
-
-    label = _detail_label("CI:")
-    if is_hyperlink_enabled():
-        items = " ".join(_format_ci_pipeline_item(p) for p in pipelines)
-        return [f"{label} {items}"]
-
-    lines = [f"{label} {_format_ci_pipeline_item(pipelines[0])}"]
-    pad = _detail_value_pad()
-    for pipeline in pipelines[1:]:
-        lines.append(f"{pad}{_format_ci_pipeline_item(pipeline)}")
-    return lines
-
-
-def format_change_id_line(change_id: str | None) -> str | None:
-    if not change_id:
-        return None
-    return f"{_detail_label('Change-Id:')} {change_id}"
-
-
-def format_reviewers_line(commit: LogCommit) -> str | None:
-    """``Reviewers: alice, bob (cc: carol)``, or ``None`` when Gerrit lists nobody on the change."""
-    reviewers = [r.slug for r in commit.reviewers if not r.cc]
-    ccs = [r.slug for r in commit.reviewers if r.cc]
-    if not reviewers and not ccs:
-        return None
-    parts = [", ".join(reviewers)] if reviewers else []
-    if ccs:
-        parts.append(color_text(f"(cc: {', '.join(ccs)})", ANSI_DIM))
-    return f"{_detail_label('Reviewers:')} {' '.join(parts)}"
-
-
-def continuation_lines(
-    commit: LogCommit,
-    *,
-    verbose_level: int = 0,
-    show_change_id: bool = False,
-) -> list[str]:
-    """Continuation detail lines below the primary oneline row."""
-    lines: list[str] = []
-    if verbose_level >= 1:
-        lines.extend(format_ci_lines(commit, verbose_level=verbose_level))
-        reviewers_line = format_reviewers_line(commit)
-        if reviewers_line:
-            lines.append(reviewers_line)
-    if show_change_id:
-        change_line = format_change_id_line(commit.change_id)
-        if change_line:
-            lines.append(change_line)
-    return lines
-
-
-def extra_detail_lines(commit: LogCommit) -> list[str]:
-    """CI continuation lines for ``ger show`` and other compact detail views."""
-    return format_ci_lines(commit, verbose_level=1)
-
-
 _HINT_COLOR: dict[str, str] = {
     Attention.ABANDONED: ANSI_RED,
     Attention.MERGED_DRIFT: ANSI_RED,
@@ -265,13 +162,14 @@ _HINT_COLOR: dict[str, str] = {
     PRIVATE: ANSI_DIM_GRAY,
     Attention.CI_FAILED: ANSI_RED,
     Attention.UNRESOLVED_COMMENTS: ANSI_YELLOW,
+    Attention.DRAFTS_TO_PUBLISH: ANSI_DIM_GRAY,
     Attention.NO_REVIEWERS: ANSI_DIM_GRAY,
     SUBMITTABLE: ANSI_GREEN,
     Attention.AHEAD_OF_GERRIT: ANSI_YELLOW,
     Attention.DIVERGED: ANSI_RED,
     Attention.OUTDATED_PATCHSET: ANSI_RED,
     Attention.REVIEW_ISSUES: ANSI_YELLOW,
-    Attention.CHAIN_BLOCKED: ANSI_DIM_GRAY,
+    MERGED: ANSI_GREEN,
 }
 """Colour per hint key; a terminal hint not listed (missing Change-Id, not-pushed, …) is yellow."""
 
@@ -329,10 +227,14 @@ def oneline_body(
     return base
 
 
-def attention_summary(commit: LogCommit) -> str:
-    """One line on what *commit* needs: its attention reasons, else whether Gerrit has it."""
+def attention_summary(commit: LogCommit, *, leave_out: frozenset[str] = frozenset()) -> str:
+    """One line on what *commit* needs: its attention reasons (but *leave_out*), else whether Gerrit has it.
+
+    Empty when every reason is left out (a line of its own says it).
+    """
     if commit.attention_reasons:
-        return "attention: " + ", ".join(commit.attention_reasons)
+        reasons = [reason for reason in commit.attention_reasons if reason not in leave_out]
+        return "attention: " + ", ".join(reasons) if reasons else ""
     if not commit.pushed:
         return "not on Gerrit"
     return "ok"
@@ -347,22 +249,18 @@ def votes_text(commit: LogCommit) -> str:
 
 
 def show_headline(commit: LogCommit) -> str:
-    """``commit <sha> <status cols>  # <attention>`` — same tokens as ``ger log``."""
-    sha = color_short_sha(commit.short_sha)
-    push = fmt_patchset_column(commit)
+    """``commit <sha> <status cols>  # <attention>`` — same tokens as ``ger log``, with no padding at the end."""
+    parts = [f"commit {color_short_sha(commit.short_sha)}", fmt_patchset_column(commit)]
     if commit.pushed:
-        verified = fmt_verified(commit.verified)
-        cr = fmt_code_review(commit.code_review)
-        comments = fmt_comments(commit.comments_unresolved)
-    else:
-        verified = "   "
-        cr = "    "
-        comments = "   "
-    base = f"commit {sha} {push} {verified} {cr} {comments}"
+        # A column's own padding (``v? ``) lines rows up in ger log; a headline stands alone.
+        v, cr = verified_token(commit.verified), code_review_token(commit.code_review)
+        parts += [color_text(v.strip(), _VERIFIED_COLOR.get(v, ANSI_DIM))]
+        parts += [color_text(cr.strip(), _CODE_REVIEW_COLOR.get(cr, ANSI_DIM))]
+        if commit.comments_unresolved > 0:
+            parts.append(fmt_comments(commit.comments_unresolved, commit.comments_to_answer))
+    base = " ".join(parts)
     suffix = attention_suffix(commit)
-    if suffix:
-        return f"{base}  {suffix}"
-    return base
+    return f"{base}  {suffix}" if suffix else base
 
 
 def oneline_line(
@@ -382,3 +280,30 @@ def oneline_line(
             return f"{body}{' ' * pad}{url_text}"
         return f"{body}  {url_text}"
     return body
+
+
+def fit_subjects(
+    commits: list[LogCommit], width: int, *, show_url: bool, layout: RowLayout = DEFAULT_LAYOUT
+) -> list[LogCommit]:
+    """*commits* with each subject cut (``…``) so its row, hints and URL included, fits *width* columns.
+
+    Hints line up in one column and URLs in another, so a row leaves room for the widest of each.
+    A row without hints may use theirs.
+    """
+    if not commits:
+        return commits
+    prefix = max(visible_len(primary_line_prefix(c, layout)) for c in commits)
+    all_hints = layout.all_hints
+    hints = max(
+        (visible_len(attention_suffix(c, all_hints=all_hints)) + 2 for c in commits if attention_tokens(c)), default=0
+    )
+    url = max(
+        (visible_len(format_link(c.gerrit_url)) + 2 for c in commits if show_url and c.gerrit_url),
+        default=0,
+    )
+    fitted: list[LogCommit] = []
+    for commit in commits:
+        room = max(width - prefix - url - (hints if attention_tokens(commit) else 0), MIN_SUBJECT_WIDTH)
+        cut = truncate(commit.summary, room)
+        fitted.append(replace(commit, summary=cut) if cut != commit.summary else commit)
+    return fitted

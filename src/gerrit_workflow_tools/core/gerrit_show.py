@@ -6,11 +6,12 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from gerrit_workflow_tools.core.annotated_stack import annotate
-from gerrit_workflow_tools.core.attention import as_your_review
+from gerrit_workflow_tools.core.annotated_targets import annotate_targets
+from gerrit_workflow_tools.core.attention import Attention, as_your_review
 from gerrit_workflow_tools.core.changeish import unresolved_change_message, unresolved_rev_message
 from gerrit_workflow_tools.core.ci_content import CiContent
 from gerrit_workflow_tools.core.ci_content_service import CiContentService
+from gerrit_workflow_tools.core.comment_chain import CommentChain
 from gerrit_workflow_tools.core.comment_chains import CommentSelection, merge_chains
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.gerrit.change_resolution import (
@@ -22,12 +23,14 @@ from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.changes import ChangeApi
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest, GerritUnavailableError, norm_change_id
 from gerrit_workflow_tools.core.gerrit.service import GerritService
-from gerrit_workflow_tools.core.gerrit_change_status import CommentChain, LogCommit, PatchsetStatus
+from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.git_run import commit_sha_or_none
-from gerrit_workflow_tools.core.inbox import to_review_needs_you_as_reviewer, waiting_on_your_review
+from gerrit_workflow_tools.core.inbox import review_turns, to_review_needs_you_as_reviewer
 from gerrit_workflow_tools.core.local_comments import local_chains_of
 from gerrit_workflow_tools.core.stack import (
     Commit,
+    CommitMeta,
+    StackSnapshot,
     abbreviated_sha,
     commits_in_range,
     get_stack_snapshot,
@@ -42,6 +45,8 @@ class ShowCommitResolution:
     row: Commit
     is_local_commit: bool
     resolution: Resolution
+    gerrit_meta: CommitMeta | None = None
+    """A change with no local commit: its author, date and message as Gerrit has them, when it sent them."""
 
     @property
     def shown_triplet(self) -> str | None:
@@ -78,7 +83,19 @@ def _row_from_gerrit_change(change: ChangeView) -> Commit:
         raise ChangeResolutionError("Gerrit change has no change_id")
     summary = change.subject
     short = abbreviated_sha(sha) or "???????"
-    return Commit(sha=sha, short_sha=short, subject=summary, body="", change_id=change_id)
+    meta = gerrit_commit_meta(change)
+    return Commit(sha=sha, short_sha=short, subject=summary, body=meta.body if meta else "", change_id=change_id)
+
+
+def gerrit_commit_meta(change: ChangeView) -> CommitMeta | None:
+    """The current patchset's author, date and whole message as Gerrit has them (``CURRENT_COMMIT``);
+    ``None`` when Gerrit did not send the commit."""
+    revision = change.revisions.get(change.current_revision or "")
+    if revision is None or revision.message is None:
+        return None
+    name, email, date = revision.author or ("", None, None)
+    when = date.isoformat() if date else ""
+    return CommitMeta(author_line=f"{name} <{email}>" if email else name, date=when, body=revision.message.rstrip("\n"))
 
 
 def _row_from_local_commit(cwd: Path | str, sha: str) -> Commit:
@@ -92,7 +109,7 @@ def resolve_show_commit_row(
     *,
     settings: Settings,
     branch: str | None = None,
-    changes: ChangeApi | None = None,
+    changes: ChangeApi,
 ) -> ShowCommitResolution:
     """Resolve one `ger show` argument via the shared changeish core.
 
@@ -114,10 +131,9 @@ def resolve_show_commit_row(
     if resolution.selected is None:
         raise ChangeResolutionError(unresolved_change_message(raw_arg))
 
-    get_change = changes.get if changes is not None else client.get_change
-    change = ChangeView.from_payload(get_change(resolution.selected.triplet))
+    change = ChangeView.from_payload(changes.get(resolution.selected.triplet))
     row = _row_from_gerrit_change(change)
-    return ShowCommitResolution(row=row, is_local_commit=False, resolution=resolution)
+    return ShowCommitResolution(row, False, resolution, gerrit_commit_meta(change))
 
 
 def resolve_range_endpoint_sha(
@@ -127,7 +143,7 @@ def resolve_range_endpoint_sha(
     *,
     settings: Settings,
     branch: str | None = None,
-    changes: ChangeApi | None = None,
+    changes: ChangeApi,
 ) -> str:
     """Resolve a range endpoint changeish to a local commit SHA."""
     raw = arg.strip()
@@ -152,8 +168,7 @@ def resolve_range_endpoint_sha(
         for commit in get_stack_snapshot(cwd, branch, settings=settings).carrying(change_id):
             return commit.sha
         if resolution.selected is not None:
-            get_change = changes.get if changes is not None else client.get_change
-            rev = ChangeView.from_payload(get_change(resolution.selected.triplet)).current_revision
+            rev = ChangeView.from_payload(changes.get(resolution.selected.triplet)).current_revision
             if rev is not None:
                 local = commit_sha_or_none(cwd, rev)
                 if local is not None:
@@ -202,7 +217,7 @@ def expand_show_range(
     *,
     settings: Settings,
     branch: str | None = None,
-    changes: ChangeApi | None = None,
+    changes: ChangeApi,
 ) -> list[ShowCommitResolution]:
     """Expand a changeish-resolved ``A..B`` / ``A...B`` range to local commits (oldest first)."""
     parsed = parse_show_range(arg)
@@ -220,9 +235,10 @@ def expand_stack_range(
     *,
     branch: str | None = None,
     settings: Settings | None = None,
+    head: str = "HEAD",
 ) -> list[ShowCommitResolution]:
-    """Oldest-first commits in ``upstream_tip..HEAD``."""
-    snap = get_stack_snapshot(cwd, branch, settings=settings)
+    """Oldest-first commits in ``upstream_tip..head``."""
+    snap = get_stack_snapshot(cwd, branch, head=head, settings=settings)
     return _local_resolutions(snap.commits, input_arg="--stack")
 
 
@@ -244,20 +260,22 @@ def resolve_show_targets(
     settings: Settings,
     stack: bool = False,
     branch: str | None = None,
-    changes: ChangeApi | None = None,
+    changes: ChangeApi,
+    head: str = "HEAD",
 ) -> list[ShowCommitResolution]:
     """Resolve positional changeishes / ranges and optional ``--stack`` into a deduped list.
 
-    With no *args* and ``stack=False``, resolves ``HEAD``. With *changes* (the service's
-    :class:`ChangeApi`) Gerrit is asked through the cache. Order: ``--stack`` commits first
+    With no *args* and ``stack=False``, resolves *head*: ``HEAD``, or what it stands for
+    (``run.repo.head``), which also tops the ``--stack``. Gerrit is asked through *changes* (the
+    service's :class:`ChangeApi`), so through the cache. Order: ``--stack`` commits first
     (oldest-first), then each positional arg in order (ranges oldest-first). Duplicates
     (same Change-Id, else same SHA) keep the first occurrence.
     """
     pieces: list[ShowCommitResolution] = []
     if stack:
-        pieces.extend(expand_stack_range(cwd, branch=branch, settings=settings))
+        pieces.extend(expand_stack_range(cwd, branch=branch, settings=settings, head=head))
     if not args and not stack:
-        pieces.append(resolve_show_commit_row(cwd, "HEAD", client, settings=settings, branch=branch, changes=changes))
+        pieces.append(resolve_show_commit_row(cwd, head, client, settings=settings, branch=branch, changes=changes))
     for raw in args:
         if parse_show_range(raw) is not None:
             pieces.extend(expand_show_range(cwd, raw, client, settings=settings, branch=branch, changes=changes))
@@ -282,6 +300,8 @@ class ShownCommit:
     """**CI content** per failed **CI link**; ``None`` when it was not asked for."""
     gerrit_unavailable: GerritUnavailableError | None = None
     """Why Gerrit could not be asked; :attr:`commit` then holds local state only."""
+    blocked_by: LogCommit | None = None
+    """The commit of the local stack that keeps this one from being submitted, when one does."""
 
     @property
     def ci_verdict_contents(self) -> list[CiContent] | None:
@@ -295,7 +315,7 @@ class ShownCommit:
 
 
 def _mark_waiting_on_you(service: GerritService, commits: list[LogCommit]) -> None:
-    """Of *commits*, each that waits on your review leads with that (:func:`as_your_review`).
+    """Of *commits*, each you review leads with whose turn it is (:func:`as_your_review`).
 
     Commits of the local stack are asked too: a change checked out for review (``ger review``), or
     a colleague's change your work sits on, is in the stack and still waits on you. The query's own
@@ -315,12 +335,12 @@ def _mark_waiting_on_you(service: GerritService, commits: list[LogCommit]) -> No
         pushed = [c for c in pushed if any(r.account_id == me and not r.cc for r in c.reviewers)]
     numbers = [c.number for c in pushed if c.number is not None]
     try:
-        asked = waiting_on_your_review(service, numbers)
+        turns = review_turns(service, numbers)
     except GerritApiError:
         return
     for commit in commits:
-        if commit.number in asked:
-            commit.attention_reasons = as_your_review(commit.attention_reasons)
+        if commit.number in turns:
+            commit.attention_reasons = as_your_review(commit.attention_reasons, your_turn=turns[commit.number])
 
 
 def load_shown_commits(
@@ -331,21 +351,24 @@ def load_shown_commits(
     context_padding: int | None = None,
     fetch_ci_pipelines: bool = False,
     ci: CiContentService | None = None,
+    stack: StackSnapshot | None = None,
 ) -> list[ShownCommit]:
     """Overlay, attention, comment chains and (with *ci*) **CI content** for *targets*, in order.
 
     A target that waits on your review (the *to review* query matches it, in any project and with
     no limit) leads with that.
 
-    *targets* must be in stack order for chain-blocking attention. A CI link that cannot be
-    fetched stays on its result; nothing here raises for it.
+    A target in the local *stack* is judged within it, as ``ger log`` judges it
+    (:func:`annotate_targets`). A CI link that cannot be fetched stays on its result; nothing
+    here raises for it.
     """
-    annotated = annotate(
+    annotated = annotate_targets(
         [t.row for t in targets],
         service=service,
-        cwd=service.cwd,
-        fetch_ci_pipelines=fetch_ci_pipelines,
+        stack=stack,
+        local=[t.is_local_commit for t in targets],
         triplets=[t.shown_triplet for t in targets],
+        fetch_ci_pipelines=fetch_ci_pipelines,
     )
     commits = annotated.commits
     if len(commits) != len(targets):
@@ -354,7 +377,7 @@ def load_shown_commits(
         _mark_waiting_on_you(service, commits)
     per_commit: list[list[CiContent] | None] = [None] * len(commits)
     if ci is not None:
-        per_commit = list(ci.fetch_each([(commit.ci_links, commit.sha or None) for commit in commits]))
+        per_commit = list(ci.fetch_for_commits(commits))
     shown: list[ShownCommit] = []
     for target, commit, ci_contents in zip(targets, commits, per_commit, strict=True):
         rest_key = gerrit_rest_key(commit, target.resolution, service)
@@ -365,5 +388,6 @@ def load_shown_commits(
             )
         if rest_key:
             chains = merge_chains(chains, local_chains_of(service, rest_key, commit.sha or None, comments=comments))
-        shown.append(ShownCommit(target, commit, chains, ci_contents, annotated.gerrit_unavailable))
+        blocked_by = annotated.blocker if Attention.CHAIN_BLOCKED in commit.attention_reasons else None
+        shown.append(ShownCommit(target, commit, chains, ci_contents, annotated.gerrit_unavailable, blocked_by))
     return shown

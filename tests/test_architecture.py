@@ -10,11 +10,13 @@ Adding an entry is a design decision for a human, not a way to get a change thro
 
 from __future__ import annotations
 
+import argparse
 import ast
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from gerrit_workflow_tools.bash_completion_generator import _parser_builders
 from gerrit_workflow_tools.cli_ger import _COMMANDS
 
 
@@ -145,11 +147,7 @@ def test_render_does_not_import_cli() -> None:
     _check(
         "render/ imports the CLI layer",
         found,
-        {
-            # Backlog: "Styling below the CLI" — ANSI helpers live in cli_style.py.
-            "render/comments.py -> cli_style.py": "styling below the CLI",
-            "render/commit_row.py -> cli_style.py": "styling below the CLI",
-        },
+        {},
         "render/ formats domain objects; it must not reach into cli_*.",
     )
 
@@ -185,6 +183,26 @@ def test_no_private_names_imported_across_modules() -> None:
             "bash_completion_generator.py -> cli_ger.py:_COMMANDS": "command registry",
         },
         "Promote the helper to a public name in its owning module (move it down a layer if needed). Never copy it.",
+    )
+
+
+def test_argument_groups_come_from_cli_args() -> None:
+    """The shared argparse groups have one home, cli_args.py; cli_common.py is the runtime."""
+    defined = {
+        node.name
+        for node in ast.parse(SOURCES["cli_args.py"]).body
+        if isinstance(node, ast.FunctionDef) and not node.name.startswith("_")
+    }
+    found = {
+        f"{i.importer} -> {i.name}"
+        for i in IMPORTS
+        if i.target == "cli_common.py" and i.name in defined and i.importer != "cli_common.py"
+    }
+    _check(
+        "argument group imported from cli_common.py",
+        found,
+        {},
+        "Import argument groups from cli_args.py.",
     )
 
 
@@ -250,8 +268,18 @@ CONCEPTS = [
     Concept(
         name="y/n confirmation parsing",
         pattern=r"""in \(\s*["']y["']|== ["']y["']|\[[yY]/[nN]\]""",
-        owners={"cli_common.py": "ask_choice and confirm parse every prompt's reply"},
-        fix="Ask through cli_common.confirm, or ask_choice when the answers are not yes and no.",
+        owners={"cli_terminal.py": "ask_choice and confirm parse every prompt's reply"},
+        fix="Ask through cli_terminal.confirm, or ask_choice when the answers are not yes and no.",
+    ),
+    Concept(
+        name="'(s)' plural",
+        pattern=r"(?<![\w.])[a-z]+\(s\)[ ?{,]",  # `draft(s) `, not a call such as `parse(s)`
+        owners={"core/words.py": "counted says a count with its noun, agreeing"},
+        debt={
+            # A substrate module: it may not import core/words.py. Its --debug-log summary only.
+            "core/call_trace.py": "substrate",
+        },
+        fix="The count is known: say it with core.words.counted (`1 draft`, `2 drafts`).",
     ),
 ]
 
@@ -296,11 +324,7 @@ def test_core_has_no_terminal_io() -> None:
     _check(
         "core/ prints or prompts",
         found,
-        {
-            # Backlog: "Core that talks to the terminal".
-            "core/call_trace.py": "core that talks to the terminal",
-            "core/upstream_interactive.py": "core that talks to the terminal",
-        },
+        {},
         "core never prints or prompts. Return data or raise; the command decides what to show or ask.",
     )
 
@@ -334,8 +358,7 @@ MAX_LINES = 400
 # Files already over MAX_LINES, pinned at their size. They may only shrink; lower the
 # number when they do. A file here that must grow needs an extraction commit first.
 SIZE_BASELINE = {
-    "push_input_line.py": 435,
-    "reviewer_catalog.py": 478,
+    "reviewer_catalog.py": 474,
 }
 
 
@@ -361,15 +384,11 @@ def test_module_size_ratchet() -> None:
 # ``# pylint: disable=too-many-*`` silences the signal that a function should be split.
 # Counts per file may only go down.
 TOO_MANY_BASELINE = {
-    "cli_log.py": 4,
-    "cli_sha.py": 2,
-    "cli_show.py": 3,
+    "cli_log.py": 1,
     "core/gerrit/change_view.py": 1,
-    "core/gerrit/service.py": 1,
     "core/gerrit_change_status.py": 1,
     "core/ready_calc.py": 1,
     "core/review_chain.py": 6,
-    "push_input_line.py": 3,
     "rebase_enricher.py": 2,
 }
 
@@ -390,3 +409,139 @@ def test_too_many_disables_ratchet() -> None:
             target = "delete its entry" if n == 0 else f"lower its pin to {n}"
             problems.append(f"{rel}: down to {n} `too-many-*` disables — {target} in TOO_MANY_BASELINE.")
     assert not problems, "\n".join(problems)
+
+
+# --- One flag, one definition ------------------------------------------------------
+
+
+def _command_parsers() -> dict[str, argparse.ArgumentParser]:
+    """Every parser ``ger`` builds, by command (``cache clear`` for a subcommand's)."""
+    found: dict[str, argparse.ArgumentParser] = {}
+
+    def walk(name: str, parser: argparse.ArgumentParser) -> None:
+        found[name] = parser
+        for action in parser._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                for sub, child in action.choices.items():
+                    walk(f"{name} {sub}", child)
+
+    for name, build in sorted(_parser_builders().items()):
+        walk(name, build())
+    return found
+
+
+PARSERS = _command_parsers()
+
+# "With --publish: skip the confirmation." scopes a shared flag to one mode of its command.
+_SCOPED_HELP = re.compile(r"^With --[\w-]+: ")
+
+
+def _flag_definition(action: argparse.Action) -> tuple[object, ...]:
+    text = _SCOPED_HELP.sub("", action.help or "")
+    return (
+        tuple(action.option_strings),
+        type(action).__name__,
+        action.metavar,
+        tuple(action.choices) if action.choices else None,
+        text[:1].upper() + text[1:],
+    )
+
+
+def _flag_uses() -> dict[str, dict[str, argparse.Action]]:
+    """Long flag → command → its action, for every flag more than one command takes."""
+    uses: dict[str, dict[str, argparse.Action]] = {}
+    for command, parser in PARSERS.items():
+        for action in parser._actions:
+            longs = [o for o in action.option_strings if o.startswith("--")]
+            if longs and action.dest != "help":
+                uses.setdefault(longs[0], {})[command] = action
+    return {flag: by_command for flag, by_command in uses.items() if len(by_command) > 1}
+
+
+def test_a_flag_means_one_thing() -> None:
+    """A flag two commands take is one definition: short option, action, metavar and help.
+
+    ``ger show --branch`` and ``ger ci --branch`` are the same question, so they get the same
+    answer from one helper in ``cli_args.py``. A leading ``With --x:`` only scopes the help to a
+    mode of the command. An exception is either a flag that deliberately means something else
+    per command (``--flag``) or one command's own, different flag of that name (``command --flag``).
+    """
+    exceptions = {
+        # Deliberate: the same word, a different thing in each command. Not renamed in this pass.
+        "--all": "push: past the ready boundary; inbox: every project; sha: every ref; fix -a: git commit -a",
+        "--force": "checkout: replace a local version; push: over a diverged patchset; review: move change-<n>",
+        "--discard": "comment: a comment by id; reply: your draft in the chain",
+        "--done": "reply: reply 'Done'; review: leave the review",
+        "--edit": "comment: a comment by id; reword: stop to amend",
+        "--local": "comment: a local draft; setup: this repository's config",
+        "--url": "log, inbox: print URLs (--show-url); setup: the Gerrit URL to use",
+        "--verbose": "each command's own richer output; hidden where it does nothing",
+        "--change": "one helper (add_change_option); the help says what the command does with the change",
+        "--format": "one helper (add_output_format_args); the help names the command's ai view",
+        "checkout --branch": "the branch to put the change on, not the branch whose stack is read",
+        "review --next": "the next change in the review chain, not the next edit-attention commit",
+    }
+    found: set[str] = set()
+    for flag, by_command in _flag_uses().items():
+        definitions = {command: _flag_definition(action) for command, action in by_command.items()}
+        own = {command for command in definitions if f"{command} {flag}" in exceptions}
+        rest = {definitions[command] for command in definitions.keys() - own}
+        # A command's own flag is still needed only while it differs from what the others define.
+        found |= {f"{command} {flag}" for command in own if definitions[command] not in rest}
+        if len(rest) > 1:
+            found.add(flag)
+    _check(
+        "one flag, several definitions",
+        found,
+        exceptions,
+        "Register the flag through its shared helper in cli_args.py (add one there if the flag has none), "
+        "so every command defines it the same way.",
+    )
+
+
+# --- Help text style ---------------------------------------------------------------
+
+
+def _help_texts() -> dict[str, str]:
+    """``command flag`` → help text, for every advertised argument and subcommand of every parser."""
+    texts: dict[str, str] = {}
+    for command, parser in PARSERS.items():
+        for action in parser._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                for choice in action._choices_actions:
+                    if choice.help:
+                        texts[f"{command} {choice.dest}"] = choice.help
+            elif action.help and action.help != argparse.SUPPRESS and action.dest != "help":
+                longs = [o for o in action.option_strings if o.startswith("--")] or [action.dest]
+                texts[f"{command} {longs[0]}"] = action.help
+    return texts
+
+
+def _style_problems(text: str) -> list[str]:
+    text = text.strip()
+    problems = []
+    if text[:1].isalpha() and not text[:1].isupper():
+        problems.append("starts lower case")
+    if not text.endswith("."):
+        problems.append("no final period")
+    if "``" in text or "**" in text:
+        problems.append("RST markup (``code`` or **bold**)")
+    return problems
+
+
+def test_help_text_style() -> None:
+    """The style in the cli_args.py docstring: sentence case, a final period, plain text.
+
+    ``--help`` is printed as is, so RST markup shows up as literal backticks and asterisks.
+    """
+    found = {
+        f"{key}: {', '.join(problems)}"
+        for key, text in _help_texts().items()
+        if (problems := _style_problems(text % {"prog": "ger"} if "%(" in text else text.replace("%%", "%")))
+    }
+    _check(
+        "help text off the house style",
+        found,
+        {},
+        "Sentence case, end with a period, `single backticks` at most (cli_args.py docstring).",
+    )

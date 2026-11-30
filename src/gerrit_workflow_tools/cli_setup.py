@@ -1,37 +1,64 @@
-"""``ger setup`` — interactively configure Gerrit REST credentials in git config."""
+"""``ger setup`` — configure the Gerrit server and credentials, check them, and say what comes next."""
 
 from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
-from gerrit_workflow_tools.cli_common import init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
+from gerrit_workflow_tools.cli_terminal import confirm, prompt_toolkit_can_run
+from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.config_keys import ConfigScope, gerrit_host_key, legacy_key
-from gerrit_workflow_tools.core.config_write import ConfigWrite, apply_config_write
-from gerrit_workflow_tools.core.git_run import git
-from gerrit_workflow_tools.core.upstream_interactive import prompt_toolkit_can_run
-from gerrit_workflow_tools.core.usage import UsageError
-
-
-_PROMPTS: tuple[tuple[str, str, str], ...] = (
-    (
-        "ger.webUrl",
-        "webUrl",
-        "The web URL used to access your Gerrit instance (e.g. https://gerrit.your.domain/).",
-    ),
-    (
-        "ger.<webUrl>.user",
-        "user",
-        "Your Gerrit username.",
-    ),
-    (
-        "ger.<webUrl>.token",
-        "token",
-        "An HTTP token for the Gerrit REST API (see your user settings in the Gerrit web UI).",
-    ),
+from gerrit_workflow_tools.core.config_write import ConfigWrite, apply_config_write, scope_unscoped_secrets
+from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest
+from gerrit_workflow_tools.core.gerrit_setup import (
+    INSECURE_HTTP,
+    needs_insecure_opt_in,
+    normalize_web_url,
+    run_with,
+    signed_in,
+    web_url_problem,
 )
+from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.core.usage import Refusal, UsageError
+from gerrit_workflow_tools.render.wrap import say
+
+
+_WHAT = {
+    "webUrl": "The web URL of your Gerrit server (e.g. https://gerrit.your.domain).",
+    "user": "Your Gerrit username.",
+    "token": "An HTTP password for the Gerrit REST API (Gerrit's web UI: Settings, HTTP Credentials).",
+}
+_INSECURE = "ger.allowInsecureHttp"
+
+
+@dataclass
+class _Values:
+    """What setup is about to save: the URL, that host's user and token (#111), and the http opt-in when given."""
+
+    url: str = ""
+    user: str = ""
+    token: str = ""
+    insecure: bool = False
+
+    def as_config(self) -> dict[str, str]:
+        values = {"ger.webUrl": self.url, self.key("user"): self.user, self.key("token"): self.token}
+        return {**values, _INSECURE: "true"} if self.insecure else values
+
+    def key(self, name: str) -> str:
+        """``ger.<webUrl>.<name>``: where this host's *name* (``user``, ``token``) is saved."""
+        return gerrit_host_key(self.url, name)
+
+
+class _Aborted(Refusal):
+    """An empty answer, end of input or Ctrl-C: nothing was saved."""
 
 
 def _git_config_get(*, global_config: bool, key: str, cwd: Path | None) -> str | None:
@@ -50,162 +77,175 @@ def _git_config_get(*, global_config: bool, key: str, cwd: Path | None) -> str |
     return None
 
 
-def _existing(*, global_config: bool, keys: tuple[str, ...], cwd: Path | None) -> str | None:
-    """The first of *keys* set at the setup scope."""
-    return next((v for key in keys if (v := _git_config_get(global_config=global_config, key=key, cwd=cwd))), None)
+def _saved(url: str, *, global_config: bool, cwd: Path | None) -> tuple[str, str]:
+    """The user and token saved for *url* at the setup scope: the host's, else the unscoped ones."""
+
+    def get(name: str) -> str:
+        keys = (gerrit_host_key(url, name), f"ger.{name}") if url else (f"ger.{name}",)
+        return next((v for key in keys if (v := _git_config_get(global_config=global_config, key=key, cwd=cwd))), "")
+
+    return get("user"), get("token")
 
 
-def _scope(global_config: bool) -> ConfigScope:
-    return ConfigScope.GLOBAL if global_config else ConfigScope.LOCAL
-
-
-def _git_config_set(*, global_config: bool, key: str, value: str, cwd: Path | None) -> None:
-    apply_config_write(cwd, ConfigWrite(key, "set", value, _scope(global_config)))
-
-
-def _normalize_web_url(raw: str) -> str:
-    return raw.strip().rstrip("/")
-
-
-def _validate_web_url(raw: str) -> str | None:
-    value = _normalize_web_url(raw)
-    if not value:
-        return "webUrl is required."
-    parsed = urlparse(value)
-    if parsed.scheme not in ("http", "https"):
-        return "webUrl must start with http:// or https://."
-    if not parsed.netloc:
-        return "webUrl must include a host name."
-    if parsed.path not in ("", "/"):
-        return "webUrl should be the instance base URL only (no path after the host)."
-    return None
-
-
-def _prompt_value(
-    session,
-    *,
-    label: str,
-    description: str,
-    default: str = "",
-    is_password: bool = False,
-    allow_empty: bool = False,
-) -> str | None:
-    print(description, file=sys.stderr)
+def _ask(session: Any, label: str, *, default: str = "", secret: bool = False, keep: bool = False) -> str:
+    """One answer from the prompt session; empty (unless *keep*: then the existing value stays) aborts."""
     try:
-        raw = session.prompt(
-            f"{label}: ",
-            default=default,
-            is_password=is_password,
-        )
+        value = session.prompt(f"{label}: ", default=default, is_password=secret).strip()
     except (EOFError, KeyboardInterrupt):
-        print("Aborted.", file=sys.stderr)
-        return None
-    value = raw.strip()
-    if not value and not allow_empty:
-        print(f"error: {label} is required.", file=sys.stderr)
-        return None
+        value = ""
+    if not value and not keep:
+        raise _Aborted("setup aborted: nothing was saved")
     return value
 
 
-def _run_interactive_setup(*, global_config: bool, cwd: Path | None) -> int:
-    if not prompt_toolkit_can_run():
-        print(
-            "Set git config manually, e.g.:\n"
-            "  git config --global ger.webUrl https://gerrit.example.com\n"
-            "  git config --global ger.https://gerrit.example.com.user YOUR_USER\n"
-            "  git config --global ger.https://gerrit.example.com.token YOUR_TOKEN",
-            file=sys.stderr,
-        )
-        raise UsageError("ger setup requires an interactive terminal")
+def _ask_url(session: Any, settings: Settings, start: _Values) -> tuple[str, bool]:
+    """The web URL, asked until it will do; with whether plain http was allowed for it here."""
+    print(_WHAT["webUrl"], file=sys.stderr)
+    default = start.url
+    while True:
+        url = normalize_web_url(_ask(session, "webUrl", default=default))
+        if problem := web_url_problem(url):
+            print(f"{problem}.", file=sys.stderr)
+            default = f"https://{url}" if "://" not in url else url
+            continue
+        if not needs_insecure_opt_in(url, settings) or (start.insecure and url == start.url):
+            return url, start.insecure and url == start.url
+        print(f"{INSECURE_HTTP}.", file=sys.stderr)
+        if confirm(f"Allow plain http for {url} ({_INSECURE} true)?", default=False):
+            return url, True
+        print("Not over plain http, then: give the server's https:// URL.", file=sys.stderr)
+        default = "https://" + url.removeprefix("http://")
 
-    scope = "global" if global_config else "local"
-    print(f"Configure Gerrit credentials ({scope} git config).", file=sys.stderr)
-    print("Press Enter on an empty line to abort.\n", file=sys.stderr)
 
+def _ask_values(
+    settings: Settings, saved: Callable[[str], tuple[str, str]], start: _Values, *, url: bool = True
+) -> _Values:
+    """The values from the prompts, *start* (what was typed before), else what is *saved* for the URL, as the defaults.
+
+    Not the URL when *url* is false: Gerrit answered there, only the credentials were refused.
+    """
     from prompt_toolkit import PromptSession
 
     session: PromptSession[str] = PromptSession()
-    existing_web = _git_config_get(global_config=global_config, key="ger.webUrl", cwd=cwd)
+    values = _Values(url=start.url, insecure=start.insecure)
+    if url:
+        values.url, values.insecure = _ask_url(session, settings, start)
+    saved_user, saved_token = saved(values.url)
+    print(_WHAT["user"], file=sys.stderr)
+    values.user = _ask(session, "user", default=start.user or saved_user)
+    kept = start.token or saved_token
+    print("Leave it empty to keep the token you have." if kept else _WHAT["token"], file=sys.stderr)
+    values.token = _ask(session, "token", secret=True, keep=bool(kept)) or kept
+    return values
 
-    web_url = _prompt_value(
-        session,
-        label="webUrl",
-        description=_PROMPTS[0][2],
-        default=existing_web or "",
+
+def _flag_values(args: argparse.Namespace, saved_url: str, saved: Callable[[str], tuple[str, str]]) -> _Values:
+    """The values from the flags, else as saved; refused, before anything is saved, when one is missing or wrong."""
+    token = Path(args.token_file).read_text(encoding="utf-8") if args.token_file not in (None, "-") else None
+    if args.token_file == "-":
+        token = sys.stdin.read()
+    url = normalize_web_url(args.url or saved_url)
+    saved_user, saved_token = saved(url)
+    values = _Values(
+        url=url,
+        user=(args.user or saved_user).strip(),
+        token=(token or saved_token).strip(),
+        insecure=args.allow_insecure_http,
     )
-    if web_url is None:
-        return 1
-    web_err = _validate_web_url(web_url)
-    if web_err:
-        print(f"error: {web_err}", file=sys.stderr)
-        return 1
-    web_url = _normalize_web_url(web_url)
-    user_key, token_key = gerrit_host_key(web_url, "user"), gerrit_host_key(web_url, "token")
-    existing_user = _existing(global_config=global_config, keys=(user_key, "ger.user"), cwd=cwd)
-    unscoped_token = _git_config_get(global_config=global_config, key="ger.token", cwd=cwd)
-    existing_token = _existing(global_config=global_config, keys=(token_key,), cwd=cwd) or unscoped_token
-
-    user = _prompt_value(
-        session,
-        label="user",
-        description=_PROMPTS[1][2],
-        default=existing_user or "",
-    )
-    if user is None:
-        return 1
-
-    token_hint = "Leave empty to keep the existing token." if existing_token else _PROMPTS[2][2]
-    token = _prompt_value(
-        session,
-        label="token",
-        description=token_hint,
-        default="",
-        is_password=True,
-        allow_empty=bool(existing_token),
-    )
-    if token is None:
-        return 1
-    if not token:
-        token = existing_token or ""
-    if not token:
-        print("error: token is required.", file=sys.stderr)
-        return 1
-
-    _git_config_set(global_config=global_config, key="ger.webUrl", value=web_url, cwd=cwd)
-    _git_config_set(global_config=global_config, key=user_key, value=user, cwd=cwd)
-    _git_config_set(global_config=global_config, key=token_key, value=token, cwd=cwd)
-
-    print(
-        f"\nConfigured ({scope}): ger.webUrl={web_url!r}, {user_key}={user!r}, {token_key}=<set>",
-        file=sys.stderr,
-    )
-    _scope_unscoped_secrets(global_config=global_config, web_url=web_url, cwd=cwd)
-    return 0
+    missing = [
+        flag
+        for flag, value in (("--url", values.url), ("--user", values.user), ("--token-file", values.token))
+        if not value
+    ]
+    if missing:
+        raise UsageError(
+            f"no terminal to ask in: give {', '.join(missing)} "
+            "(e.g. ger setup --url https://gerrit.example.com --user YOU --token-file - <token.txt)"
+        )
+    if problem := web_url_problem(values.url):
+        raise UsageError(problem)
+    return values
 
 
-def _scope_unscoped_secrets(*, global_config: bool, web_url: str, cwd: Path | None) -> None:
-    """Remove ``ger.token`` / ``ger.password`` (and old names) at the setup scope: they go to any host.
+def _save(values: _Values, *, global_config: bool, cwd: Path | None) -> None:
+    """Write the values at the setup scope, say where, and move the unscoped secrets to the host."""
+    scope = ConfigScope.GLOBAL if global_config else ConfigScope.LOCAL
+    for key, value in values.as_config().items():
+        apply_config_write(cwd, ConfigWrite(key, "set", value, scope))
+    keys = ", ".join(key for key in values.as_config() if key != values.key("token"))
+    where = "global" if global_config else "repository"
+    print(f"saved to your {where} git config: {keys} and {values.key('token')}", file=sys.stderr)
+    _scope_unscoped_secrets(values.url, scope=scope, cwd=cwd)
+
+
+def _scope_unscoped_secrets(web_url: str, *, scope: ConfigScope, cwd: Path | None) -> None:
+    """Remove ``ger.token`` / ``ger.password`` (and old names) at *scope*: they go to any host.
 
     The token was just written for the host; a password moves to ``ger.<webUrl>.password``
     unless the host has one, so no secret is lost.
     """
-    for name in ("token", "password"):
-        unscoped = _git_config_get(global_config=global_config, key=f"ger.{name}", cwd=cwd)
-        if not unscoped:
+    for key in scope_unscoped_secrets(cwd, web_url, (scope,)):
+        name = key.new.rsplit(".", 1)[1]
+        print(f"Moved the unscoped ger.{name} to {key.new}: it went to any host ger.webUrl named.", file=sys.stderr)
+
+
+def _run_setup(args: argparse.Namespace, run: RunContext, gerrit: GerritRest | None) -> int:
+    global_config = not args.local
+    cwd = run.cwd
+    saved_url = _git_config_get(global_config=global_config, key="ger.webUrl", cwd=cwd) or ""
+    saved = partial(_saved, global_config=global_config, cwd=cwd)
+    flags_given = bool(args.url and args.user and args.token_file)
+    interactive = not flags_given and prompt_toolkit_can_run()
+    if interactive:
+        where = "your global" if global_config else "this repository's"
+        print(f"Configure ger for your Gerrit ({where} git config).", file=sys.stderr)
+        print("An empty answer stops; nothing is saved until Gerrit accepts the credentials.\n", file=sys.stderr)
+        values = _Values(saved_url, insecure=args.allow_insecure_http)
+    else:
+        values = _flag_values(args, saved_url, saved)
+        if needs_insecure_opt_in(values.url, run.settings) and not values.insecure:
+            raise UsageError(f"{INSECURE_HTTP}; to use it anyway, add --allow-insecure-http ({_INSECURE} true)")
+    # Gerrit refused the credentials at the URL in use (saved here, or the repository's): those alone are asked.
+    if args.credentials and not values.url:
+        values.url = run.settings.gerrit_web_url or ""
+    ask_url = not (args.credentials and values.url)
+    while True:
+        if interactive:
+            values = _ask_values(run.settings, saved, values, url=ask_url)
+        checked = run_with(cwd, run.settings, values.as_config(), gerrit=gerrit)
+        if args.no_check:
+            break
+        try:
+            account = signed_in(checked)
+        except GerritApiError as error:
+            # Gerrit answered: only the credentials need asking again. Otherwise the URL may be wrong too.
+            refused = error.status in (401, 403)
+            host = urlparse(values.url).netloc
+            why = f"Gerrit at {host} did not accept user {values.user} with that token" if refused else str(error)
+            print(f"{why}; nothing was saved", file=sys.stderr)
+            if not interactive:
+                print("check the values, or `ger setup --no-check` saves them without asking Gerrit", file=sys.stderr)
+                return int(ExitCode.GERRIT)
+            what = "the user and token" if refused else "the values"
+            print(f"Type {what} again (Enter keeps what is shown; the token is asked anew):\n", file=sys.stderr)
+            ask_url, values.token = not refused, ""
             continue
-        host_key = gerrit_host_key(web_url, name)
-        if name == "password" and not _git_config_get(global_config=global_config, key=host_key, cwd=cwd):
-            _git_config_set(global_config=global_config, key=host_key, value=unscoped, cwd=cwd)
-        apply_config_write(cwd, ConfigWrite(f"ger.{name}", "unset", scope=_scope(global_config)))
-        print(f"Moved the unscoped ger.{name} to {host_key}: it went to any host ger.webUrl named.", file=sys.stderr)
+        who = account.name or account.username or values.user
+        email = f" <{account.email}>" if account.email else ""
+        print(f"Signed in as {who}{email} on {values.url}", file=sys.stderr)
+        break
+    _save(values, global_config=global_config, cwd=cwd)
+    say("next: `ger log` shows your stack and its reviews; `ger inbox` the changes waiting for you")
+    return int(ExitCode.OK)
 
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ger setup",
         description=(
-            "Interactively configure ger.webUrl and that host's user and token "
-            "(ger.<webUrl>.user, ger.<webUrl>.token) in git config (required for Gerrit REST API commands)."
+            "Configure ger.webUrl and that host's user and token (ger.<webUrl>.user, ger.<webUrl>.token) in git "
+            "config (what every Gerrit command needs), and check them with Gerrit before saving. Asks in a "
+            "terminal; without one, takes the flags."
         ),
     )
     parser.add_argument(
@@ -213,16 +253,33 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Write to this repository's git config instead of --global (default).",
     )
+    parser.add_argument(
+        "--url", metavar="URL", help="The Gerrit web URL (no prompts once --user and --token-file are given too)."
+    )
+    parser.add_argument(
+        "--credentials",
+        action="store_true",
+        help="Ask only for the user and token: the saved web URL stays (Gerrit refused the credentials there).",
+    )
+    parser.add_argument("--user", metavar="USER", help="Your Gerrit username.")
+    parser.add_argument("--token-file", metavar="FILE", help="Read the HTTP password from FILE ('-': stdin).")
+    parser.add_argument(
+        "--allow-insecure-http",
+        action="store_true",
+        help=f"Accept an http:// URL ({_INSECURE} true): only for a test Gerrit.",
+    )
+    parser.add_argument(
+        "--no-check", action="store_true", help="Save without asking Gerrit whether the credentials work."
+    )
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
-    """CLI entry for ``ger setup``: prompt for Gerrit web URL, user, and HTTP token."""
-    return run_cli_command(lambda: _run(argv))
+def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> int:
+    """CLI entry for ``ger setup``: ask for (or take) the Gerrit web URL, user and token, check them, save them."""
+    return run_cli_command(lambda: _run(argv, gerrit=gerrit))
 
 
-def _run(argv: list[str] | None) -> int:
+def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
     args = _build_parser().parse_args(argv)
-    run, _summary_highlighter = init_cli_runtime(args, repository=False)
-    cwd = run.cwd
-    return _run_interactive_setup(global_config=not args.local, cwd=cwd)
+    run = init_cli_runtime(args, repository=False)
+    return _run_setup(args, run, gerrit)

@@ -15,8 +15,12 @@ The commits in `upstream_tip..HEAD` (or an explicit rev-range). Not "every open 
 _Avoid_: chain, series, branch commits
 
 **Rebasing stack**:
-The **local stack** while a rebase is underway: the commits on `HEAD` above the upstream as they are now, then the commit the rebase stopped at while it is not applied, then the todo, as they were. Each commit carries its **rebase step** — `done`, `current` or `todo`, none for one below the rebase's `onto` — and the stack carries why the rebase stopped (`edit`, `split`, `conflict`, `resolved`, `paused`) and the paths still unmerged. Not a second stack: the **Gerrit overlay** finds each commit by its Change-Id as for any other.
+The **local stack** while a rebase is underway: the commits on `HEAD` above the upstream as they are now, then the commit the rebase stopped at while it is not applied, then the todo, as they were. Each commit carries its **rebase step** — `done`, `current` or `todo`, none for one below the rebase's `onto` — and the stack carries why the rebase stopped (`edit`, `split`, `conflict`, `resolved`, `paused`), the paths still unmerged and, stopped on a fixup, the commit it folds into. Not a second stack: the **Gerrit overlay** finds each commit by its Change-Id as for any other.
 _Avoid_: live stack, stack as it was, rebase view
+
+**Step outcome**:
+What the last `ger rebase --continue/--skip/--abort`, `ger edit -n` or `ger push` said at its end — the one line of what happened (`rebase aborted: …`, `refused: …`, `push cancelled: …`) and the lines after it — left in the worktree's git dir for `ger serve` to serve. A client that ran the step in a terminal learns from it that the step is over and how it ended. One record, the newest; it is history once `HEAD` moves on.
+_Avoid_: last result, status message
 
 **Ready boundary**:
 The first commit in the **local stack** that a ready-boundary strategy (or the configured stop pattern) marks as blocking. Everything below it is pushable; it and everything above are held back.
@@ -39,7 +43,7 @@ One command run, or one request `ger serve` answers: the repository it works in 
 _Avoid_: session, environment, runtime (for the object)
 
 **Working branch**:
-The branch a command works on: the checked-out branch; while a rebase is underway, the branch being rebased; on any other detached HEAD, a local branch pointing at it (preferring one with a Gerrit upstream). Its `branch.<name>.*` config applies, and its upstream defines the stack. There may be none.
+The branch a command works on: the checked-out branch; while a rebase is underway, the branch being rebased; in a staged `ger review` (HEAD detached at the reviewed change's parent), the review's `change-<number>` branch, whose tip then stands for HEAD; on any other detached HEAD, a local branch pointing at it (preferring one with a Gerrit upstream). Its `branch.<name>.*` config applies, and its upstream defines the stack. There may be none.
 _Avoid_: current branch (that is only the checked-out one)
 
 **Repository state**:
@@ -65,11 +69,11 @@ Another Gerrit change with the same **Change-Id** on a different branch — a ch
 _Avoid_: twin, duplicate (for a change on another branch)
 
 **Changeish**:
-Any input that might name a commit or a Gerrit change: a git rev, **Change-Id**, **Change-Id prefix** (`I` + 4 to 39 hex: the local stack commit whose Change-Id starts with it, as `ger log` prints), **triplet**, `change:N`, `refs/changes/…` ref, Gerrit URL, or `q:` query. Resolution classifies it before acting on it.
+Any input that might name a commit or a Gerrit change: a git rev, **Change-Id**, **Change-Id prefix** (`I` + 4 to 39 hex: the local stack commit whose Change-Id starts with it, as `ger log` prints), **triplet**, `change:N` (also `cN`, `#N`), `refs/changes/…` ref, Gerrit URL, or `q:` query. Resolution classifies it before acting on it.
 _Avoid_: ref, target, identifier
 
 **Resolution note**:
-The one-line stderr message explaining that a bare **Change-Id** matched changes on more than one branch and which one was used. Derived from the local cache, never from a per-Change-Id re-query.
+The one-line stderr message explaining that a bare **Change-Id** matched changes on more than one branch and which one was used. Read from a commit's own footer, it only says where else the Change-Id is (`also on dev as c2051`). Derived from the local cache, never from a per-Change-Id re-query.
 _Avoid_: warning, disambiguation message
 
 ### The Gerrit side
@@ -79,7 +83,7 @@ The step that takes local commit rows and returns them enriched with Gerrit stat
 _Avoid_: enrichment, sync, fetch
 
 **Patchset status**:
-How the local commit relates to Gerrit's current patch set: `active`, `newer`, `outdated`, `absent`, or one of the merged variants (`merged-same`, `merged-drift`, `merged-unknown`). `unknown` when Gerrit could not be asked at all (unreachable, credentials rejected): not even absence is known. A `newer` commit has **diverged** when Gerrit's current patch set is a commit this repository never had: it was uploaded from elsewhere, and the local commit was not built on it. Otherwise a `newer` commit's **code change** says whether it is only `rebased` (the same `git patch-id` as Gerrit's current patch set, so the votes usually stay), `changed`, or `unknown` (a merge, root or empty commit on either side).
+How the local commit relates to Gerrit's current patch set: `active`, `newer`, `outdated`, `absent`, or one of the merged variants (`merged-same`, `merged-drift`, `merged-unknown`). `unknown` when Gerrit could not be asked at all (unreachable, credentials rejected): not even absence is known. A `newer` commit has **diverged** when Gerrit's current patch set is not in its history: it was uploaded from elsewhere, and the local commit was not built on it. In its history means reachable from a branch holding the commit as it is or was (its reflog, `lastPush/<branch>`), or recorded as taken over by `ger checkout --update` (`refs/ger/taken/`); having the commit object, as any fetch leaves it, does not count (ADR-0015). Otherwise a `newer` commit's **code change** says whether it is only `rebased` (the same `git patch-id` as Gerrit's current patch set, so the votes usually stay), `changed`, or `unknown` (a merge, root or empty commit on either side).
 _Avoid_: state, sync status
 
 **Annotated stack**:
@@ -87,7 +91,7 @@ The **local stack** after the **Gerrit overlay** and **attention** have been app
 _Avoid_: stack view, review stack, enriched commits
 
 **Attention**:
-The verdict that a commit needs the author's action — unresolved comments, failed CI, missing Code-Review +2, or a blocked position in the chain. Drives `ger log`'s exit code. A subset (**edit attention**: unresolved comments or failed CI) drives the attention walk.
+The verdict that a commit needs the author's action — unresolved comments, failed CI, missing Code-Review +2, or a blocked position in the chain. Shown, not an exit code: `ger log` exits `0` either way ([exit codes](docu/spec/exit-codes.md#attention-is-not-failure)). A subset (**edit attention**: unresolved comments waiting on you, failed CI, or a negative vote) drives the attention walk.
 _Avoid_: needs work, flagged, blocked
 
 **Attention cursor**:
@@ -111,7 +115,7 @@ Where each member of a **review chain** stands on its way in, best first: submit
 _Avoid_: chain status, chain health
 
 **Unreviewed age**:
-How long a **review chain** has waited for *your* review. Prefer the attention-set timestamp for self; fall back to "current patch set after my last Code-Review vote". The inbox sort key.
+How long a **review chain** has waited for *your* review: since the oldest of its members whose **turn** is yours became so. Zero, and not shown, while the chain waits on its author. The inbox sort key.
 _Avoid_: wait age (that is last activity), stale time
 
 **Wait age**:
@@ -119,11 +123,11 @@ Time since the last activity on a **review chain**: `now − max(updated)` over 
 _Avoid_: using this for "how long since I reviewed"
 
 **Inbox section**:
-One Gerrit query plus the **review chains** assembled from it. Two exist: **to review** (open chains where you are a reviewer) and **outgoing** (open chains you own). `ger inbox` prints both and `ger serve` serves both, each narrowed to the current clone's project unless asked for every project.
+One Gerrit query plus the **review chains** assembled from it. Two exist: **to review** (open chains where you are a reviewer) and **outgoing** (open chains you own). *To review* is ready per chain: its query is asked beside the same without the readiness terms (no Verified, WIP, private), which completes each chain it lists with the members that are not ready. `ger inbox` prints both and `ger serve` serves both, each narrowed to the current clone's project unless asked for every project.
 _Avoid_: inbox tab, queue (unqualified), incoming (for *to review*)
 
 **Headline**:
-The one change across all **inbox sections** that most wants you: failed CI on an outgoing chain, then unresolved comments, then a negative vote; with none of those, the *to review* chain with the largest **unreviewed age**. While a rebase is underway in the checkout, the rebase leads instead: where it stopped, on the **rebasing stack**. What an editor's status bar shows.
+The one change across all **inbox sections** that most wants you: failed CI on an outgoing chain; then unresolved comments on an outgoing chain or the *to review* chain whose **turn** is yours with the largest **unreviewed age**, whichever has waited longer; then a negative vote. That ranks the chains; on the outgoing chain it picks, the headline is the change the attention walk stops at first (the oldest needing an edit, the chain's blocker in `ger log`), for its own most urgent reason. While a rebase is underway in the checkout, the rebase leads instead: where it stopped, on the **rebasing stack**. What an editor's status bar shows.
 _Avoid_: top issue, main alert, status (unqualified)
 
 **Reviewer strategy**:
@@ -147,7 +151,7 @@ The outcome when a push will not run: an empty ready range, a rebase check that 
 _Avoid_: push error, nothing to push
 
 **CI link**:
-A useful URL for a failed build (often a Jenkins console), after a project-specific transform. Shown by `ger log -v` and in JSON as `ci_links`. Distinct from raw Checks **names** (`ci_failures`).
+A useful URL for a failed build (often a Jenkins console), after a project-specific transform. Shown by `ger log -v` and in JSON as `ci_links`. Distinct from raw Checks **names** (`ci_failures`). Carries the build's **verdict** (`CiVerdict`): `failed`, or `unstable` (the build ran and marked itself unstable: failed tests, a quality gate). Both are failures everywhere: attention, `ger ci`, the CI view.
 _Avoid_: build URL (unqualified), CI failure (the name alone)
 
 **CI strategy**:
@@ -195,6 +199,12 @@ _Avoid_: interdiff, patchset diff (unqualified), what's new
 **Agent runbook**:
 The **attention walk** written down as work an agent can do unattended: per commit needing edit attention, the comment chains to address and the **CI findings** to fix there, with the rules (amend in place, reply as draft, never publish). Inherited findings and **holds** are named but excluded.
 _Avoid_: agent prompt, brief (for the whole walk), task list
+
+**Turn**:
+Whose move an unresolved comment chain waits on, decided by its last *published* comment: somebody else's makes it **yours** (a **draft to publish** when your answer is a Gerrit draft), yours makes it **theirs**. "You" is the account `ger` runs as. A commit whose unresolved chains are all theirs is *awaiting a reply*: still unresolved for Gerrit, but no attention of yours.
+Of somebody else's change you review, Gerrit's attention set decides: yours while it holds you, the author's once it took you out (your reply); with neither (the attention set switched off), yours while its current patch set came after your last Code-Review vote (`your_turn_since`, the one place). A *to review* chain is yours while any member is; otherwise it *waits on the author*.
+An unresolved chain whose turn is yours is **to answer**: the one word for it in every view and count, on your own change and on one you review alike; how many of those you have gone to already is said beside it ("10 to answer, 3 gone to"), never as a second count.
+_Avoid_: needs reply, pending comment, answered (for a chain still unresolved); "to read" for a chain to answer
 
 **Hold**:
 A comment chain you keep for yourself because it needs a decision, not a fix. The **agent runbook** lists it as left for a human. Local to the repository; not a **comment state** and not Gerrit state.

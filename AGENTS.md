@@ -44,7 +44,8 @@ leaves the codebase with fewer ways to do a thing than before.
 ```
 cli_ger.py        one entry point; dispatches to commands by name
 cli_<command>.py  one file per subcommand; arg parsing and printing only
-cli_common.py     shared CLI runtime: ExitCode, run_cli_command, init_cli_runtime, arg groups
+cli_common.py     shared CLI runtime: ExitCode, run_cli_command, init_cli_runtime
+cli_args.py       the argparse groups commands share: one definition per flag
 core/             the domain: stack, changeish resolution, attention, CI, reviewers
 core/gerrit/      talking to Gerrit: the GerritRest seam, GerritService, SQLite cache
 render/           shared output formatting
@@ -66,8 +67,9 @@ Fixed obligations on every command:
 - Wrap the body in `cli_common.run_cli_command`. That is the only place errors map to codes.
 - Reach Gerrit through the run context's service: `init_cli_runtime(args, gerrit=gerrit)` returns the
   run, and `run.gerrit` is its `GerritService`. Never construct HTTP yourself.
-- Exit with the shared codes in `cli_common.ExitCode`
-  ([spec/exit-codes.md](docu/spec/exit-codes.md)). One reason, one code, every command.
+- Exit with `cli_common.ExitCode` members: `0` when the command completed, non-zero when
+  something went wrong ([spec/exit-codes.md](docu/spec/exit-codes.md)). Which non-zero value is
+  not part of the contract.
 
 What a run reads once (settings, worktree, working branch, stack context) lives on the run
 (`run.repo`); pass it, or the answer, down. Never add a process-wide memo of git or config

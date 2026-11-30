@@ -13,7 +13,7 @@ from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.gerrit.cache import DEFAULT_CHANGE_TRUST_WINDOW_SECONDS, GerritCache
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.changes import ChangeApi
-from gerrit_workflow_tools.core.gerrit.comments import CommentApi
+from gerrit_workflow_tools.core.gerrit.comments import CommentApi, DraftedChanges
 from gerrit_workflow_tools.core.gerrit.credentials import gerrit_auth_from_settings, gerrit_user_for
 from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
 from gerrit_workflow_tools.core.gerrit.rest import (
@@ -24,7 +24,7 @@ from gerrit_workflow_tools.core.gerrit.rest import (
     self_account_id as account_id_of_self,
 )
 from gerrit_workflow_tools.core.gerrit.stack_context import StackContext, build_triplet
-from gerrit_workflow_tools.core.review_chain import ReviewChain, assemble_review_chains, missing_parent_shas
+from gerrit_workflow_tools.core.review_chain import ReviewChain, assemble_review_chains
 
 
 if TYPE_CHECKING:
@@ -62,6 +62,8 @@ class GerritService:
         # known. A property of the host, not of any change, so it is answered from the
         # cache and only rediscovered once that verdict expires.
         self._checks_endpoint_available: bool | None = None
+        # Who you are, once asked in this run: an account id never changes.
+        self._self_account_id: int | None = None
         self.changes = ChangeApi(self)
         self.comments = CommentApi(self)
 
@@ -115,13 +117,17 @@ class GerritService:
         Asked once per user and host and then remembered: an account id never changes, and
         every inbox load and review delta needs it.
         """
+        if self._self_account_id is not None:
+            return self._self_account_id
         user = gerrit_user_for(self.settings, self.web_base) or ""
         known = None if self.refresh else self.cache.account_id(user)
         if known is not None:
+            self._self_account_id = known
             return known
         asked = account_id_of_self(self.rest)
         if asked is not None:
             self.cache.set_account_id(user, asked)
+            self._self_account_id = asked
         return asked
 
     def stack_context(self) -> StackContext:
@@ -175,15 +181,24 @@ class GerritService:
 
         changes = [by_triplet.get(key) if key else None for key in keys]
         facts = overlay_code_facts(cwd, zip(commits, changes, strict=True))
+        # Whose turn an unresolved comment is needs who you are and your drafts: asked once, and only
+        # where there are some (``has:draft`` among the commented changes, then their drafts).
+        commented = [change.number for change in changes if change and change.unresolved_comments and change.number]
+        me = self.self_account_id() if commented else None
+        drafted = self.comments.drafted_lazily(commented) if me is not None else None
         result: list[Any] = []
         follow_ups: list[Callable[[], None]] = []
         for row, change in zip(commits, changes, strict=True):
             lc, needed = build_log_commit(row, change, self.web_base, facts)
             if fetch_ci_pipelines and lc.pushed:
                 needed = needed | frozenset({"checks"})
+            if me is not None and lc.comments_unresolved:
+                needed = needed | frozenset({"comments"})
             result.append(lc)
             if needed and change is not None and change.key:
-                follow_ups.append(partial(self._fill_follow_ups, lc, change, needed, stack.project, fetch_ci_pipelines))
+                follow_ups.append(
+                    partial(self._fill_follow_ups, lc, change, needed, stack.project, fetch_ci_pipelines, me, drafted)
+                )
 
         parallel_map(follow_ups)
         return result
@@ -195,14 +210,20 @@ class GerritService:
         kinds: frozenset[str],
         project: str,
         fetch_pipelines: bool,
+        me: int | None = None,
+        drafted: DraftedChanges | None = None,
     ) -> None:
-        """Fill what *change*'s payload lacked. A failed follow-up leaves its fields as they were."""
-        from gerrit_workflow_tools.core.comment_chains import count_unresolved_in_file_map
+        """Fill what *change*'s payload lacked, and whose turn its unresolved comments are (*me*: you,
+        *drafted*: the changes holding drafts of yours).
+
+        A failed follow-up leaves its fields as they were."""
         from gerrit_workflow_tools.core.reviewer import reviewer_accounts_from_reviewer_list
 
         def _comments() -> None:
-            file_map = self.comments.get_file_map(change.key, change_updated=change.freshness)
-            commit.comments_unresolved = count_unresolved_in_file_map(file_map)
+            turns = self.comments.turns(change, me, drafted)
+            commit.comments_unresolved = turns.unresolved
+            commit.comments_awaiting_reply, commit.comments_drafted = turns.theirs, turns.drafted
+            commit.comments_total = turns.total
 
         def _checks() -> None:
             commit.ci_failures, commit.ci_links, commit.ci_pipelines = self._fetch_ci_result(
@@ -223,12 +244,14 @@ class GerritService:
                 except Exception as exc:  # pylint: disable=broad-exception-caught
                     logger.debug("%s follow-up failed for %s: %s", kind, change.key, exc)
 
-    def fetch_review_chains(  # pylint: disable=too-many-locals
+    def fetch_review_chains(
         self,
         query: str,
         *,
         now: datetime | None = None,
         self_account_id: int | None = None,
+        context_query: str | None = None,
+        drafted: DraftedChanges | None = None,
     ) -> list[ReviewChain]:
         """Query Gerrit and assemble **review chains**. Never resolves stack context.
 
@@ -236,20 +259,24 @@ class GerritService:
         must not call :func:`resolve_stack_context`. Gerrit is always asked what matches
         (:meth:`ChangeApi.query`: a light listing, details from the cache where current),
         then once more, batched, for parents missing from the result set.
+
+        *context_query*, asked beside *query*, finds the rest of each chain: its changes join the
+        chain they belong to as members *query* did not match (``ChainMember.matched``); a chain
+        of its changes alone has no member matched. *drafted* (else asked among the commented
+        changes) says where your drafts may answer their comment chains.
         """
         moment = now if now is not None else datetime.now(timezone.utc)
-        rows = [ChangeView.from_payload(row) for row in self.changes.query(query)]
+        asked = [query] if context_query is None else [query, context_query]
+        answers = parallel_map([partial(self.changes.query, q) for q in asked])
+        rows, *context = [[ChangeView.from_payload(row) for row in answer] for answer in answers]
         account_id = self_account_id if self_account_id is not None else self.self_account_id()
-        parent_shas = missing_parent_shas(rows)
-        follow_up_rows: list[ChangeView] = []
-        unmatched: set[str] = set()
-        if parent_shas:
-            follow_up_rows = [ChangeView.from_payload(payload) for payload in self.changes.by_commit(parent_shas)]
-            current_shas = {change.current_revision for change in follow_up_rows if change.current_revision}
-            for sha in parent_shas:
-                # A parent found only as an older patch set: the chain is partial.
-                if sha not in current_shas and any(sha in change.revisions for change in follow_up_rows):
-                    unmatched.add(sha)
+        follow_up_rows = [view for views in context for view in views]  # the queried ones among them are skipped
+        parents, unmatched = self.changes.parents([*rows, *follow_up_rows])
+        follow_up_rows += parents
+        every = list({change.key: change for change in [*follow_up_rows, *rows]}.values())
+        if drafted is None:
+            commented = [change.number for change in every if change.unresolved_comments and change.number]
+            drafted = self.comments.drafted_lazily(commented)
         return assemble_review_chains(
             rows,
             follow_up_rows,
@@ -257,6 +284,7 @@ class GerritService:
             now=moment,
             self_account_id=account_id,
             follow_up_unmatched=unmatched,
+            turns=self.comments.turns_by_change(every, account_id, drafted),
         )
 
     def _get_messages_or_empty(self, change_id: str) -> list[dict[str, Any]]:

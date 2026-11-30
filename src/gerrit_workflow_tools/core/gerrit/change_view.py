@@ -110,6 +110,11 @@ class Revision:
     created: datetime | None
     committer_date: datetime | None
     first_parent: str | None
+    uploader_account_id: int | None = None
+    message: str | None = None
+    """The full commit message, when Gerrit sent the commit (``CURRENT_COMMIT``: the current one)."""
+    author: tuple[str, str | None, datetime | None] | None = None
+    """The commit's author: name, email and date, when Gerrit sent the commit."""
 
 
 def _revision(raw: Mapping[str, Any]) -> Revision:
@@ -117,7 +122,9 @@ def _revision(raw: Mapping[str, Any]) -> Revision:
     commit = raw.get("commit")
     committer_date: datetime | None = None
     first_parent: str | None = None
-    if isinstance(commit, dict):
+    commit = commit if isinstance(commit, dict) else {}
+    who = commit.get("author") if isinstance(commit.get("author"), dict) else None
+    if commit:
         committer = commit.get("committer")
         if isinstance(committer, dict):
             committer_date = parse_gerrit_time(committer.get("date"))
@@ -130,6 +137,11 @@ def _revision(raw: Mapping[str, Any]) -> Revision:
         created=parse_gerrit_time(raw.get("created")),
         committer_date=committer_date,
         first_parent=first_parent,
+        uploader_account_id=_account_id(raw.get("uploader")),
+        message=_str(commit.get("message")),
+        author=(_str(who.get("name")) or "", _str(who.get("email")), parse_gerrit_time(who.get("date")))
+        if who
+        else None,
     )
 
 
@@ -166,8 +178,29 @@ def _label_votes(labels: Mapping[str, Any]) -> dict[str, tuple[Vote, ...]]:
     return out
 
 
+def _permitted_votes(raw: object) -> dict[str, tuple[int, ...]]:
+    """``permitted_labels`` (``DETAILED_LABELS``): the values you may vote, per label."""
+    permitted: dict[str, tuple[int, ...]] = {}
+    for label, values in (raw if isinstance(raw, dict) else {}).items():
+        numbers = [int(v) for v in values if isinstance(v, str) and v.strip().lstrip("+-").isdigit()]
+        permitted[str(label)] = tuple(sorted(numbers))
+    return permitted
+
+
+def _label_meanings(labels: Mapping[str, Any]) -> dict[str, dict[int, str]]:
+    """What each value of each label means (``DETAILED_LABELS``' ``values``): ``+1``, "Looks good to me…"."""
+    meanings: dict[str, dict[int, str]] = {}
+    for label, info in labels.items():
+        values = info.get("values") if isinstance(info, dict) else None
+        for raw, text in (values if isinstance(values, dict) else {}).items():
+            if isinstance(raw, str) and raw.strip().lstrip("+-").isdigit() and isinstance(text, str):
+                meanings.setdefault(str(label), {})[int(raw)] = text.strip()
+    return meanings
+
+
 def _attention_set(raw: object) -> dict[int, datetime | None]:
-    """``last_update`` per account id, from the key or from the entry's account."""
+    """``last_update`` per account id, from the key or from the entry's account (``attention_set``
+    and ``removed_from_attention_set`` alike)."""
     out: dict[int, datetime | None] = {}
     if not isinstance(raw, dict):
         return out
@@ -181,6 +214,11 @@ def _attention_set(raw: object) -> dict[int, datetime | None]:
         if isinstance(key, str) and key.isdigit():
             out[int(key)] = stamp
     return out
+
+
+def _account_id(account: object) -> int | None:
+    raw = account.get("_account_id") if isinstance(account, dict) else None
+    return raw if isinstance(raw, int) and not isinstance(raw, bool) else None
 
 
 def _owner_name(owner: object) -> str:
@@ -227,10 +265,23 @@ class ChangeView:  # pylint: disable=too-many-instance-attributes
     revision_info: bool = False
     """Gerrit sent ``current_revision`` and a ``revisions`` map (``CURRENT_REVISION`` asked)."""
     attention_set: Mapping[int, datetime | None] = field(default_factory=dict)
+    """Gerrit's attention set: the accounts whose turn it is, each since when."""
+    removed_from_attention_set: Mapping[int, datetime | None] = field(default_factory=dict)
+    """The accounts Gerrit took out of the attention set, each when it last did."""
+    owner_username: str | None = None
+    """The owner's Gerrit username, when Gerrit sent it (``DETAILED_ACCOUNTS``)."""
+    owner_account_id: int | None = None
+    """The owner's account id: :meth:`owned_by` compares it with yours."""
     freshness: str | None = None
     work_in_progress: bool = False
     private: bool = False
     topic: str | None = None
+    permitted_votes: Mapping[str, tuple[int, ...]] = field(default_factory=dict)
+    """What you may vote, per label (``permitted_labels``); empty when Gerrit did not say."""
+    label_meanings: Mapping[str, Mapping[int, str]] = field(default_factory=dict)
+    """What each vote of a label means, as the project words it; empty when Gerrit did not say."""
+    comments_total: int | None = 0
+    """``None`` when Gerrit counts comments on the change (its chains are not counted here); else ``0``."""
 
     def contradicts(self, parsed: Changeish) -> str | None:
         """Why this change is not the one *parsed* addressed, or ``None`` when it is."""
@@ -273,6 +324,7 @@ class ChangeView:  # pylint: disable=too-many-instance-attributes
             code_review=_label_value(labels, "Code-Review"),
             submittable=bool(payload.get("submittable")),
             unresolved_comments=comments if isinstance(comments, int) else None,
+            comments_total=None if isinstance(total := payload.get("total_comment_count"), int) and total > 0 else 0,
             reviewers=tuple(reviewer_accounts_from_change_info(payload)) if "reviewers" in payload else None,
             current_revision=current,
             revisions=revisions,
@@ -282,11 +334,32 @@ class ChangeView:  # pylint: disable=too-many-instance-attributes
             label_votes=_label_votes(labels),
             revision_info=isinstance(payload.get("current_revision"), str) and isinstance(raw_revisions, dict),
             attention_set=_attention_set(payload.get("attention_set")),
+            removed_from_attention_set=_attention_set(payload.get("removed_from_attention_set")),
             freshness=change_freshness_key(payload),
+            owner_username=_str(owner.get("username")) if isinstance(owner, dict) else None,
+            owner_account_id=_account_id(owner),
             work_in_progress=payload.get("work_in_progress") is True,
             private=payload.get("is_private") is True,
             topic=_str(payload.get("topic")) or None,
+            permitted_votes=_permitted_votes(payload.get("permitted_labels")),
+            label_meanings=_label_meanings(labels),
         )
+
+    def updated_by(self, account_id: int | None) -> bool:
+        """Whether *account_id* made the change's last update, as far as the ChangeInfo tells:
+        a patchset it uploaded, or a vote it gave, at that moment. A comment alone does not tell.
+        """
+        updated = parse_gerrit_time(self.updated)
+        if account_id is None or updated is None:
+            return False
+        moments = [rev.created for rev in self.revisions.values() if rev.uploader_account_id == account_id]
+        votes = (*self.code_review_votes, *(vote for votes in self.label_votes.values() for vote in votes))
+        moments += [vote.date for vote in votes if vote.account_id == account_id]
+        return any(moment is not None and abs((updated - moment).total_seconds()) < 1 for moment in moments)
+
+    def owned_by(self, account_id: int | None) -> bool:
+        """Whether the account *account_id* (``GerritService.self_account_id``: you) owns this change."""
+        return account_id is not None and self.owner_account_id == account_id
 
     @property
     def is_open(self) -> bool:

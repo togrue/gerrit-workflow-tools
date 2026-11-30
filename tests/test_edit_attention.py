@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from gerrit_workflow_tools.cli_edit import resolve_first_edit_attention_sha
-from gerrit_workflow_tools.core.annotated_stack import load_annotated_stack, resolve_rev_range
+from gerrit_workflow_tools.core.annotated_stack import load_annotated_stack
 from gerrit_workflow_tools.core.attention import (
     annotate_attention,
     commit_needs_edit_attention,
@@ -18,6 +18,7 @@ from gerrit_workflow_tools.core.attention import (
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.git_run import GitError, git
+from gerrit_workflow_tools.core.rev_range import resolve_rev_range
 from gerrit_workflow_tools.core.run_context import RunContext
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import change_info_for_sha
@@ -55,6 +56,11 @@ def test_commit_needs_edit_attention_filters_log_reasons() -> None:
     comments = _commit(comments_unresolved=2)
     annotate_attention([comments])
     assert commit_needs_edit_attention(comments)
+
+    vetoed = _commit(code_review=-2)
+    annotate_attention([vetoed])
+    assert "review-issues" in vetoed.attention_reasons
+    assert commit_needs_edit_attention(vetoed)
 
 
 def test_first_commit_needing_edit_attention_oldest_first() -> None:

@@ -10,10 +10,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from gerrit_workflow_tools.core.attention import Attention
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
+from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.inbox import OUTGOING, InboxSection
 from gerrit_workflow_tools.core.review_chain import ReviewChain, format_age
+from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.render.status_fmt import (
+    AUTHOR,
+    REVIEWER,
     SECTION_HEADINGS,
     attention_hints,
     code_review_token,
@@ -30,10 +33,6 @@ def vote_words(verified: int | None, code_review: int | None) -> list[str]:
     return [word.strip().upper() for word in words]
 
 
-def _plural(count: int, noun: str) -> str:
-    return f"{count} {noun}{'' if count == 1 else 's'}"
-
-
 def _item(head: str, facts: Sequence[str]) -> str:
     return f"{head} — {', '.join(facts)}" if facts else head
 
@@ -41,8 +40,6 @@ def _item(head: str, facts: Sequence[str]) -> str:
 def commit_facts(commit: LogCommit) -> list[str]:
     """What one annotated commit carries: change number, votes, ``ger log``'s hints (CI names with a failure)."""
     facts = [f"change {commit.number}"] if commit.number else []
-    if commit.patchset_status == PatchsetStatus.MERGED_SAME:
-        facts.append("merged")
     facts += vote_words(commit.verified, commit.code_review)
     for key, text in attention_hints(commit):
         failures = commit.ci_failures if key == Attention.CI_FAILED else []
@@ -50,27 +47,48 @@ def commit_facts(commit: LogCommit) -> list[str]:
     return facts
 
 
+def _uploads(commits: Sequence[LogCommit], upload: Sequence[LogCommit]) -> str:
+    """``ger push uploads 2: commits 4, 5``, by their line numbers; ``uploads nothing`` with none."""
+    if not upload:
+        return "ger push uploads nothing"
+    shas = {c.sha for c in upload}
+    numbers = ", ".join(str(i) for i, c in enumerate(commits, 1) if c.sha in shas)
+    return f"ger push uploads {len(upload)}: {'commit' if len(upload) == 1 else 'commits'} {numbers}"
+
+
 def stack_ai_lines(
-    commits: Sequence[LogCommit], *, project: str, branch: str, ready: int, next_lines: Sequence[str]
+    commits: Sequence[LogCommit],
+    *,
+    project: str,
+    branch: str,
+    upload: Sequence[LogCommit],
+    next_lines: Sequence[str],
 ) -> list[str]:
     """``ger log --ai``: the stack in one line, a numbered line per commit (oldest first), then the next steps.
 
-    *ready* is how many commits, from the first, sit below the **ready boundary**.
+    *upload* is what ``ger push`` would upload (``StackOverview.to_upload``).
     """
-    sends = {0: "nothing", 1: "1"}.get(ready, f"1-{ready}")
-    lines = [f"stack: {project}, branch {branch}, {_plural(len(commits), 'commit')}, ger push sends {sends}"]
+    lines = [f"stack: {project}, branch {branch}, {counted(len(commits), 'commit')}, {_uploads(commits, upload)}"]
     lines += [_item(f"{i}. {c.short_sha} {c.summary}", commit_facts(c)) for i, c in enumerate(commits, 1)]
     return [*lines, *next_lines]
 
 
 def _chain_facts(chain: ReviewChain, *, outgoing: bool) -> list[str]:
-    facts = [_plural(chain.depth, "change")] if chain.depth > 1 else []
+    facts = [counted(chain.depth, "change")] if chain.depth > 1 else []
     if not outgoing:
-        facts += [f"by {chain.owner_name}", f"waiting on you {format_age(chain.unreviewed_age_seconds)}"]
+        turn = (
+            f"waiting on you {format_age(chain.unreviewed_age_seconds)}" if chain.your_turn else "waits on the author"
+        )
+        facts += [f"by {chain.owner_name}", turn]
     facts.append(f"last activity {format_age(chain.wait_age_seconds)}")
-    facts += vote_words(chain.verified, chain.code_review)
+    facts += vote_words(chain.verified_tally.cast, chain.code_review_tally.cast)
+    facts += [
+        f"{label} missing on {tally.missing}"
+        for label, tally in (("V", chain.verified_tally), ("CR", chain.code_review_tally))
+        if 0 < tally.missing < chain.depth
+    ]
     for member in chain.members:
-        hints = member_hints(member.attention_reasons, member.comments_unresolved)
+        hints = member_hints(member, side=REVIEWER if outgoing else AUTHOR)
         if hints:
             facts.append(f"{member.number}: {' and '.join(text for _key, text in hints)}")
     return facts
@@ -83,7 +101,9 @@ def inbox_ai_lines(sections: Sequence[InboxSection], *, projects: Sequence[str])
         name = SECTION_HEADINGS[section.name]
         chains = section.chains
         changes = sum(chain.depth for chain in chains)
-        count = f"{_plural(len(chains), 'chain')}, {_plural(changes, 'change')}" if chains else "none"
+        count = f"{counted(len(chains), 'chain')}, {counted(changes, 'change')}" if chains else "none"
+        if waiting := len(section.waiting_on_author):
+            count += f", {waiting} of them wait{'s' if waiting == 1 else ''} on the author"
         lines.append(f"{name}: {count}")
         outgoing = section.name == OUTGOING
         lines += [_item(f"change {c.top.number} {c.top.subject}", _chain_facts(c, outgoing=outgoing)) for c in chains]

@@ -24,14 +24,14 @@ A comment has one of four **comment states**:
 ## Usage
 
 ```
-ger comment LOCATION (-m MSG ... | -F FILE) [--change CHANGEISH] [--resolved] [--note | --local] [--json | --ai]
+ger comment [LOCATION] (-m MSG ... | -F FILE) [--change CHANGEISH] [--resolved] [--note | --local] [--json | --ai]
 ger comment --edit ID (-m MSG ... | -F FILE) [--change CHANGEISH] [--resolved] [--json | --ai]
 ger comment --discard ID [--change CHANGEISH] [--json | --ai]
 ```
 
 ### Which change
 
-`--change` takes the full changeish grammar ([change-and-commit-identifiers.md](../change-and-commit-identifiers.md)). Without it the comment goes on the change being reviewed in this worktree ([`ger review`](review.md)), else on `HEAD`'s commit. A commit without a valid Change-Id exits `9`.
+`--change` takes the full changeish grammar ([change-and-commit-identifiers.md](../change-and-commit-identifiers.md)). Without it the comment goes on the change being reviewed in this worktree ([`ger review`](review.md)), else on `HEAD`'s commit. One exception, since `ger review` acts on the review worktree from anywhere: from another worktree, a `LOCATION` whose file `HEAD`'s commit does not have but the change under review in the review worktree does goes on that change, and the output says so first: `comment on c2082 (under review in ../repo-review)` (`under_review_in` in `--json`; `core/comment_target.reviewed_elsewhere_target`). A file both have stays on `HEAD`. A commit without a valid Change-Id exits `9`.
 
 ### LOCATION
 
@@ -41,8 +41,12 @@ ger comment --discard ID [--change CHANGEISH] [--json | --ai]
 | `PATH:LINE` | `app.py:42` | `line` |
 | `PATH:START-END` | `app.py:40-42` | `range` over whole lines, `line` = END |
 | `PATH:L.C-L.C` | `app.py:40.5-42.17` | `range` to the character, `line` = end line |
+| `/COMMIT_MSG:LINE` (and the other forms) | `/COMMIT_MSG:7` | the commit message, `path` `/COMMIT_MSG`; lines as Gerrit numbers its commit-message file, after its header lines (the subject is line 7), as `ger show` names such a chain: `Commit message:7` |
+| none, or `/PATCHSET_LEVEL` | `ger comment -m "Overall: …"` | the change itself (Gerrit's patchset-level comment), `path` `/PATCHSET_LEVEL`, no line |
 
-Lines and columns count from 1, as editors show them. Columns are inclusive: `40.5-42.17` starts at the fifth character of line 40 and ends after the seventeenth of line 42. ger converts to Gerrit's 0-based, end-exclusive comment range.
+The two Gerrit paths are Gerrit's own names, which no repository path can be (they start with `/`): `ger show` lists such chains as `Commit message:7` and `Patchset-level comment`, and the output says `draft on Commit message:7 (patchset 2)`, `draft on the change (patchset 2)`. They are drafts on Gerrit only: `--note` and `--local`, which anchor to a file of a commit, refuse them with exit `2`. ger does not check a commit-message line against the message; Gerrit takes it as it is.
+
+Lines and columns count from 1, as editors show them. `ger show --diff` prints the change's diff with each line's number in the new version, the one `PATH:LINE` takes: no arithmetic from hunk headers. Columns are inclusive: `40.5-42.17` starts at the fifth character of line 40 and ends after the seventeenth of line 42. ger converts to Gerrit's 0-based, end-exclusive comment range.
 
 `PATH` is relative to the repository top level. A path that exists relative to the current directory is accepted too and rewritten to its top-level form, so a path copied from an editor whose terminal sits in a subdirectory works.
 
@@ -76,6 +80,8 @@ A change named by `--change` that has no local commit gets a Gerrit draft on its
 ### Discarding
 
 `--discard ID` deletes one of your comments by id: a note or local draft from the local store, else your Gerrit draft with that id on the target change. Its text is printed, so nothing is lost silently. An unknown id exits `3`.
+
+For `--edit` and `--discard`, `ID` may also be the comment's Gerrit URL, as `ger comment` and `ger reply` print it: the URL names the change too, so no `--change` is needed (giving both exits `2`). It is read as `ger reply` reads a `CHAIN` (`comment_chains.parse_chain_ref`).
 
 ---
 
@@ -163,14 +169,7 @@ note on src/app.py (commit 1a2b3c4) id 0b6e2d7f8c9a4b13
 
 ## Exit codes
 
-| Code | When |
-|------|------|
-| `0` | Written, edited or discarded |
-| `2` | Bad usage: no message, a malformed or backwards LOCATION, a line past the end of the file, `--note` with `--local` |
-| `3` | The path is not in the commit; the changeish, or the id to edit or discard, resolves to nothing |
-| `5` | Gerrit rejected the draft |
-| `7` | Writing the local store failed (including five lost races in a row) |
-| `9` | The commit has no Change-Id |
+`0` when the command completed, non-zero when something went wrong ([exit-codes.md](../exit-codes.md)); the non-zero value is not part of the contract.
 
 ---
 

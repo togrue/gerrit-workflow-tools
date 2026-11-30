@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from gerrit_workflow_tools.core.comment_chain import ChainTurn
 from gerrit_workflow_tools.core.comment_chains import (
+    ChainTurns,
     build_comment_chains,
+    chain_turns,
     collect_comment_chains,
-    collect_unresolved_comment_chains,
-    count_unresolved_in_file_map,
 )
 from gerrit_workflow_tools.render.comments import chain_location
 
@@ -64,8 +65,9 @@ def test_collect_unresolved_skips_resolved_chain_tail() -> None:
             ),
         ]
     }
-    assert collect_unresolved_comment_chains(file_map) == []
-    assert count_unresolved_in_file_map(file_map) == 0
+    assert collect_comment_chains(file_map, comments="unresolved") == []
+    # Resolved, it still counts among the change's chains: the share the unresolved ones are of.
+    assert chain_turns(file_map, None) == ChainTurns(0, 0, total=1)
 
 
 def test_collect_unresolved_includes_open_chain() -> None:
@@ -81,10 +83,10 @@ def test_collect_unresolved_includes_open_chain() -> None:
             ),
         ]
     }
-    chains = collect_unresolved_comment_chains(file_map)
+    chains = collect_comment_chains(file_map, comments="unresolved")
     assert len(chains) == 1
     assert chains[0].resolved is False
-    assert count_unresolved_in_file_map(file_map) == 1
+    assert chain_turns(file_map, None) == ChainTurns(1, 0, total=1)
 
 
 def test_multiple_independent_chains() -> None:
@@ -98,7 +100,7 @@ def test_multiple_independent_chains() -> None:
     file_map["a.py"][1]["line"] = 5
     chains = build_comment_chains(file_map)
     assert len(chains) == 2
-    assert count_unresolved_in_file_map(file_map) == 1
+    assert chain_turns(file_map, None) == ChainTurns(1, 0, total=2)
 
 
 def test_orphan_reply_becomes_own_chain() -> None:
@@ -132,7 +134,6 @@ def test_collect_comment_chains_all_puts_unresolved_first() -> None:
     assert [chain.resolved for chain in all_chains] == [False, True]
     resolved = collect_comment_chains(file_map, comments="resolved")
     assert [chain.root_id for chain in resolved] == ["closed"]
-    assert collect_comment_chains(file_map, comments="unresolved") == collect_unresolved_comment_chains(file_map)
 
 
 def test_build_comment_chains_keeps_context_lines() -> None:
@@ -163,6 +164,14 @@ def test_range_comment_keeps_its_first_line() -> None:
     chain = build_comment_chains({"s3.txt": [comment]})[0]
     assert (chain.start_line, chain.line) == (2, 4)
     assert chain_location(chain) == "s3.txt:2-4"
+    assert chain.comment_range is None, "a range without its characters is only lines"
+
+
+def test_range_comment_keeps_the_characters_it_was_aimed_at() -> None:
+    aimed = {"start_line": 2, "start_character": 4, "end_line": 4, "end_character": 9}
+    comment = {"id": "c1", "line": 4, "range": aimed, "unresolved": True}
+    chain = build_comment_chains({"s3.txt": [comment]})[0]
+    assert chain.comment_range is not None and chain.comment_range.as_gerrit() == aimed
 
 
 def _draft(cid: str, *, in_reply_to: str | None, unresolved: bool, updated: str = "", message: str = "Done") -> dict:
@@ -195,3 +204,58 @@ def test_draft_only_chain_is_your_own_unpublished_comment() -> None:
     assert chain.root_id == "new"
     assert chain.comments[0].draft is True
     assert chain.resolved is False and chain.resolved_after_publish is False
+
+
+ME, REVIEWER = 1000, 2000
+
+
+def _by(cid: str, author: int, **kwargs) -> dict:
+    out = _comment(cid, **kwargs)
+    out["author"] = {"_account_id": author}
+    return out
+
+
+def test_turn_follows_the_last_published_comment() -> None:
+    file_map = {
+        "a.py": [
+            _by("asked", REVIEWER, updated="2024-01-01 10:00:00"),
+            _by("answered", ME, in_reply_to="asked", updated="2024-01-01 11:00:00"),
+            _by("open", REVIEWER, updated="2024-01-01 10:00:00"),
+        ]
+    }
+    turns = {chain.root_id: chain.turn for chain in build_comment_chains(file_map, me=ME)}
+    assert turns == {"asked": ChainTurn.THEIRS, "open": ChainTurn.YOURS}
+    assert chain_turns(file_map, ME) == ChainTurns(2, 1, total=2)
+
+
+def test_a_draft_answer_is_still_your_turn_to_publish() -> None:
+    published = {"a.py": [_by("asked", REVIEWER)]}
+    drafts = {"a.py": [_draft("mine", in_reply_to="asked", unresolved=True)]}
+    (chain,) = build_comment_chains(published, drafts, me=ME)
+    assert chain.turn is ChainTurn.DRAFT
+    # Your own last word stays theirs, a further draft of yours or not.
+    (chain,) = build_comment_chains(
+        {"a.py": [_by("said", ME)]}, {"a.py": [_draft("more", in_reply_to="said", unresolved=True)]}, me=ME
+    )
+    assert chain.turn is ChainTurn.THEIRS
+
+
+def test_turns_count_the_chains_your_drafts_answer_apart_from_those_left_to_answer() -> None:
+    published = {"a.py": [_by("asked", REVIEWER), _by("open", REVIEWER), _by("said", ME)]}
+    drafts = {
+        "a.py": [
+            _draft("done", in_reply_to="asked", unresolved=False),
+            _draft("new", in_reply_to=None, unresolved=True),
+        ]
+    }
+    turns = chain_turns(published, ME, drafts)
+    # Your new chain of drafts only is not on Gerrit yet: not among Gerrit's unresolved ones.
+    assert turns == ChainTurns(3, theirs=1, drafted=1, total=3) and turns.yours == 1
+    # Under Gerrit's count the others never exceed it; the total stays.
+    assert ChainTurns(3, 2, 2, 5).within(2) == ChainTurns(2, 2, 0, 5)
+
+
+def test_without_knowing_who_you_are_no_chain_has_a_turn() -> None:
+    file_map = {"a.py": [_by("said", ME)]}
+    assert [chain.turn for chain in build_comment_chains(file_map)] == [None]
+    assert chain_turns(file_map, None) == ChainTurns(1, 0, total=1)

@@ -14,9 +14,9 @@ from enum import Enum
 from pathlib import Path
 
 from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.fixups import is_unsquashed_fixup
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.git_run import GitError
-from gerrit_workflow_tools.core.stack import is_unsquashed_fixup
 
 
 class NoEditAttentionError(GitError):
@@ -46,8 +46,16 @@ class Attention:  # pylint: disable=too-few-public-methods
     REVIEW_ISSUES = "review-issues"
     AWAITING_REVIEW = "awaiting-review"
     UNRESOLVED_COMMENTS = "unresolved-comments"
+    """Unresolved comment chains, at least one waiting on you: somebody else spoke last."""
+    AWAITING_REPLY = "awaiting-reply"
+    """Unresolved comment chains, every one waiting on the other side: your comment is the last word."""
+    DRAFTS_TO_PUBLISH = "drafts-to-publish"
+    """Unresolved comment chains your drafts answer: they wait on your push (or reply), which publishes them."""
     WAITING_ON_YOU = "waiting-on-you"
-    """Somebody else's change asks for your review: the *to review* section's query matches it."""
+    """Somebody else's change asks for your review, and it is your **turn**: the *to review*
+    section's query matches it, and Gerrit's attention set holds you (``your_turn_since``)."""
+    WAITING_ON_AUTHOR = "waiting-on-author"
+    """Somebody else's change you review, after your review: its author's **turn**, not yours."""
     WIP = "wip"
     GERRIT_UNKNOWN = "gerrit-unknown"
     """Gerrit could not be asked, so this commit's review state is unknown."""
@@ -57,17 +65,21 @@ class Attention:  # pylint: disable=too-few-public-methods
 _WAITING_FOR_REVIEWERS = frozenset({Attention.NO_REVIEWERS, Attention.AWAITING_REVIEW})
 
 
-def as_your_review(reasons: Sequence[str]) -> list[str]:
-    """*reasons* of somebody's change that waits on your review, as you see it.
+def as_your_review(reasons: Sequence[str], *, your_turn: bool = True) -> list[str]:
+    """*reasons* of somebody's change you review, as you see it.
 
-    :data:`Attention.WAITING_ON_YOU` leads; no reviewers and awaiting review are gone, as what
-    the author waits for is you. Everything else about the change (CI, comments, votes) stays.
+    Whose turn it is leads, :data:`Attention.WAITING_ON_YOU` or (*your_turn* false)
+    :data:`Attention.WAITING_ON_AUTHOR`; no reviewers and awaiting review are gone, as the
+    reviewer the author waits for is you. Everything else about the change (CI, comments, votes) stays.
     """
-    return [Attention.WAITING_ON_YOU, *(reason for reason in reasons if reason not in _WAITING_FOR_REVIEWERS)]
+    turn = Attention.WAITING_ON_YOU if your_turn else Attention.WAITING_ON_AUTHOR
+    return [turn, *(reason for reason in reasons if reason not in _WAITING_FOR_REVIEWERS)]
 
 
-# Attention that warrants amending the commit (``ger edit --first-attention-commit``).
-EDIT_ATTENTION_REASONS = frozenset({Attention.UNRESOLVED_COMMENTS, Attention.CI_FAILED})
+# Attention that warrants amending the commit (``ger edit --first-attention-commit``): comments to
+# answer, a failed build (a negative ``Verified`` vote among it), or a negative Code-Review vote. A
+# vote on a patch set this commit replaced with other code is gone already (``LogCommit.votes``).
+EDIT_ATTENTION_REASONS = frozenset({Attention.UNRESOLVED_COMMENTS, Attention.CI_FAILED, Attention.REVIEW_ISSUES})
 
 
 class Severity(str, Enum):
@@ -98,8 +110,11 @@ REASON_SEVERITY: dict[str, Severity] = {
     Attention.NOT_PUSHED: Severity.PENDING,
     Attention.AHEAD_OF_GERRIT: Severity.PENDING,
     Attention.AWAITING_REVIEW: Severity.PENDING,
+    Attention.AWAITING_REPLY: Severity.PENDING,
+    Attention.DRAFTS_TO_PUBLISH: Severity.PENDING,
     Attention.NO_REVIEWERS: Severity.PENDING,
     Attention.WAITING_ON_YOU: Severity.PENDING,
+    Attention.WAITING_ON_AUTHOR: Severity.PENDING,
     Attention.CHAIN_BLOCKED: Severity.PENDING,
     Attention.WIP: Severity.PENDING,
     Attention.GERRIT_UNKNOWN: Severity.PENDING,
@@ -121,6 +136,23 @@ def attention_severity(reasons: Sequence[str]) -> Severity:
 def ci_failed(verified: int | None, ci_failures: Sequence[str] = ()) -> bool:
     """A failed build: any failed Checks run, or a negative ``Verified`` vote."""
     return bool(ci_failures) or (verified is not None and verified <= -1)
+
+
+def comment_reasons(unresolved: int, awaiting_reply: int, drafted: int = 0) -> list[str]:
+    """What *unresolved* comment chains ask, *awaiting_reply* of them waiting on the other side and
+    *drafted* of them answered by drafts of yours.
+
+    Unresolved comments while any one is left to answer; drafts to publish while a draft of yours
+    answers one; awaiting a reply when none is left to answer and one is the other side's. The
+    count stays Gerrit's either way.
+    """
+    yours = unresolved - awaiting_reply - drafted
+    reasons = [Attention.UNRESOLVED_COMMENTS] if yours > 0 else []
+    if drafted:
+        reasons.append(Attention.DRAFTS_TO_PUBLISH)
+    if yours <= 0 and awaiting_reply:
+        reasons.append(Attention.AWAITING_REPLY)
+    return reasons
 
 
 _MERGED_REASON = {
@@ -163,7 +195,8 @@ def determine_attention(commit: LogCommit, *, chain_blocked: bool) -> list[str]:
         reasons.append(Attention.DIVERGED if commit.diverged else Attention.AHEAD_OF_GERRIT)
     if commit.patchset_status == PatchsetStatus.OUTDATED:
         reasons.append(Attention.OUTDATED_PATCHSET)
-    if ci_failed(commit.verified, commit.ci_failures):
+    # The last pushed patchset's builds are not about this code: no verdict on it yet.
+    if ci_failed(commit.verified, () if commit.ci_patchset else commit.ci_failures):
         reasons.append(Attention.CI_FAILED)
     # A WIP change is not asking for review yet, so missing reviewers and votes say nothing.
     if len(commit.reviewers) == 0 and not commit.wip:
@@ -172,8 +205,7 @@ def determine_attention(commit: LogCommit, *, chain_blocked: bool) -> list[str]:
         reasons.append(Attention.REVIEW_ISSUES)
     if commit.code_review != 2 and not commit.wip:
         reasons.append(Attention.AWAITING_REVIEW)
-    if commit.comments_unresolved > 0:
-        reasons.append(Attention.UNRESOLVED_COMMENTS)
+    reasons += comment_reasons(commit.comments_unresolved, commit.comments_awaiting_reply, commit.comments_drafted)
     if chain_blocked:
         reasons.append(Attention.CHAIN_BLOCKED)
     return reasons
@@ -201,6 +233,34 @@ def commit_blocks_chain_for_submittability(commit: LogCommit) -> bool:
     return not commit.submittable
 
 
+# Why a commit is not submittable, most telling first: what :func:`blocking_reason` picks.
+_BLOCKING_ORDER = (
+    Attention.MERGED_DRIFT,
+    Attention.MERGED_UNKNOWN,
+    Attention.CI_FAILED,
+    Attention.REVIEW_ISSUES,
+    Attention.UNRESOLVED_COMMENTS,
+    Attention.DRAFTS_TO_PUBLISH,
+    Attention.AWAITING_REPLY,
+    Attention.WIP,
+    Attention.NO_REVIEWERS,
+    Attention.AWAITING_REVIEW,
+)
+
+
+def blocking_reason(commit: LogCommit) -> str | None:
+    """Why *commit* holds the chain above it back: the most telling of its reasons.
+
+    ``None`` when none of them says (Gerrit reports it not submittable for a rule of its own).
+    """
+    return next((reason for reason in _BLOCKING_ORDER if reason in commit.attention_reasons), None)
+
+
+def chain_blocker(commits: Sequence[LogCommit]) -> LogCommit | None:
+    """The commit that holds the chain back (:attr:`LogCommit.blocks_chain`), or ``None``."""
+    return next((c for c in commits if c.blocks_chain), None)
+
+
 def annotate_attention(
     commits: list[LogCommit],
     *,
@@ -213,7 +273,8 @@ def annotate_attention(
 
     Chain-blocking: an earlier pushed commit blocks later ones when the chain-block
     strategy (or built-in :func:`commit_blocks_chain_for_submittability`) says so.
-    Same rules as ``ger log``.
+    The first such commit is marked :attr:`LogCommit.blocks_chain` when a commit above it
+    is blocked. Same rules as ``ger log``.
     """
     from gerrit_workflow_tools.core.attention_strategy import (
         attention_reasons_via_registry,
@@ -221,7 +282,9 @@ def annotate_attention(
     )
 
     prefix_chain_blocks = False
+    blocker: LogCommit | None = None
     for commit in commits:
+        commit.blocks_chain = False
         chain_blocked = commit.pushed and prefix_chain_blocks
         commit.attention_reasons = attention_reasons_via_registry(
             root,
@@ -238,11 +301,14 @@ def annotate_attention(
             settings=settings,
             web_base=web_base,
         ):
+            blocker = blocker or commit
             prefix_chain_blocks = True
+    if blocker is not None and any(Attention.CHAIN_BLOCKED in c.attention_reasons for c in commits):
+        blocker.blocks_chain = True
 
 
 def commit_needs_edit_attention(commit: LogCommit) -> bool:
-    """True when the commit has unresolved comments or a failed build (``ger log`` attention)."""
+    """True when the commit has comments to answer, a failed build or a negative vote (``ger log`` attention)."""
     return bool(EDIT_ATTENTION_REASONS.intersection(commit.attention_reasons))
 
 

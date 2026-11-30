@@ -2,18 +2,27 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_style import color_short_sha
 from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.push import PushPlan, PushRefusal, publishable_drafts
+from gerrit_workflow_tools.core.push import PushPlan, PushRefusal, changes_nothing, publishable_drafts, sent_commits
 from gerrit_workflow_tools.core.push_result import NOTHING_TO_PUSH, PushResult
-from gerrit_workflow_tools.core.push_reviewers import ReviewerApplyChangeOutcome
+from gerrit_workflow_tools.core.push_reviewers import ReviewerApplyChangeOutcome, ReviewerApplyResult
+from gerrit_workflow_tools.core.push_targets import PushedChange
 from gerrit_workflow_tools.core.push_unchanged import StateUpdateFailure
-from gerrit_workflow_tools.push_preview import print_outdated, print_ready_boundary_notice, update_line
+from gerrit_workflow_tools.core.step_outcome import record_outcome
+from gerrit_workflow_tools.core.words import counted
+from gerrit_workflow_tools.push_preview import (
+    print_not_sent,
+    print_ready_boundary_notice,
+    update_line,
+    update_line_head,
+)
+from gerrit_workflow_tools.render.style import ANSI_BOLD, ANSI_CYAN, color_short_sha, color_text
 from gerrit_workflow_tools.summary_highlight import branch_summary_highlighter
 
 
@@ -70,12 +79,12 @@ def print_push_outcome(result: PushResult, plan: PushPlan | None) -> None:
 
     Gerrit refusing an option on a change it already had fails the command, so it is an error.
     """
-    if result.set_nothing:
+    if result.set_nothing and not (plan is not None and changes_nothing(plan)):  # else said before it ran
         print(NOTHING_TO_PUSH)
         if plan is not None:
-            print_outdated(plan)
+            print_not_sent(plan)
             if drafts := publishable_drafts(plan):
-                print(f"{drafts} draft(s) kept: --publish-comments publishes them")
+                print(f"{counted(drafts, 'draft')} kept: --publish-comments publishes them")
     if result.error_message:
         print(result.error_message, file=sys.stderr)
     if result.reviewers is not None and plan is not None:
@@ -89,6 +98,44 @@ def print_push_outcome(result: PushResult, plan: PushPlan | None) -> None:
         print(f"error: could not set {line}", file=sys.stderr)
     if result.warning:
         print(result.warning, file=sys.stderr)
+    if plan is not None and result.pushed:
+        print_pushed(result, plan)
+    if result.chain_reviewers is not None:
+        print_chain_reviewers(result.chain_reviewers, result.pushed)
+
+
+def print_chain_reviewers(added: ReviewerApplyResult, pushed: Sequence[PushedChange]) -> None:
+    """Who the changes the push created got as reviewers: the people of the rest of their chain."""
+    for issue in added.issues:
+        print(f"{issue.level}: {issue.message}", file=sys.stderr)
+    numbers = {change.commit.valid_change_id: change.number for change in pushed}
+    for outcome in added.outcomes:
+        change = numbers.get(outcome.change_id) or outcome.change_id[:9]
+        print(f"added {', '.join(outcome.reviewers_assigned)} to change {change}, as on the rest of the chain")
+
+
+def print_pushed(result: PushResult, plan: PushPlan) -> None:
+    """ger's own closing lines: each change the push updated, its patch set page, and your drafts on them.
+
+    The URLs come from ``ger.webUrl``; git's remote output names whatever host the server thinks it is.
+    """
+    print()
+    print(color_text(f"Pushed to refs/for/{plan.push_branch}:", f"{ANSI_BOLD}{ANSI_CYAN}"))
+    for change in result.pushed:
+        where = f"  {change.url}" if change.url else ""
+        print(f"    {update_line_head(change.commit)}  change {change.number}, patchset {change.patch_set}{where}")
+    sent = {commit.short_sha for commit in sent_commits(plan)}  # drafts elsewhere went over REST, or stay
+    drafts = sum(count for sha, count in plan.drafts.items() if sha in sent)
+    if drafts:
+        print(drafts_line(drafts, published=bool(plan.options.publish_comments)))
+
+
+def drafts_line(count: int, *, published: bool) -> str:
+    """What became of your drafts on the changes a push updated."""
+    if published:
+        return f"published {count} draft{'s' if count != 1 else ''} with the push"
+    stay = "1 draft stays a draft" if count == 1 else f"{count} drafts stay drafts"
+    return f"{stay}; publish with `ger reply --publish`, or push with --publish-comments"
 
 
 def _emit_push_output(result: PushResult) -> None:
@@ -107,6 +154,29 @@ def finish_push(result: PushResult, plan: PushPlan | None) -> int:
     _emit_push_output(result)
     print_push_outcome(result, plan)
     return int(ExitCode.GERRIT) if result.gerrit_failed else result.returncode
+
+
+def finish_and_record(cwd: Path, result: PushResult, plan: PushPlan) -> int:
+    """:func:`finish_push`, and the push's **step outcome** in one line: sent, Gerrit's refusal, nothing."""
+    code = finish_push(result, plan)
+    if result.error_message:
+        missing = re.search(r"branch (\S+) not found", result.error_message)
+        more = (
+            [
+                f"next: Gerrit has no branch {missing[1]}: "
+                "make one it has the upstream (`git branch --set-upstream-to=…`)"
+            ]
+            if missing
+            else []
+        )
+        record_outcome(cwd, "push", result.error_message.removeprefix("error: "), ok=False, more=more)
+    elif result.pushed:
+        changes = ", ".join(str(change.number) for change in result.pushed)
+        sent = f"pushed {counted(len(result.pushed), 'commit')} to refs/for/{plan.push_branch}: change {changes}"
+        record_outcome(cwd, "push", sent, ok=code == 0)
+    else:
+        record_outcome(cwd, "push", NOTHING_TO_PUSH if result.set_nothing else "push done", ok=code == 0)
+    return code
 
 
 def print_refusal(

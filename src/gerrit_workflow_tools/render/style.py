@@ -1,12 +1,14 @@
-"""Shared terminal styling helpers for CLI commands."""
+"""Terminal styling: ANSI color, OSC 8 hyperlinks and the run's color mode, UTF-8 stdio."""
 
 from __future__ import annotations
 
 import contextlib
 import os
 import re
+import shutil
 import sys
 from collections.abc import Mapping
+from pathlib import Path
 
 
 ANSI_RESET = "\033[0m"
@@ -16,8 +18,8 @@ ANSI_GREEN = "\033[32m"
 ANSI_RED = "\033[31m"
 ANSI_LIGHT_GREEN = "\033[92m"
 ANSI_YELLOW = "\033[33m"
-ANSI_BLUE = "\033[34m"
-"""Draft comments: unpublished, visible only to you."""
+ANSI_BLUE = "\033[94m"
+"""Draft comments: unpublished, visible only to you. Bright blue: plain blue (34) is unreadable on a dark terminal."""
 ANSI_BOLD = "\033[1m"
 ANSI_CYAN = "\033[36m"
 ANSI_DIM_GRAY = "\033[2;37m"
@@ -45,6 +47,7 @@ _FALSY = frozenset({"0", "false", "no", "off"})
 
 _COLOR_ENABLED = False
 _HYPERLINK_ENABLED = False
+_TERMINAL_WIDTH: int | None = None
 
 
 def ensure_utf8_stdio() -> None:
@@ -90,6 +93,29 @@ def init_color_mode(*, color: str = "auto") -> bool:
         enabled = _stdout_is_tty() and not os.environ.get("NO_COLOR")
     set_color_mode(enabled)
     return enabled
+
+
+def init_terminal_width(*, plain: bool = False) -> int | None:
+    """Set the run's terminal width: the columns of the terminal stdout is, ``None`` when piped or *plain*.
+
+    A view fits rows to it (truncating a subject with ``…``) only when there is one: what is piped
+    or written for a model (*plain*, ``--ai``) is never cut.
+    """
+    global _TERMINAL_WIDTH  # pylint: disable=global-statement
+    _TERMINAL_WIDTH = None if plain or not _stdout_is_tty() else shutil.get_terminal_size().columns
+    return _TERMINAL_WIDTH
+
+
+def terminal_width() -> int | None:
+    """The run's terminal width (:func:`init_terminal_width`): ``None`` when output is not cut to fit."""
+    return _TERMINAL_WIDTH
+
+
+def truncate(text: str, width: int) -> str:
+    """*text* cut to *width* characters, ending in ``…`` when it was cut."""
+    if len(text) <= width:
+        return text
+    return text[: max(width - 1, 0)].rstrip() + "…"
 
 
 def color_text(text: str, code: str) -> str:
@@ -151,6 +177,13 @@ def _stdout_is_tty() -> bool:
     return bool(getattr(sys.stdout, "isatty", lambda: False)())
 
 
+def terminal_columns() -> int | None:
+    """The terminal's width when stdout is one; ``None`` when piped, where nothing is cut to fit."""
+    if not _stdout_is_tty():
+        return None
+    return shutil.get_terminal_size().columns
+
+
 def init_hyperlink_mode(*, hyperlinks: str = "auto") -> bool:
     """Initialize OSC 8 hyperlink mode from ``--hyperlinks`` and terminal capability."""
     env = os.environ
@@ -194,3 +227,12 @@ def visible_len(text: str) -> int:
 def color_stat(label: str, value: object, color: str) -> str:
     """A dim *label* followed by a highlighted *value*, as summary lines show them."""
     return color_text(label, ANSI_DIM) + color_text(str(value), color)
+
+
+def shown_path(path: Path | str, cwd: Path | str) -> str:
+    """*path* relative to *cwd* when that is shorter, as one types it after ``cd``."""
+    try:
+        relative = os.path.relpath(path, cwd)
+    except ValueError:  # another drive (Windows)
+        return str(path)
+    return relative if len(relative) < len(str(path)) else str(path)

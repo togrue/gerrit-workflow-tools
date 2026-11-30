@@ -1,6 +1,8 @@
 """Rewriting commit messages of the **local stack**, and nothing else.
 
-A message-only rewrite keeps every tree: the commits from the first changed message up are
+``ger reword`` and ``ger serve``'s reword are one rewrite; the message comes from ``-m`` /
+``-F``, an editor (:func:`message_to_edit`, :func:`message_from_edit`) or the request. A
+message-only rewrite keeps every tree: the commits from the first changed message up are
 recreated with ``git commit-tree`` on their new parents, and the branch is moved to the new
 tip. The index and the worktree are never touched, so uncommitted changes are no obstacle and
 nothing can conflict.
@@ -12,15 +14,25 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from gerrit_workflow_tools.core.change_id import (
+    append_change_id_footer,
     append_change_id_trailer,
     extract_valid_change_id,
+    generate_change_id_from_idents,
     strip_change_id_lines,
 )
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.git_run import GitError, commit_sha_or_none, git
 from gerrit_workflow_tools.core.git_state import current_branch
+from gerrit_workflow_tools.core.rebase_state import am_in_progress, rebase_in_progress
 from gerrit_workflow_tools.core.reorder import ReorderRefusal, StackRewrite, refuse_unless_on_the_branch
-from gerrit_workflow_tools.core.stack import RewriteCommit, get_stack_snapshot, read_rewrite_rows
+from gerrit_workflow_tools.core.stack import (
+    RewriteCommit,
+    StackSnapshot,
+    get_stack_snapshot,
+    read_rewrite_rows,
+    rev_spec_stack_base_to_end,
+)
+from gerrit_workflow_tools.core.usage import UsageError
 
 
 def _commit_tree(cwd: Path | str, tree: str, parents: Sequence[str], message: str, ident_env: dict[str, str]) -> str:
@@ -64,9 +76,12 @@ def rewrite_messages(cwd: Path | str, rows: Sequence[RewriteCommit], messages: M
     return new_sha[rows[-1].sha]
 
 
-def move_head(cwd: Path | str, new_head: str) -> None:
-    """Point the checked-out branch (or a detached ``HEAD``) at *new_head*. Raises :class:`GitError`."""
-    branch = current_branch(cwd)
+def move_head(cwd: Path | str, new_head: str, *, branch: str | None = None) -> None:
+    """Point the checked-out branch (or a detached ``HEAD``) at *new_head*. Raises :class:`GitError`.
+
+    *branch* is the checked-out branch when the caller knows it already.
+    """
+    branch = branch or current_branch(cwd)
     ref = "HEAD" if branch == "HEAD" else f"refs/heads/{branch}"
     moved = git("update-ref", ref, new_head, cwd=cwd, check=False)
     if moved.returncode != 0:
@@ -75,8 +90,24 @@ def move_head(cwd: Path | str, new_head: str) -> None:
         )
 
 
+def take_back(cwd: Path | str, before: str, after: str, *, why: str) -> bool:
+    """Put the checked-out branch back at *before* where it is still at *after*: a message-only rewrite
+    (:func:`add_missing_change_ids`) undone, the index and work tree untouched (the trees are the same).
+    ``False`` when the branch moved on meanwhile: it is left where it is."""
+    branch = current_branch(cwd)
+    ref = "HEAD" if branch == "HEAD" else f"refs/heads/{branch}"
+    return git("update-ref", "-m", why, ref, before, after, cwd=cwd, check=False).returncode == 0
+
+
 def reword_commit(
-    cwd: Path | str, rev: str, message: str, *, settings: Settings, keep_change_id: bool = False
+    cwd: Path | str,
+    rev: str,
+    message: str,
+    *,
+    settings: Settings,
+    keep_change_id: bool = False,
+    stack: StackSnapshot | None = None,
+    on_branch: str | None = None,
 ) -> StackRewrite:
     """Give the local stack commit *rev* (a full or abbreviated id) the commit message *message*.
 
@@ -87,9 +118,13 @@ def reword_commit(
     without it, ``split_change_id_footer``). Raises :class:`ReorderRefusal`, with nothing
     changed, for an empty message (a lone Change-Id dropped counts), a commit that is not in
     the stack, a rebase underway or a detached ``HEAD``.
+
+    A caller that has checked already passes what it found: *on_branch*, the branch checked out
+    with no rebase underway, and *stack*, the local stack it read in the same run.
     """
-    refuse_unless_on_the_branch(cwd)
-    snapshot = get_stack_snapshot(cwd, settings=settings)
+    if on_branch is None:
+        refuse_unless_on_the_branch(cwd)
+    snapshot = stack if stack is not None else get_stack_snapshot(cwd, settings=settings)
     matches = [c for c in snapshot.commits if rev and c.sha.startswith(rev.lower())]
     if len(matches) != 1:
         raise ReorderRefusal(f"{rev[:12]!r} is not a commit of the local stack (the stack may have changed: reload it)")
@@ -101,12 +136,59 @@ def reword_commit(
         raise ReorderRefusal("the commit message is empty; the commit was left as it was")
     if target.valid_change_id and not extract_valid_change_id(text):
         text = append_change_id_trailer(text, target.valid_change_id)
-    head = commit_sha_or_none(cwd, "HEAD") or ""
+    known = stack is not None and snapshot.commits
+    head = snapshot.commits[-1].sha if known else commit_sha_or_none(cwd, "HEAD") or ""
     if text == target.body.strip():
         return StackRewrite(list(snapshot.commits), head)
     rows = read_rewrite_rows(cwd, f"{snapshot.upstream_tip}..HEAD")
     new_head = rewrite_messages(cwd, rows, {target.sha: f"{text}\n"})
     if new_head is None:
         raise ReorderRefusal(f"{target.short_sha} is not reachable from HEAD; the commit was left as it was")
-    move_head(cwd, new_head)
+    move_head(cwd, new_head, branch=on_branch)
     return StackRewrite(list(get_stack_snapshot(cwd, settings=settings).commits), head)
+
+
+def message_to_edit(body: str, commit: str) -> str:
+    """What an editor shows to reword *commit* (``<sha> <subject>``): its message, then git-style comment lines."""
+    return (
+        f"{body.strip()}\n\n"
+        f"# The message of {commit}. Lines starting with '#' are left out.\n"
+        "# Unchanged or empty, the commit stays as it is; a message without the Change-Id keeps it.\n"
+    )
+
+
+def message_from_edit(text: str) -> str:
+    """The message an editor left: comment lines (``#``) out, as git's default cleanup does."""
+    return "\n".join(line for line in text.splitlines() if not line.startswith("#")).strip()
+
+
+def add_missing_change_ids(cwd: Path, rev: str) -> list[RewriteCommit]:
+    """Give every commit of ``upstream_tip..rev`` without a valid Change-Id footer one, as the hook would;
+    and a new one to a commit whose Change-Id an older commit of it carries already (the newer of two
+    duplicates).
+
+    ``ger change-id --fix``: a message-only rewrite, so uncommitted changes are fine; a merge,
+    rebase or ``git am`` underway is a :class:`UsageError`. Returns the commits that got one.
+    """
+    if commit_sha_or_none(cwd, "MERGE_HEAD"):
+        raise UsageError("--fix cannot run during an in-progress merge")
+    if rebase_in_progress(cwd):
+        raise UsageError("--fix cannot run during an in-progress rebase")
+    if am_in_progress(cwd):
+        raise UsageError("--fix cannot run during an in-progress `git am`")
+    rows = read_rewrite_rows(cwd, rev_spec_stack_base_to_end(cwd, rev))
+    ids = [extract_valid_change_id(c.body) for c in rows]
+    needs_fix = [c for i, (c, cid) in enumerate(zip(rows, ids, strict=True)) if not cid or cid in ids[:i]]
+    messages: dict[str, str] = {}
+    for commit in needs_fix:
+        base_msg = strip_change_id_lines(commit.body)
+        first_parent = commit.parents[0] if commit.parents else None
+        cid = generate_change_id_from_idents(commit.committer_ident, first_parent, base_msg)
+        messages[commit.sha] = append_change_id_footer(base_msg, cid)
+    new_head = rewrite_messages(cwd, rows, messages)
+    if new_head is not None:
+        try:
+            move_head(cwd, new_head)
+        except GitError as error:
+            raise GitError(f"--fix failed: {error.stderr or error}") from error
+    return needs_fix

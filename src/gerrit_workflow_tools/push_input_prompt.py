@@ -9,11 +9,14 @@ history, and Up/Down recall (:class:`HistoryCursor`) when no completion menu is 
 from __future__ import annotations
 
 import contextlib
+import shutil
+import sys
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
 
 from prompt_toolkit import PromptSession
-from prompt_toolkit.application import get_app
+from prompt_toolkit.application import get_app, run_in_terminal
 from prompt_toolkit.buffer import Buffer
 from prompt_toolkit.completion import CompleteEvent, Completer, Completion
 from prompt_toolkit.document import Document
@@ -23,10 +26,12 @@ from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.lexers import Lexer
 from prompt_toolkit.validation import ValidationError, Validator
 
-from gerrit_workflow_tools.cli_style import is_color_enabled
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.reviewer import ReviewerStrategy, branch_reviewers, resolve_push_reviewers
+from gerrit_workflow_tools.core.step_outcome import record_outcome
 from gerrit_workflow_tools.push_input_line import (
+    KEYWORDS_HINT,
+    KW_CHAIN_REVIEWERS,
     KW_LAZY,
     KW_OVERWRITE,
     KW_PRIVATE,
@@ -45,7 +50,24 @@ from gerrit_workflow_tools.push_options_history import (
     load_push_options_history,
     push_options_history_identity,
 )
+from gerrit_workflow_tools.render.style import is_color_enabled
 from gerrit_workflow_tools.reviewer_catalog import ReviewerCatalog
+
+
+LINE_HELP = """\
+The push options line: words separated by spaces; Enter runs the line.
+  Enter, y, yes        push with the options the status line shows
+  n, no, q, quit       cancel (as do Ctrl-C and Ctrl-D)
+  ?, help              show this
+  alice  r=alice,bob   add reviewers (r=y for a reviewer named like an answer)
+  -alice  -r           drop a reviewer, or all of them
+  topic=NAME  -topic   set or drop the topic
+  wip  private         mark the changes (-wip, -private: don't)
+  publish-drafts       publish your drafts with the push (-publish-drafts: keep them)
+  chain-reviewers      a new change in a reviewed chain gets its reviewers (-chain-reviewers: none)
+  push lazy overwrite  how reviewers are added (see ger push --help)
+Up and Down recall earlier lines; Tab completes keywords and reviewer names."""
+"""What ``?`` / ``help`` on the push options line prints: the grammar of :mod:`push_input_line`."""
 
 
 _STYLE_BY_KIND: dict[SpanKind, str] = {
@@ -58,6 +80,8 @@ _STYLE_BY_KIND: dict[SpanKind, str] = {
     "keyword_lazy": "fg:#4a7ebb bold",
     "keyword_overwrite": "fg:#4a7ebb bold",
     "keyword_publish_drafts": "fg:ansiblue bold",
+    "keyword_chain_reviewers": "fg:ansigreen bold",
+    "keyword_answer": "fg:ansimagenta bold",
     "equals": "fg:ansiwhite",
     "comma": "fg:ansiwhite",
     "reviewer": "fg:ansibrightgreen",
@@ -139,6 +163,7 @@ class PushOptionsCompleter(Completer):
             (KW_LAZY, "reviewers via REST only when missing"),
             (KW_OVERWRITE, "reviewers via REST on all changes"),
             (KW_PUBLISH_DRAFTS, "publish your drafts with the push"),
+            (KW_CHAIN_REVIEWERS, "a new change gets the chain's reviewers"),
         ]
         seed_names = list(self._reviewer_seeds)
         if self._catalog is not None:
@@ -208,10 +233,7 @@ def _bottom_toolbar(text: str, catalog: ReviewerCatalog | None = None) -> Format
         msg = warnings[0].message
         extra = f" (+{len(warnings) - 1} more)" if len(warnings) > 1 else ""
         return FormattedText([("fg:ansiyellow", f"warning: {msg}{extra}")])
-    if catalog is not None:
-        hint = catalog.default_toolbar_hint()
-    else:
-        hint = "keywords: r= topic= wip private push lazy overwrite publish-drafts"
+    hint = catalog.default_toolbar_hint() if catalog is not None else KEYWORDS_HINT
     return FormattedText([("fg:#808080", hint)])
 
 
@@ -239,6 +261,7 @@ def prompt_push_options_line(
     stored = load_push_options_history(web_base=web_base, project=project)
     display_history = [apply_session_strategy(entry, session_strategy) for entry in stored]
     initial = apply_session_strategy(default or "", session_strategy)
+    initial += " " if initial else ""  # what is typed next starts a word of its own
     seed_list = [s for s in reviewer_seeds if s]
 
     def _invalidate_prompt() -> None:
@@ -253,6 +276,19 @@ def prompt_push_options_line(
         on_update=_invalidate_prompt,
     )
     completion_candidates = catalog.completion_candidates()
+    room = prompt_room(shutil.get_terminal_size((80, 24)).lines)
+    if room.note:
+        print(room.note, file=sys.stderr)
+        # Said as the step's outcome too: an editor that started the push makes its terminal taller.
+        if cwd is not None:
+            record_outcome(cwd, "push", PUSH_WAITS, ok=False)
+    bindings = _history_bindings(HistoryCursor(display_history, initial))
+
+    @bindings.add("enter", filter=Condition(lambda: not preview_fits(get_app().output.get_size().rows)))
+    def _too_low(_event):  # type: ignore[no-untyped-def]
+        # Enter would send what is not on screen: said above the line, until the terminal is taller.
+        run_in_terminal(lambda: print(prompt_room(get_app().output.get_size().rows).note, file=sys.stderr))
+
     session: PromptSession[str] = PromptSession(
         message=message,
         lexer=PushOptionsLexer(),
@@ -260,14 +296,52 @@ def prompt_push_options_line(
         validate_while_typing=False,
         completer=PushOptionsCompleter(completion_candidates, catalog=catalog),
         complete_while_typing=True,
-        key_bindings=_history_bindings(HistoryCursor(display_history, initial)),
-        bottom_toolbar=lambda: _bottom_toolbar(session.default_buffer.text, catalog),
+        key_bindings=bindings,
+        bottom_toolbar=(lambda: _bottom_toolbar(session.default_buffer.text, catalog)) if room.toolbar else None,
+        reserve_space_for_menu=room.menu,
     )
     try:
         raw = session.prompt(default=initial)
     finally:
         catalog.close()
     return parse(raw)
+
+
+@dataclass(frozen=True)
+class PromptRoom:
+    """How much of the push-options prompt fits a terminal *rows* high."""
+
+    menu: int
+    """Rows kept free under the line for the completion menu."""
+    toolbar: bool
+    note: str | None = None
+    """Said before the prompt when the terminal is too short for the preview and the prompt together."""
+
+
+PUSH_WAITS = "push waits: the terminal is too low to show what is pushed"
+"""The step outcome while the confirmation waits for room for the preview (``GET /stack``'s ``last_outcome``)."""
+
+_FULL_ROOM = 12
+"""Rows the prompt takes with its completion menu (8) and the toolbar, and a few of the preview above it."""
+
+
+def preview_fits(rows: int) -> bool:
+    """Whether a terminal *rows* high shows the preview above the prompt: only then does Enter push."""
+    return rows >= _FULL_ROOM
+
+
+def prompt_room(rows: int) -> PromptRoom:
+    """The prompt as a terminal *rows* high takes it: in full, or one line without menu and toolbar.
+
+    prompt_toolkit draws only "Window too small..." when its layout does not fit, so a short
+    terminal (a panel dragged low) gets the bare line, and is told that Enter waits for room to
+    show the preview: a push is never confirmed unseen (state 19).
+    """
+    if preview_fits(rows):
+        return PromptRoom(menu=8, toolbar=True)
+    high = f"{rows} row{'' if rows == 1 else 's'} high"
+    note = f"(the terminal is {high}, too low to show what is pushed: make it taller and Enter pushes; Ctrl-C cancels)"
+    return PromptRoom(menu=0, toolbar=False, note=note)
 
 
 def prompt_branch_push_options(
@@ -281,12 +355,14 @@ def prompt_branch_push_options(
     message: str = "Push options: ",
     prefill: bool = True,
     suffix: str = "",
+    text: str | None = None,
 ) -> ParseResult:
     """Open the highlighted push-options input line for *branch*, history keyed by the stack's project.
 
     With *prefill* the line starts with the reviewers ``--reviewers`` / the registry /
     ``branch.*.gerReviewers`` give; without it, the line is empty. A *suffix* (such as
-    ``publish-drafts``) ends the starting line either way.
+    ``publish-drafts``) ends the starting line either way. A *text* is the starting line
+    instead: the line a user typed, when the prompt opens again.
     """
     seeds = branch_reviewers(branch, settings=settings) if branch is not None else []
     web_base, project = push_options_history_identity(cwd, settings=settings)
@@ -294,7 +370,7 @@ def prompt_branch_push_options(
     if prefill and cwd is not None and branch is not None:
         reviewers = resolve_push_reviewers(cwd, branch, reviewer_flag_segments or [], settings=settings)
         default = f"r={','.join(reviewers)}" if reviewers else ""
-    default = " ".join(part for part in (default, suffix) if part)
+    default = " ".join(part for part in (default, suffix) if part) if text is None else text
     return prompt_push_options_line(
         reviewer_seeds=seeds,
         message=message,
