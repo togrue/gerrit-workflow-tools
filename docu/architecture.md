@@ -139,7 +139,7 @@ Enforced by [`tests/test_architecture.py`](../tests/test_architecture.py), which
 - No module imports another module's `_private` name.
 - One owner per concept: git runs through `core/git_run.py` (ssh, for the event stream, only in `core/gerrit/event_source.py`), commit rows are read by `core/stack.py`, `HttpGerritRest` is built by `GerritService` (on first use) plus the few owners the test names, and a `GerritService` only by `RunContext.open`.
 - Every command builds its runtime with `init_cli_runtime` and wraps its body in `run_cli_command`. `cli_bash_completion.py` is exempt: it runs from shell startup and must not load `core/`.
-- Modules stay at or under 400 lines. Larger ones are pinned at their size and only shrink; so do counts of `# noqa` for Ruff's function-size rules (C901, PLR0912, PLR0913, PLR0915).
+- Modules stay at or under 400 lines. Larger ones are pinned at their size and only shrink; so do counts of `# noqa` for Ruff's function-size rules (C901, PLR0912, PLR0913, PLR0915). The totals of other `# noqa` codes and of `# type: ignore` per tree may only go down as well. What the tests cannot see, a periodic [rules review](rules-review.md) looks for.
 
 Each rule's known exceptions are listed in the test and tied to an item in the [consolidation backlog](#consolidation-backlog).
 

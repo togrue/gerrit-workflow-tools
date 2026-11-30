@@ -482,6 +482,47 @@ def test_too_many_noqa_ratchet() -> None:
     assert not problems, "\n".join(problems)
 
 
+# Other suppressions, counted per tree: mypy's type-ignore comments and every noqa code that
+# is not a size rule above. Each hides a finding instead of fixing it, so the totals may only go down.
+SUPPRESSION_BASELINE = {
+    ("src", "type: ignore"): 13,
+    ("src", "noqa"): 0,
+    ("tests", "type: ignore"): 33,
+    ("tests", "noqa"): 8,
+    ("scripts", "type: ignore"): 2,
+    ("scripts", "noqa"): 0,
+}
+
+_TYPE_IGNORE = re.compile(r"#\s*type:\s*ignore\b")
+_ANY_NOQA = re.compile(r"#\s*noqa\b(:[^#\n]*)?")
+_NOQA_CODE = re.compile(r"\b[A-Z]+\d+\b")
+
+
+def _other_noqa_count(src: str) -> int:
+    n = 0
+    for m in _ANY_NOQA.finditer(src):
+        codes = _NOQA_CODE.findall(m.group(1) or "")
+        n += 1 if not codes else sum(not _SIZE_RULE.fullmatch(c) for c in codes)
+    return n
+
+
+def test_suppression_ratchet() -> None:
+    found = dict.fromkeys(SUPPRESSION_BASELINE, 0)
+    for top in ("src", "tests", "scripts"):
+        for p in (_REPO / top).rglob("*.py"):
+            src = p.read_text(encoding="utf-8")
+            found[top, "type: ignore"] += len(_TYPE_IGNORE.findall(src))
+            found[top, "noqa"] += _other_noqa_count(src)
+    problems: list[str] = []
+    for (top, kind), n in found.items():
+        pinned = SUPPRESSION_BASELINE[top, kind]
+        if n > pinned:
+            problems.append(f"{top}/: {n} `# {kind}` (pinned at {pinned}). Fix the finding instead of silencing it.")
+        elif n < pinned:
+            problems.append(f"{top}/: down to {n} `# {kind}` — lower its pin in SUPPRESSION_BASELINE.")
+    assert not problems, "\n".join(problems)
+
+
 # --- One flag, one definition ------------------------------------------------------
 
 
