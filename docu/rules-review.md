@@ -20,14 +20,12 @@ labelled `rules-review`; with none, the last 50 commits.
 2. **Baselines that grew.** Any entry added to or raised in `SIZE_BASELINE`,
    `TOO_MANY_BASELINE` or `SUPPRESSION_BASELINE` in
    [`tests/test_architecture.py`](../tests/test_architecture.py), any new exception in the
-   dictionaries the `_check` rules there take, and any new name in vulture's whitelist in
-   `pyproject.toml`. Each needs a reason in its commit; report the ones without.
+   dictionaries the `_check` rules there take, and any new name in vulture's whitelists
+   (`pyproject.toml` and [`tests/vulture_src_whitelist.py`](../tests/vulture_src_whitelist.py)).
+   Each needs a reason in its commit; report the ones without.
 3. **Suppressions.** New mypy type-ignore and noqa comments (the ratchet counts them, but a
    commit may raise its pin), and broad `except Exception` added without a comment saying why.
-4. **Test-only code in `src/`.** Run `uv run vulture src scripts`: what it reports is kept
-   alive only by tests. The known test hooks are `wait_until_idle` and the
-   `clear_*_strategy_cache` aliases; `StreamMode.ON` is reached by its value. Report the rest.
-5. **Docs left behind.** A renamed or removed concept still named in `docu/` or AGENTS.md
+4. **Docs left behind.** A renamed or removed concept still named in `docu/` or AGENTS.md
    that `tests/test_docs.py` does not catch, such as a term in prose rather than in backticks.
 
 ## Output

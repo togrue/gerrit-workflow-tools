@@ -16,6 +16,12 @@ repos:
         language: system
         pass_filenames: false
         types: [python]
+      - id: vulture-src
+        name: vulture without the tests (code only tests keep alive)
+        entry: uv run vulture src scripts tests/vulture_src_whitelist.py
+        language: system
+        pass_filenames: false
+        types: [python]
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.15.10
     hooks:

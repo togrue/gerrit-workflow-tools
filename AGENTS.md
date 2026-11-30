@@ -113,7 +113,7 @@ if [ -f ./scripts/pytest-on-remote.sh ]; then
 else
   uv run pytest -q
 fi
-bash check.sh       # ruff format, ruff check --fix, mypy src, mypy tests, vulture
+bash check.sh       # ruff format, ruff check --fix, mypy src, mypy tests, vulture (twice)
 cd vscode && npm ci && npm test && npm run e2e   # headless Linux: npm run e2e -- --get-vscode first
 ```
 
