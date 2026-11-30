@@ -263,7 +263,7 @@ def show_headline(commit: LogCommit) -> str:
     return f"{base}  {suffix}" if suffix else base
 
 
-def oneline_line(
+def oneline_line(  # noqa: PLR0913
     commit: LogCommit,
     *,
     summary_highlighter: SummaryHighlighter | None = None,

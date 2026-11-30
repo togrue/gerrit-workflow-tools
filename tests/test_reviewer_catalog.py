@@ -110,17 +110,14 @@ def test_catalog_validate_state_marks_unknown_and_ambiguous() -> None:
         s = PushLineState(reviewers=["unknown", "dup"])
 
         first = c.validate_state(s)
-        assert first.pending_checks is True
         assert first.issues == []
         assert c.wait_until_idle(timeout=2.0)
 
         mid = c.validate_state(s)
         assert [i.reviewer for i in mid.issues] == ["unknown"]
-        assert mid.pending_checks is True
         assert c.wait_until_idle(timeout=2.0)
 
         second = c.validate_state(s)
-        assert second.pending_checks is False
         assert [i.reviewer for i in second.issues] == ["unknown", "dup"]
     finally:
         c.close()

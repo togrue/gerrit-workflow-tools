@@ -207,7 +207,7 @@ def _continue_stopped_rebase(run: RunContext, repo_dir: Path | None) -> int:
     return code
 
 
-def _run_interactive_stack_rebase(
+def _run_interactive_stack_rebase(  # noqa: C901, PLR0912, PLR0915
     argv: list[str] | None,
     *,
     prog: str,

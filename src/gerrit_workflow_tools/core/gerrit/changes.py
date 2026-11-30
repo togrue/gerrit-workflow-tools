@@ -75,7 +75,7 @@ class ChangeApi:
         stack: StackContext | None
         try:
             stack = service.stack_context()
-        except Exception:  # pylint: disable=broad-exception-caught
+        except Exception:
             stack = None
 
         return service.cache.load_changes(

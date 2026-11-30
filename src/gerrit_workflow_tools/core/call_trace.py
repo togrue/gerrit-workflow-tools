@@ -61,14 +61,14 @@ _observer: CallObserver | None = None
 
 def set_call_observer(observer: CallObserver | None) -> None:
     """Hand every call from now on to *observer* (``None`` stops), whether or not tracing is on."""
-    global _observer  # pylint: disable=global-statement
+    global _observer
     _observer = observer
 
 
 def set_call_trace_enabled(enabled: bool) -> None:
     """Turn request tracing on or off for the current CLI run."""
 
-    global _ENABLED  # pylint: disable=global-statement
+    global _ENABLED
     _ENABLED = enabled
     if not enabled:
         reset_call_trace()
@@ -80,7 +80,7 @@ def reset_call_trace() -> None:
     _records.clear()
 
 
-def record_call(
+def record_call(  # noqa: PLR0913
     kind: str,
     label: str,
     seconds: float,

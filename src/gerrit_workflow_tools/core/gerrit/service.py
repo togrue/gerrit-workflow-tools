@@ -10,7 +10,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.gerrit.cache import DEFAULT_CHANGE_TRUST_WINDOW_SECONDS, GerritCache
+from gerrit_workflow_tools.core.gerrit.cache import GerritCache
+from gerrit_workflow_tools.core.gerrit.cache_follow_ups import DEFAULT_CHANGE_TRUST_WINDOW_SECONDS
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.changes import ChangeApi
 from gerrit_workflow_tools.core.gerrit.comments import CommentApi, DraftedChanges
@@ -28,6 +29,7 @@ from gerrit_workflow_tools.core.review_chain import ReviewChain, assemble_review
 
 
 if TYPE_CHECKING:
+    from gerrit_workflow_tools.core.ci_links import CiLink, CiPipeline
     from gerrit_workflow_tools.core.repository import Repository
 
 
@@ -203,7 +205,7 @@ class GerritService:
         parallel_map(follow_ups)
         return result
 
-    def _fill_follow_ups(
+    def _fill_follow_ups(  # noqa: PLR0913
         self,
         commit: Any,
         change: ChangeView,
@@ -241,7 +243,7 @@ class GerritService:
             if kind in kinds:
                 try:
                     fill()
-                except Exception as exc:  # pylint: disable=broad-exception-caught
+                except Exception as exc:
                     logger.debug("%s follow-up failed for %s: %s", kind, change.key, exc)
 
     def fetch_review_chains(
@@ -331,7 +333,7 @@ class GerritService:
         change_updated: str | None = None,
         current_revision_number: int | None = None,
         fetch_pipelines: bool = False,
-    ) -> tuple[list[str], list, list]:
+    ) -> tuple[list[str], list[CiLink], list[CiPipeline]]:
         """Return failed CI names, transformed links, and Checks-plugin pipelines."""
 
         from gerrit_workflow_tools.core.ci_links import ci_pipelines_from_checks, failed_check_names
@@ -353,7 +355,7 @@ class GerritService:
         )
         names = failed_check_names(check_rows)
 
-        links: list = []
+        links: list[CiLink] = []
         try:
             if check_rows and not message_rows:
                 messages_arg: Sequence[Mapping[str, Any]] | LazyRows = LazyRows(
@@ -370,7 +372,7 @@ class GerritService:
                 web_base=self.web_base,
                 current_revision_number=current_revision_number,
             )
-        except Exception as exc:  # pylint: disable=broad-exception-caught
+        except Exception as exc:
             logger.debug("CI strategy failed for %s (%s): %s", change_id, project, exc)
 
         if fetch_pipelines:

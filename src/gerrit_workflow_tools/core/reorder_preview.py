@@ -130,7 +130,7 @@ class _NeedsCommits(PreviewUnavailable):
     """A pick given as trees (*as_trees*) where only commits will do: git did not replay in one process."""
 
 
-def replay_conflict(
+def replay_conflict(  # noqa: C901
     cwd: Path | str,
     onto: str,
     picks: Sequence[Commit],
@@ -206,7 +206,7 @@ class FoldConflict:
     Its lines were written against what they made of them."""
 
 
-def fixup_fold_conflict(
+def fixup_fold_conflict(  # noqa: PLR0913
     cwd: Path | str,
     snapshot: StackSnapshot,
     target: Commit,

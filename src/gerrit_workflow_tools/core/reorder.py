@@ -107,7 +107,7 @@ def _refuse_unless_ready(cwd: Path | str, *, autostash: bool) -> None:
         raise UncommittedChanges(refusal)
 
 
-def _resolve_steps(
+def _resolve_steps(  # noqa: C901
     stack: Sequence[Commit], steps: Sequence[StackStep], pinned: int = 0
 ) -> list[tuple[Commit, StepAction]]:
     """*steps* against the stack: each commit named exactly once, and nothing folded into thin air.

@@ -47,7 +47,6 @@ class ReviewerValidationIssue:
 @dataclass(frozen=True)
 class ReviewerValidation:
     issues: list[ReviewerValidationIssue]
-    pending_checks: bool = False
 
 
 @dataclass(frozen=True)
@@ -61,7 +60,7 @@ class _Job:
 class ReviewerCatalog:
     """Completion candidates and soft reviewer validation; *change_ref* is a triplet or number, never a Change-Id."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         *,
         client: ReviewerLookup | None,
@@ -232,9 +231,8 @@ class ReviewerCatalog:
                         break
                     self._enqueue_validate_unlocked(key, reviewer.strip())
                     break
-            pending_after = any(r.strip().lower() not in self._validation_cache for r in state.reviewers if r.strip())
             issues_after = self._issues_from_cache_unlocked(state.reviewers)
-        return ReviewerValidation(issues=issues_after, pending_checks=pending_after)
+        return ReviewerValidation(issues=issues_after)
 
     def default_toolbar_hint(self) -> str:
         if self.status_note:

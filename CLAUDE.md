@@ -9,4 +9,4 @@ Claude-specific notes only:
   (it is personal and not in the repository; see "Build and check" in AGENTS.md). It
   executes on a Linux remote and is much faster than running them on this Windows box.
   Tracebacks will show Linux paths (`/home/...`), not `D:\...`.
-- `./check.sh` runs ruff format, ruff check --fix and mypy over `src` and `tests`.
+- `./check.sh` runs ruff format, ruff check --fix and mypy over `src` and `tests`, then vulture.

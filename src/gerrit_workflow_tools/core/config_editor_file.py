@@ -143,13 +143,13 @@ def parse_config_editor_text(
 
 def _write_scope_for_set(resolved: ResolvedSetting) -> ConfigScope:
     if resolved.scope in _WRITABLE_SCOPES:
-        return resolved.scope  # type: ignore[return-value]
+        return resolved.scope
     return ConfigScope.LOCAL
 
 
 def _write_scope_for_unset(resolved: ResolvedSetting) -> ConfigScope | ParseError:
     if resolved.scope in _WRITABLE_SCOPES:
-        return resolved.scope  # type: ignore[return-value]
+        return resolved.scope
     if resolved.scope is None:
         return ConfigScope.LOCAL
     return ParseError(f"cannot unset {resolved.spec.key}: defined in {resolved.scope.value} config")

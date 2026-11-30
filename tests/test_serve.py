@@ -349,7 +349,7 @@ def test_your_own_push_or_vote_is_the_chains_last_activity_and_no_news(stack_rep
 
     def last_activity_yours(update: dict[str, Any]) -> bool:
         store, keys, rows = _gerrit(stack_repo)
-        top = store._changes[keys[3]]  # pylint: disable=protected-access
+        top = store._changes[keys[3]]
         top["updated"] = "2026-11-10 09:00:00.000000000"
         top["revisions"][rows[3].sha].update(created=top["updated"], uploader={"_account_id": 1000})
         top.update(update)
@@ -373,8 +373,8 @@ def test_a_chain_member_carries_your_own_votes_on_its_current_patchset(stack_rep
     store, keys, _rows = _gerrit(stack_repo)
     bob = {"_account_id": 2000, "value": -1}
     you = {"_account_id": 1000, "value": 1}
-    store._changes[keys[2]]["labels"] = {"Code-Review": {"value": -1, "all": [bob, you]}}  # pylint: disable=protected-access
-    store._changes[keys[3]]["labels"] = {"Code-Review": {"value": -1, "all": [bob]}}  # pylint: disable=protected-access
+    store._changes[keys[2]]["labels"] = {"Code-Review": {"value": -1, "all": [bob, you]}}
+    store._changes[keys[3]]["labels"] = {"Code-Review": {"value": -1, "all": [bob]}}
     [chain] = _get(GerApi(stack_repo, gerrit=store), "/overview", refresh="1")["sections"][1]["chains"]
     assert [m["your_votes"] for m in chain["members"]] == [{}, {}, {"Code-Review": 1}, {}]
 
@@ -1138,7 +1138,7 @@ def test_reorder_says_a_commit_is_gone_or_an_id_too_short_not_both_at_once(stack
         rewrite_stack(stack_repo, [StackStep(sha) for sha in [gone, *(row.sha for row in rows[1:])]], settings=settings)
     stack = [dataclasses.replace(rows[0], sha=sha) for sha in ("ab" + "1" * 38, "ab" + "2" * 38)]
     with pytest.raises(ReorderRefusal, match="'ab' names 2 commits of the local stack"):
-        reorder._resolve_steps(stack, [StackStep("ab")])  # pylint: disable=protected-access
+        reorder._resolve_steps(stack, [StackStep("ab")])
 
 
 def test_reorder_off_the_branch_says_so_instead_of_missing_the_commits_it_was_shown(stack_repo: Path) -> None:

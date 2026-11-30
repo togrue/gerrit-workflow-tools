@@ -260,7 +260,7 @@ def _emit_discard(match: ChainMatch, removed: InlineComment, url: str | None, *,
     print(f'discarded draft on {chain_location(match.chain)}: "{first_line(removed.message)}"')
 
 
-def _publish(args: argparse.Namespace, run: RunContext, branch: str | None) -> int:
+def _publish(args: argparse.Namespace, run: RunContext, branch: str | None) -> int:  # noqa: C901, PLR0912
     """List what goes out on the targets, confirm, and post it change by change.
 
     Your drafts (all, or ``--only`` ones), ``--vote`` votes and the ``-m`` message. A change

@@ -11,5 +11,16 @@ build/
 # Personal integration-test machine settings (see tests/integration/local.env.example)
 tests/integration/local.env
 
-# Local planning docs, prompts, and scratch notes (not for the repo)
+# Local planning docs, prompts, and scratch notes (not for the repo). Any other Markdown at the
+# root is one too: tests/test_docs.py allows only the files below there.
 .temp/
+/*.md
+!/AGENTS.md
+!/CLAUDE.md
+!/README.md
+/.old/
+
+# Personal agent and editor tool settings
+/.claude/
+/.codex/
+/.cursor/

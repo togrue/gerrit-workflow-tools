@@ -18,7 +18,7 @@ ReviewerDefaultsStrategy = Callable[..., list[str]]
 clear_reviewers_strategy_cache = _REGISTRY.clear_cache
 
 
-def default_reviewers_via_registry(
+def default_reviewers_via_registry(  # noqa: PLR0913
     root: Path | None,
     *,
     project: str,

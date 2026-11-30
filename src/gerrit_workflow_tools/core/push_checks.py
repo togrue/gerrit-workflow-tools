@@ -29,14 +29,14 @@ from gerrit_workflow_tools.core.gerrit_change_status import (
     patchset_status,
 )
 from gerrit_workflow_tools.core.git_run import GitError, UnknownRevisionError, git_out
-from gerrit_workflow_tools.core.git_state import current_branch
+from gerrit_workflow_tools.core.git_state import am_underway, current_branch, rebase_underway
 from gerrit_workflow_tools.core.push_reviewers import chain_people
 from gerrit_workflow_tools.core.push_targets import NextPatchset, next_patchsets
 from gerrit_workflow_tools.core.push_unchanged import AbandonedChange, OutdatedChange, UnchangedChange
 from gerrit_workflow_tools.core.ready_calc import ReadyResult, compute_ready
 from gerrit_workflow_tools.core.ready_strategy import lacks_change_id
 from gerrit_workflow_tools.core.rebase_next_step import FINISH
-from gerrit_workflow_tools.core.rebase_state import AM_UNDERWAY, am_underway, rebase_underway
+from gerrit_workflow_tools.core.rebase_state import AM_UNDERWAY
 from gerrit_workflow_tools.core.remote_tip import git_or_none
 from gerrit_workflow_tools.core.reword import add_missing_change_ids
 from gerrit_workflow_tools.core.run_context import RunContext
@@ -295,7 +295,7 @@ class PushBoundary:
         return f": it is above the ready boundary ({self.short_sha}: {self.reason}){way}"
 
 
-def push_ready(
+def push_ready(  # noqa: PLR0913
     run: RunContext,
     branch: str,
     *,

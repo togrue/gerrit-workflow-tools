@@ -61,7 +61,7 @@ def default_find_ready_boundary(
     return BoundaryResult(block_index=None, reason="no stop pattern matched")
 
 
-def blocked_shas_for_stack(
+def blocked_shas_for_stack(  # noqa: PLR0913
     root: Path | None,
     *,
     project: str,
@@ -126,7 +126,7 @@ def change_ids_push_adds(commits: list[Commit]) -> frozenset[str]:
     return frozenset(adds)
 
 
-def find_ready_boundary_via_registry(
+def find_ready_boundary_via_registry(  # noqa: PLR0913
     root: Path | None,
     *,
     project: str,

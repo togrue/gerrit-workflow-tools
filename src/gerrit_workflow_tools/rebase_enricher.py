@@ -115,7 +115,7 @@ def _resolve_editor(cwd: Path, *, settings: Settings | None = None) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _enrich_todo(text: str, run: RunContext) -> str:  # pylint: disable=too-many-branches,too-many-locals
+def _enrich_todo(text: str, run: RunContext) -> str:  # noqa: C901, PLR0912
     """Rewrite rebase todo lines with Gerrit status annotations.
 
     Returns the original *text* unchanged if the run's service reaches no Gerrit (no

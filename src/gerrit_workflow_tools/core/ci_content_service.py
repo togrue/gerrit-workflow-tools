@@ -76,7 +76,7 @@ class CiContentService:
     """The repository whose commits finding paths are resolved against; ``None``: paths stay as logged."""
 
     @classmethod
-    def from_settings(
+    def from_settings(  # noqa: PLR0913
         cls,
         cwd: Path | str | None,
         settings: Settings,
@@ -108,7 +108,7 @@ class CiContentService:
             try:
                 if provider.matches(url):
                     return provider
-            except Exception as exc:  # pylint: disable=broad-exception-caught
+            except Exception as exc:
                 logger.warning("CI content provider %r failed to match %s: %s", provider, url, exc)
         return None
 
@@ -198,7 +198,7 @@ class CiContentService:
         ctx = CiFetchContext(http=self.http, credential=self.settings.ci_credential(urlparse(link.url).hostname or ""))
         try:
             fetched = provider.fetch(link, ctx)
-        except Exception as exc:  # pylint: disable=broad-exception-caught
+        except Exception as exc:
             logger.debug("CI content fetch failed for %s: %s", link.url, exc)
             return _failed(link, provider_id, str(exc) or type(exc).__name__)
         fetched_at = _now()

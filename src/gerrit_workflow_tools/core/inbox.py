@@ -237,7 +237,7 @@ def _urgency(chain: ReviewChain) -> int:
     return len(_HEADLINE_ORDER) if chain.work_in_progress else len(_HEADLINE_ORDER) + 1
 
 
-def load_inbox(
+def load_inbox(  # noqa: PLR0913
     service: GerritService,
     *,
     now: datetime | None = None,
@@ -267,7 +267,7 @@ def load_inbox(
     settings = service.settings
     moment = now if now is not None else datetime.now(timezone.utc)
     names = project_scope(service.cwd, settings, projects=projects, all_projects=all_projects)
-    every = {
+    every: dict[str, Callable[[], str]] = {
         TO_REVIEW: lambda: build_to_review_query(settings, projects=names, include_unready=include_unready),
         OUTGOING: lambda: with_project_filter(DEFAULT_OUTGOING_QUERY, names),
     }

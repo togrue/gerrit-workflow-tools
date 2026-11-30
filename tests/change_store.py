@@ -63,7 +63,7 @@ def _brief_account(account: Any) -> Any:
     return {key: value for key, value in account.items() if key not in _ACCOUNT_DETAIL_FIELDS}
 
 
-def shape_change_info(row: dict[str, Any], options: list[str] | tuple[str, ...] | None) -> dict[str, Any]:
+def shape_change_info(row: dict[str, Any], options: list[str] | tuple[str, ...] | None) -> dict[str, Any]:  # noqa: C901
     """Return *row* with only the fields Gerrit sends for *options*.
 
     Seeded payloads carry every field; a real server sends optional ones only when asked
@@ -338,7 +338,7 @@ class ChangeStore:
         self._require_unique_change_ref(ref)
         return self._row_or_raise(ref)
 
-    def _query_rows(self, query: str) -> list[dict[str, Any]]:
+    def _query_rows(self, query: str) -> list[dict[str, Any]]:  # noqa: C901, PLR0912, PLR0915
         """Evaluate the query shapes this project actually issues.
 
         Handles project-scoped ``Change-Id`` OR batches (the stack overlay), exact

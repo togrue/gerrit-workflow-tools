@@ -18,10 +18,10 @@ dependencies = [
 dev = [
     "mypy>=1.8",
     "pre-commit>=3.0",
-    "pylint>=4.0.5",
     "pytest>=7.0",
     "pytest-xdist>=3.5",
     "ruff>=0.9",
+    "vulture>=2.14",
 ]
 
 # Real Gerrit (Docker); use: uv sync --group integration && uv run --group integration pytest tests/integration
@@ -68,7 +68,7 @@ target-version = "py310"
 line-length = 120
 src = ["src", "tests"]
 
-[tool.ruff.isort]
+[tool.ruff.lint.isort]
 # Enable Ruff's import sorting
 # Default sort order: "natural" aligns with PEP8
 known-first-party = ["gerrit_workflow_tools"]
@@ -89,6 +89,24 @@ explicit_package_bases = true
 mypy_path = "src"
 packages = ["gerrit_workflow_tools"]
 
+# core/ is the library every command builds on: type it strictly, with the flags of mypy's
+# --strict that apply per module (a per-module ``strict = true`` reaches other modules too).
+# The rest stays on defaults.
+[[tool.mypy.overrides]]
+module = "gerrit_workflow_tools.core.*"
+disallow_any_generics = true
+disallow_subclassing_any = true
+disallow_untyped_calls = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = true
+warn_unused_ignores = true
+warn_return_any = true
+no_implicit_reexport = true
+strict_equality = true
+extra_checks = true
+
 [[tool.mypy.overrides]]
 module = "prompt_toolkit.*"
 ignore_missing_imports = true
@@ -105,54 +123,42 @@ ignore_missing_imports = true
 module = ["docker", "docker.*"]
 ignore_missing_imports = true
 
-[tool.pylint."MAIN"]
-ignore-paths = [
-    "^tests/.*$",
-]
-source-roots = ["src"]
-py-version = "3.10"
-
-[tool.pylint."FORMAT"]
-max-line-length = 120
-
-[tool.pylint."MESSAGES CONTROL"]
-disable = [
-]
-
 [tool.vulture]
-paths = ["src", "tests"]
+paths = ["src", "tests", "scripts"]
+# Pytest fixtures run by name injection or autouse; prompt-toolkit key bindings by decorator.
+ignore_decorators = ["@pytest.fixture", "@bindings.add"]
 ignore_names = [
-    # Prompt-toolkit Lexer / Validator / Completer callbacks.
+    # Callbacks the standard library calls: http.server handlers and servers, urllib openers,
+    # importlib finders and loaders, http.client connection factories.
+    "do_GET",
+    "do_POST",
+    "log_message",
+    "protocol_version",
+    "close_connection",
+    "daemon_threads",
+    "http_open",
+    "https_open",
+    "_create_connection",
+    "find_spec",
+    "create_module",
+    "exec_module",
+    "has_location",
+    "__path__",
+    # Prompt-toolkit Lexer / Validator / Completer callbacks and Document attributes.
     "lex_document",
     "validate",
     "get_completions",
-    # Prompt-toolkit key bindings registered via decorator.
-    "_history_up",
-    "_history_down",
+    "is_cursor_at_the_end",
     # sqlite3.Connection attribute assignment.
     "row_factory",
-    # pytest hooks / autouse fixtures / marks (plugin entry points).
-    "pytest_configure",
-    "pytest_fixture_setup",
-    "pytest_sessionfinish",
-    "pytest_xdist_auto_num_workers",
-    "_isolate_xdg_cache_home",
-    "_clear_git_cache",
-    "_profile_test_duration",
-    "_reset_output_modes",
+    # pytest hooks (plugin entry points) and marks.
+    "pytest_*",
     "pytestmark",
-    # pytest fixtures consumed via parameter name injection.
-    "history_home",
     # unittest.mock attribute assignments.
     "return_value",
     "side_effect",
-    # CLI entry points / string-dispatched mains.
-    "main_reword",
-    "render_bash_completion_script",
-    # Settings constructed from plain maps in tests.
-    "from_map",
-    # Used by unit tests; keep as public test helper API.
-    "clear_git_cache",
+    # A diff hunk header's fields, kept whole although no caller reads new_start.
+    "new_start",
 ]
 
 [tool.ruff.lint]
@@ -167,4 +173,14 @@ extend-select = [
     "RUF", # Ruff-specific
     "SIM", # flake8-simplify
     "UP",  # pyupgrade
+    # Size limits per function, at Ruff's defaults. Existing violations carry a noqa that
+    # tests/test_architecture.py counts per file: the counts may only go down.
+    "C901",    # mccabe complexity
+    "PLR0912", # too-many-branches
+    "PLR0913", # too-many-arguments
+    "PLR0915", # too-many-statements
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest injects fixtures by parameter name, so a test's argument count is not a design smell.
+"tests/**" = ["PLR0913"]

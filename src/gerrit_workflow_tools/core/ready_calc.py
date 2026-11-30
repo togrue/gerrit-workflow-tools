@@ -70,7 +70,7 @@ def compose_ready_boundary(strategy: BoundaryResult, commits: list[Commit]) -> B
     return earlier_boundary(strategy, change_id_boundary_for_commits(commits))
 
 
-def _ready_result_from_block(
+def _ready_result_from_block(  # noqa: PLR0913
     *,
     shas: list[str],
     target_tip: str,
@@ -138,8 +138,7 @@ def _ready_result_from_block(
     )
 
 
-# pylint: disable=too-many-locals
-def compute_ready(
+def compute_ready(  # noqa: PLR0913
     cwd: Path | str | None,
     *,
     branch: str | None = None,

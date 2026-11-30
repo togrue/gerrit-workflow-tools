@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, overload
 
@@ -43,7 +43,7 @@ class LazyRows(Sequence[Mapping[str, Any]]):
             self._rows = list(self._fetch())
         return self._rows
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Mapping[str, Any]]:
         return iter(self._materialized())
 
     def __len__(self) -> int:
@@ -79,7 +79,7 @@ def default_extract_ci_links(
     )
 
 
-def extract_ci_links_via_registry(
+def extract_ci_links_via_registry(  # noqa: PLR0913
     root: Path | None,
     *,
     project: str,

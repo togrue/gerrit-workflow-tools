@@ -70,7 +70,7 @@ def ensure_utf8_stdio() -> None:
 
 def set_color_mode(enabled: bool) -> None:
     """Set global color mode for CLI output formatting."""
-    global _COLOR_ENABLED  # pylint: disable=global-statement
+    global _COLOR_ENABLED
     _COLOR_ENABLED = bool(enabled)
 
 
@@ -101,7 +101,7 @@ def init_terminal_width(*, plain: bool = False) -> int | None:
     A view fits rows to it (truncating a subject with ``…``) only when there is one: what is piped
     or written for a model (*plain*, ``--ai``) is never cut.
     """
-    global _TERMINAL_WIDTH  # pylint: disable=global-statement
+    global _TERMINAL_WIDTH
     _TERMINAL_WIDTH = None if plain or not _stdout_is_tty() else shutil.get_terminal_size().columns
     return _TERMINAL_WIDTH
 
@@ -136,7 +136,7 @@ def color_short_sha(text: str) -> str:
 
 def set_hyperlink_mode(enabled: bool) -> None:
     """Set global OSC 8 hyperlink mode for CLI output formatting."""
-    global _HYPERLINK_ENABLED  # pylint: disable=global-statement
+    global _HYPERLINK_ENABLED
     _HYPERLINK_ENABLED = bool(enabled)
 
 
@@ -177,13 +177,6 @@ def _stdout_is_tty() -> bool:
     return bool(getattr(sys.stdout, "isatty", lambda: False)())
 
 
-def terminal_columns() -> int | None:
-    """The terminal's width when stdout is one; ``None`` when piped, where nothing is cut to fit."""
-    if not _stdout_is_tty():
-        return None
-    return shutil.get_terminal_size().columns
-
-
 def init_hyperlink_mode(*, hyperlinks: str = "auto") -> bool:
     """Initialize OSC 8 hyperlink mode from ``--hyperlinks`` and terminal capability."""
     env = os.environ
@@ -222,11 +215,6 @@ def strip_ansi(text: str) -> str:
 def visible_len(text: str) -> int:
     """Length of terminal-visible characters (ANSI and strike combining chars ignored)."""
     return len(strip_ansi(text).replace("\u0336", ""))
-
-
-def color_stat(label: str, value: object, color: str) -> str:
-    """A dim *label* followed by a highlighted *value*, as summary lines show them."""
-    return color_text(label, ANSI_DIM) + color_text(str(value), color)
 
 
 def shown_path(path: Path | str, cwd: Path | str) -> str:

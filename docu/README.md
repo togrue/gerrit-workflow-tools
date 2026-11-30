@@ -31,7 +31,7 @@ Then read **[Reading-ger-log.md](Reading-ger-log.md)** to interpret daily `ger l
 | [flows.md](flows.md) | The review, rework and local-review workflows step by step: CLI command, VS Code command, tests, gaps |
 | [SPEC.md](SPEC.md) | **Index** — command registry, conventions (source of truth for CLI behavior) |
 | [architecture.md](architecture.md) | System design, shared concepts, module map |
-| [../CONTEXT.md](../CONTEXT.md) | Domain vocabulary — binding terms for code, docs and design discussion |
+| [CONTEXT.md](CONTEXT.md) | Domain vocabulary — binding terms for code, docs and design discussion |
 | [adr/](adr/) | Architecture decision records — decisions and, more importantly, why the obvious alternative was rejected |
 | [spec/exit-codes.md](spec/exit-codes.md) | Exit-code contract shared by every command |
 | [spec/commands/](spec/commands/) | One spec per shipped `ger` command |
@@ -58,7 +58,7 @@ Read [adr/](adr/) before "simplifying" something that looks odd — that is what
 
 ## Concepts
 
-Every term (*local stack*, *ready boundary*, *target branch*, *triplet*, …) is defined once, in [../CONTEXT.md](../CONTEXT.md).
+Every term (*local stack*, *ready boundary*, *target branch*, *triplet*, …) is defined once, in [CONTEXT.md](CONTEXT.md).
 
 ---
 

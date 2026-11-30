@@ -117,7 +117,7 @@ def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> 
     return run_cli_command(lambda: _run(argv, gerrit=gerrit))
 
 
-def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
+def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:  # noqa: C901, PLR0912, PLR0915
     p = _build_parser()
     args = p.parse_args(argv)
     run = init_cli_runtime(args, gerrit=gerrit)

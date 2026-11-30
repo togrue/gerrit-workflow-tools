@@ -86,7 +86,7 @@ def ensure_admin_password(http_base: str, container_id: str | None = None) -> st
             GerritHttpSession(http_base, user="admin", password=env_pw).get_json("accounts/self")
             logger.info("Using GERRIT_IT_HTTP_ADMIN_PASS for admin REST")
             return env_pw
-        except Exception as e:  # pylint: disable=broad-exception-caught
+        except Exception as e:
             logger.debug("GERRIT_IT_HTTP_ADMIN_PASS did not work: %s", e)
 
     new_pw = env_pw or f"it-admin-{os.urandom(6).hex()}"
@@ -106,7 +106,7 @@ def ensure_admin_password(http_base: str, container_id: str | None = None) -> st
         GerritHttpSession(http_base, user="admin", password=new_pw).get_json("accounts/self")
         logger.info("Set and verified admin HTTP password via development session")
         return new_pw
-    except Exception as e:  # pylint: disable=broad-exception-caught
+    except Exception as e:
         logger.debug("verify new admin password failed: %s", e)
 
     raise RuntimeError(

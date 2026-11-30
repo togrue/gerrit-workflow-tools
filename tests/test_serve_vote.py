@@ -34,11 +34,11 @@ def _bobs(repo: Path) -> tuple[ChangeStore, list[str]]:
     """The stack as Bob's chain 100-103 on Gerrit; you may give Code-Review -1 to +1 on each, -2 to +2 on 103."""
     store, keys, _rows = _gerrit(repo)
     for key in keys:
-        row = store._changes[key]  # pylint: disable=protected-access
+        row = store._changes[key]
         row["owner"] = dict(BOB)
         row["labels"]["Code-Review"]["values"] = dict(MEANINGS)
         row["permitted_labels"] = {"Code-Review": ["-1", " 0", "+1"], "Verified": [" 0"]}
-    store._changes[keys[3]]["permitted_labels"]["Code-Review"] = list(MEANINGS)  # pylint: disable=protected-access
+    store._changes[keys[3]]["permitted_labels"]["Code-Review"] = list(MEANINGS)
     return store, keys
 
 

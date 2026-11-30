@@ -61,7 +61,7 @@ Every command that needs the working branch's upstream asks for it on a terminal
 
 ### Shared concepts
 
-Defined once in [CONTEXT.md](../CONTEXT.md): **local stack**, **ready boundary**, **target branch**, **Change-Id**, **attention**, **patchset status**. The patchset tokens (`p` / `n` / `o` / `-` …) are listed in [Reading-ger-log.md](Reading-ger-log.md#status-columns).
+Defined once in [CONTEXT.md](CONTEXT.md): **local stack**, **ready boundary**, **target branch**, **Change-Id**, **attention**, **patchset status**. The patchset tokens (`p` / `n` / `o` / `-` …) are listed in [Reading-ger-log.md](Reading-ger-log.md#status-columns).
 
 ---
 

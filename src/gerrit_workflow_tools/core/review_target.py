@@ -319,7 +319,7 @@ def vote_options(targets: Sequence[VoteTarget], *, keep_yours: bool = False) -> 
     return options
 
 
-def plan_vote(
+def plan_vote(  # noqa: PLR0913
     service: GerritService,
     changes: Sequence[ChangeView],
     votes: Mapping[str, int],

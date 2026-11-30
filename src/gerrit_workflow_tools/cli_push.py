@@ -290,7 +290,7 @@ class _ChangeIds:
         return f"; {said}"
 
 
-def _confirm_and_push(
+def _confirm_and_push(  # noqa: PLR0913
     run: RunContext,
     args: argparse.Namespace,
     prepared: PushPlan | PushRefusal,

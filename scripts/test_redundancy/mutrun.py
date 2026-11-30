@@ -62,7 +62,7 @@ class MutantTimeout(BaseException):
     """A BaseException, so code under test that catches ``Exception`` cannot swallow it."""
 
 
-def _alarm(signum: int, frame: object) -> None:
+def _alarm(_signum: int, _frame: object) -> None:
     raise MutantTimeout()
 
 
@@ -84,7 +84,7 @@ def defs_in(body: list[ast.stmt], cls: str | None = None) -> Iterator[tuple[ast.
 Site = tuple[int, str, Any, int]  # (walk index, operator, operator argument, line)
 
 
-def sites(fn: ast.FunctionDef) -> Iterator[Site]:
+def sites(fn: ast.FunctionDef) -> Iterator[Site]:  # noqa: C901, PLR0912
     """Mutation sites in a function: a small selective operator set."""
     skip = {id(x) for x in ast.walk(fn.args)}
     for d in fn.decorator_list:

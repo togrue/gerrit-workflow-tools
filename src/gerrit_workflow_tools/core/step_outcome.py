@@ -51,7 +51,7 @@ class StepOutcome:
     (``git stash apply``), the outcome is history."""
 
 
-def record_outcome(
+def record_outcome(  # noqa: PLR0913
     cwd: Path | str | None,
     command: str,
     text: str,

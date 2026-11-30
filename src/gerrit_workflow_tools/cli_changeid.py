@@ -82,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     return run_cli_command(lambda: _run(argv))
 
 
-def _run(argv: list[str] | None) -> int:
+def _run(argv: list[str] | None) -> int:  # noqa: C901
     args = _build_parser().parse_args(argv)
     run = init_cli_runtime(args)
     cwd, settings = run.cwd, run.settings

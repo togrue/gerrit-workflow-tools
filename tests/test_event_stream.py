@@ -473,4 +473,4 @@ def test_closing_stops_the_ssh_child_so_none_is_left_behind(tmp_path: Path) -> N
     connection.close()
     reader.join(timeout=5)
     assert not reader.is_alive() and time.monotonic() - started < 5
-    assert connection._process.poll() is not None  # type: ignore[attr-defined]  # pylint: disable=protected-access
+    assert connection._process.poll() is not None  # type: ignore[attr-defined]

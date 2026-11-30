@@ -276,7 +276,7 @@ def test_older_git_measures_every_ref_when_merged_fails(tmp_path: Path, monkeypa
     """Without the ``--merged`` list every ref gets its ``merge-base``; the answer is the same."""
     repo = _topic_on_ancestors(tmp_path)
     expected = upstream._divergence_one_by_one(repo, "topic", PREFIX)
-    real_git = upstream.git
+    real_git = git
 
     def git_without_merged(*args: str, **kwargs: object) -> subprocess.CompletedProcess[str]:
         if any(a.startswith("--merged") for a in args):

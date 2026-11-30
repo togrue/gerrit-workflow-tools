@@ -69,7 +69,8 @@ def gerrit_rest_key(commit: LogCommit, resolution: object, service: GerritServic
     """
     selected = getattr(resolution, "selected", None)
     if selected is not None:
-        return selected.triplet
+        triplet: str | None = selected.triplet
+        return triplet
     if not commit.change_id:
         return None
     return service.cache_key(commit.change_id)
@@ -102,7 +103,7 @@ def _row_from_local_commit(cwd: Path | str, sha: str) -> Commit:
     return read_commit_rows(cwd, "-1", sha)[0]
 
 
-def resolve_show_commit_row(
+def resolve_show_commit_row(  # noqa: PLR0913
     cwd: Path | str,
     arg: str | None,
     client: GerritRest,
@@ -136,7 +137,7 @@ def resolve_show_commit_row(
     return ShowCommitResolution(row, False, resolution, gerrit_commit_meta(change))
 
 
-def resolve_range_endpoint_sha(
+def resolve_range_endpoint_sha(  # noqa: PLR0913
     cwd: Path | str,
     arg: str,
     client: GerritRest,
@@ -210,7 +211,7 @@ def _local_resolutions(rows: Iterable[Commit], *, input_arg: str) -> list[ShowCo
     ]
 
 
-def expand_show_range(
+def expand_show_range(  # noqa: PLR0913
     cwd: Path | str,
     arg: str,
     client: GerritRest,
@@ -252,7 +253,7 @@ def _dedupe_key(resolved: ShowCommitResolution) -> str:
     return f"id:{id(resolved)}"
 
 
-def resolve_show_targets(
+def resolve_show_targets(  # noqa: PLR0913
     cwd: Path | str,
     args: list[str],
     client: GerritRest,
@@ -343,7 +344,7 @@ def _mark_waiting_on_you(service: GerritService, commits: list[LogCommit]) -> No
             commit.attention_reasons = as_your_review(commit.attention_reasons, your_turn=turns[commit.number])
 
 
-def load_shown_commits(
+def load_shown_commits(  # noqa: PLR0913
     targets: list[ShowCommitResolution],
     *,
     service: GerritService,

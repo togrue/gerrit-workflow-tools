@@ -52,12 +52,6 @@ _CHANGE_NUMBER_PREFIXES = ("change:", "cl:")
 _QUERY_PREFIX = "q:"
 
 
-# Kinds that address a change by number instead of carrying its Change-Id, so Gerrit has to be
-# asked for the id before anything local can be matched. `ger fix` and `ger edit` each had
-# their own version of this list, and they disagreed.
-KINDS_NEEDING_GERRIT: tuple[ChangeishKind, ...] = ("change-number", "change-ref", "url", "query")
-
-
 def is_change_id(s: str) -> bool:
     """Whether *s* is a well-formed Gerrit **Change-Id** (``I`` + 40 hex, either case)."""
     return bool(CHANGE_ID_RE.fullmatch(s.strip()))

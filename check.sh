@@ -6,3 +6,4 @@ uv run ruff check --fix .
 
 uv run mypy src
 uv run mypy tests
+uv run vulture

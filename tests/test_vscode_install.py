@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -26,9 +27,7 @@ def bundled(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def editor_runs(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     """Editors on PATH are ``code`` and ``cursor``; what they are run with is recorded."""
     runs: list[list[str]] = []
-    monkeypatch.setattr(
-        editor_extension.shutil, "which", lambda name: f"/bin/{name}" if name in ("code", "cursor") else None
-    )
+    monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}" if name in ("code", "cursor") else None)
 
     def record(argv: list[str]) -> int:
         runs.append(argv)
@@ -56,7 +55,7 @@ def test_editor_option_names_another_editor(
 
 
 def test_the_editors_exit_code_is_the_commands(tmp_path: Path, bundled: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(editor_extension.shutil, "which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}")
     monkeypatch.setattr(editor_extension, "run_editor_cli", lambda argv: 1)
     code, _out, _err = run_cli(tmp_path, ger_main, ["vscode", "install"], monkeypatch)
     assert code == 1
@@ -65,7 +64,7 @@ def test_the_editors_exit_code_is_the_commands(tmp_path: Path, bundled: Path, mo
 def test_without_an_editor_command_it_says_where_the_extension_is(
     tmp_path: Path, bundled: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(editor_extension.shutil, "which", lambda name: None)
+    monkeypatch.setattr(shutil, "which", lambda name: None)
     code, _out, err = run_cli(tmp_path, ger_main, ["vscode", "install"], monkeypatch)
     assert code == 2
     assert "no editor command found on PATH" in err
@@ -93,9 +92,7 @@ def checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def npm_runs(editor_runs: list[list[str]], monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     """npm is on PATH too, recorded apart from the editor; ``package`` writes the ``--out`` file."""
     runs: list[list[str]] = []
-    monkeypatch.setattr(
-        editor_extension.shutil, "which", lambda name: f"/bin/{name}" if name in ("code", "cursor", "npm") else None
-    )
+    monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}" if name in ("code", "cursor", "npm") else None)
 
     def record(argv: list[str], cwd: Path | None = None) -> int:
         if argv[0] != "/bin/npm":
@@ -150,7 +147,7 @@ def test_installed_dependencies_are_not_reinstalled(
 def test_a_failed_build_installs_nothing_and_is_the_commands_exit_code(
     tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(editor_extension.shutil, "which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}")
     runs: list[list[str]] = []
 
     def fail_compile(argv: list[str], cwd: Path | None = None) -> int:

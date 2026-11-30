@@ -80,7 +80,7 @@ def failure_response(error: BaseException) -> tuple[int, dict[str, Any]]:
     return _STATUS_BY_EXIT.get(failure[0], 500), {"error": error_json(error)}
 
 
-def _log_timing(
+def _log_timing(  # noqa: PLR0913
     tally: CallTally, method: str, path: str, calls: list[CallTraceEntry], *, queued: float, took: float
 ) -> None:
     """With ``--debug-log``: how long one request queued and ran, and its git and Gerrit calls (*calls*).
@@ -128,7 +128,7 @@ class _Handler(BaseHTTPRequestHandler):
     server: GerHttpServer
     protocol_version = "HTTP/1.1"
 
-    def log_message(self, format: str, *args: Any) -> None:  # pylint: disable=redefined-builtin
+    def log_message(self, format: str, *args: Any) -> None:
         logger.debug("%s %s", self.address_string(), format % args)
 
     def handle(self) -> None:
@@ -140,11 +140,11 @@ class _Handler(BaseHTTPRequestHandler):
             asked = f"{getattr(self, 'command', None) or '-'} {getattr(self, 'path', None) or '-'}"
             logger.debug("%s: the client went away before the answer (%s)", asked, gone)
 
-    def do_GET(self) -> None:  # pylint: disable=invalid-name
+    def do_GET(self) -> None:
         """Answer a read."""
         self._answer("GET")
 
-    def do_POST(self) -> None:  # pylint: disable=invalid-name
+    def do_POST(self) -> None:
         """Answer an action."""
         self._answer("POST")
 
@@ -222,7 +222,7 @@ class _Handler(BaseHTTPRequestHandler):
                         with running:
                             payload = self.server.api.handle(method, unquote(url.path), parse_qs(url.query), body)
                 status = 200
-            except Exception as error:  # pylint: disable=broad-exception-caught
+            except Exception as error:
                 status, payload = failure_response(error)
         took = time.perf_counter() - started
         if unlocked is None:

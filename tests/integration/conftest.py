@@ -100,10 +100,10 @@ def _fail(msg: str) -> None:
 
 def _docker_ping_or_fail() -> None:
     try:
-        import docker  # pylint: disable=import-outside-toplevel
+        import docker
 
         docker.from_env().ping()
-    except Exception as e:  # pylint: disable=broad-exception-caught
+    except Exception as e:
         _fail(
             f"Docker is not reachable (DOCKER_HOST={os.environ.get('DOCKER_HOST', '(default)')}): {e}. "
             "Use `uv sync --group integration` and ensure the Docker daemon is running.",
@@ -283,7 +283,7 @@ def _profile_test_duration(request: pytest.FixtureRequest) -> Iterator[None]:
     if not profiling_enabled():
         yield
         return
-    from tests.integration.profile import record  # pylint: disable=import-outside-toplevel
+    from tests.integration.profile import record
 
     t0 = time.monotonic()
     yield

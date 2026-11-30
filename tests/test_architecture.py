@@ -358,7 +358,7 @@ MAX_LINES = 400
 # Files already over MAX_LINES, pinned at their size. They may only shrink; lower the
 # number when they do. A file here that must grow needs an extraction commit first.
 SIZE_BASELINE = {
-    "reviewer_catalog.py": 474,
+    "reviewer_catalog.py": 472,
 }
 
 
@@ -381,33 +381,104 @@ def test_module_size_ratchet() -> None:
     assert not problems, "\n".join(problems)
 
 
-# ``# pylint: disable=too-many-*`` silences the signal that a function should be split.
-# Counts per file may only go down.
+# A noqa comment for one of Ruff's size rules (C901 complexity, PLR0912 branches, PLR0913
+# arguments, PLR0915 statements) silences the signal that a function should be split.
+# Counts per file, over the repository's Python, may only go down.
 TOO_MANY_BASELINE = {
-    "cli_log.py": 1,
-    "core/gerrit/change_view.py": 1,
-    "core/gerrit_change_status.py": 1,
-    "core/ready_calc.py": 1,
-    "core/review_chain.py": 6,
-    "rebase_enricher.py": 2,
+    "scripts/audit_test_coverage.py": 1,
+    "scripts/test_redundancy/mutrun.py": 2,
+    "scripts/test_redundancy/mutsup.py": 3,
+    "scripts/test_redundancy/overlap.py": 3,
+    "scripts/test_redundancy/verdicts.py": 3,
+    "src/gerrit_workflow_tools/cli_changeid.py": 1,
+    "src/gerrit_workflow_tools/cli_comment.py": 1,
+    "src/gerrit_workflow_tools/cli_config.py": 2,
+    "src/gerrit_workflow_tools/cli_edit.py": 3,
+    "src/gerrit_workflow_tools/cli_fix.py": 4,
+    "src/gerrit_workflow_tools/cli_log.py": 1,
+    "src/gerrit_workflow_tools/cli_push.py": 1,
+    "src/gerrit_workflow_tools/cli_rebase.py": 3,
+    "src/gerrit_workflow_tools/cli_reply.py": 2,
+    "src/gerrit_workflow_tools/cli_review.py": 4,
+    "src/gerrit_workflow_tools/core/annotated_stack.py": 2,
+    "src/gerrit_workflow_tools/core/annotated_targets.py": 1,
+    "src/gerrit_workflow_tools/core/attention_strategy.py": 1,
+    "src/gerrit_workflow_tools/core/call_trace.py": 1,
+    "src/gerrit_workflow_tools/core/change_checkout.py": 1,
+    "src/gerrit_workflow_tools/core/change_checkout_apply.py": 1,
+    "src/gerrit_workflow_tools/core/ci_content_service.py": 1,
+    "src/gerrit_workflow_tools/core/ci_findings_tests.py": 1,
+    "src/gerrit_workflow_tools/core/ci_strategy.py": 1,
+    "src/gerrit_workflow_tools/core/comment_chains.py": 1,
+    "src/gerrit_workflow_tools/core/comment_write.py": 2,
+    "src/gerrit_workflow_tools/core/config_form.py": 1,
+    "src/gerrit_workflow_tools/core/edit_attention_walk.py": 1,
+    "src/gerrit_workflow_tools/core/ger_registry.py": 2,
+    "src/gerrit_workflow_tools/core/gerrit/cache.py": 1,
+    "src/gerrit_workflow_tools/core/gerrit/cache_follow_ups.py": 2,
+    "src/gerrit_workflow_tools/core/gerrit/change_resolution.py": 5,
+    "src/gerrit_workflow_tools/core/gerrit/event_stream.py": 1,
+    "src/gerrit_workflow_tools/core/gerrit/service.py": 1,
+    "src/gerrit_workflow_tools/core/gerrit_show.py": 5,
+    "src/gerrit_workflow_tools/core/git_run.py": 2,
+    "src/gerrit_workflow_tools/core/http_connect.py": 1,
+    "src/gerrit_workflow_tools/core/inbox.py": 1,
+    "src/gerrit_workflow_tools/core/push.py": 3,
+    "src/gerrit_workflow_tools/core/push_checks.py": 1,
+    "src/gerrit_workflow_tools/core/push_options.py": 1,
+    "src/gerrit_workflow_tools/core/push_reviewers.py": 3,
+    "src/gerrit_workflow_tools/core/ready_calc.py": 2,
+    "src/gerrit_workflow_tools/core/ready_strategy.py": 2,
+    "src/gerrit_workflow_tools/core/reorder.py": 1,
+    "src/gerrit_workflow_tools/core/reorder_preview.py": 2,
+    "src/gerrit_workflow_tools/core/review_chain.py": 2,
+    "src/gerrit_workflow_tools/core/review_delta.py": 1,
+    "src/gerrit_workflow_tools/core/review_target.py": 1,
+    "src/gerrit_workflow_tools/core/reviewers_strategy.py": 1,
+    "src/gerrit_workflow_tools/core/reword.py": 1,
+    "src/gerrit_workflow_tools/core/step_outcome.py": 1,
+    "src/gerrit_workflow_tools/push_confirm.py": 4,
+    "src/gerrit_workflow_tools/push_input_line.py": 1,
+    "src/gerrit_workflow_tools/push_input_prompt.py": 2,
+    "src/gerrit_workflow_tools/push_outcome.py": 1,
+    "src/gerrit_workflow_tools/rebase_enricher.py": 2,
+    "src/gerrit_workflow_tools/rebase_run.py": 2,
+    "src/gerrit_workflow_tools/render/ci_content.py": 1,
+    "src/gerrit_workflow_tools/render/comments.py": 2,
+    "src/gerrit_workflow_tools/render/comments_markdown.py": 2,
+    "src/gerrit_workflow_tools/render/commit_row.py": 1,
+    "src/gerrit_workflow_tools/reviewer_catalog.py": 1,
+    "src/gerrit_workflow_tools/server/activity.py": 2,
+    "src/gerrit_workflow_tools/server/diff_views.py": 1,
+    "src/gerrit_workflow_tools/server/httpd.py": 1,
+    "src/gerrit_workflow_tools/server/views.py": 1,
+    "tests/change_store.py": 4,
+    "tests/integration/integration_helpers.py": 1,
 }
 
-_TOO_MANY = re.compile(r"pylint:\s*disable=([^\n]*)")
+_REPO = PKG_DIR.parents[1]
+_NOQA = re.compile(r"#\s*noqa:([^#\n]*)")
+_SIZE_RULE = re.compile(r"\b(?:C901|PLR09\d\d)\b")
 
 
-def test_too_many_disables_ratchet() -> None:
+def test_too_many_noqa_ratchet() -> None:
+    found: dict[str, int] = {}
+    for top in ("src", "tests", "scripts"):
+        for p in sorted((_REPO / top).rglob("*.py")):
+            codes = _NOQA.findall(p.read_text(encoding="utf-8"))
+            found[p.relative_to(_REPO).as_posix()] = sum(len(_SIZE_RULE.findall(c)) for c in codes)
     problems: list[str] = []
-    for rel, src in SOURCES.items():
-        n = sum(len(re.findall(r"too-many-", m)) for m in _TOO_MANY.findall(src))
+    for rel, n in found.items():
         pinned = TOO_MANY_BASELINE.get(rel, 0)
         if n > pinned:
             problems.append(
-                f"{rel}: {n} `too-many-*` disables (pinned at {pinned}). "
-                "Split the function instead of silencing pylint."
+                f"{rel}: {n} size-rule noqa (C901/PLR09xx; pinned at {pinned}). "
+                "Split the function instead of silencing Ruff."
             )
         elif n < pinned:
             target = "delete its entry" if n == 0 else f"lower its pin to {n}"
-            problems.append(f"{rel}: down to {n} `too-many-*` disables — {target} in TOO_MANY_BASELINE.")
+            problems.append(f"{rel}: down to {n} size-rule noqa — {target} in TOO_MANY_BASELINE.")
+    problems += [f"{rel}: in TOO_MANY_BASELINE but no longer exists." for rel in TOO_MANY_BASELINE if rel not in found]
     assert not problems, "\n".join(problems)
 
 

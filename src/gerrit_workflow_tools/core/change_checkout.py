@@ -191,7 +191,7 @@ def _pick(versions: list[LocalVersion], current: str | None, patchset: GerritPat
     )
 
 
-def plan_checkout(
+def plan_checkout(  # noqa: PLR0913
     cwd: Path | str,
     change: ResolvedChange,
     patch_set: int | None,

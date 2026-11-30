@@ -95,7 +95,7 @@ def resolve_first_edit_attention_sha(run: RunContext) -> str:
     return target.sha
 
 
-def resolve_edit_attention_commit(
+def resolve_edit_attention_commit(  # noqa: PLR0913
     run: RunContext,
     *,
     mode: EditAttentionMode,
@@ -238,8 +238,6 @@ class EditTarget:
     annotated stack does not hold."""
     cursor_action: CursorAction
     """``set`` for a REV named to stop at; otherwise the walk's mode, which chose the commit."""
-    stack_change_ids: frozenset[str]
-    """The Change-Ids of the stack the target was found in, read before the rebase."""
     snapshot: StackSnapshot
     """The local stack the target was found in: where the rebase starts and what a merge pins."""
     named: StackCommit | None = None
@@ -276,11 +274,10 @@ def resolve_edit_target(
             run.cwd, rev, service=run.gerrit, branch=branch, require_in_stack=True, stack=snapshot
         )
     stack_view = load_edit_attention_stack(run, rows=snapshot.commits)
-    change_ids = frozenset(r.change_id for r in stack_view.rows if r.change_id)
 
     if named is not None and not walk_next and not first:
         row = stack_log_commit(run, named.sha, stack_view=stack_view)
-        return EditTarget(named.sha, row, "set", change_ids, snapshot, named=named)
+        return EditTarget(named.sha, row, "set", snapshot, named=named)
     after_change_id = None
     if named is not None and walk_next:
         after = stack_log_commit(run, named.sha, stack_view=stack_view)
@@ -291,4 +288,4 @@ def resolve_edit_target(
     target, notes = resolve_edit_attention_commit(
         run, mode=mode, branch=branch, after_change_id=after_change_id, update_cursor=False, stack_view=stack_view
     )
-    return EditTarget(target.sha, target, mode, change_ids, snapshot, named=named, walk_notes=tuple(notes))
+    return EditTarget(target.sha, target, mode, snapshot, named=named, walk_notes=tuple(notes))

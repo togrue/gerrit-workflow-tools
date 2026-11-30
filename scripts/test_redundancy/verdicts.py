@@ -45,7 +45,7 @@ OWNER_OVERRIDES: dict[str, list[str]] = {
 }
 
 
-def owners(repo: Path) -> dict[str, list[str]]:
+def owners(repo: Path) -> dict[str, list[str]]:  # noqa: C901
     src, tests = repo / "src" / PKG, repo / "tests"
     mods = sorted(p.relative_to(src).as_posix() for p in src.rglob("*.py") if p.name != "__init__.py")
     tfiles = sorted(tests.glob("test_*.py"))
@@ -95,7 +95,7 @@ def plan(payload: dict[str, Any], rows: list[dict[str, Any]], own: dict[str, lis
     return out
 
 
-def rank(payload: dict[str, Any], rows: list[dict[str, Any]], owner_rows: list[dict[str, Any]],
+def rank(payload: dict[str, Any], rows: list[dict[str, Any]], owner_rows: list[dict[str, Any]],  # noqa: C901
          own: dict[str, list[str]]) -> tuple[dict[int, str], dict[int, list[int]], Counter[str]]:  # fmt: skip
     tests = payload["tests"]
 
@@ -143,7 +143,7 @@ def rank(payload: dict[str, Any], rows: list[dict[str, Any]], owner_rows: list[d
     return verdict, keep, case
 
 
-def write_report(path: Path, payload: dict[str, Any], rows: list[dict[str, Any]], own: dict[str, list[str]],
+def write_report(path: Path, payload: dict[str, Any], rows: list[dict[str, Any]], own: dict[str, list[str]],  # noqa: PLR0913
                  verdict: dict[int, str], keep: dict[int, list[int]], case: Counter[str]) -> None:  # fmt: skip
     tests = payload["tests"]
     by_idx = {r["idx"]: r for r in rows}

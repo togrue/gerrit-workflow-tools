@@ -140,7 +140,7 @@ def _finding_markdown(finding: CiFinding, patch_set: int | None = None) -> list[
     return lines
 
 
-def format_ci_section_markdown(
+def format_ci_section_markdown(  # noqa: C901
     contents: Sequence[CiContent], *, heading: str = "###", warnings: bool = False
 ) -> list[str]:
     """``### CI findings``, a sub-heading per label, a bullet per finding; fenced body when present.

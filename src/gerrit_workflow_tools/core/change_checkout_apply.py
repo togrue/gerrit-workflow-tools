@@ -149,7 +149,7 @@ def _update(cwd: Path | str, plan: CheckoutPlan, target: str | None = None) -> t
     return len(taken), len(rest)
 
 
-def apply_checkout(
+def apply_checkout(  # noqa: C901
     cwd: Path | str, plan: CheckoutPlan, action: CheckoutAction, *, settings: Settings
 ) -> CheckoutResult:
     """Do *action*. Refuses before touching anything while the working tree has changes to tracked files,

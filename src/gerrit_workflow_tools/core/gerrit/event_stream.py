@@ -181,7 +181,7 @@ class EventStream:
     live: ``stream-events`` prints nothing until something happens.
     """
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         source: EventSource | None,
         *,
@@ -282,7 +282,7 @@ class EventStream:
                     live.set()
                     self._set(StreamState.LIVE)
                 self._deliver(line)
-        except Exception as error:  # pylint: disable=broad-exception-caught  # never the end of ger serve
+        except Exception as error:  # never the end of ger serve
             logger.debug("event stream read failed: %s", error, exc_info=True)
             broken = f"reading the stream failed: {error}"
         finally:
@@ -301,5 +301,5 @@ class EventStream:
             return
         try:
             self._on_event(event)
-        except Exception:  # pylint: disable=broad-exception-caught
+        except Exception:
             logger.exception("handling a Gerrit event failed: %s", event)

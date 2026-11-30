@@ -122,4 +122,4 @@ Prints per-phase timings (Docker, session seed, each `prepare_topic_repo`, each 
 
 ## CI test bench (Jenkins)
 
-For exercising `ger` against real CI results (`Verified` votes), see [`testenv/README.md`](../../testenv/README.md). It reuses `local.env` (the `TESTENV_*` block).
+For exercising `ger` against real CI results (`Verified` votes), see [`tests/ci-bench/README.md`](../ci-bench/README.md). It reuses `local.env` (the `TESTENV_*` block).

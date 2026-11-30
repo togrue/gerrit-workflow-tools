@@ -216,7 +216,7 @@ def reviewer_slugs_from_reviewers_rest(session: GerritHttpSession, change_id: st
     return out
 
 
-def label_value(detail: dict[str, Any], name: str) -> int | None:
+def label_value(detail: dict[str, Any], name: str) -> int | None:  # noqa: C901
     labels = detail.get("labels")
     if not isinstance(labels, dict):
         return None
@@ -358,7 +358,7 @@ def ger_json(repo: Path, main_fn: Callable[..., int], argv: list[str], monkeypat
 
 def ger_push(repo: Path, monkeypatch: pytest.MonkeyPatch, *argv: str) -> tuple[str, str]:
     """``ger push --yes --no-rebase-check …`` that must succeed; ``(stdout, stderr)``."""
-    from gerrit_workflow_tools.cli_push import main as ger_push_main  # pylint: disable=import-outside-toplevel
+    from gerrit_workflow_tools.cli_push import main as ger_push_main
 
     code, out, err = run_ger(repo, ger_push_main, ["--yes", "--no-rebase-check", *argv], monkeypatch)
     assert code == 0, f"ger push exited {code}: {out}\n{err}"
@@ -367,7 +367,7 @@ def ger_push(repo: Path, monkeypatch: pytest.MonkeyPatch, *argv: str) -> tuple[s
 
 def log_commits_by_change_id(repo: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, dict[str, Any]]:
     """``ger log --json`` commits keyed by Change-Id."""
-    from gerrit_workflow_tools.cli_log import main as ger_log_main  # pylint: disable=import-outside-toplevel
+    from gerrit_workflow_tools.cli_log import main as ger_log_main
 
     commits = ger_json(repo, ger_log_main, [], monkeypatch)["commits"]
     return {c["change_id"]: c for c in commits if c.get("change_id")}
@@ -408,7 +408,7 @@ def not_current_members(related: list[dict[str, Any]]) -> list[str]:
     return [r["change_id"] for r in related if r.get("_revision_number") != r.get("_current_revision_number")]
 
 
-def assert_gerrit_agrees(  # pylint: disable=too-many-arguments,too-many-locals
+def assert_gerrit_agrees(
     session: GerritHttpSession,
     repo: Path,
     monkeypatch: pytest.MonkeyPatch,

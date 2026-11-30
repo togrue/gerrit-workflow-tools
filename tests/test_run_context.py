@@ -48,9 +48,9 @@ def test_opening_a_run_asks_nothing_of_gerrit(tmp_path: Path) -> None:
 
 def test_a_run_resolves_its_stack_context_once(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from gerrit_workflow_tools.core import repository as repository_module
+    from gerrit_workflow_tools.core.gerrit.stack_context import resolve_stack_context as resolve
 
     calls: list[object] = []
-    resolve = repository_module.resolve_stack_context
 
     def counting(*args: object, **kwargs: object) -> object:
         calls.append(args)

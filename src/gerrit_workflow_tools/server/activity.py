@@ -79,7 +79,7 @@ class Activity:
         return {"activity": self.sequence, "events": events}
 
 
-def follow_events(
+def follow_events(  # noqa: C901, PLR0913
     cwd: Path,
     settings: Settings,
     *,

@@ -19,8 +19,8 @@ from gerrit_workflow_tools.core.fixups import UNSQUASHED_FIXUP_ADVICE, fixup_tar
 from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_stack_changeish
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git_state import rebase_underway
 from gerrit_workflow_tools.core.rebase_next_step import conflict_next_step
-from gerrit_workflow_tools.core.rebase_state import rebase_underway
 from gerrit_workflow_tools.core.reorder import ReorderRefusal, fold_fixup
 from gerrit_workflow_tools.core.reorder_preview import FoldConflict, PickStop, PreviewUnavailable, fixup_fold_conflict
 from gerrit_workflow_tools.core.review_checkout import staged_review_refusal
@@ -156,7 +156,7 @@ def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> 
     return run_cli_command(lambda: _run(argv, gerrit=gerrit))
 
 
-def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
+def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:  # noqa: C901, PLR0912, PLR0915
     p = _build_parser()
     args = p.parse_args(argv)
     run = init_cli_runtime(args, gerrit=gerrit)
@@ -239,7 +239,7 @@ def _made(stdout: str | None) -> str | None:
     return f"{m.group(1)} {m.group(2)}" if (m := _SUMMARY.match(first)) else None
 
 
-def _folds_cleanly(
+def _folds_cleanly(  # noqa: PLR0913
     cwd: Path,
     snapshot: StackSnapshot,
     target: Commit,

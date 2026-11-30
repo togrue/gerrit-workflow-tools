@@ -172,7 +172,7 @@ def _inline_comment_from_raw(path: str, comment: dict[str, Any], *, draft: bool 
     )
 
 
-def build_comment_chains(
+def build_comment_chains(  # noqa: C901
     file_map: dict[str, list[dict[str, Any]]],
     drafts: dict[str, list[dict[str, Any]]] | None = None,
     *,

@@ -12,7 +12,7 @@ Git config drives defaults for Gerrit workflow tools. Values are read from repo 
 |-----|---------|
 | `ger.remote` | Remote name for `git push` to Gerrit (default: `origin`). |
 | `ger.webUrl` | HTTPS base for Gerrit REST API and web links (required for API commands). Must start with `https://`: every REST call carries the Basic-auth credentials, so a plain `http://` URL is refused with a config error unless `ger.allowInsecureHttp` is set. |
-| `ger.allowInsecureHttp` | When `true`, accept an `http://` `ger.webUrl` (credentials then travel in cleartext). Default off. Only for a local test Gerrit, such as the one in `testenv/` or the integration tests. |
+| `ger.allowInsecureHttp` | When `true`, accept an `http://` `ger.webUrl` (credentials then travel in cleartext). Default off. Only for a local test Gerrit, such as the one in `tests/ci-bench/` or the integration tests. |
 | `ger.<url>.user` | Username for HTTP Basic auth to the Gerrit at `<url>`, e.g. `git config --global ger.https://gerrit.example.com.user alice`. Falls back to `ger.user`. See [Credentials are per host](#credentials-are-per-host). |
 | `ger.<url>.token` / `ger.<url>.password` | HTTP access token or password for the Gerrit at `<url>` (token preferred). Sent only when `ger.webUrl` names that host. |
 | `ger.user` | Username for every host without a `ger.<url>.user`. |

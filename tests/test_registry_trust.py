@@ -21,7 +21,7 @@ from gerrit_workflow_tools.core.config_keys import ConfigScope
 from gerrit_workflow_tools.core.ger_registry import (
     RegistryLoadError,
     clear_extension_registry_cache,
-    resolve_registry_callable,
+    resolve_tier_callables,
 )
 from gerrit_workflow_tools.core.git_run import git
 from gerrit_workflow_tools.core.registry_trust import (
@@ -57,7 +57,8 @@ def _plant_registry(repo: Path, marker: Path, domain: str = "ready") -> Path:
 
 
 def _resolve(repo: Path, settings: Settings) -> object:
-    return resolve_registry_callable(repo, "p", domain="ready", package_name="ger_ready", settings=settings)
+    local, _ = resolve_tier_callables(repo, "p", domain="ready", package_name="ger_ready", settings=settings)
+    return local
 
 
 def test_a_registry_in_the_work_tree_does_not_run_untrusted(stack_repo: Path, tmp_path: Path) -> None:

@@ -60,7 +60,7 @@ def _container_published_ports(container: object) -> PublishedPorts | None:
         if http_port is None or ssh_port is None:
             return None
         return PublishedPorts(http=http_port, ssh=ssh_port)
-    except Exception as e:  # pylint: disable=broad-exception-caught
+    except Exception as e:
         logger.debug("Could not read published ports: %s", e)
         return None
 
@@ -82,7 +82,7 @@ def _configured_entrypoint(client: object, image: str) -> list[str]:
     images = client.images  # type: ignore[attr-defined]
     try:
         found = images.get(image)
-    except Exception:  # pylint: disable=broad-exception-caught
+    except Exception:
         found = images.pull(image)
     config = found.attrs.get("Config") or {}
     original = [*(config.get("Entrypoint") or []), *(config.get("Cmd") or [])]
@@ -97,7 +97,7 @@ def _has_experiments(container: object) -> bool:
     try:
         c: Container = container  # type: ignore[assignment]
         entrypoint = " ".join((c.attrs.get("Config") or {}).get("Entrypoint") or [])
-    except Exception:  # pylint: disable=broad-exception-caught
+    except Exception:
         return False
     return all(name in entrypoint for name in EXPERIMENTS)
 
@@ -149,7 +149,7 @@ def wait_http_ready(http_url: str, *, timeout_s: float = 240.0, poll_s: float = 
 
 
 def _docker_client():
-    import docker  # pylint: disable=import-outside-toplevel
+    import docker
 
     return docker.from_env()
 
@@ -170,7 +170,7 @@ def start_gerrit_container(
     client = _docker_client()
     try:
         existing = client.containers.get(CONTAINER_NAME)
-    except Exception:  # pylint: disable=broad-exception-caught
+    except Exception:
         existing = None
 
     if existing is not None:
@@ -233,7 +233,7 @@ def start_gerrit_container(
             },
             remove=False,
         )
-    except Exception as e:  # pylint: disable=broad-exception-caught
+    except Exception as e:
         hint = _container_start_failure_hint(host_http_port, host_ssh_port, e)
         raise RuntimeError(
             f"Failed to start Gerrit test container ({CONTAINER_NAME}): {e}\n{hint}",
@@ -250,7 +250,7 @@ def stop_container(container: object | None, *, remove: bool) -> None:
         c.stop(timeout=10)
         if remove:
             c.remove()
-    except Exception as e:  # pylint: disable=broad-exception-caught
+    except Exception as e:
         logger.warning("Could not stop/remove container: %s", e)
 
 

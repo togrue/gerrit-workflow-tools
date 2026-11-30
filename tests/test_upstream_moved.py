@@ -216,7 +216,7 @@ def test_a_commit_already_upstream_is_left_out_as_git_rebase_leaves_it_out(stack
 
 def _git_before_2_45(monkeypatch: pytest.MonkeyPatch) -> None:
     """``merge-tree --write-tree`` as git 2.40-2.44 answers a bare tree as ours: exit 1, nothing on stdout."""
-    real = reorder_preview.git
+    real = git
 
     def old_git(*args: str, **kwargs: Any) -> subprocess.CompletedProcess[str]:
         if args[0] == "merge-tree" and "--write-tree" in args:

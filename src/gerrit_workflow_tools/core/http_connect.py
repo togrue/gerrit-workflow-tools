@@ -221,7 +221,7 @@ class _RedirectHandler(urllib.request.HTTPRedirectHandler):
     elsewhere (an SSO front end, a log on other storage) would be handed the token for this one.
     """
 
-    def redirect_request(
+    def redirect_request(  # noqa: PLR0913
         self, req: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any, newurl: str
     ) -> urllib.request.Request | None:
         new = super().redirect_request(req, fp, code, msg, headers, newurl)

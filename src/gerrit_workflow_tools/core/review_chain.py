@@ -23,7 +23,7 @@ from gerrit_workflow_tools.core.votes import your_votes
 
 
 @dataclass(frozen=True)
-class ChainMember:  # pylint: disable=too-many-instance-attributes
+class ChainMember:
     """One open change in a review chain, oldest (base) to newest (top)."""
 
     number: int
@@ -79,7 +79,7 @@ class LabelTally:
 
 
 @dataclass(frozen=True)
-class ReviewChain:  # pylint: disable=too-many-instance-attributes
+class ReviewChain:
     """One review unit: the chain you decide to start or not start."""
 
     key: str
@@ -255,7 +255,7 @@ def _seconds_since(moment: datetime | None, now: datetime) -> int:
     return max(0, int((now - moment).total_seconds()))
 
 
-def _chain_from_component(  # pylint: disable=too-many-arguments,too-many-locals
+def _chain_from_component(  # noqa: PLR0913
     component: ChainComponent,
     payloads: Mapping[str, ChangeView],
     *,
@@ -321,7 +321,7 @@ def _chain_from_component(  # pylint: disable=too-many-arguments,too-many-locals
     )
 
 
-def assemble_review_chains(  # pylint: disable=too-many-arguments,too-many-locals
+def assemble_review_chains(  # noqa: PLR0913
     queried: list[ChangeView],
     follow_up: list[ChangeView],
     *,
