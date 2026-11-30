@@ -13,7 +13,7 @@ from gerrit_workflow_tools.core.edit_attention_walk import (
     describe_cursor_status,
     resolve_attention_query,
 )
-from gerrit_workflow_tools.core.gerrit.change_resolution import StackCommit, resolve_stack_changeish
+from gerrit_workflow_tools.core.gerrit.stack_resolution import StackCommit, resolve_stack_changeish
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.git_run import GitError
 from gerrit_workflow_tools.core.rev_range import branches_needing_upstream, resolve_rev_range

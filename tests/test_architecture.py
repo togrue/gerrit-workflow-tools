@@ -357,9 +357,7 @@ MAX_LINES = 400
 
 # Files already over MAX_LINES, pinned at their size. They may only shrink; lower the
 # number when they do. A file here that must grow needs an extraction commit first.
-SIZE_BASELINE = {
-    "reviewer_catalog.py": 474,
-}
+SIZE_BASELINE: dict[str, int] = {}
 
 
 def test_module_size_ratchet() -> None:
@@ -384,11 +382,10 @@ def test_module_size_ratchet() -> None:
 # ``# pylint: disable=too-many-*`` silences the signal that a function should be split.
 # Counts per file may only go down.
 TOO_MANY_BASELINE = {
-    "cli_log.py": 1,
     "core/gerrit/change_view.py": 1,
     "core/gerrit_change_status.py": 1,
     "core/ready_calc.py": 1,
-    "core/review_chain.py": 6,
+    "core/review_chain.py": 2,
     "rebase_enricher.py": 2,
 }
 

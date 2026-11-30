@@ -255,83 +255,106 @@ def _seconds_since(moment: datetime | None, now: datetime) -> int:
     return max(0, int((now - moment).total_seconds()))
 
 
-def _chain_from_component(  # pylint: disable=too-many-arguments,too-many-locals
-    component: ChainComponent,
-    payloads: Mapping[str, ChangeView],
-    *,
-    web_base: str,
-    host: str,
-    now: datetime,
-    self_account_id: int | None,
-    unmatched: set[str],
-    turns: Mapping[str, ChainTurns],
-    matched: set[str],
-) -> ReviewChain | None:
-    """Build one ReviewChain from a connected component, or None if it has no numbers. Its clock
-    runs from the *matched* members whose turn is yours."""
-    ordered_ids = component.ordered
-    members = [
-        member
-        for member_id in ordered_ids
-        if (
-            member := _to_member(
-                payloads[member_id],
-                web_base,
-                self_account_id,
-                turns.get(member_id),
-                matched=member_id in matched,
-            )
+@dataclass(frozen=True)
+class ChainContext:
+    """Who looks at the review chains, through which Gerrit, and when: what one assembly's chains share."""
+
+    web_base: str
+    now: datetime
+    self_account_id: int | None
+
+
+@dataclass
+class _ChainBuilder:
+    """Builds the review chains of one :func:`assemble_review_chains` call, one component at a time."""
+
+    context: ChainContext
+    payloads: Mapping[str, ChangeView]
+    matched: set[str]
+    """The keys the section's query matched; the others are context."""
+    unmatched: set[str]
+    """Parent SHAs a follow-up returned for a non-current revision."""
+    turns: Mapping[str, ChainTurns]
+    host: str = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.host = host_from_web_base(self.context.web_base)
+
+    def chain(self, component: ChainComponent) -> ReviewChain | None:
+        """One ReviewChain from a connected component, or None if it has no numbers. Its clock
+        runs from the matched members whose turn is yours."""
+        members = self._members(component)
+        if not members:
+            return None
+        now = self.context.now
+        top_number = self.payloads[component.top].number
+        top_member = next((member for member in members if member.number == top_number), members[-1])
+        last_activity = max((member.updated for member in members if member.updated is not None), default=None)
+        last = [member for member in members if member.updated == last_activity]
+        unreviewed_at = self._unreviewed_since(component)
+        project = top_member.project
+        return ReviewChain(
+            key=f"{self.host}~{project}~{top_member.number}",
+            top=top_member,
+            members=tuple(members),
+            depth=len(members),
+            owner_name=top_member.owner_name,
+            owner_email=top_member.owner_email,
+            project=project,
+            branch=top_member.branch,
+            wait_age_seconds=_seconds_since(last_activity, now),
+            unreviewed_age_seconds=_seconds_since(unreviewed_at, now),
+            last_activity=last_activity,
+            verified=_worst_label([member.verified for member in members]),
+            code_review=_worst_label([member.code_review for member in members]),
+            comments_unresolved=sum(member.comments_unresolved for member in members),
+            comments_awaiting_reply=sum(member.comments_awaiting_reply for member in members),
+            comments_drafted=sum(member.comments_drafted for member in members),
+            attention_reasons=tuple(dict.fromkeys(reason for member in members for reason in member.attention_reasons)),
+            partial_chain=any(
+                self.payloads[member_id].first_parent in self.unmatched for member_id in component.ordered
+            ),
+            url=top_member.url,
+            last_activity_yours=last_activity is not None and all(member.updated_by_you for member in last),
+            verified_tally=_tally([member.verified for member in members]),
+            code_review_tally=_tally([member.code_review for member in members]),
+            your_turn=unreviewed_at is not None,
         )
-    ]
-    if not members:
-        return None
-    top_number = payloads[component.top].number
-    top_member = next((member for member in members if member.number == top_number), members[-1])
-    last_activity = max((member.updated for member in members if member.updated is not None), default=None)
-    last = [member for member in members if member.updated == last_activity]
-    stamps = (
-        your_turn_since(payloads[member_id], self_account_id) for member_id in ordered_ids if member_id in matched
-    )
-    unreviewed_at = min((stamp for stamp in stamps if stamp is not None), default=None)
-    project = top_member.project
-    return ReviewChain(
-        key=f"{host}~{project}~{top_member.number}",
-        top=top_member,
-        members=tuple(members),
-        depth=len(members),
-        owner_name=top_member.owner_name,
-        owner_email=top_member.owner_email,
-        project=project,
-        branch=top_member.branch,
-        wait_age_seconds=_seconds_since(last_activity, now),
-        unreviewed_age_seconds=_seconds_since(unreviewed_at, now),
-        last_activity=last_activity,
-        verified=_worst_label([member.verified for member in members]),
-        code_review=_worst_label([member.code_review for member in members]),
-        comments_unresolved=sum(member.comments_unresolved for member in members),
-        comments_awaiting_reply=sum(member.comments_awaiting_reply for member in members),
-        comments_drafted=sum(member.comments_drafted for member in members),
-        attention_reasons=tuple(dict.fromkeys(reason for member in members for reason in member.attention_reasons)),
-        partial_chain=any(payloads[member_id].first_parent in unmatched for member_id in ordered_ids),
-        url=top_member.url,
-        last_activity_yours=last_activity is not None and all(member.updated_by_you for member in last),
-        verified_tally=_tally([member.verified for member in members]),
-        code_review_tally=_tally([member.code_review for member in members]),
-        your_turn=unreviewed_at is not None,
-    )
+
+    def _members(self, component: ChainComponent) -> list[ChainMember]:
+        """The members of *component* that have a number, base to top."""
+        members = (
+            _to_member(
+                self.payloads[member_id],
+                self.context.web_base,
+                self.context.self_account_id,
+                self.turns.get(member_id),
+                matched=member_id in self.matched,
+            )
+            for member_id in component.ordered
+        )
+        return [member for member in members if member]
+
+    def _unreviewed_since(self, component: ChainComponent) -> datetime | None:
+        """Since when a matched member of *component* has been your turn: the earliest such turn."""
+        stamps = (
+            your_turn_since(self.payloads[member_id], self.context.self_account_id)
+            for member_id in component.ordered
+            if member_id in self.matched
+        )
+        return min((stamp for stamp in stamps if stamp is not None), default=None)
 
 
-def assemble_review_chains(  # pylint: disable=too-many-arguments,too-many-locals
+def assemble_review_chains(
     queried: list[ChangeView],
     follow_up: list[ChangeView],
+    context: ChainContext,
     *,
-    web_base: str,
-    now: datetime,
-    self_account_id: int | None,
     follow_up_unmatched: set[str] | None = None,
     turns: Mapping[str, ChainTurns] | None = None,
 ) -> list[ReviewChain]:
-    """Assemble review chains from a query result plus optional parent follow-up rows.
+    """Assemble review chains from a query result plus optional parent follow-up rows, as seen
+    by *context* (the Gerrit web base, the moment, your account).
 
     *queried* members seed chains even when you are not a reviewer on every
     follow-up row — those extra open changes are context (:attr:`ChainMember.matched` false); a
@@ -344,23 +367,10 @@ def assemble_review_chains(  # pylint: disable=too-many-arguments,too-many-local
     queried_ids = {change.key for change in queried if change.key}
     open_follow_up = [change for change in follow_up if change.is_open and change.key not in queried_ids]
     payloads = {change.key: change for change in [*queried, *open_follow_up] if change.key}  # last one wins
-    unmatched = follow_up_unmatched or set()
-    host = host_from_web_base(web_base)
-    chains: list[ReviewChain] = []
-    for component in chain_components(payloads):
-        chain = _chain_from_component(
-            component,
-            payloads,
-            web_base=web_base,
-            host=host,
-            now=now,
-            self_account_id=self_account_id,
-            unmatched=unmatched,
-            turns=turns or {},
-            matched=queried_ids,
-        )
-        if chain is not None:
-            chains.append(chain)
+    builder = _ChainBuilder(
+        context, payloads, matched=queried_ids, unmatched=follow_up_unmatched or set(), turns=turns or {}
+    )
+    chains = [chain for component in chain_components(payloads) if (chain := builder.chain(component))]
     # Your turn first, longest waited first; then the chains that wait on their author.
     chains.sort(
         key=lambda chain: (

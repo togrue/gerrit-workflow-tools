@@ -16,8 +16,8 @@ from gerrit_workflow_tools.cli_notes import print_stack_commit_notes
 from gerrit_workflow_tools.cli_terminal import ask_choice
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.fixups import UNSQUASHED_FIXUP_ADVICE, fixup_target_sha
-from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_stack_changeish
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
+from gerrit_workflow_tools.core.gerrit.stack_resolution import resolve_stack_changeish
 from gerrit_workflow_tools.core.git_run import git, git_out
 from gerrit_workflow_tools.core.rebase_next_step import conflict_next_step
 from gerrit_workflow_tools.core.rebase_state import rebase_underway

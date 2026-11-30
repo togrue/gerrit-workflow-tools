@@ -72,11 +72,53 @@ def test_gshow_accepts_git_range(web_stack_repo: Path, monkeypatch: pytest.Monke
         monkeypatch,
         gerrit=store,
     )
-    assert code in (0, 1), err
+    assert code == ExitCode.OK, err
     data = json_stdout(out)
     assert "commits" in data
     assert len(data["commits"]) >= 2
     assert data["commits"][-1]["sha"] == tip
+
+
+_MERGED_ID = "I" + "7" * 40
+
+
+@pytest.mark.parametrize("endpoint", ["77", _MERGED_ID])
+def test_gshow_range_from_a_merged_change_below_the_stack(
+    endpoint: str, web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A range endpoint no stack commit carries is the change's current patchset, when the repository has it.
+
+    ``ger show 77..HEAD`` with 77 merged into ``main`` shows what ``main..HEAD`` shows, by number or by Change-Id.
+    """
+    base = git_out("rev-parse", "main", cwd=web_stack_repo)
+    want = git_out("rev-list", "--reverse", "main..HEAD", cwd=web_stack_repo).split()
+    store = ChangeStore({})
+    store.add_change(change_info_for_sha(base, _MERGED_ID, number=77, status="MERGED"))
+    code, out, err = run_cli(web_stack_repo, gshow_main, ["--json", f"{endpoint}..HEAD"], monkeypatch, gerrit=store)
+    assert code == ExitCode.OK, err
+    assert [c["sha"] for c in json_stdout(out)["commits"]] == want
+
+
+def test_gshow_range_endpoint_carried_by_two_stack_commits_is_ambiguous(
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Change-Id two stack commits carry is an ambiguity error as a range endpoint, not the first of them."""
+    dup = "I" + "8" * 40
+    for subject in ("One copy", "Other copy"):
+        git("commit", "-q", "--allow-empty", "-m", f"{subject}\n\nChange-Id: {dup}", cwd=web_stack_repo)
+    code, _out, err = run_cli(web_stack_repo, gshow_main, [f"{dup}..HEAD"], monkeypatch, gerrit=ChangeStore({}))
+    assert code == ExitCode.AMBIGUOUS == 4, err
+    assert f"ambiguous Change-Id {dup} in stack" in err
+
+
+def test_gshow_range_endpoint_that_resolves_nowhere_is_not_in_the_local_stack(
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An endpoint neither the stack nor Gerrit knows says it is not in the local stack."""
+    missing = "I" + "6" * 40
+    code, _out, err = run_cli(web_stack_repo, gshow_main, [f"{missing}..HEAD"], monkeypatch, gerrit=ChangeStore({}))
+    assert code == ExitCode.NOT_FOUND, err
+    assert f"cannot resolve {missing!r}: no commit in the local stack has that Change-Id" in err
 
 
 def test_gshow_stack_json(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
