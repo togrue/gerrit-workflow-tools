@@ -9,8 +9,9 @@ from pathlib import Path
 from gerrit_workflow_tools.core.attention.reasons import Attention, as_your_review
 from gerrit_workflow_tools.core.ci.content import CiContent
 from gerrit_workflow_tools.core.ci.service import CiContentService
-from gerrit_workflow_tools.core.comment_chain import CommentChain
-from gerrit_workflow_tools.core.comment_chains import CommentSelection, merge_chains
+from gerrit_workflow_tools.core.comments.chain import CommentChain
+from gerrit_workflow_tools.core.comments.chains import CommentSelection, merge_chains
+from gerrit_workflow_tools.core.comments.local_store import local_chains_of
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.change_resolution import (
     ChangeResolutionError,
@@ -22,7 +23,6 @@ from gerrit_workflow_tools.core.gerrit.changes import ChangeApi
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest, GerritUnavailableError, norm_change_id
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none
-from gerrit_workflow_tools.core.local_comments import local_chains_of
 from gerrit_workflow_tools.core.review.inbox import review_turns, to_review_needs_you_as_reviewer
 from gerrit_workflow_tools.core.stack.annotated_targets import annotate_targets
 from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus

@@ -17,7 +17,7 @@ from gerrit_workflow_tools.cli_comment import main as ger_comment_main
 from gerrit_workflow_tools.cli_push import main as ger_push_main
 from gerrit_workflow_tools.cli_reply import main as ger_reply_main
 from gerrit_workflow_tools.cli_show import main as ger_show_main
-from gerrit_workflow_tools.core.comment_chains import build_comment_chains
+from gerrit_workflow_tools.core.comments.chains import build_comment_chains
 from gerrit_workflow_tools.core.git.run import git
 from tests.conftest import run_cli
 from tests.helpers import force_zero_change_trust_window

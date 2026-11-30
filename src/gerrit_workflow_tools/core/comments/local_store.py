@@ -19,10 +19,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote
 
-from gerrit_workflow_tools.core.anchor_mapping import place_anchor
-from gerrit_workflow_tools.core.comment_anchor import Anchor
-from gerrit_workflow_tools.core.comment_chain import CommentChain, InlineComment, LocalCommentState
-from gerrit_workflow_tools.core.comment_chains import CommentSelection, local_comment_chain, select_chains
+from gerrit_workflow_tools.core.comments.anchor import Anchor
+from gerrit_workflow_tools.core.comments.anchor_mapping import place_anchor
+from gerrit_workflow_tools.core.comments.chain import CommentChain, InlineComment, LocalCommentState
+from gerrit_workflow_tools.core.comments.chains import CommentSelection, local_comment_chain, select_chains
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.git.run import GitError, git, git_out
@@ -229,7 +229,7 @@ def local_chains(cwd: Path | str, key: str, commit: str | None, *, comments: Com
     """The notes and local drafts of change *key* as chains, shown on *commit*, selected by *comments*.
 
     Each sits where its anchor maps to in *commit*'s version of the file
-    (:func:`~gerrit_workflow_tools.core.anchor_mapping.place_anchor`); nothing is written back.
+    (:func:`~gerrit_workflow_tools.core.comments.anchor_mapping.place_anchor`); nothing is written back.
     """
     chains: list[CommentChain] = []
     for comment in LocalCommentStore(cwd).for_change(key):

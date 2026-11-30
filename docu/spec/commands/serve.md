@@ -525,7 +525,7 @@ here, an editor draws the threads in the working files, which may hold another v
 on (a comment on an earlier commit, seen at the tip; a commit changed since its push). So each open
 Gerrit chain there also carries `worktree`: where its lines are in the working file, mapped from the
 version the comment was written on (Gerrit's `commit_id`) as local comments are re-anchored
-([comment](comment.md#re-anchoring), `core/anchor_mapping.py`, `WorktreeMap`): `start_line`, `line`,
+([comment](comment.md#re-anchoring), `core/comments/anchor_mapping.py`, `WorktreeMap`): `start_line`, `line`,
 and `outdated` when those lines changed or are gone there (`line` is then the one just before where
 they were). It is `null` where that cannot be told: the version is not in this repository, the
 working file is gone or binary, a resolved chain, a local chain (whose own anchor is mapped onto the

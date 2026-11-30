@@ -13,13 +13,13 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal, TypeVar
 from urllib.parse import quote, unquote
 
-from gerrit_workflow_tools.core.comment_anchor import CommentRange
-from gerrit_workflow_tools.core.comment_chain import ChainTurn, CommentChain, ContextLine, InlineComment
-from gerrit_workflow_tools.core.suggested_edits import suggested_edits_from_raw
+from gerrit_workflow_tools.core.comments.anchor import CommentRange
+from gerrit_workflow_tools.core.comments.chain import ChainTurn, CommentChain, ContextLine, InlineComment
+from gerrit_workflow_tools.core.comments.suggested_edits import suggested_edits_from_raw
 
 
 if TYPE_CHECKING:
-    from gerrit_workflow_tools.core.anchor_mapping import AnchorPlacement
+    from gerrit_workflow_tools.core.comments.anchor_mapping import AnchorPlacement
 
 
 CommentSelection = Literal["unresolved", "all", "resolved"]

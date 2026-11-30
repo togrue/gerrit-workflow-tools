@@ -18,7 +18,7 @@ from pathlib import Path
 
 from gerrit_workflow_tools.core.attention.reasons import commit_needs_edit_attention
 from gerrit_workflow_tools.core.ci.content import CiContent, CiFinding, introduced_fingerprints
-from gerrit_workflow_tools.core.comment_chain import CommentChain
+from gerrit_workflow_tools.core.comments.chain import CommentChain
 from gerrit_workflow_tools.core.gerrit_show import ShownCommit
 from gerrit_workflow_tools.core.git.run import GitError
 from gerrit_workflow_tools.core.git.state import git_dir

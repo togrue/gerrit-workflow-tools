@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from gerrit_workflow_tools.core.comment_anchor import CommentRange
+from gerrit_workflow_tools.core.comments.anchor import CommentRange
 from gerrit_workflow_tools.core.gerrit.rest import printable_path
 
 

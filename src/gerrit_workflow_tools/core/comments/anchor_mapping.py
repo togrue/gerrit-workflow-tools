@@ -18,8 +18,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from gerrit_workflow_tools.core.comment_anchor import Anchor, CommentLocation, CommentRange, blob_of
-from gerrit_workflow_tools.core.comment_chain import ContextLine
+from gerrit_workflow_tools.core.comments.anchor import Anchor, CommentLocation, CommentRange, blob_of
+from gerrit_workflow_tools.core.comments.chain import ContextLine
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.git.state import repo_toplevel
 

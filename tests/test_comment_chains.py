@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from gerrit_workflow_tools.core.comment_chain import ChainTurn
-from gerrit_workflow_tools.core.comment_chains import (
+from gerrit_workflow_tools.core.comments.chain import ChainTurn
+from gerrit_workflow_tools.core.comments.chains import (
     ChainTurns,
     build_comment_chains,
     chain_turns,

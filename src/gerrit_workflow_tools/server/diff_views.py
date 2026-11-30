@@ -10,8 +10,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from gerrit_workflow_tools.core.anchor_mapping import WorktreeMap
-from gerrit_workflow_tools.core.comment_chain import CommentChain
+from gerrit_workflow_tools.core.comments.anchor_mapping import WorktreeMap
+from gerrit_workflow_tools.core.comments.chain import CommentChain
 from gerrit_workflow_tools.core.gerrit.patchset import fetch_patchset, resolve_change, resolve_patchset
 from gerrit_workflow_tools.core.gerrit_show import resolve_show_targets
 from gerrit_workflow_tools.core.git.commit_diff import EMPTY_TREE, file_text, show_commit_diff

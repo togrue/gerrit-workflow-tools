@@ -16,17 +16,17 @@ from gerrit_workflow_tools.cli_args import (
     read_message,
 )
 from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
-from gerrit_workflow_tools.core.comment_anchor import PATCHSET_LEVEL, CommentLocation, LocationError
-from gerrit_workflow_tools.core.comment_chain import CommentState
-from gerrit_workflow_tools.core.comment_chains import ChainRefError, parse_chain_ref
-from gerrit_workflow_tools.core.comment_target import (
+from gerrit_workflow_tools.core.comments.anchor import PATCHSET_LEVEL, CommentLocation, LocationError
+from gerrit_workflow_tools.core.comments.chain import CommentState
+from gerrit_workflow_tools.core.comments.chains import ChainRefError, parse_chain_ref
+from gerrit_workflow_tools.core.comments.target import (
     CommentTarget,
     local_target,
     resolve_comment_target,
     reviewed_elsewhere_target,
     target_for_commit,
 )
-from gerrit_workflow_tools.core.comment_write import (
+from gerrit_workflow_tools.core.comments.write import (
     WrittenComment,
     default_state,
     discard_comment,

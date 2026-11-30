@@ -20,8 +20,8 @@ from gerrit_workflow_tools.cli_args import (
     read_message,
 )
 from gerrit_workflow_tools.cli_common import ExitCode, confirm_publish, init_cli_runtime, run_cli_command
-from gerrit_workflow_tools.core.comment_chain import InlineComment
-from gerrit_workflow_tools.core.comment_chains import (
+from gerrit_workflow_tools.core.comments.chain import InlineComment
+from gerrit_workflow_tools.core.comments.chains import (
     ChainRef,
     ChainRefError,
     find_chains,

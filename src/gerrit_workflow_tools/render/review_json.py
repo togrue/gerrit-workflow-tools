@@ -7,7 +7,7 @@ from dataclasses import asdict
 from datetime import datetime
 
 from gerrit_workflow_tools.core.attention.reasons import Attention, attention_severity
-from gerrit_workflow_tools.core.comment_chain import CommentChain, InlineComment
+from gerrit_workflow_tools.core.comments.chain import CommentChain, InlineComment
 from gerrit_workflow_tools.core.review.chain import ChainMember, ReviewChain, format_age
 from gerrit_workflow_tools.core.review.chain_progress import chain_progress, member_progress
 from gerrit_workflow_tools.core.review.checkout import ReviewState

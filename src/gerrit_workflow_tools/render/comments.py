@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import datetime, timezone
 
-from gerrit_workflow_tools.core.comment_anchor import SPECIAL_PATHS
-from gerrit_workflow_tools.core.comment_chain import ChainTurn, CommentChain, ContextLine, InlineComment
-from gerrit_workflow_tools.core.comment_chains import CommentSelection, gerrit_inline_comment_url
+from gerrit_workflow_tools.core.comments.anchor import SPECIAL_PATHS
+from gerrit_workflow_tools.core.comments.chain import ChainTurn, CommentChain, ContextLine, InlineComment
+from gerrit_workflow_tools.core.comments.chains import CommentSelection, gerrit_inline_comment_url
 from gerrit_workflow_tools.core.gerrit.rest import printable_path
 from gerrit_workflow_tools.core.review.chain import format_age
 from gerrit_workflow_tools.core.stack.changeish import change_label

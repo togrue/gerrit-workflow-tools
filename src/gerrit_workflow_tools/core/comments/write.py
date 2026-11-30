@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from gerrit_workflow_tools.core.comment_anchor import (
+from gerrit_workflow_tools.core.comments.anchor import (
     Anchor,
     CommentLocation,
     anchor_at,
@@ -20,12 +20,12 @@ from gerrit_workflow_tools.core.comment_anchor import (
     parse_location,
     repository_path,
 )
-from gerrit_workflow_tools.core.comment_chain import CommentState
-from gerrit_workflow_tools.core.comment_chains import gerrit_inline_comment_url
-from gerrit_workflow_tools.core.comment_target import CommentTarget
+from gerrit_workflow_tools.core.comments.chain import CommentState
+from gerrit_workflow_tools.core.comments.chains import gerrit_inline_comment_url
+from gerrit_workflow_tools.core.comments.local_store import LocalCommentStore, new_comment
+from gerrit_workflow_tools.core.comments.target import CommentTarget
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.local_comments import LocalCommentStore, new_comment
 from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.usage import UsageError
 
@@ -49,7 +49,7 @@ class WrittenComment:
 def locate(cwd: Path, raw: str, target: CommentTarget) -> CommentLocation:
     """*raw* (the LOCATION grammar) checked against the target's commit when it is here.
 
-    Raises :class:`~gerrit_workflow_tools.core.comment_anchor.LocationError` for a location that
+    Raises :class:`~gerrit_workflow_tools.core.comments.anchor.LocationError` for a location that
     does not fit the file.
     """
     location = parse_location(raw)

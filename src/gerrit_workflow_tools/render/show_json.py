@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from gerrit_workflow_tools.core.attention.reasons import attention_severity, blocking_reason
 from gerrit_workflow_tools.core.ci.content import CiContent
-from gerrit_workflow_tools.core.comment_chain import CommentChain
-from gerrit_workflow_tools.core.comment_chains import gerrit_inline_comment_url
-from gerrit_workflow_tools.core.comment_write import ChangedComment, WrittenComment
+from gerrit_workflow_tools.core.comments.chain import CommentChain
+from gerrit_workflow_tools.core.comments.chains import gerrit_inline_comment_url
+from gerrit_workflow_tools.core.comments.write import ChangedComment, WrittenComment
 from gerrit_workflow_tools.core.rewrite.rebase_next_step import stop_refusal
 from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseAction, RebaseProgress
 from gerrit_workflow_tools.core.rewrite.upstream_moved import UpstreamMoved

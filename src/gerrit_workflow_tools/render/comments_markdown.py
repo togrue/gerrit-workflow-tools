@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from gerrit_workflow_tools.core.comment_anchor import SPECIAL_PATHS
-from gerrit_workflow_tools.core.comment_chain import CommentChain
-from gerrit_workflow_tools.core.comment_chains import CommentSelection
-from gerrit_workflow_tools.core.suggested_edits import SuggestedEdit
+from gerrit_workflow_tools.core.comments.anchor import SPECIAL_PATHS
+from gerrit_workflow_tools.core.comments.chain import CommentChain
+from gerrit_workflow_tools.core.comments.chains import CommentSelection
+from gerrit_workflow_tools.core.comments.suggested_edits import SuggestedEdit
 from gerrit_workflow_tools.render.comments import (
     anchor_suffix,
     chain_context_lines,

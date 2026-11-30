@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from gerrit_workflow_tools.core.comment_anchor import LocationError, blob_of, parse_location, repository_path
+from gerrit_workflow_tools.core.comments.anchor import LocationError, blob_of, parse_location, repository_path
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.service import GerritService

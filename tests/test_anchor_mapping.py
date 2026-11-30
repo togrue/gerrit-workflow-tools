@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.core.anchor_mapping import Hunk, MappedLines, blob_hunks, map_lines, place_anchor
-from gerrit_workflow_tools.core.comment_anchor import Anchor, anchor_at, fit_to_file, parse_location
+from gerrit_workflow_tools.core.comments.anchor import Anchor, anchor_at, fit_to_file, parse_location
+from gerrit_workflow_tools.core.comments.anchor_mapping import Hunk, MappedLines, blob_hunks, map_lines, place_anchor
 from gerrit_workflow_tools.core.git.run import git, git_out
 
 

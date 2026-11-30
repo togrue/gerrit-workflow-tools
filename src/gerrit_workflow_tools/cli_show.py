@@ -22,7 +22,7 @@ from gerrit_workflow_tools.cli_notes import print_resolution_note
 from gerrit_workflow_tools.cli_terminal import paged
 from gerrit_workflow_tools.core.ci.http import CiHttp
 from gerrit_workflow_tools.core.ci.service import CiContentService
-from gerrit_workflow_tools.core.comment_chains import COMMENT_SELECTIONS
+from gerrit_workflow_tools.core.comments.chains import COMMENT_SELECTIONS
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.gerrit.stack_context import resolve_stack_context

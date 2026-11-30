@@ -418,9 +418,10 @@ def _interfaces() -> dict[str, set[str]]:
 # A deep package does a lot behind few names.
 INTERFACE_BASELINE: dict[str, int] = {
     "(root)": 5,
-    "core": 82,
+    "core": 46,
     "core/attention": 24,
     "core/ci": 22,
+    "core/comments": 39,
     "core/config": 19,
     "core/extensions": 6,
     "core/gerrit": 67,
@@ -481,7 +482,6 @@ def test_private_modules_stay_in_their_package() -> None:
 # Modules of a package only that package uses, still public until the package they
 # belong in exists (docu/architecture.md § Consolidation backlog: packages by concept).
 PUBLIC_INTERNAL_DEBT: dict[str, str] = {
-    "core/local_comments.py": "packages by concept",
     "render/comments_markdown.py": "packages by concept",
     "render/detail_lines.py": "packages by concept",
     "server/actions.py": "packages by concept",
@@ -541,8 +541,8 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/ci/service.py": 1,
     "src/gerrit_workflow_tools/core/ci/_findings_tests.py": 1,
     "src/gerrit_workflow_tools/core/ci/strategy.py": 1,
-    "src/gerrit_workflow_tools/core/comment_chains.py": 1,
-    "src/gerrit_workflow_tools/core/comment_write.py": 2,
+    "src/gerrit_workflow_tools/core/comments/chains.py": 1,
+    "src/gerrit_workflow_tools/core/comments/write.py": 2,
     "src/gerrit_workflow_tools/core/config/form.py": 1,
     "src/gerrit_workflow_tools/core/attention/edit_walk.py": 1,
     "src/gerrit_workflow_tools/core/extensions/registry.py": 2,

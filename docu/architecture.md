@@ -60,7 +60,7 @@ flowchart TB
 
   subgraph core [Core domain — core/]
     stack[stack/local_stack.py · stack/ready.py · stack/change_id.py]
-    status[stack/annotated.py · stack/change_status.py · attention/reasons.py · comment_chains.py]
+    status[stack/annotated.py · stack/change_status.py · attention/reasons.py · comments/chains.py]
     config[config/settings.py · git/state.py · git/upstream.py]
     git[git/run.py]
     reviewers[reviewers/accounts.py · reviewers/completion.py]
@@ -529,14 +529,14 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/change_checkout_apply.py` | Doing what `ger checkout` decided (`apply_checkout`): moving the local version onto the patchset, taking the commits above as Gerrit has them or rebasing them, merging your edits into it; every outdated commit of the local stack (`update_stack`) |
 | `core/review/checkout.py` | Review checkout: `change-<number>` branches, staging, review state, walking a chain |
 | `core/review/_worktree.py` | The review worktree's folder: its path, creating it, a left-over folder moved aside, anything else refused |
-| `core/comment_chain.py` | The comment chain as data: `CommentChain`, `InlineComment`, `ContextLine`, whose turn it is (`ChainTurn`) and a comment's state (`CommentState`) |
-| `core/comment_chains.py` | Inline comment threads, resolved and unresolved; whose **turn** each is (`chain_turn`, `chain_turns`: to answer, answered by your drafts, waiting on the other side); how a chain is named (`ChainRef`: id, id prefix, `PATH:LINE`, URL) |
-| `core/suggested_edits.py` | A comment's suggested edits: Gerrit fix suggestions and ```` ```suggestion ```` blocks of its text, in one shape |
-| `core/comment_anchor.py` | Where a new comment sits: the LOCATION grammar, its check against a commit, the anchored text |
-| `core/anchor_mapping.py` | Re-anchoring: where a local comment's anchor lands on another version of its file, moved or outdated (ADR-0011); the same line mapping between two commits (`map_commit_lines`) for CI findings of the last pushed patchset |
-| `core/comment_target.py` | Which change, commit and patchset a new comment is written on; a file only the change under review elsewhere has (`reviewed_elsewhere_target`) |
-| `core/comment_write.py` | Writing your own comments: starting a chain (a Gerrit draft, a local draft or a note), editing and discarding one not yet published |
-| `core/local_comments.py` | The local comment store: notes and local drafts under `refs/ger/comments` (ADR-0010) |
+| `core/comments/chain.py` | The comment chain as data: `CommentChain`, `InlineComment`, `ContextLine`, whose turn it is (`ChainTurn`) and a comment's state (`CommentState`) |
+| `core/comments/chains.py` | Inline comment threads, resolved and unresolved; whose **turn** each is (`chain_turn`, `chain_turns`: to answer, answered by your drafts, waiting on the other side); how a chain is named (`ChainRef`: id, id prefix, `PATH:LINE`, URL) |
+| `core/comments/suggested_edits.py` | A comment's suggested edits: Gerrit fix suggestions and ```` ```suggestion ```` blocks of its text, in one shape |
+| `core/comments/anchor.py` | Where a new comment sits: the LOCATION grammar, its check against a commit, the anchored text |
+| `core/comments/anchor_mapping.py` | Re-anchoring: where a local comment's anchor lands on another version of its file, moved or outdated (ADR-0011); the same line mapping between two commits (`map_commit_lines`) for CI findings of the last pushed patchset |
+| `core/comments/target.py` | Which change, commit and patchset a new comment is written on; a file only the change under review elsewhere has (`reviewed_elsewhere_target`) |
+| `core/comments/write.py` | Writing your own comments: starting a chain (a Gerrit draft, a local draft or a note), editing and discarding one not yet published |
+| `core/comments/local_store.py` | The local comment store: notes and local drafts under `refs/ger/comments` (ADR-0010) |
 | `core/ci/build_messages.py` | Parsing Gerrit change messages, including CI URLs |
 | `core/ci/links.py` | CI failure names and transformed build links |
 | `core/ci/strategy.py` | Loading CI link strategies and **CI content providers** from `.ger/ci/` |

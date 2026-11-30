@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from gerrit_workflow_tools.core.comment_chain import CommentChain
+from gerrit_workflow_tools.core.comments.chain import CommentChain
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.comments import PUBLISH_GUARD_ENV, publish_blocked
 from gerrit_workflow_tools.core.gerrit.patchset import GerritPatchset, resolve_change, resolve_patchset

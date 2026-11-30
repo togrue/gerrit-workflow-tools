@@ -6,7 +6,7 @@ from collections.abc import Sequence
 
 from gerrit_workflow_tools.core.attention.agent_runbook import RunbookStop
 from gerrit_workflow_tools.core.ci.content import CiFinding
-from gerrit_workflow_tools.core.comment_chain import CommentChain
+from gerrit_workflow_tools.core.comments.chain import CommentChain
 from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.render.comments import chain_location, first_line
 from gerrit_workflow_tools.render.comments_markdown import format_comment_chain_markdown

@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from gerrit_workflow_tools.core.attention.reasons import Attention
-from gerrit_workflow_tools.core.comment_chains import CommentSelection
+from gerrit_workflow_tools.core.comments.chains import CommentSelection
 from gerrit_workflow_tools.core.gerrit_show import ShownCommit
 from gerrit_workflow_tools.core.review.chain import format_age
 from gerrit_workflow_tools.core.stack.change_status import LogCommit

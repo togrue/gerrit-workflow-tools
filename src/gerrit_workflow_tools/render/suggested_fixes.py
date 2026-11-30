@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from gerrit_workflow_tools.core.suggested_edits import SuggestedEdit
+from gerrit_workflow_tools.core.comments.suggested_edits import SuggestedEdit
 
 
 FixParts = list[tuple[str, list[str]]]

@@ -17,7 +17,6 @@ from pathlib import Path
 from types import ModuleType
 from urllib.parse import urlparse
 
-from gerrit_workflow_tools.core.anchor_mapping import map_commit_lines
 from gerrit_workflow_tools.core.ci._paths import resolve_finding_paths, tracked_paths
 from gerrit_workflow_tools.core.ci.content import (
     BodyMode,
@@ -31,6 +30,7 @@ from gerrit_workflow_tools.core.ci.content import (
 from gerrit_workflow_tools.core.ci.http import CiHttp, Progress, UrllibCiHttp
 from gerrit_workflow_tools.core.ci.links import CiLink, CiPatchset
 from gerrit_workflow_tools.core.ci.store import CiContentStore, StoredCiContent
+from gerrit_workflow_tools.core.comments.anchor_mapping import map_commit_lines
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.extensions.registry import SOURCE_DIGEST
 from gerrit_workflow_tools.core.extensions.trust import source_digest

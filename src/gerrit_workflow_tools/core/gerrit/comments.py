@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any, Literal
 
-from gerrit_workflow_tools.core.comment_chain import CommentChain, InlineComment
-from gerrit_workflow_tools.core.comment_chains import (
+from gerrit_workflow_tools.core.comments.chain import CommentChain, InlineComment
+from gerrit_workflow_tools.core.comments.chains import (
     ChainRef,
     ChainTurns,
     CommentSelection,

@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING, Literal
 
 
 if TYPE_CHECKING:
-    from gerrit_workflow_tools.core.anchor_mapping import AnchorPlacement
-    from gerrit_workflow_tools.core.comment_anchor import CommentRange
-    from gerrit_workflow_tools.core.suggested_edits import SuggestedEdit
+    from gerrit_workflow_tools.core.comments.anchor import CommentRange
+    from gerrit_workflow_tools.core.comments.anchor_mapping import AnchorPlacement
+    from gerrit_workflow_tools.core.comments.suggested_edits import SuggestedEdit
 
 
 LocalCommentState = Literal["note", "local-draft"]
@@ -20,7 +20,7 @@ CommentState = Literal["note", "local-draft", "draft", "published"]
 
 
 class ChainTurn(str, Enum):
-    """Whose turn a comment chain is: what :func:`core.comment_chains.chain_turn` decides."""
+    """Whose turn a comment chain is: what :func:`core.comments.chains.chain_turn` decides."""
 
     YOURS = "yours"
     """Somebody else spoke last: it waits on you."""
@@ -91,7 +91,7 @@ class CommentChain:
     anchor: AnchorPlacement | None = None
     """A local comment's anchor, and where it lands on the file version shown."""
     turn: ChainTurn | None = None
-    """Whose turn it is (:func:`core.comment_chains.chain_turn`); ``None`` for a local chain or an unknown user."""
+    """Whose turn it is (:func:`core.comments.chains.chain_turn`); ``None`` for a local chain or an unknown user."""
 
     @property
     def anchor_moved(self) -> bool:
