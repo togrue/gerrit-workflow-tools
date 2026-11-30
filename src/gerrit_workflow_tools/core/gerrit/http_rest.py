@@ -14,6 +14,7 @@ from urllib.request import Request
 from gerrit_workflow_tools.core.call_trace import gerrit_request_label_from_url, record_call
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.gerrit.credentials import GerritAuth, credential_keys, gerrit_auth_from_settings
+from gerrit_workflow_tools.core.gerrit.reachability import Reachability
 from gerrit_workflow_tools.core.gerrit.rest import (
     LOG_QUERY_OPTIONS,
     GerritApiError,
@@ -68,17 +69,21 @@ def _error_body(error: HTTPError) -> str:
 class HttpGerritRest:
     """HTTP client for Gerrit REST ``/a/`` endpoints using git-config credentials."""
 
-    def __init__(self, web_base: str, *, auth: GerritAuth | None = None) -> None:
+    def __init__(
+        self, web_base: str, *, auth: GerritAuth | None = None, reachability: Reachability | None = None
+    ) -> None:
         """Use *web_base* (HTTPS origin) with credentials already resolved.
 
         Credentials are a construction-time input, not something read from git config per
         request — that is what keeps ``cwd`` off :class:`GerritRest`.
+
+        Once Gerrit could not be reached, later requests fail at once, not each after its own
+        wait, until *reachability* hears it answer again. Without one the client has its own:
+        a run (a command) asks once, the next run asks again. ``ger serve`` shares one.
         """
         self.web_base = web_base.rstrip("/")
         self.auth = auth
-        # Gerrit could not be reached: later requests of this client fail at once, not each after its
-        # own wait. A client lives for one run (a command, a ger serve request): the next asks again.
-        self._unreachable: GerritUnavailableError | None = None
+        self.reachability = reachability if reachability is not None else Reachability()
 
     @property
     def host(self) -> str:
@@ -86,14 +91,16 @@ class HttpGerritRest:
         return urlsplit(self.web_base).netloc or self.web_base
 
     @classmethod
-    def from_settings(cls, settings: Settings, *, web_base: str | None = None) -> HttpGerritRest:
+    def from_settings(
+        cls, settings: Settings, *, web_base: str | None = None, reachability: Reachability | None = None
+    ) -> HttpGerritRest:
         """Build a client with credentials taken from *settings*.
 
         *web_base* defaults to ``ger.webUrl`` (:func:`resolve_gerrit_web_base`, which
         raises :class:`ConfigError` when it is unset).
         """
         base = web_base if web_base is not None else resolve_gerrit_web_base(settings)
-        return cls(base, auth=gerrit_auth_from_settings(settings, base))
+        return cls(base, auth=gerrit_auth_from_settings(settings, base), reachability=reachability)
 
     def _auth_headers(self) -> dict[str, str]:
         headers: dict[str, str] = {"Accept": "*/*"}
@@ -135,8 +142,9 @@ class HttpGerritRest:
 
     def _request(self, url: str, *, method: str = "GET", json_body: dict[str, Any] | None = None) -> str:
         """One request to *url* with the credentials; the answer's text. Every failure is a :class:`GerritApiError`."""
-        if self._unreachable is not None:
-            raise self._unreachable
+        if (down := self.reachability.down(self.web_base)) is not None:
+            # A new error each time: one raised again and again would grow its traceback every time.
+            raise GerritUnavailableError(str(down), status=down.status, reason=down.reason)
         headers = self._auth_headers()
         data: bytes | None = None
         if json_body is not None:
@@ -172,8 +180,9 @@ class HttpGerritRest:
                 if timed_out(e)
                 else f"Gerrit unreachable at {self.host} ({why_unreachable(e)})"
             )
-            self._unreachable = GerritUnavailableError(words, reason="no-answer" if timed_out(e) else "unreachable")
-            raise self._unreachable from e
+            unreachable = GerritUnavailableError(words, reason="no-answer" if timed_out(e) else "unreachable")
+            self.reachability.failed(self.web_base, unreachable)
+            raise unreachable from e
         finally:
             record_call("gerrit", label, time.perf_counter() - t0, None if body is None else len(body), outcome=status)
         return raw

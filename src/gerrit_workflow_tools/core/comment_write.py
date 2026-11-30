@@ -62,7 +62,12 @@ def locate(cwd: Path, raw: str, target: CommentTarget) -> CommentLocation:
 
 
 def default_state(target: CommentTarget, *, gerrit: bool) -> CommentState:
-    """A draft on the patchset Gerrit has; a local draft when Gerrit has no patchset (or is not configured)."""
+    """A draft on the patchset Gerrit has; a local draft when Gerrit has no patchset (or is not configured).
+
+    Not when Gerrit could not be asked: which one it would be is unknown, so it is not guessed.
+    """
+    if gerrit and target.gerrit_unavailable is not None:
+        raise target.gerrit_unavailable
     return "draft" if gerrit and target.on_gerrit else "local-draft"
 
 
@@ -94,6 +99,8 @@ def write_comment(  # noqa: PLR0913
             f"a comment on {location.describe()} is a draft on Gerrit: a note or local draft goes on a file"
         )
     if state == "draft":
+        if target.gerrit_unavailable is not None:
+            raise target.gerrit_unavailable
         if service is None or not target.on_gerrit or target.patch_set is None:
             raise ChangeResolutionError(f"{target.key}: Gerrit has no patchset of it to write a draft on")
         body = {**location.as_gerrit(), "message": message, "unresolved": unresolved}

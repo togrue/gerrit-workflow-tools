@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
 from gerrit_workflow_tools.core.changeish import ChangeishKind, change_label
+from gerrit_workflow_tools.core.gerrit.rest import GerritUnavailableError
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError, build_triplet
 from gerrit_workflow_tools.core.stack import Commit, abbreviated_sha
 from gerrit_workflow_tools.core.words import counted
@@ -108,6 +109,9 @@ class Resolution:
     shadowed_change: bool = False
     """The input is written like a change number (``2050``, ``c2050``) and named a commit, which
     wins (spec §2.2); the note says how to name the change instead."""
+    gerrit_unavailable: GerritUnavailableError | None = field(default=None, compare=False, repr=False)
+    """Why Gerrit could not be asked which change the local commit is: then no :attr:`selected`
+    says nothing about Gerrit, and a caller that needs the change raises this. Not in JSON."""
 
     def to_json_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {

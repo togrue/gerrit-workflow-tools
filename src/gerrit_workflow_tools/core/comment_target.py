@@ -11,6 +11,7 @@ from pathlib import Path
 from gerrit_workflow_tools.core.comment_anchor import LocationError, blob_of, parse_location, repository_path
 from gerrit_workflow_tools.core.config import Settings
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
+from gerrit_workflow_tools.core.gerrit.rest import GerritUnavailableError
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError, build_triplet, resolve_stack_context
 from gerrit_workflow_tools.core.gerrit_show import resolve_show_commit_row
@@ -36,6 +37,9 @@ class CommentTarget:
     """The Gerrit patchset that *commit* is (or the current one, without a local commit).
     ``None`` when Gerrit has no patchset with these lines: not pushed, or rewritten locally."""
     change_url: str | None
+    gerrit_unavailable: GerritUnavailableError | None = None
+    """Why Gerrit could not be asked about *commit*: whether it has the lines is unknown then, so
+    only a local comment can go on them, and only when asked for by name."""
 
     @property
     def on_gerrit(self) -> bool:
@@ -89,9 +93,16 @@ def target_for_commit(
     """The target for local *commit* of change *key*: which patchset it is on Gerrit, if any.
 
     *gerrit_current* says the commit was taken from Gerrit's current revision, so the
-    change's current patchset applies even when the commit is not fetched locally.
+    change's current patchset applies even when the commit is not fetched locally. A Gerrit
+    that cannot be asked leaves a local *commit* a target for a local comment
+    (:attr:`CommentTarget.gerrit_unavailable`).
     """
-    payload = service.changes.get_payloads([key]).get(key)
+    try:
+        payload = service.changes.get_payloads([key]).get(key)
+    except GerritUnavailableError as unavailable:
+        if commit is None:
+            raise  # Gerrit's commit, not here: nothing to anchor a local comment to either
+        return CommentTarget(key, change_id, commit, patch_set=None, change_url=None, gerrit_unavailable=unavailable)
     view = ChangeView.from_payload(payload) if payload else None
     patch_set: int | None = None
     if view is not None:

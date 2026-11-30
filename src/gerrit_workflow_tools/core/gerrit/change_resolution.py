@@ -210,9 +210,10 @@ def _resolve_on_gerrit(  # noqa: PLR0913
                 rows = changes.carrying(change_id)
             else:
                 rows = client.query_changes(f"change:{change_id}", options=list(LIGHT_QUERY_OPTIONS))
-        except GerritUnavailableError:  # A local commit still shows; the overlay reports why.
+        except GerritUnavailableError as unavailable:  # A local commit still shows; the overlay reports why.
             if parsed.kind != "git-rev":
                 raise
+            resolution.gerrit_unavailable = unavailable
             rows = []
         if not rows:
             return resolution
