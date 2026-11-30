@@ -161,7 +161,7 @@ def test_a_starting_line_ends_in_a_space_so_typing_starts_a_new_word(
             return default + "y"
 
     monkeypatch.setattr(pip, "PromptSession", _Session)
-    from gerrit_workflow_tools.core.config import Settings
+    from gerrit_workflow_tools.core.config.settings import Settings
 
     res = pip.prompt_push_options_line(default="publish-drafts", settings=Settings.from_map({}))
     empty = pip.prompt_push_options_line(default="", settings=Settings.from_map({}))
@@ -196,7 +196,7 @@ def test_enter_does_not_push_while_the_terminal_is_too_low_to_show_the_preview(
     from prompt_toolkit.input import create_pipe_input
     from prompt_toolkit.output import DummyOutput
 
-    from gerrit_workflow_tools.core.config import Settings
+    from gerrit_workflow_tools.core.config.settings import Settings
 
     rows = [2]
     told: list[tuple[str, str]] = []

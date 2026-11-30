@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from gerrit_workflow_tools.core.config import ConfigError
+from gerrit_workflow_tools.core.config.settings import ConfigError
 from gerrit_workflow_tools.core.fixups import fixed_subject, is_unsquashed_fixup
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError

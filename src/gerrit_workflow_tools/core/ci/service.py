@@ -31,7 +31,7 @@ from gerrit_workflow_tools.core.ci.content import (
 from gerrit_workflow_tools.core.ci.http import CiHttp, Progress, UrllibCiHttp
 from gerrit_workflow_tools.core.ci.links import CiLink, CiPatchset
 from gerrit_workflow_tools.core.ci.store import CiContentStore, StoredCiContent
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.ger_registry import SOURCE_DIGEST
 from gerrit_workflow_tools.core.gerrit.rest import parallel_map
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit

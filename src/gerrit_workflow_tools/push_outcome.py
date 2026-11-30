@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.push import PushPlan, PushRefusal, changes_nothing, publishable_drafts, sent_commits
 from gerrit_workflow_tools.core.push_result import NOTHING_TO_PUSH, PushResult
 from gerrit_workflow_tools.core.push_reviewers import ReviewerApplyChangeOutcome, ReviewerApplyResult

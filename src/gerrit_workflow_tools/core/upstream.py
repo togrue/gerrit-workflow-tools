@@ -11,8 +11,8 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
-from gerrit_workflow_tools.core.config import ConfigError, Settings
-from gerrit_workflow_tools.core.config_keys import LEGACY_KEYS
+from gerrit_workflow_tools.core.config.keys import LEGACY_KEYS
+from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.git_run import UnknownRevisionError, commit_sha_or_none, git
 from gerrit_workflow_tools.core.git_state import configured_upstream_abbrev
 

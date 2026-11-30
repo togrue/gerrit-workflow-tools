@@ -47,7 +47,7 @@ test file owns the module of its name, the command of that name and modules spli
 owns `core/gerrit/cache_rows.py`). A module with no such name is owned by the test files that
 import it directly. It is a heuristic, and `OWNER_OVERRIDES` in `verdicts.py` replaces its guess
 where the names mislead: `test_ci_findings_tools.py` also owns the `ci_findings_*` modules,
-`config_editor_file.py` belongs with `test_config_form.py`, and `push_options_history.py` is unit
+`config/editor_file.py` belongs with `test_config_form.py`, and `push_options_history.py` is unit
 tested in `test_push_input_prompt.py`. Before the overrides these made some MISPLACED verdicts in
 both runs. A full explicit mapping would make tier 1 checkable and the verdicts exact.
 

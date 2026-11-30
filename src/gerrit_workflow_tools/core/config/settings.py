@@ -17,7 +17,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from gerrit_workflow_tools.core.config_keys import (
+from gerrit_workflow_tools.core.config._listing import read_config_listing
+from gerrit_workflow_tools.core.config.keys import (
     DEFAULT_REMOTE_POLICY,
     DEFAULT_SCRIPTS_DIR,
     DEFAULT_STOP_PATTERN,
@@ -32,7 +33,6 @@ from gerrit_workflow_tools.core.config_keys import (
     legacy_keys_standing_in,
     legacy_keys_warning,
 )
-from gerrit_workflow_tools.core.config_listing import read_config_listing
 
 
 logger = logging.getLogger(__name__)

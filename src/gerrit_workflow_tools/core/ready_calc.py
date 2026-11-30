@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from gerrit_workflow_tools.core.change_id import ChangeIdRow, first_change_id_boundary
 from gerrit_workflow_tools.core.changeish import not_in_stack_message
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.fixups import UNSQUASHED_FIXUP_ADVICE, is_unsquashed_fixup
 from gerrit_workflow_tools.core.gerrit.change_resolution import local_commit_sha
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError

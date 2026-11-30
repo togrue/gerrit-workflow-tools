@@ -3,7 +3,7 @@
 Every key ger owns is ``ger.<key>``, or ``branch.<name>.ger<Key>`` for a branch (#113). Before
 that they were spread over ``gerrit.*``, ``inbox.*`` and ``branch.<name>.gerrit*``;
 :data:`LEGACY_KEYS` is the one table of those renames. Reading falls back to the old name
-(:class:`~gerrit_workflow_tools.core.config.Settings`); nothing writes it.
+(:class:`~gerrit_workflow_tools.core.config.settings.Settings`); nothing writes it.
 """
 
 from __future__ import annotations

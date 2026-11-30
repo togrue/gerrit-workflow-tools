@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.push import PushPlan, revise
 from gerrit_workflow_tools.core.push_checks import PushBoundary
 from gerrit_workflow_tools.core.push_options import PushOptions, push_refspec

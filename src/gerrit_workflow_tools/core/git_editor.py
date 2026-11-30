@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git_run import git
 
 

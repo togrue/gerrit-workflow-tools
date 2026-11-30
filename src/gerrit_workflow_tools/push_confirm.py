@@ -12,8 +12,8 @@ from pathlib import Path
 
 from gerrit_workflow_tools.cli_common import ExitCode, require_prompt
 from gerrit_workflow_tools.cli_terminal import ask_choice, confirm, prompt_toolkit_can_run
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.config_write import set_branch_config
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.config.write import set_branch_config
 from gerrit_workflow_tools.core.push import (
     PushPlan,
     chain_reviewers_with,

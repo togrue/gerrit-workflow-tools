@@ -12,9 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from gerrit_workflow_tools.core.ci.http import CiHttp
+from gerrit_workflow_tools.core.config.settings_reuse import SettingsReuse
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.settings_reuse import SettingsReuse
 from gerrit_workflow_tools.server import actions, diff_views, stack_views, views, vote
 from gerrit_workflow_tools.server.activity import Activity
 from gerrit_workflow_tools.server.request import Context, NoRoute, Request

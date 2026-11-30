@@ -1,6 +1,6 @@
 """Query the repository's current state: branch, HEAD, rebase, upstream, push destination.
 
-Sits one layer above :mod:`gerrit_workflow_tools.core.config`: everything here runs ``git``
+Sits one layer above :mod:`gerrit_workflow_tools.core.config.settings`: everything here runs ``git``
 to ask what the repo looks like right now, and some of it consults settings to interpret the
 answer (e.g. whether the upstream's remote is ``ger.remote``). The dependency runs one way
 — ``config`` never asks about repository state.
@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git_run import abs_cwd, git, git_out
 
 

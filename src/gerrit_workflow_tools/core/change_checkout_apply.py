@@ -18,7 +18,7 @@ from gerrit_workflow_tools.core.change_checkout import (
     gerrit_branch,
     plan_checkout,
 )
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.changes import ChangeApi
 from gerrit_workflow_tools.core.gerrit.service import GerritService

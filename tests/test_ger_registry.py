@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from gerrit_workflow_tools.core.ci.strategy import clear_ci_strategy_cache
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.ger_registry import (
     clear_extension_registry_cache,
     resolve_tier_callables,

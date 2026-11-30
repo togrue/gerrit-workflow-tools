@@ -24,7 +24,7 @@ from gerrit_workflow_tools.core.ci.service import (
 )
 from gerrit_workflow_tools.core.ci.store import CiContentStore, StoredCiContent
 from gerrit_workflow_tools.core.ci.strategy import load_ci_content_providers
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.ger_registry import clear_extension_registry_cache
 from gerrit_workflow_tools.core.gerrit.paths import gerrit_config_dir
 from gerrit_workflow_tools.render.ci_content import ci_content_json, format_ci_section_human, format_ci_section_markdown

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit_project_id import (
     parse_project_name_from_remote_url,
     resolve_gerrit_project_name,

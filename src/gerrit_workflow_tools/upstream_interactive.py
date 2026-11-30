@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from gerrit_workflow_tools.cli_terminal import prompt_toolkit_can_run
-from gerrit_workflow_tools.core.config import ConfigError, Settings
+from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.git_run import GitError, git
 from gerrit_workflow_tools.core.git_state import configured_upstream_abbrev, is_detached_head
 from gerrit_workflow_tools.core.upstream import (

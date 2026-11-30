@@ -15,7 +15,7 @@ from gerrit_workflow_tools.core.attention import (
     commit_needs_edit_attention,
     first_commit_needing_edit_attention,
 )
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.git_run import GitError, git
 from gerrit_workflow_tools.core.rev_range import resolve_rev_range

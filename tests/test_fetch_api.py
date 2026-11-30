@@ -8,7 +8,7 @@ import pytest
 
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_fetch_api import main as fetch_api_main
-from gerrit_workflow_tools.core.config import ConfigError, Settings
+from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.gerrit.rest import resolve_gerrit_web_base
 from gerrit_workflow_tools.core.git_run import git
 from tests.conftest import run_cli

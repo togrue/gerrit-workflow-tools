@@ -1,6 +1,6 @@
 """Mutations of git config keys owned by ger.
 
-:class:`~gerrit_workflow_tools.core.config.Settings` is a read snapshot; these helpers
+:class:`~gerrit_workflow_tools.core.config.settings.Settings` is a read snapshot; these helpers
 write. Any Settings taken before a write still reports the old value — take a fresh
 snapshot if the new one has to be visible.
 """
@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from gerrit_workflow_tools.core.config_keys import ConfigScope, current_key, gerrit_host_key, legacy_key
+from gerrit_workflow_tools.core.config.keys import ConfigScope, current_key, gerrit_host_key, legacy_key
 from gerrit_workflow_tools.core.git_run import git
 
 
@@ -66,7 +66,7 @@ class MovedKey:
 
 
 def migrate_legacy_keys(cwd: Path | str | None) -> list[MovedKey]:
-    """Move every old key name (:data:`~gerrit_workflow_tools.core.config_keys.LEGACY_KEYS`, the
+    """Move every old key name (:data:`~gerrit_workflow_tools.core.config.keys.LEGACY_KEYS`, the
     ``branch.<name>.gerrit*`` ones) to its ``ger`` name, in local and global config.
 
     Every value moves (a multi-valued key keeps them all) unless the new name is set at that scope,

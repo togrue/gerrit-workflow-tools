@@ -11,7 +11,7 @@ from gerrit_workflow_tools.core.ci.content import CiFinding
 from gerrit_workflow_tools.core.ci.links import CiLink
 from gerrit_workflow_tools.core.ci.service import CiContentService
 from gerrit_workflow_tools.core.ci.store import CiContentStore
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git_run import git
 from tests.ci_fakes import JENKINS, FakeCiHttp, jenkins_build
 

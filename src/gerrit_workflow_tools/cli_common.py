@@ -21,7 +21,7 @@ from gerrit_workflow_tools.core.call_trace import format_call_trace_summary
 from gerrit_workflow_tools.core.change_id import ChangeIdIssuesError, DuplicateChangeIdError
 from gerrit_workflow_tools.core.ci.content import CiContentError
 from gerrit_workflow_tools.core.comment_target import MissingChangeIdError
-from gerrit_workflow_tools.core.config import ConfigError, Settings
+from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeAmbiguousError, ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest
 from gerrit_workflow_tools.core.gerrit.stack_context import NoWorkingBranchError

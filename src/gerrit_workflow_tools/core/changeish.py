@@ -2,7 +2,7 @@
 
 Pure syntax, no I/O and no Gerrit dialect. This module sits below
 :mod:`gerrit_workflow_tools.core.gerrit`, so both the REST layer and the resolution layer can
-use it — ``core/gerrit/rest.py`` imports only ``core.config`` and ``core.git_run``, and
+use it — ``core/gerrit/rest.py`` imports only ``core.config.settings`` and ``core.git_run``, and
 ``change_resolution`` imports ``rest``, so the grammar cannot live in either without a cycle.
 
 :func:`parse` is **total**: every string yields a :class:`Changeish`, falling back to

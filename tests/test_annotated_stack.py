@@ -11,7 +11,7 @@ from gerrit_workflow_tools.core.annotated_stack import (
     annotate,
     load_annotated_stack,
 )
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.git_run import git, git_out
 from gerrit_workflow_tools.core.rev_range import branches_needing_upstream, resolve_rev_range

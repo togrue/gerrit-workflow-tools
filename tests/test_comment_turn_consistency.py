@@ -147,7 +147,7 @@ def test_the_inbox_counts_a_chain_waiting_on_the_reviewer_as_not_needing_you(
 def test_the_walk_passes_a_commit_whose_comments_your_drafts_answer_and_says_to_push(stack_repo: Path) -> None:
     from gerrit_workflow_tools.cli_edit import resolve_first_edit_attention_sha
     from gerrit_workflow_tools.core.attention import NoEditAttentionError
-    from gerrit_workflow_tools.core.config import Settings
+    from gerrit_workflow_tools.core.config.settings import Settings
     from gerrit_workflow_tools.core.run_context import RunContext
 
     store, keys, _rows = _gerrit(stack_repo, [{"unresolved_comment_count": 1}, {}, {}, {}])
@@ -176,7 +176,7 @@ def test_the_walk_ends_naming_the_comments_it_passed_over(stack_repo: Path) -> N
     """A comment waiting on the reviewer is no stop of the walk; its end says so."""
     from gerrit_workflow_tools.cli_edit import resolve_first_edit_attention_sha
     from gerrit_workflow_tools.core.attention import NoEditAttentionError
-    from gerrit_workflow_tools.core.config import Settings
+    from gerrit_workflow_tools.core.config.settings import Settings
     from gerrit_workflow_tools.core.run_context import RunContext
 
     store, keys, rows = _gerrit(stack_repo, [{"unresolved_comment_count": 1}, {}, {}, {}])

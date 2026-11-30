@@ -7,7 +7,7 @@ from typing import TextIO, cast
 import pytest
 
 from gerrit_workflow_tools.cli_terminal import _is_windows_console
-from gerrit_workflow_tools.core.config import ConfigError, Settings
+from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.git_run import git, git_out
 from gerrit_workflow_tools.core.git_state import is_detached_head
 from gerrit_workflow_tools.core.upstream import branch_has_upstream, read_recent_upstream_abbrevs

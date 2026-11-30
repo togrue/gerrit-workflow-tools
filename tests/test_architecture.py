@@ -125,10 +125,10 @@ SUBSTRATE = {
     "core/call_trace.py",
     "core/change_id.py",
     "core/changeish.py",
-    "core/config.py",
-    "core/config_listing.py",
-    "core/config_keys.py",
-    "core/config_write.py",
+    "core/config/settings.py",
+    "core/config/_listing.py",
+    "core/config/keys.py",
+    "core/config/write.py",
     "core/git_run.py",
 }
 
@@ -418,8 +418,9 @@ def _interfaces() -> dict[str, set[str]]:
 # A deep package does a lot behind few names.
 INTERFACE_BASELINE: dict[str, int] = {
     "(root)": 5,
-    "core": 374,
+    "core": 356,
     "core/ci": 22,
+    "core/config": 19,
     "core/gerrit": 51,
     "render": 73,
     "server": 8,
@@ -473,7 +474,6 @@ def test_private_modules_stay_in_their_package() -> None:
 PUBLIC_INTERNAL_DEBT: dict[str, str] = {
     "core/attention_strategy.py": "packages by concept",
     "core/code_facts.py": "packages by concept",
-    "core/config_listing.py": "packages by concept",
     "core/gerrit/cache_facts.py": "packages by concept",
     "core/gerrit/cache_follow_ups.py": "packages by concept",
     "core/gerrit/cache_rows.py": "packages by concept",
@@ -551,7 +551,7 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/ci/strategy.py": 1,
     "src/gerrit_workflow_tools/core/comment_chains.py": 1,
     "src/gerrit_workflow_tools/core/comment_write.py": 2,
-    "src/gerrit_workflow_tools/core/config_form.py": 1,
+    "src/gerrit_workflow_tools/core/config/form.py": 1,
     "src/gerrit_workflow_tools/core/edit_attention_walk.py": 1,
     "src/gerrit_workflow_tools/core/ger_registry.py": 2,
     "src/gerrit_workflow_tools/core/gerrit/cache.py": 1,

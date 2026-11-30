@@ -12,7 +12,7 @@ from gerrit_workflow_tools.core.ci.build_messages import (
     ci_links_from_failed_checks,
 )
 from gerrit_workflow_tools.core.ci.links import CiLink, CiStrategy
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.ger_registry import ExtensionRegistry
 
 

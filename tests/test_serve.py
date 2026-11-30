@@ -30,7 +30,7 @@ from gerrit_workflow_tools.core import call_trace, reorder, reorder_preview
 from gerrit_workflow_tools.core.ci.content import CiContent, CiFinding, CiProvenance, introduced_fingerprints
 from gerrit_workflow_tools.core.ci.links import CiLink
 from gerrit_workflow_tools.core.commit_diff import commit_diff, show_commit_diff
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit_patchset import changes_ref
 from gerrit_workflow_tools.core.git_run import UnknownRevisionError, _run_git, git, git_out

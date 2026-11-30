@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from gerrit_workflow_tools.core.change_id import parse_change_id_footer, validate_change_id_value
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git_run import (
     GitError,
     commit_sha_or_none,

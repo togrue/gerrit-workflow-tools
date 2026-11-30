@@ -61,7 +61,7 @@ flowchart TB
   subgraph core [Core domain — core/]
     stack[stack.py · ready_calc.py · change_id.py]
     status[annotated_stack.py · gerrit_change_status.py · attention.py · comment_chains.py]
-    config[config.py · git_state.py · upstream.py]
+    config[config/settings.py · git_state.py · upstream.py]
     git[git_run.py]
     reviewers[reviewer.py · reviewer_completion.py]
     push_core[push.py · push_reviewers.py · gerrit_show.py]
@@ -133,7 +133,7 @@ per-host Gerrit cache, so they give the same answers. Details:
 Enforced by [`tests/test_architecture.py`](../tests/test_architecture.py), which runs in the pre-commit hook:
 
 - `core/` imports only `core/`, and never prints or prompts.
-- The substrate (`core/git_run.py`, `core/config.py`, `core/config_listing.py`, `core/config_keys.py`, `core/config_write.py`, `core/call_trace.py`, `core/changeish.py`, `core/change_id.py`) imports nothing above itself.
+- The substrate (`core/git_run.py`, `core/config/settings.py`, `core/config/_listing.py`, `core/config/keys.py`, `core/config/write.py`, `core/call_trace.py`, `core/changeish.py`, `core/change_id.py`) imports nothing above itself.
 - `render/` does not import `cli_*`.
 - A command module is imported only by `cli_ger.py` and `bash_completion_generator.py`.
 - No module imports another module's `_private` name.
@@ -177,7 +177,7 @@ Most commands eventually read git config or invoke git:
 ```mermaid
 flowchart LR
   cmd[CLI command]
-  config[core/config.py · Settings]
+  config[core/config/settings.py · Settings]
   state[core/git_state.py]
   git[core/git_run.py]
   repo[(git repo)]
@@ -191,9 +191,9 @@ flowchart LR
   git --> repo
 ```
 
-`config.py` holds **settings only**. A command builds one immutable `Settings` at its entry point (`init_cli_runtime`, or `Settings.from_cwd(cwd)`) from a single `git config --list --show-scope`, then passes it down; there is no process-wide cache and nothing to invalidate (`ger serve` keeps its snapshot across requests only while a stat shows its files unchanged: `SettingsReuse`). Values answer with `get`; the winning file scope answers with `scope` (`local` / `global` / …). A key that moved to `ger.*` falls back to its old name (`config_keys.LEGACY_KEYS`) and logs one deprecation warning per key. Keys like `ger.webUrl`, `ger.remote`, `branch.*.gerTarget`, and `ger.stopPattern` drive downstream behavior. See [Configuration.md](Configuration.md).
+`config/settings.py` holds **settings only**. A command builds one immutable `Settings` at its entry point (`init_cli_runtime`, or `Settings.from_cwd(cwd)`) from a single `git config --list --show-scope`, then passes it down; there is no process-wide cache and nothing to invalidate (`ger serve` keeps its snapshot across requests only while a stat shows its files unchanged: `SettingsReuse`). Values answer with `get`; the winning file scope answers with `scope` (`local` / `global` / …). A key that moved to `ger.*` falls back to its old name (`config_keys.LEGACY_KEYS`) and logs one deprecation warning per key. Keys like `ger.webUrl`, `ger.remote`, `branch.*.gerTarget`, and `ger.stopPattern` drive downstream behavior. See [Configuration.md](Configuration.md).
 
-`git_state.py` answers what the repository currently looks like — branch, HEAD, upstream, and the Gerrit push destination; `rebase_state.py`, one step above it, answers whether a rebase is underway and what that means for the next command. It may read settings; `config.py` never queries repository state, so the dependency runs one way.
+`git_state.py` answers what the repository currently looks like — branch, HEAD, upstream, and the Gerrit push destination; `rebase_state.py`, one step above it, answers whether a rebase is underway and what that means for the next command. It may read settings; `config/settings.py` never queries repository state, so the dependency runs one way.
 
 `upstream.py` knows which upstream a branch should have: what its reflog says it was created from, else the nearest branch of the Gerrit remote (one `for-each-ref` measures them all), plus the upstreams picked before; and it sets one. `upstream_interactive.py` (package root, CLI side) prompts with that suggestion when a branch lacks `@{upstream}`: up front in log, push, edit, rebase, change-id, sha and `show --stack`, and for every command through `run_cli_command`, which asks when a `NeedsUpstreamError` (raised by `missing_upstream_error`, and by `resolve_stack_context` as `NoDestinationBranchError`) reaches it and runs the command again. `ger serve` offers the same suggestion through `GET /stack/upstream`.
 
@@ -483,13 +483,13 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/usage.py` | `UsageError`: the command cannot run as asked (bad input, or a state it refuses to start from), exit `USAGE`; `Refusal`: ger will not go on without the user's decision (`ReviewRefusal`, `CheckoutRefusal`, `ReorderRefusal`), exit `REFUSED`, HTTP 409 |
 | `core/git_run.py` | Running git: the subprocess wrapper (`git`, `git_out`, `commit_sha_or_none`, `GitError`), and `GitPipe` for a git that answers request by request |
 | `core/git_version.py` | Which git runs (`git_version`): asked once per git executable, kept in ger's cache |
-| `core/config.py` | `Settings`: one `git config --list --show-scope` snapshot (values + winning scope) |
-| `core/config_listing.py` | `read_config_listing`: running and parsing `git config --list` with scopes and origins, the one place ger asks git for its whole configuration |
-| `core/settings_reuse.py` | `SettingsReuse`: `ger serve`'s **Settings** snapshot, kept while a stat shows every file it came from unchanged ([ADR-0015](adr/0015-serve-keeps-settings-while-their-files-are-unchanged.md)) |
-| `core/config_keys.py` | The git config keys ger owns: `ConfigScope`, how git spells a key, built-in defaults, and `LEGACY_KEYS` (the `gerrit.*` / `inbox.*` names before `ger.*`) |
-| `core/config_write.py` | Write helpers for branch / attention-cursor git config keys; `migrate_legacy_keys` and `scope_unscoped_secrets` (`ger config --migrate`, `ger setup`) |
-| `core/config_form.py` | Editable settings catalog for `ger config`: sections, defaults, resolution |
-| `core/config_editor_file.py` | Temp-file key=value render/parse/diff for `ger config` |
+| `core/config/settings.py` | `Settings`: one `git config --list --show-scope` snapshot (values + winning scope) |
+| `core/config/_listing.py` | `read_config_listing`: running and parsing `git config --list` with scopes and origins, the one place ger asks git for its whole configuration |
+| `core/config/settings_reuse.py` | `SettingsReuse`: `ger serve`'s **Settings** snapshot, kept while a stat shows every file it came from unchanged ([ADR-0015](adr/0015-serve-keeps-settings-while-their-files-are-unchanged.md)) |
+| `core/config/keys.py` | The git config keys ger owns: `ConfigScope`, how git spells a key, built-in defaults, and `LEGACY_KEYS` (the `gerrit.*` / `inbox.*` names before `ger.*`) |
+| `core/config/write.py` | Write helpers for branch / attention-cursor git config keys; `migrate_legacy_keys` and `scope_unscoped_secrets` (`ger config --migrate`, `ger setup`) |
+| `core/config/form.py` | Editable settings catalog for `ger config`: sections, defaults, resolution |
+| `core/config/editor_file.py` | Temp-file key=value render/parse/diff for `ger config` |
 | `core/git_editor.py` | Resolve and run `GIT_EDITOR` / `core.editor` / `VISUAL` / `EDITOR`; `module_editor_command` for a `GIT_SEQUENCE_EDITOR` that is one of our modules; `run_editor_cli` runs an editor's own command-line program, or the npm that builds its extension; `run_git_pager` shows text through git's pager |
 | `core/editor_extension.py` | The VS Code extension that goes with ger: the one a release bundles (`bundled_extension`), a checkout's sources (`source_extension`) and packaging them (`build_extension`), the editor's CLI (`find_editor_cli`), and installing it |
 | `core/git_state.py` | Repository state: branch, HEAD, upstream, Gerrit push destination, and the branch a stopped rebase belongs to |

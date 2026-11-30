@@ -13,9 +13,9 @@ from urllib.parse import urlparse
 
 from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.cli_terminal import confirm, prompt_toolkit_can_run
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.config_keys import ConfigScope, gerrit_host_key, legacy_key
-from gerrit_workflow_tools.core.config_write import ConfigWrite, apply_config_write, scope_unscoped_secrets
+from gerrit_workflow_tools.core.config.keys import ConfigScope, gerrit_host_key, legacy_key
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.config.write import ConfigWrite, apply_config_write, scope_unscoped_secrets
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest
 from gerrit_workflow_tools.core.gerrit_setup import (
     INSECURE_HTTP,

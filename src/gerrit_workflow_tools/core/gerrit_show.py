@@ -13,7 +13,7 @@ from gerrit_workflow_tools.core.ci.content import CiContent
 from gerrit_workflow_tools.core.ci.service import CiContentService
 from gerrit_workflow_tools.core.comment_chain import CommentChain
 from gerrit_workflow_tools.core.comment_chains import CommentSelection, merge_chains
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.change_resolution import (
     ChangeResolutionError,
     Resolution,

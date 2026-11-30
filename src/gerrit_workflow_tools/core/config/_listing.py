@@ -1,7 +1,7 @@
 """Git's answer to ``git config --list --show-scope --show-origin``: every effective key, its value,
 scope and the file it came from.
 
-The one place ger asks git for its whole configuration. :class:`~gerrit_workflow_tools.core.config.Settings`
+The one place ger asks git for its whole configuration. :class:`~gerrit_workflow_tools.core.config.settings.Settings`
 is built on it; this module knows the output format and nothing about what the keys mean.
 """
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from gerrit_workflow_tools.core.config_keys import ConfigScope, canonical_cfg_key
+from gerrit_workflow_tools.core.config.keys import ConfigScope, canonical_cfg_key
 from gerrit_workflow_tools.core.git_run import git
 
 

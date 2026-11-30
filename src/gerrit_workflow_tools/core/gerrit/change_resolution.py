@@ -17,7 +17,7 @@ from gerrit_workflow_tools.core.changeish import (
     unresolved_change_message,
     unresolved_rev_message,
 )
-from gerrit_workflow_tools.core.config import ConfigError, Settings
+from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.gerrit.direct_address import fetch_addressed_change
 from gerrit_workflow_tools.core.gerrit.narrowing import narrow_matches
 from gerrit_workflow_tools.core.gerrit.resolution import (

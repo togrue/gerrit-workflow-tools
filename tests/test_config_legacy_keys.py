@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.config_form import resolve_config_form
-from gerrit_workflow_tools.core.config_keys import LEGACY_KEYS, ConfigScope, legacy_key
-from gerrit_workflow_tools.core.config_write import ConfigWrite, apply_config_write
+from gerrit_workflow_tools.core.config.form import resolve_config_form
+from gerrit_workflow_tools.core.config.keys import LEGACY_KEYS, ConfigScope, legacy_key
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.config.write import ConfigWrite, apply_config_write
 from gerrit_workflow_tools.core.git_run import git
 from gerrit_workflow_tools.core.upstream import append_recent_upstream_abbrev, read_recent_upstream_abbrevs
 
@@ -166,7 +166,9 @@ def test_the_notice_prints_as_one_plain_line_and_diagnostics_keep_their_prefix()
 
     configure_logging(False)
     [handler] = logging.getLogger("gerrit_workflow_tools").handlers
-    notice = logging.LogRecord("gerrit_workflow_tools.core.config", logging.WARNING, "", 0, "old key", None, None)
+    notice = logging.LogRecord(
+        "gerrit_workflow_tools.core.config.settings", logging.WARNING, "", 0, "old key", None, None
+    )
     notice.notice = True
     plain = logging.LogRecord("gerrit_workflow_tools.core.git_run", logging.WARNING, "", 0, "odd", None, None)
     assert handler.format(notice) == "warning: old key"

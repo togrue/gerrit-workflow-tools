@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
-from gerrit_workflow_tools.core.config_keys import gerrit_host_key
+from gerrit_workflow_tools.core.config.keys import gerrit_host_key
 from gerrit_workflow_tools.core.git_run import git, git_out
 from tests.integration.gerrit_http import GerritHttpSession, quote_change_id
 

@@ -21,8 +21,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.config_listing import ConfigListing, read_config_listing
+from gerrit_workflow_tools.core.config._listing import ConfigListing, read_config_listing
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git_run import git
 
 

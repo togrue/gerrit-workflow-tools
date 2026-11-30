@@ -9,8 +9,8 @@ import pytest
 
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_fetch_api import main as fetch_api_main
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.config_keys import ConfigScope
+from gerrit_workflow_tools.core.config.keys import ConfigScope
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.credentials import GerritAuth, gerrit_auth_from_settings
 from gerrit_workflow_tools.core.gerrit.event_source import discover_ssh_target
 from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest

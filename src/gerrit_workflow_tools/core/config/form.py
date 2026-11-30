@@ -1,7 +1,7 @@
 """Editable settings catalog for ``ger config``: sections, defaults, and resolution.
 
 Credentials (``ger.token`` / ``ger.password``) stay on ``ger setup``, not this form.
-Temp-file render/parse lives in :mod:`gerrit_workflow_tools.core.config_editor_file`.
+Temp-file render/parse lives in :mod:`gerrit_workflow_tools.core.config.editor_file`.
 """
 
 from __future__ import annotations
@@ -9,8 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from enum import Enum
 
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.config_keys import (
+from gerrit_workflow_tools.core.config.keys import (
     DEFAULT_STOP_PATTERN,
     DEFAULT_WARNING_PATTERN,
     REMOTE_POLICIES,
@@ -18,6 +17,7 @@ from gerrit_workflow_tools.core.config_keys import (
     TRUTHY,
     ConfigScope,
 )
+from gerrit_workflow_tools.core.config.settings import Settings
 
 
 _BOOL_CHOICES = ("true", "false")

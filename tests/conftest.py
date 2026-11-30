@@ -69,13 +69,13 @@ def _reset_output_modes() -> Generator[None]:
 
 @pytest.fixture
 def config_warnings(caplog: pytest.LogCaptureFixture) -> Iterator[Callable[[], list[str]]]:
-    """The warnings ``core.config`` logged, as messages.
+    """The warnings ``core.config.settings`` logged, as messages.
 
     Hooks the config logger directly, and only directly: whether the package logger
     propagates to the root (where caplog also listens) depends on which test configured
     logging first.
     """
-    log = logging.getLogger("gerrit_workflow_tools.core.config")
+    log = logging.getLogger("gerrit_workflow_tools.core.config.settings")
     propagate, level = log.propagate, log.level
     log.propagate = False
     log.setLevel(logging.WARNING)

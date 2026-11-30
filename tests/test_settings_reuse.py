@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.core import settings_reuse
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.config_listing import ConfigListing, read_config_listing
+from gerrit_workflow_tools.core.config import settings_reuse
+from gerrit_workflow_tools.core.config._listing import ConfigListing, read_config_listing
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.config.settings_reuse import SettingsReuse
 from gerrit_workflow_tools.core.git_run import git
-from gerrit_workflow_tools.core.settings_reuse import SettingsReuse
 from gerrit_workflow_tools.server.api import PREFIX, GerApi
 from tests.change_store import ChangeStore
 

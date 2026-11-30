@@ -40,7 +40,7 @@ OWNER_OVERRIDES: dict[str, list[str]] = {
     "core/ci/_findings_located.py": _CI_FINDINGS_OWNERS,
     "core/ci/_findings_tests.py": _CI_FINDINGS_OWNERS,
     "core/ci/_findings_tests_jvm.py": _CI_FINDINGS_OWNERS,
-    "core/config_editor_file.py": ["tests/test_config_form.py"],
+    "core/config/editor_file.py": ["tests/test_config_form.py"],
     "push_options_history.py": ["tests/test_push.py", "tests/test_push_input_prompt.py"],
 }
 

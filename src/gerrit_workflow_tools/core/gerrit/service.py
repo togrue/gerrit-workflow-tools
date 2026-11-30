@@ -9,7 +9,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.cache import GerritCache
 from gerrit_workflow_tools.core.gerrit.cache_follow_ups import DEFAULT_CHANGE_TRUST_WINDOW_SECONDS
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView

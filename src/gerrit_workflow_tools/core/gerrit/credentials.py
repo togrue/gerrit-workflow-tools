@@ -5,8 +5,8 @@ from __future__ import annotations
 import base64
 from dataclasses import dataclass, field
 
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.config_keys import MIGRATE_COMMAND, ConfigScope, gerrit_host_key
+from gerrit_workflow_tools.core.config.keys import MIGRATE_COMMAND, ConfigScope, gerrit_host_key
+from gerrit_workflow_tools.core.config.settings import Settings
 
 
 @dataclass(frozen=True)

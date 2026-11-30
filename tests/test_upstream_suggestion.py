@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from gerrit_workflow_tools.core import upstream
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git_run import _run_git, git, git_out
 from gerrit_workflow_tools.core.upstream import infer_nearest_remote_tracking_branch
 

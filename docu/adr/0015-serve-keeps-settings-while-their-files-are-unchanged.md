@@ -17,7 +17,7 @@ fixed for the life of the process.
 
 ## Decision
 
-`core/settings_reuse.py` (`SettingsReuse`, one per `GerApi`) serves the last **Settings**
+`core/config/settings_reuse.py` (`SettingsReuse`, one per `GerApi`) serves the last **Settings**
 snapshot again when a `stat` of each of those files, missing ones included, matches the one
 taken *before* that snapshot was read. Otherwise it reads again. It also reads again when:
 

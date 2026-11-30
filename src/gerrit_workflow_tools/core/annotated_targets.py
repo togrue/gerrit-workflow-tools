@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from gerrit_workflow_tools.core.annotated_stack import AnnotatedStack, annotate
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.git_run import GitError, git
 from gerrit_workflow_tools.core.stack import Commit, StackSnapshot, get_stack_snapshot

@@ -37,7 +37,7 @@ from tests.test_serve import WEB, _gerrit  # noqa: E402
 
 from gerrit_workflow_tools.cli_rebase import main as rebase_main  # noqa: E402
 from gerrit_workflow_tools.cli_serve import main as serve_main  # noqa: E402
-from gerrit_workflow_tools.core.config import Settings  # noqa: E402
+from gerrit_workflow_tools.core.config.settings import Settings  # noqa: E402
 from gerrit_workflow_tools.core.git_run import git, git_out  # noqa: E402
 from gerrit_workflow_tools.core.inbox import build_to_review_query  # noqa: E402
 from gerrit_workflow_tools.server import views  # noqa: E402

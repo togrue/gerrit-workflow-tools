@@ -154,7 +154,7 @@ capability (or is an administrator).
 | `branch.<name>.gerTarget` | **Optional override** for the Gerrit **destination branch** (e.g. `main`, `dev`). When unset, `ger push`, `ger rebase`, and change resolution infer the destination from `@{upstream}` if its remote name matches `ger.remote` (default `origin`). When set, it wins for push, merge-base, `ger rebase --onto-remote`, and **triplet building** when resolving a bare Change-Id (see [Change identity](#change-identity-triplet-resolution)). The value must resolve to an existing ref—typically a local branch of that name or `refs/remotes/<remote>/<branch>` after `git fetch` on `ger.remote`. If the tool reports that the target is missing locally, fetch from the remote first; do not create a local branch literally named `origin/<branch>`—that is the remote-tracking name space, not a branch you should create by hand. |
 | `branch.<name>.gerReviewers` | Comma-separated accounts; merged into `ger push` ref options. |
 
-Set via `git config` (or `set_branch_config` in `core/config_write.py`).
+Set via `git config` (or `set_branch_config` in `core/config/write.py`).
 
 ---
 
@@ -198,7 +198,7 @@ every value of a multi-valued one, and prints each move; where the new name is s
 it wins and the old one is only removed. It needs no terminal. A `git -c` old key has
 nothing on disk to move, so the line says `rename git -c inbox.limit -> ger.inboxLimit`.
 `ger setup` and `ger config` write only new keys and remove the old name at the scope they
-write. The one table lives in `core/config_keys.py` (`LEGACY_KEYS`; `current_key` reads it
+write. The one table lives in `core/config/keys.py` (`LEGACY_KEYS`; `current_key` reads it
 backwards, `config_write.migrate_legacy_keys` moves).
 
 ---

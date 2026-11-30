@@ -18,7 +18,7 @@ from gerrit_workflow_tools.core.attention import Attention, commit_needs_edit_at
 from gerrit_workflow_tools.core.ci.content import introduced_fingerprints
 from gerrit_workflow_tools.core.comment_chains import COMMENT_SELECTIONS
 from gerrit_workflow_tools.core.comment_write import new_comment_state
-from gerrit_workflow_tools.core.config_keys import legacy_keys_notice
+from gerrit_workflow_tools.core.config.keys import legacy_keys_notice
 from gerrit_workflow_tools.core.fixups import fixup_targets
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit.change_view import parse_gerrit_time

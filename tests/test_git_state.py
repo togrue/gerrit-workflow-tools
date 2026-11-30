@@ -3,7 +3,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git_run import git, git_out
 from gerrit_workflow_tools.core.git_state import Worktree, effective_gerrit_destination_branch, resolve_working_branch
 from gerrit_workflow_tools.core.remote_tip import head_is_linear_on_remote_gerrit_target, resolve_rebase_onto_remote_ref

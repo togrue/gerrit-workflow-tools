@@ -5,15 +5,15 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from gerrit_workflow_tools.core.config_form import (
+from gerrit_workflow_tools.core.config.form import (
     ConfigSection,
     ResolvedSetting,
     SettingKind,
     SettingSpec,
     canonical_bool,
 )
-from gerrit_workflow_tools.core.config_keys import ConfigScope
-from gerrit_workflow_tools.core.config_write import ConfigWrite
+from gerrit_workflow_tools.core.config.keys import ConfigScope
+from gerrit_workflow_tools.core.config.write import ConfigWrite
 
 
 _ASSIGNMENT = re.compile(r"^(\s*)(#\s*)?([A-Za-z0-9_.-]+)=(.*)$")
