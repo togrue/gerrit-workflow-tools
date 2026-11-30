@@ -23,8 +23,8 @@ from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_
 from tests.conftest import json_stdout, run_cli
 
 
+WEB = "https://g.example"
 # The review worktree beside the checkout, as `cd` takes it on this OS (`..\stack-review` on Windows).
-# The review worktree beside the checkout, as `cd` takes it on this OS (``..\\stack-review`` on Windows).
 _SIBLING_REVIEW = os.path.join("..", "stack-review")
 _NO_PROMPT = "no prompt to answer (non-interactive, --json or --ai): pass -y to publish"
 
