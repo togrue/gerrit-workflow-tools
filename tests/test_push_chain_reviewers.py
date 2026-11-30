@@ -108,7 +108,7 @@ def test_the_push_adds_them_to_the_change_it_created_and_nowhere_else(
     repo, rows, details = chain
     bottom = {key: detail for key, detail in details.items() if detail["_number"] == 100}
     store = ChangeStore(bottom)
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", _creating(store, details, 101))
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", _creating(store, details, 101))
     code, out, err = run_cli(repo, push_main, ["-y", rows[1].sha], monkeypatch, gerrit=store)
     assert code == 0, err
     added = store.calls_to("set_reviewers_batch")
@@ -130,7 +130,7 @@ def test_the_options_line_starts_with_chain_reviewers_and_deleting_it_drops_them
     repo, rows, details = chain
     store = ChangeStore({key: detail for key, detail in details.items() if detail["_number"] == 100})
     _mock_run, calls = _answering(monkeypatch, typed)
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", _creating(store, details, 101))
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", _creating(store, details, 101))
     code, _out, err = run_cli(repo, push_main, [rows[1].sha], monkeypatch, gerrit=store)
     assert code == 0, err
     assert calls[0]["suffix"] == "chain-reviewers"

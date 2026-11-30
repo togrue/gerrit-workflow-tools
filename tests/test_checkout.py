@@ -478,7 +478,7 @@ def _log_reasons(repo: Path, g: Gerrit, monkeypatch: pytest.MonkeyPatch, change_
 
 def _push_refusal(repo: Path, g: Gerrit, monkeypatch: pytest.MonkeyPatch) -> tuple[int, str]:
     sent = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", sent)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", sent)
     code, _out, err = run_cli(repo, push_main, ["-y"], monkeypatch, gerrit=g.store)
     assert sent.called == (code == ExitCode.OK)
     return code, err

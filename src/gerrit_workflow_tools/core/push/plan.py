@@ -20,7 +20,7 @@ from gerrit_workflow_tools.core.git.state import (
     refs_for_push_branch_name,
     resolve_upstream_parsed,
 )
-from gerrit_workflow_tools.core.push_checks import (
+from gerrit_workflow_tools.core.push.checks import (
     PushBoundary,
     check_existing_changes,
     push_blocked,
@@ -28,10 +28,10 @@ from gerrit_workflow_tools.core.push_checks import (
     push_ready,
     side_commits_warning,
 )
-from gerrit_workflow_tools.core.push_options import PushOptions, push_argvs
-from gerrit_workflow_tools.core.push_result import PushResult, gerrit_rejection, push_rejected_no_new_changes, result_of
-from gerrit_workflow_tools.core.push_targets import NextPatchset, pushed_changes
-from gerrit_workflow_tools.core.push_unchanged import (
+from gerrit_workflow_tools.core.push.options import PushOptions, push_argvs
+from gerrit_workflow_tools.core.push.result import PushResult, gerrit_rejection, push_rejected_no_new_changes, result_of
+from gerrit_workflow_tools.core.push.targets import NextPatchset, pushed_changes
+from gerrit_workflow_tools.core.push.unchanged import (
     AbandonedChange,
     OutdatedChange,
     StateUpdate,

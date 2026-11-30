@@ -67,7 +67,7 @@ def chain_people(views: Iterable[ChangeView], *, ci_label: str = "Verified", you
 
     Service accounts are left out: those Gerrit tags ``SERVICE_USER``, and those whose only votes on
     these changes are on *ci_label* (a CI posts Verified and never Code-Review). What a push proposes
-    for a change it creates in the chain (:attr:`core.push.PushPlan.chain_people`).
+    for a change it creates in the chain (:attr:`core.push.plan.PushPlan.chain_people`).
     """
     views = list(views)
     voted = {

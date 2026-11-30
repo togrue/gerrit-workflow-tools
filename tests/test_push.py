@@ -139,7 +139,7 @@ def test_push_vanilla_upstream_runs_plain_git_push(
     git("fetch", "fork", cwd=repo)
     git("branch", "--set-upstream-to=fork/main", "feature", cwd=repo)
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
     code, _out, _err = run_cli(repo, push_main, ["--yes"], monkeypatch)
     assert code == 0
@@ -239,7 +239,7 @@ def test_push_end_of_input_at_the_prompt_cancels(
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr("builtins.input", _input)
     mock_run = MagicMock()
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
 
     code, _out, err = run_cli(stack_repo, push_main, [], monkeypatch)
 
@@ -251,7 +251,7 @@ def test_push_end_of_input_at_the_prompt_cancels(
 def test_push_noninteractive_stdin_requires_yes(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
     mock_run = MagicMock()
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, _out, err = run_cli(stack_repo, push_main, [], monkeypatch)
     assert code == ExitCode.USAGE
     assert "non-interactive" in err.lower() or "--yes" in err
@@ -269,7 +269,7 @@ def test_push_cancel_at_prompt(stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 
     monkeypatch.setattr("builtins.input", _input)
     mock_run = MagicMock()
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, out, err = run_cli(stack_repo, push_main, [], monkeypatch)
     assert code == 0
     assert "About to push commits:" in out
@@ -298,7 +298,7 @@ def test_push_cancel_at_prompt(stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 
 def test_push_reviewers_append_to_refspec(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
     code, _out, _err = run_cli(
         stack_repo,
@@ -360,7 +360,7 @@ def test_push_yes_lazy_no_new_changes_still_applies_rest(stack_repo: Path, monke
             stderr=b"! [remote rejected] tip -> refs/for/main (no new changes)\n",
         )
     )
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
     code, out, _err = run_cli(
         stack_repo,
@@ -376,7 +376,7 @@ def test_push_yes_lazy_no_new_changes_still_applies_rest(stack_repo: Path, monke
 def test_push_with_nothing_new_says_so_and_succeeds(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     rejected = "! [remote rejected] tip -> refs/for/main (no new changes)\nerror: failed to push some refs\n"
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr=rejected))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
 
     code, out, err = run_cli(stack_repo, push_main, ["-y"], monkeypatch)
 
@@ -395,7 +395,7 @@ def test_push_rejected_by_gerrit_keeps_gits_output_and_adds_gerrits_reason(
         "error: failed to push some refs to 'ssh://g.example.test/proj'\n"
     )
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr=rejected))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
 
     code, _out, err = run_cli(stack_repo, push_main, ["-y", "--reviewers", "nosuch"], monkeypatch)
 
@@ -416,7 +416,7 @@ def test_gerrits_refusal_of_a_missing_branch_is_the_step_outcome_with_the_way_on
         "error: failed to push some refs to 'ssh://g.example.test/proj'\n"
     )
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr=rejected))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
 
     code, _out, _err = run_cli(stack_repo, push_main, ["-y"], monkeypatch)
 
@@ -436,7 +436,7 @@ def test_push_does_not_list_a_commit_of_an_abandoned_change_as_sent(
     details = build_details_by_change_id(rows[:1], per_index_overrides=[{"status": "ABANDONED"}])
     details |= at_older_patchsets(build_details_by_change_id(rows[1:2]), stack_repo)
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, out, err = run_cli(stack_repo, push_main, ["-y", rows[1].sha], monkeypatch, gerrit=ChangeStore(details))
     assert code == 0
     sent = [line for line in out.split("About to push commits:")[1].splitlines() if line.startswith("    ")]
@@ -473,7 +473,7 @@ def test_push_names_a_fixup_commit_as_the_boundary(stack_repo: Path, monkeypatch
 def _rejected_as_unchanged(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     rejected = "! [remote rejected] tip -> refs/for/main (no new changes)\n"
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr=rejected))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     return mock_run
 
 
@@ -669,7 +669,7 @@ def test_push_forgets_changes_that_were_cached_as_missing(stack_repo: Path, monk
 
     pushed = ChangeStore(build_details_by_change_id(commits))
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, _out, _err = run_cli(stack_repo, push_main, ["-y"], monkeypatch, gerrit=pushed)
     assert code == 0
 
@@ -690,7 +690,7 @@ def test_push_reviewer_failure_is_a_warning_and_still_records_the_push(
     rows = commits_in_range(stack_repo, "main..feature")[:2]
     details = build_details_by_change_id(rows, per_index_overrides=[{"reviewers": []} for _ in rows])
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
 
     code, _out, err = run_cli(
         stack_repo,
@@ -715,7 +715,7 @@ def test_push_lazy_reaches_freshly_pushed_changes(stack_repo: Path, monkeypatch:
     run_cli(stack_repo, log_main, [], monkeypatch, gerrit=ChangeStore({}))
     details = build_details_by_change_id(commits, per_index_overrides=[{"reviewers": []}, {"reviewers": []}])
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, _out, err = run_cli(
         stack_repo,
         push_main,
@@ -741,7 +741,7 @@ def test_push_yes_overwrite_prints_per_commit_assignment_lines(
     }
     details = build_details_by_change_id(rows, per_index_overrides=[reviewer_existing] * len(rows))
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
     code, out, _err = run_cli(
         stack_repo,
@@ -763,7 +763,7 @@ def test_push_reviewers_cli_overwrites_branch_and_dedupes(stack_repo: Path, monk
     b = git_out("rev-parse", "--abbrev-ref", "HEAD", cwd=stack_repo)
     set_branch_config(stack_repo, b, gerrit_reviewers="carol")
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
     code, _out, _err = run_cli(
         stack_repo,
@@ -972,7 +972,7 @@ def test_push_confirm_reviewers_then_push_includes_percent_r(stack_repo: Path, m
         lambda *_a, **_k: parse_push_options_line("alice"),
     )
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, _out, _err = run_cli(stack_repo, push_main, [], monkeypatch)
     assert code == 0
     refspec = _mock_gerrit_push_refspec(mock_run)
@@ -993,7 +993,7 @@ def test_push_saves_typed_options_only_after_a_push(
         lambda *_a, **_k: parse_push_options_line("alice"),
     )
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
 
     code, _out, _err = run_cli(stack_repo, push_main, [], monkeypatch)
 
@@ -1018,7 +1018,7 @@ def _confirm_line_session(
 
     monkeypatch.setattr("gerrit_workflow_tools.push_confirm.prompt_reviewers_line", _prompt)
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     return mock_run, calls
 
 
@@ -1102,7 +1102,7 @@ def test_push_success_updates_last_push_branch(stack_repo: Path, monkeypatch: py
     assert expected_tip
     monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, _out, _err = run_cli(stack_repo, push_main, ["--yes"], monkeypatch)
     assert code == 0
     assert git_out("rev-parse", "lastPush/feature", cwd=stack_repo) == expected_tip
@@ -1112,7 +1112,7 @@ def test_push_skips_last_push_when_config_false(stack_repo: Path, monkeypatch: p
     git("config", "ger.lastPushedBranch", "false", cwd=stack_repo)
     monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, _out, _err = run_cli(stack_repo, push_main, ["--yes"], monkeypatch)
     assert code == 0
     assert not ref_exists(stack_repo, "refs/heads/lastPush/feature")
@@ -1129,7 +1129,7 @@ def test_push_failed_push_does_not_update_last_push(stack_repo: Path, monkeypatc
     git("config", "ger.lastPushedBranch", "true", cwd=stack_repo)
     monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
     mock_run = MagicMock(return_value=MagicMock(returncode=1))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, _out, _err = run_cli(stack_repo, push_main, ["--yes"], monkeypatch)
     assert code == 1
     assert not ref_exists(stack_repo, "refs/heads/lastPush/feature")
@@ -1289,7 +1289,7 @@ def test_push_forgets_only_the_changes_it_sent(stack_repo: Path, monkeypatch: py
     run_cli(stack_repo, log_main, [], monkeypatch, gerrit=store)
 
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     before = len(store.calls)
     code, out, err = run_cli(stack_repo, push_main, ["-y"], monkeypatch, gerrit=store)
     assert code == 0, err
@@ -1332,7 +1332,7 @@ def test_glog_names_a_diverged_commit(stack_repo: Path, monkeypatch: pytest.Monk
 
 def _push_calls(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     return mock_run
 
 
@@ -1393,7 +1393,7 @@ def test_push_sends_nothing_where_glog_says_outdated(stack_repo: Path, monkeypat
     assert {c["patchset_status"] for c in json.loads(out)["commits"]} == {"outdated"}
 
     mock_run = MagicMock()
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, out, err = run_cli(stack_repo, push_main, [], monkeypatch, gerrit=ChangeStore(details))
     assert (code, err) == (0, "")
     assert "nothing to push: Gerrit already has these commits" in out
@@ -1443,7 +1443,7 @@ def test_push_refuses_to_build_on_an_outdated_patchset(stack_repo: Path, monkeyp
     assert [c["patchset_status"] for c in json.loads(out)["commits"]][:2] == ["outdated", "newer"]
 
     mock_run = MagicMock()
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, _out, err = run_cli(stack_repo, push_main, ["-y"], monkeypatch, gerrit=ChangeStore(details))
     assert code == 1  # as the diverged refusal
     assert (
@@ -1456,7 +1456,7 @@ def test_push_refuses_to_build_on_an_outdated_patchset(stack_repo: Path, monkeyp
 def test_push_force_builds_on_an_outdated_patchset(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     rows, details = _bottom_web_edited(stack_repo)
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, out, err = run_cli(stack_repo, push_main, ["-y", "--force"], monkeypatch, gerrit=ChangeStore(details))
     assert code == 0, err
     assert mock_run.call_count == 1
@@ -1529,7 +1529,7 @@ def test_push_adds_the_missing_change_ids_and_pushes_those_commits(
     """No commit-msg hook (ger setup installs none): the push adds the Change-Id the hook would have."""
     git("commit", "--allow-empty", "-m", "no footer yet", cwd=stack_repo)
     mock_run = MagicMock(return_value=MagicMock(returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, out, err = run_cli(stack_repo, push_main, ["--all", "-y"], monkeypatch)
     assert code == 0, err
     assert 'Adds a Change-Id to 1 commit, as a commit-msg hook would: "no footer yet" (kept only if you push)' in out
@@ -1544,7 +1544,7 @@ def test_a_push_not_sent_takes_the_change_ids_it_added_back(stack_repo: Path, mo
     git("commit", "--allow-empty", "-m", "no footer yet", cwd=stack_repo)
     head = git("rev-parse", "HEAD", cwd=stack_repo).stdout.strip()
     mock_run = MagicMock(return_value=MagicMock(returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     monkeypatch.setattr("gerrit_workflow_tools.cli_push.confirm_gerrit_push", lambda *_a, **_k: int(ExitCode.OK))
 
     code, out, err = run_cli(stack_repo, push_main, ["--all"], monkeypatch)
@@ -1576,7 +1576,7 @@ def test_push_empty_topic_is_refused_naming_the_way(
 ) -> None:
     """Before, `--topic ""` said "nothing to push" and the topic stayed as it was."""
     mock_run = MagicMock()
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, _out, err = run_cli(stack_repo, push_main, ["-y", "--topic", topic], monkeypatch)
     assert code == ExitCode.USAGE
     assert "--topic needs a name: a push cannot clear a change's topic (do that in the web UI)" in err

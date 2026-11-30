@@ -16,7 +16,7 @@ from gerrit_workflow_tools.core.reviewers.accounts import ReviewerStrategy
 
 
 if TYPE_CHECKING:
-    from gerrit_workflow_tools.core.push import PushPlan
+    from gerrit_workflow_tools.core.push.plan import PushPlan
     from gerrit_workflow_tools.core.stack.local_stack import Commit
 
 
@@ -36,7 +36,7 @@ class PushOptions:
     an account preference that publishes on push), ``None`` say nothing (there are none)."""
     chain_reviewers: bool = False
     """Give the changes the push creates the people who review the rest of their chain
-    (:attr:`core.push.PushPlan.chain_people`), over REST after the push."""
+    (:attr:`core.push.plan.PushPlan.chain_people`), over REST after the push."""
 
 
 def refspec_option_segments(  # noqa: PLR0913

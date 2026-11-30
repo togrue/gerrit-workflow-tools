@@ -6,7 +6,9 @@ import re
 import sys
 from collections.abc import Callable
 
-from gerrit_workflow_tools.core.push import (
+from gerrit_workflow_tools.core.push.checks import PushBoundary
+from gerrit_workflow_tools.core.push.options import push_argvs, wip_commits
+from gerrit_workflow_tools.core.push.plan import (
     PushPlan,
     created_commits,
     kept_drafts_shas,
@@ -14,11 +16,9 @@ from gerrit_workflow_tools.core.push import (
     sent_commits,
     state_updates,
 )
-from gerrit_workflow_tools.core.push_checks import PushBoundary
-from gerrit_workflow_tools.core.push_options import push_argvs, wip_commits
-from gerrit_workflow_tools.core.push_result import NOTHING_TO_PUSH
-from gerrit_workflow_tools.core.push_targets import NEW_CHANGE
-from gerrit_workflow_tools.core.push_unchanged import StateUpdate
+from gerrit_workflow_tools.core.push.result import NOTHING_TO_PUSH
+from gerrit_workflow_tools.core.push.targets import NEW_CHANGE
+from gerrit_workflow_tools.core.push.unchanged import StateUpdate
 from gerrit_workflow_tools.core.reviewers.accounts import ReviewerStrategy
 from gerrit_workflow_tools.core.reviewers.after_push import PushMark, needs_rest_assignment
 from gerrit_workflow_tools.core.stack.local_stack import Commit

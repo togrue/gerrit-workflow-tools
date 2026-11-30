@@ -22,8 +22,8 @@ from gerrit_workflow_tools.core.gerrit.stack_context import (
 )
 from gerrit_workflow_tools.core.git.run import GitError, UnknownRevisionError, git_out
 from gerrit_workflow_tools.core.git.state import am_underway, current_branch, rebase_underway
-from gerrit_workflow_tools.core.push_targets import NextPatchset, next_patchsets
-from gerrit_workflow_tools.core.push_unchanged import AbandonedChange, OutdatedChange, UnchangedChange
+from gerrit_workflow_tools.core.push.targets import NextPatchset, next_patchsets
+from gerrit_workflow_tools.core.push.unchanged import AbandonedChange, OutdatedChange, UnchangedChange
 from gerrit_workflow_tools.core.reviewers.after_push import chain_people
 from gerrit_workflow_tools.core.rewrite.rebase_next_step import FINISH
 from gerrit_workflow_tools.core.rewrite.rebase_state import AM_UNDERWAY

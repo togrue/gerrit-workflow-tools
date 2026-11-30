@@ -43,7 +43,7 @@ Tier 2 can rule a test *in* (it covers a branch no other test reaches, so it is 
 
 There is no explicit test-to-module mapping, so `verdicts.py owners` derives one from names: a
 test file owns the module of its name, the command of that name and modules split off from it
-(`test_push.py` owns `core/push.py`, `cli_push.py` and `core/push_checks.py`; `test_gerrit_cache.py`
+(`test_push.py` owns `core/push/plan.py`, `cli_push.py` and `core/push/checks.py`; `test_gerrit_cache.py`
 owns `core/gerrit/cache/rows.py`). A module with no such name is owned by the test files that
 import it directly. It is a heuristic, and `OWNER_OVERRIDES` in `verdicts.py` replaces its guess
 where the names mislead: `test_ci_findings_tools.py` also owns the `ci_findings_*` modules,

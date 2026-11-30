@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.gerrit.service import GerritService
-from gerrit_workflow_tools.core.push_options import PushOptions
+from gerrit_workflow_tools.core.push.options import PushOptions
 from gerrit_workflow_tools.core.reviewers.accounts import ReviewerStrategy
 from gerrit_workflow_tools.core.stack.local_stack import Commit
 

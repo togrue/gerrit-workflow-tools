@@ -41,7 +41,7 @@ def _run_push(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch, argv: list[str], store: ChangeStore
 ) -> tuple[int, str, str, str | None]:
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, out, err = run_cli(stack_repo, push_main, argv, monkeypatch, gerrit=store, catch_sys_exit=True)
     refspec = mock_run.call_args[0][0][-1] if mock_run.called else None
     return code, out, err, refspec
@@ -360,7 +360,7 @@ def _pushing_to(store: ChangeStore, keys: list[str], rows: list[Commit], monkeyp
         )
 
     mock_run = MagicMock(side_effect=_push)
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     return mock_run
 
 

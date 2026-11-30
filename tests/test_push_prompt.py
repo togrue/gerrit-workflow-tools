@@ -53,7 +53,7 @@ def _answering(monkeypatch: pytest.MonkeyPatch, *answers: str) -> tuple[MagicMoc
 
     monkeypatch.setattr("gerrit_workflow_tools.push_confirm.prompt_reviewers_line", _prompt)
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     return mock_run, calls
 
 
@@ -127,7 +127,7 @@ def test_off_a_terminal_an_unknown_reviewer_is_a_usage_error_before_any_push(
 ) -> None:
     store, _keys = _store(stack_repo, updated=False, wip=True)
     mock_run = MagicMock()
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, _out, err = run_cli(
         stack_repo, push_main, [*argv, "--ready", "--reviewers", "alice,nosuch"], monkeypatch, gerrit=store
     )
@@ -141,7 +141,7 @@ def test_lazy_reviewers_are_not_checked_first(stack_repo: Path, monkeypatch: pyt
     """lazy and overwrite add over REST, where a group is a reviewer too: Gerrit judges those."""
     store, _keys = _store(stack_repo)
     monkeypatch.setattr(
-        "gerrit_workflow_tools.core.push.run_git_push",
+        "gerrit_workflow_tools.core.push.plan.run_git_push",
         MagicMock(return_value=subprocess.CompletedProcess([], 0, "", "")),
     )
     run_cli(

@@ -1,6 +1,6 @@
 """What ``ger push`` asks: the confirm loop, the push-options line, the Y/n/r question, ``-i``, saving reviewers.
 
-The confirm loop stays in the command, not in ``core/push.py`` (ADR-0008); this module is that part of it.
+The confirm loop stays in the command, not in ``core/push/plan.py`` (ADR-0008); this module is that part of it.
 """
 
 from __future__ import annotations
@@ -14,7 +14,8 @@ from gerrit_workflow_tools.cli_common import ExitCode, require_prompt
 from gerrit_workflow_tools.cli_terminal import ask_choice, confirm, prompt_toolkit_can_run
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.config.write import set_branch_config
-from gerrit_workflow_tools.core.push import (
+from gerrit_workflow_tools.core.push.options import PushOptions, push_argv
+from gerrit_workflow_tools.core.push.plan import (
     PushPlan,
     chain_reviewers_with,
     publish_drafts_with,
@@ -23,7 +24,6 @@ from gerrit_workflow_tools.core.push import (
     sent_commits,
     unknown_plan_reviewers,
 )
-from gerrit_workflow_tools.core.push_options import PushOptions, push_argv
 from gerrit_workflow_tools.core.reviewers.accounts import ReviewerStrategy
 from gerrit_workflow_tools.core.reviewers.after_push import change_ref_of
 from gerrit_workflow_tools.core.run_context import RunContext

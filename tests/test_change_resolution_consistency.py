@@ -637,7 +637,7 @@ def test_push_prompt_completes_reviewers_on_the_push_branch_change(
     monkeypatch.setattr("gerrit_workflow_tools.push_confirm.prompt_save_reviewers", lambda: False)
     monkeypatch.setattr("builtins.input", lambda *_a: pytest.fail("the options line replaces the [Y/n/r] question"))
     pushed = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", pushed)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", pushed)
 
     code, _out, err = run_cli(stack_repo, push_main, argv, monkeypatch, gerrit=store)
 

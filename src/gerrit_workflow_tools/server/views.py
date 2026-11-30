@@ -27,7 +27,7 @@ from gerrit_workflow_tools.core.git.state import rebase_underway
 from gerrit_workflow_tools.core.git.upstream import branch_has_upstream
 from gerrit_workflow_tools.core.http_connect import CONNECT_TIMEOUT
 from gerrit_workflow_tools.core.inbox import RebaseHeadline, load_inbox, pick_headline, project_scope
-from gerrit_workflow_tools.core.push_checks import push_blocked
+from gerrit_workflow_tools.core.push.checks import push_blocked
 from gerrit_workflow_tools.core.review_chain import host_from_web_base
 from gerrit_workflow_tools.core.review_checkout import find_review, staged_review
 from gerrit_workflow_tools.core.review_target import drafts_published_by, related_chain, related_chain_numbers
