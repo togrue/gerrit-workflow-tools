@@ -117,6 +117,10 @@ bash check.sh       # ruff format, ruff check --fix, mypy src, mypy tests, vultu
 cd vscode && npm ci && npm test && npm run e2e   # headless Linux: npm run e2e -- --get-vscode first
 ```
 
+The pytest-on-remote script in the block above is personal and not in the repository: it runs the
+suite on a Linux remote, which is much faster than Windows, and its tracebacks show Linux paths
+(`/home/...`). Without it, `uv run pytest -q` is the way, and the result counts the same.
+
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same on every pull request,
 pytest on Linux and Windows. The integration tests against Gerrit in Docker run nightly and on
 demand. A pull request is merged into `dev` only when CI is green.
