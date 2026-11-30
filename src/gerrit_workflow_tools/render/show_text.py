@@ -46,7 +46,8 @@ def _body_lines(body: str, *, width: int, sha: str | None, summary_highlighter: 
 def _when(iso_date: str) -> str:
     """``, 3h ago (2026-11-24 04:39)`` for an ISO author date; empty when there is none."""
     try:
-        when = datetime.fromisoformat(iso_date)
+        # git's strict ISO date says UTC as "Z", which fromisoformat reads only from Python 3.11.
+        when = datetime.fromisoformat(iso_date[:-1] + "+00:00" if iso_date.endswith("Z") else iso_date)
     except ValueError:
         return f", {iso_date}" if iso_date else ""
     age = format_age(int((datetime.now(timezone.utc) - when).total_seconds()))

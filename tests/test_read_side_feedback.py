@@ -269,6 +269,14 @@ def test_show_header_has_no_padding_and_dates_the_author_by_age(
     assert re.fullmatch(r"Author: .+ <.+>, \d+[mhd] ago \(\d{4}-\d\d-\d\d \d\d:\d\d\)", author), author
 
 
+def test_show_dates_an_author_in_utc_whom_git_gives_as_z() -> None:
+    """git's strict ISO date ends in "Z" for UTC; Python 3.10's fromisoformat does not read that itself."""
+    from gerrit_workflow_tools.render.show_text import _when
+
+    iso = (datetime.now(timezone.utc) - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert re.fullmatch(r", 3h ago \(\d{4}-\d\d-\d\d \d\d:\d\d\)", _when(iso)), _when(iso)
+
+
 def test_log_of_an_empty_stack_says_nothing_is_above_the_upstream(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
