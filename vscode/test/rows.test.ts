@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { CommentChain, Rebase, RebaseAction, StackCommit } from "../src/api";
 import { AHEAD_WORDS, ChangeState, OUTDATED_WORDS, READ_ONLY, changeHeading, changeLines, changeVm, fitSides, modeSides, modesFor } from "../src/changeRows";
 import { attentionIcon } from "../src/format";
-import { REBASE_WORDS, SYNC_ICONS, SYNC_WORDS, StackVm, badges, frozen, pinned, pinnedWhy, pushWaysOn, rebaseNotNow, rebaseNotNowFresh, reviewerWords, skipQuestion, stackLines, stoppedAt, sync, stackVm, stackWhere } from "../src/stackRows";
+import { REBASE_WORDS, SYNC_ICONS, SYNC_WORDS, StackVm, badges, frozen, pinned, pinnedWhy, pushWaysOn, rebaseNotNow, rebaseNotNowFresh, reviewerWords, skipQuestion, stackLines, stoppedAt, sync, stackVm, stackDescription, stackWhere } from "../src/stackRows";
 import { waitingFor } from "../src/state";
 import { attended, chain, comment, commit, content, diff, finding, never, patchsets, shown, stack, state } from "./fixtures";
 
@@ -235,6 +235,15 @@ test("the header names the branch being rebased", () => {
   // A detached HEAD's rebase has no working branch, so no target branch: its stack starts at the rebase's onto.
   const detached = stack([commit("One")], { branch: null, rebase_in_progress: true, rebase: { ...REBASE, branch: null } });
   assert.equal(stackWhere({ ...detached, stack: { ...detached.stack, target_branch: null, push_branch: null } }), "detached (rebasing)");
+});
+
+test("the description says when the Gerrit state shown is not current", () => {
+  const one = stack([commit("One")], { branch: "feature" });
+  assert.equal(stackDescription(one, false), "feature → origin/main");
+  const down = { ...one, gerrit_unavailable: { code: "GERRIT", message: "Gerrit at g.example does not answer (waited 10 s)", reason: "no-answer" } };
+  assert.equal(stackDescription(down, false), "feature → origin/main · Gerrit unreachable");
+  // A refresh that failed says more: nothing shown is current, the commits neither.
+  assert.equal(stackDescription(down, true), "feature → origin/main · out of date");
 });
 
 test("a merge is one row; it and what is below it stay, as ger serve says, what is above it still moves", () => {

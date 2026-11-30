@@ -11,6 +11,7 @@ import { CommentThreads, ThreadComment, closeComment, leaveCommentBox } from "./
 import { setting } from "./config";
 import { EventFollower } from "./events";
 import { ShownCommitFollower } from "./follow";
+import { sentence } from "./format";
 import { gerProgram, installGer, runInTerminal, versionSkewWarner } from "./launch";
 import { ChangeTarget, Model } from "./model";
 import { NoRepoView, OverviewView, chainsBadge, headlineTarget } from "./overviewView";
@@ -205,9 +206,13 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
         const title = "Refreshing from Gerrit";
         await ui().progress({ viewId: "ger.overview" }, title, () => ui().progress({ viewId: "ger.stack" }, title, () => model.refresh({ fromGerrit: true })));
       }
+      const gerrit = model.overview?.error;
       if (model.stale) {
         // Failed again: the views keep the last answer (marked out of date); you asked, so say why.
         void ui().message("warning", `Still out of date: ${model.stale}`, {}, []);
+      } else if (gerrit && model.state === "ready") {
+        // ger answered, Gerrit did not: what git knows is current, nothing from Gerrit is. Not "refreshed".
+        void ui().message("warning", `${sentence(gerrit.message)}. Local stack shows what git knows, and its commits can still be edited.`, {}, []);
       } else if (model.state === "ready") {
         feedback("Refreshed from Gerrit");
         await changeView.open(); // still failing: the change shown stays as it was, the welcome text says why
