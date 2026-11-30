@@ -22,7 +22,7 @@ from gerrit_workflow_tools.core.ci.http import CiHttp
 from gerrit_workflow_tools.core.ci.service import CiContentService
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
-from gerrit_workflow_tools.core.gerrit_show import resolve_show_targets
+from gerrit_workflow_tools.core.show import resolve_show_targets
 from gerrit_workflow_tools.core.stack.annotated_targets import annotate_targets, local_stack_or_none
 from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.render.ci_content import (

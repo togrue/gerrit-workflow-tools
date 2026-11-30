@@ -1,11 +1,11 @@
 """What ``ger checkout`` says once it checked a change out: the first line, the upstream, the URL.
 
-The words of every outcome ``core/change_checkout.py`` can reach, as lines; the command prints them.
+The words of every outcome ``core/checkout/plan.py`` can reach, as lines; the command prints them.
 """
 
 from __future__ import annotations
 
-from gerrit_workflow_tools.core.change_checkout import CheckoutAction, CheckoutPlan, CheckoutResult, LocalState
+from gerrit_workflow_tools.core.checkout.plan import CheckoutAction, CheckoutPlan, CheckoutResult, LocalState
 from gerrit_workflow_tools.core.words import counted
 
 

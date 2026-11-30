@@ -26,7 +26,7 @@ Single changeishes go through **`core/gerrit/change_resolution.py`** (same as ot
 
 **`--stack`:** includes every commit in `upstream_tip..HEAD`. May be combined with other `REV` args; duplicates (same Change-Id, else same SHA) keep the first occurrence. When the working branch (or `--branch`) has no upstream, prompt to set one on a TTY via `require_branch_upstream` (same helper as `ger log`); otherwise print the setup hint every command shares and exit non-zero (the upstream is missing git configuration) rather than failing as a git error. Declining the prompt exits non-zero. Without `--stack`, a target that needs the stack's target branch (`HEAD`, the default) asks the same way when the branch has no upstream; a change number never asks ([SPEC § A missing upstream](../../SPEC.md#a-missing-upstream)).
 
-**Multiple targets:** `resolve_show_targets` in `core/gerrit_show.py` builds the ordered, deduped list. Human and Markdown print one block per commit. JSON with a single target keeps the flat object shape; multiple targets wrap as `{ "commits": [ … ] }`.
+**Multiple targets:** `resolve_show_targets` in `core/show.py` builds the ordered, deduped list. Human and Markdown print one block per commit. JSON with a single target keeps the flat object shape; multiple targets wrap as `{ "commits": [ … ] }`.
 
 ---
 

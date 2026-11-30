@@ -64,7 +64,7 @@ flowchart TB
     config[config/settings.py · git/state.py · git/upstream.py]
     git[git/run.py]
     reviewers[reviewers/accounts.py · reviewers/completion.py]
-    push_core[push/plan.py · reviewers/after_push.py · gerrit_show.py]
+    push_core[push/plan.py · reviewers/after_push.py · show.py]
     ci[ci/service.py · ci/_jenkins.py · ci/http.py · ci/findings.py]
   end
 
@@ -296,7 +296,7 @@ flowchart TB
 | Consumer | Module | Use |
 |----------|--------|-----|
 | `ger resolve` | `cli_resolve.py` | Inspect resolution only (no side effects) |
-| `ger show` | `core/gerrit_show.py` → `resolve_show_commit_row` | Pick one commit row, then enrich |
+| `ger show` | `core/show.py` → `resolve_show_commit_row` | Pick one commit row, then enrich |
 | `ger fix`, `ger edit`, `ger reword`, `ger rebase` | `resolve_stack_changeish` | Map a changeish to a commit in the local stack. `require_in_stack` is the one axis on which they differ ([ADR-0003](adr/0003-ger-fix-targets-the-local-stack.md)) |
 | `ger log` | `core/stack/annotated.py` | Resolution notes per Change-Id |
 | `ger push` | `cli_push.py`, `core/push/plan.py` | Push plan, then triplets for REST via `core/reviewers/after_push.py` |
@@ -525,8 +525,8 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/review/chain_progress.py` | **Chain progress**: where each change of a review chain stands on its way in (`member_progress`: submittable, approved, comments, blocked, unreviewed) and how many stand where (`chain_progress`): `ger inbox`'s chain bar |
 | `core/gerrit/patchset.py` | One Gerrit patchset: which one a changeish names (`resolve_change`, `resolve_patchset`, `GerritPatchset`), its `refs/changes/…` ref, fetching it |
 | `core/review/target.py` | What a review acts on: the review chain it walks (`related_chain_numbers`), the changes a vote goes to (`vote_changes`, `changes_by_number`, `vote_targets`: drafts and ruled-out votes per change), and the vote: `plan_vote` (a `VotePlan`), `send_vote`. `ger review --vote` and `ger serve` share both |
-| `core/change_checkout.py` | Checking a change out to work on it: the **local version** (`find_local_versions`), what to do with it (`plan_checkout`, `choose_action`), which commits above it take Gerrit's patchset (`gerrit_above`) |
-| `core/change_checkout_apply.py` | Doing what `ger checkout` decided (`apply_checkout`): moving the local version onto the patchset, taking the commits above as Gerrit has them or rebasing them, merging your edits into it; every outdated commit of the local stack (`update_stack`) |
+| `core/checkout/plan.py` | Checking a change out to work on it: the **local version** (`find_local_versions`), what to do with it (`plan_checkout`, `choose_action`), which commits above it take Gerrit's patchset (`gerrit_above`) |
+| `core/checkout/apply.py` | Doing what `ger checkout` decided (`apply_checkout`): moving the local version onto the patchset, taking the commits above as Gerrit has them or rebasing them, merging your edits into it; every outdated commit of the local stack (`update_stack`) |
 | `core/review/checkout.py` | Review checkout: `change-<number>` branches, staging, review state, walking a chain |
 | `core/review/_worktree.py` | The review worktree's folder: its path, creating it, a left-over folder moved aside, anything else refused |
 | `core/comments/chain.py` | The comment chain as data: `CommentChain`, `InlineComment`, `ContextLine`, whose turn it is (`ChainTurn`) and a comment's state (`CommentState`) |
@@ -556,7 +556,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/http_connect.py` | Opening connections to a host with several addresses: `connect` races them and remembers the one that answered, `urlopen` uses it and follows a redirect to another origin without the credentials, and why a connection failed, in a few words (`why_unreachable`) |
 | `core/extensions/registry.py` | The shared two-tier loader for `.ger/<domain>/` extension registries; the local tier only when trusted. Imports a registry and its helpers only from its `RegistrySource`, never from disk or bytecode |
 | `core/extensions/trust.py` | Whether a project-local registry may run: `ger.scriptsDir` from uncloned config, or a trusted digest of its code (`record_trust`, `untrusted_local_registries`); `RegistrySource` (`read_registry_source`: a registry's sources, read once, what is hashed is what runs); `source_digest` |
-| `core/gerrit_show.py` | `ger show` row resolution, including remote-only changes; `load_shown_commits` (overlay, comment chains and CI content per target; a change that waits on your review leads with that) |
+| `core/show.py` | `ger show` row resolution, including remote-only changes; `load_shown_commits` (overlay, comment chains and CI content per target; a change that waits on your review leads with that) |
 | `core/gerrit/project_id.py` | Gerrit project from config or remote URL |
 | `core/git/commit_diff.py` | What one commit changed: `commit_diff` (files against the first parent), `diff_between`, `file_text`, and its unified diff with each line numbered (`numbered_diff`) |
 | `core/review/delta.py` | The **review delta**: `last_reviewed_patch_set`, `load_review_delta` (the patchset you reviewed against the current one, another patchset, or the local commit) |
@@ -669,7 +669,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 Concepts that still exist more than once, ranked by how far the copies have **drifted** — divergence is the cost, not line count. Each item names the exceptions that track it in [`tests/test_architecture.py`](../tests/test_architecture.py); fixing the item means deleting them. Resolve each drift to *one* stated behaviour, and record a choice that would otherwise be re-suggested as an ADR.
 
 1. **One reviewer normalizer.** Reviewer logic is spread over `core/reviewers/accounts.py`, `core/reviewers/completion.py`, `core/reviewers/after_push.py`, `core/reviewers/_strategy.py` and `reviewer_catalog.py`.
-2. **Show resolution vs generic resolution.** `core/gerrit_show.py` wraps `resolve_changeish` and builds a row for a remote-only change itself (through the service's `ChangeApi`, so the cache: every caller passes `changes`, which is now required), next to what `ger resolve` already exposes. `gerrit_show.resolve_range_endpoint_sha` re-implements `change_resolution.resolve_to_stack_sha`.
+2. **Show resolution vs generic resolution.** `core/show.py` wraps `resolve_changeish` and builds a row for a remote-only change itself (through the service's `ChangeApi`, so the cache: every caller passes `changes`, which is now required), next to what `ger resolve` already exposes. `gerrit_show.resolve_range_endpoint_sha` re-implements `change_resolution.resolve_to_stack_sha`.
 3. **Packages by concept.** `core/` grew flat, with the concept in a file-name prefix (`ci_*`, `push_*`, `rebase_*`, …) instead of a package. Modules move into one package per concept; the modules only their package uses become private. Tracked by `PUBLIC_INTERNAL_DEBT` in `test_modules_only_their_package_uses_are_private`.
 4. **Flags defined per command.** A flag several commands take (`--branch`, `-y`, `--dry-run`, `--debug-log`, …) was written out in each, with its own help text, so the same flag drifted apart. Tracked by `test_a_flag_means_one_thing` and `test_help_text_style`.
 

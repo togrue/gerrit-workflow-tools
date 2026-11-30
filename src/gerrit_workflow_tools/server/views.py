@@ -21,7 +21,6 @@ from gerrit_workflow_tools.core.config.keys import legacy_keys_notice
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit.change_view import parse_gerrit_time
 from gerrit_workflow_tools.core.gerrit.rest import norm_change_id
-from gerrit_workflow_tools.core.gerrit_show import load_shown_commits, resolve_show_targets
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 from gerrit_workflow_tools.core.git.state import rebase_underway
 from gerrit_workflow_tools.core.git.upstream import branch_has_upstream
@@ -37,6 +36,7 @@ from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseAction
 from gerrit_workflow_tools.core.rewrite.rebasing_stack import stopped_rebase
 from gerrit_workflow_tools.core.rewrite.refusal import review_here_refusal
 from gerrit_workflow_tools.core.rewrite.step_outcome import current_outcome
+from gerrit_workflow_tools.core.show import load_shown_commits, resolve_show_targets
 from gerrit_workflow_tools.core.stack.annotated import load_stack_overview
 from gerrit_workflow_tools.core.stack.fixups import fixup_targets
 from gerrit_workflow_tools.core.stack.local_stack import merge_commits, pinned_below

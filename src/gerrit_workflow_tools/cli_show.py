@@ -26,15 +26,15 @@ from gerrit_workflow_tools.core.comments.chains import COMMENT_SELECTIONS
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.gerrit.stack_context import resolve_stack_context
-from gerrit_workflow_tools.core.gerrit_show import (
+from gerrit_workflow_tools.core.git.commit_diff import numbered_diff
+from gerrit_workflow_tools.core.git.run import commit_sha_or_none
+from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.core.show import (
     ShowCommitResolution,
     ShownCommit,
     load_shown_commits,
     resolve_show_targets,
 )
-from gerrit_workflow_tools.core.git.commit_diff import numbered_diff
-from gerrit_workflow_tools.core.git.run import commit_sha_or_none
-from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.annotated_targets import local_stack_or_none
 from gerrit_workflow_tools.core.stack.changeish import change_label
 from gerrit_workflow_tools.core.stack.local_stack import StackSnapshot, read_commit_meta

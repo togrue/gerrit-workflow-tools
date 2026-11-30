@@ -1,6 +1,6 @@
 """``ger show``'s human text for one commit: the headline, attention, author, links, message, CI, comments.
 
-The command reads what to show (``core/gerrit_show.py``) and the commit's author and message
+The command reads what to show (``core/show.py``) and the commit's author and message
 (``core.stack.local_stack.read_commit_meta``); this only lays it out, as lines.
 """
 
@@ -10,8 +10,8 @@ from datetime import datetime, timezone
 
 from gerrit_workflow_tools.core.attention.reasons import Attention
 from gerrit_workflow_tools.core.comments.chains import CommentSelection
-from gerrit_workflow_tools.core.gerrit_show import ShownCommit
 from gerrit_workflow_tools.core.review.chain import format_age
+from gerrit_workflow_tools.core.show import ShownCommit
 from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.core.stack.local_stack import CommitMeta
 from gerrit_workflow_tools.render.ci_content import format_ci_section_human

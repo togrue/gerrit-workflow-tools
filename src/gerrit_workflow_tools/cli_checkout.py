@@ -15,14 +15,14 @@ from gerrit_workflow_tools.cli_args import (
 from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, require_prompt, run_cli_command
 from gerrit_workflow_tools.cli_notes import print_note, print_resolution_note
 from gerrit_workflow_tools.cli_terminal import assume_yes, confirm
-from gerrit_workflow_tools.core.change_checkout import (
+from gerrit_workflow_tools.core.checkout.apply import apply_checkout, update_stack
+from gerrit_workflow_tools.core.checkout.plan import (
     CheckoutAction,
     CheckoutPlan,
     CheckoutResult,
     choose_action,
     plan_checkout,
 )
-from gerrit_workflow_tools.core.change_checkout_apply import apply_checkout, update_stack
 from gerrit_workflow_tools.core.gerrit.patchset import resolve_change
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.rewrite.rebase_next_step import rebase_refusal

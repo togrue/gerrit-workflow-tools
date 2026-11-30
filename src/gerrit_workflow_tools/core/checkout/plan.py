@@ -3,7 +3,7 @@
 Spec: docu/spec/commands/checkout.md. Looking, deciding and doing are apart, so the command
 can ask in between: :func:`plan_checkout` only reads the repository, :func:`choose_action`
 turns the user's flags into what to do (``None`` when only the user can say), and
-``core/change_checkout_apply.py`` does it. Nothing here prints or prompts.
+``core/checkout/apply.py`` does it. Nothing here prints or prompts.
 """
 
 from __future__ import annotations

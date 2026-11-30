@@ -22,7 +22,7 @@ from gerrit_workflow_tools.cli_log import main as log_main
 from gerrit_workflow_tools.cli_push import main as push_main
 from gerrit_workflow_tools.cli_rebase import main as rebase_main
 from gerrit_workflow_tools.cli_show import main as show_main
-from gerrit_workflow_tools.core.change_checkout import CheckoutRefusal
+from gerrit_workflow_tools.core.checkout.plan import CheckoutRefusal
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.review.checkout import ReviewChainEndError, ReviewRefusal, ReviewUsageError

@@ -33,9 +33,9 @@ from gerrit_workflow_tools.core.gerrit.comments import PUBLISH_GUARD_ENV, ChainM
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.gerrit_show import gerrit_rest_key, resolve_show_targets
 from gerrit_workflow_tools.core.review.votes import parse_votes
 from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.core.show import gerrit_rest_key, resolve_show_targets
 from gerrit_workflow_tools.core.stack.annotated import annotate
 from gerrit_workflow_tools.core.stack.changeish import as_change_only
 from gerrit_workflow_tools.core.usage import UsageError

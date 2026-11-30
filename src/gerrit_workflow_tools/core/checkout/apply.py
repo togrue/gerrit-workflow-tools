@@ -1,4 +1,4 @@
-"""Doing what ``ger checkout`` decided (``core/change_checkout.py``): moving the **local version** onto
+"""Doing what ``ger checkout`` decided (``core/checkout/plan.py``): moving the **local version** onto
 the patchset, replaying the commits above it, merging your edits into it; and bringing every
 outdated commit of the local stack up to date (:func:`update_stack`).
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from gerrit_workflow_tools.core.change_checkout import (
+from gerrit_workflow_tools.core.checkout.plan import (
     CheckoutAction,
     CheckoutPlan,
     CheckoutRefusal,
