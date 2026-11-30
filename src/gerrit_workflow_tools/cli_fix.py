@@ -19,7 +19,7 @@ from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_stack_ch
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.state import rebase_underway
-from gerrit_workflow_tools.core.review_checkout import staged_review_refusal
+from gerrit_workflow_tools.core.review.checkout import staged_review_refusal
 from gerrit_workflow_tools.core.rewrite.preview import FoldConflict, PickStop, PreviewUnavailable, fixup_fold_conflict
 from gerrit_workflow_tools.core.rewrite.rebase_next_step import conflict_next_step
 from gerrit_workflow_tools.core.rewrite.refusal import closed_change_refusal, pinned_target_refusal

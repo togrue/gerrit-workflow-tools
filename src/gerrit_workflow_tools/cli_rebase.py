@@ -12,7 +12,7 @@ from gerrit_workflow_tools.cli_notes import print_resolution_note
 from gerrit_workflow_tools.cli_terminal import stdin_is_terminal
 from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_stack_changeish
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
-from gerrit_workflow_tools.core.review_checkout import staged_review_refusal
+from gerrit_workflow_tools.core.review.checkout import staged_review_refusal
 from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseAction, rebase_in_progress
 from gerrit_workflow_tools.core.rewrite.remote_tip import resolve_rebase_onto_remote_ref
 from gerrit_workflow_tools.core.rewrite.step_outcome import refusal_recorded

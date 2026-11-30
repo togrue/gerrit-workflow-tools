@@ -25,7 +25,7 @@ from gerrit_workflow_tools.core.gerrit.rest import (
     self_account_id as account_id_of_self,
 )
 from gerrit_workflow_tools.core.gerrit.stack_context import StackContext, build_triplet
-from gerrit_workflow_tools.core.review_chain import ReviewChain, assemble_review_chains
+from gerrit_workflow_tools.core.review.chain import ReviewChain, assemble_review_chains
 
 
 if TYPE_CHECKING:

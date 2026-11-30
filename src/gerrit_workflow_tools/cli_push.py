@@ -34,7 +34,7 @@ from gerrit_workflow_tools.core.push.plan import (
     prepare_vanilla,
     publishable_drafts,
 )
-from gerrit_workflow_tools.core.review_checkout import staged_review_refusal
+from gerrit_workflow_tools.core.review.checkout import staged_review_refusal
 from gerrit_workflow_tools.core.reviewers.accounts import ReviewerStrategy
 from gerrit_workflow_tools.core.rewrite.reword import take_back
 from gerrit_workflow_tools.core.rewrite.step_outcome import record_outcome, refusal_recorded

@@ -26,11 +26,11 @@ from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 from gerrit_workflow_tools.core.git.state import rebase_underway
 from gerrit_workflow_tools.core.git.upstream import branch_has_upstream
 from gerrit_workflow_tools.core.http_connect import CONNECT_TIMEOUT
-from gerrit_workflow_tools.core.inbox import RebaseHeadline, load_inbox, pick_headline, project_scope
 from gerrit_workflow_tools.core.push.checks import push_blocked
-from gerrit_workflow_tools.core.review_chain import host_from_web_base
-from gerrit_workflow_tools.core.review_checkout import find_review, staged_review
-from gerrit_workflow_tools.core.review_target import drafts_published_by, related_chain, related_chain_numbers
+from gerrit_workflow_tools.core.review.chain import host_from_web_base
+from gerrit_workflow_tools.core.review.checkout import find_review, staged_review
+from gerrit_workflow_tools.core.review.inbox import RebaseHeadline, load_inbox, pick_headline, project_scope
+from gerrit_workflow_tools.core.review.target import drafts_published_by, related_chain, related_chain_numbers
 from gerrit_workflow_tools.core.rewrite.rebase_abort import abort_loss
 from gerrit_workflow_tools.core.rewrite.rebase_next_step import go_on_refusal
 from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseAction

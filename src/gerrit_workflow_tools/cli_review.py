@@ -29,7 +29,7 @@ from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.git.commit_diff import commit_diff
 from gerrit_workflow_tools.core.git.run import GitError
-from gerrit_workflow_tools.core.review_checkout import (
+from gerrit_workflow_tools.core.review.checkout import (
     BRANCH_PREFIX,
     CheckoutOptions,
     ReviewMode,
@@ -40,9 +40,9 @@ from gerrit_workflow_tools.core.review_checkout import (
     open_review,
     set_staged,
 )
-from gerrit_workflow_tools.core.review_delta import ReviewDelta, load_review_delta
-from gerrit_workflow_tools.core.review_target import related_chain_numbers, review_neighbour
-from gerrit_workflow_tools.core.reviewed_files import mark_reviewed, reviewed_files
+from gerrit_workflow_tools.core.review.delta import ReviewDelta, load_review_delta
+from gerrit_workflow_tools.core.review.reviewed_files import mark_reviewed, reviewed_files
+from gerrit_workflow_tools.core.review.target import related_chain_numbers, review_neighbour
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.render.comments import drafts_elsewhere
 from gerrit_workflow_tools.render.review_json import review_state_json

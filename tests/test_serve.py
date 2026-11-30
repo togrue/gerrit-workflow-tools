@@ -34,9 +34,9 @@ from gerrit_workflow_tools.core.gerrit.patchset import changes_ref
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.git.commit_diff import commit_diff, show_commit_diff
 from gerrit_workflow_tools.core.git.run import UnknownRevisionError, _run_git, git, git_out
-from gerrit_workflow_tools.core.inbox import DEFAULT_OUTGOING_QUERY, build_to_review_query
-from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError
-from gerrit_workflow_tools.core.review_delta import patchset_delta_files
+from gerrit_workflow_tools.core.review.checkout import ReviewChainEndError
+from gerrit_workflow_tools.core.review.delta import patchset_delta_files
+from gerrit_workflow_tools.core.review.inbox import DEFAULT_OUTGOING_QUERY, build_to_review_query
 from gerrit_workflow_tools.core.rewrite import preview as reorder_preview, reorder
 from gerrit_workflow_tools.core.rewrite.preview import PickConflict, PreviewUnavailable, first_conflict, swap_conflicts
 from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress

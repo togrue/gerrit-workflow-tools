@@ -36,7 +36,7 @@ from gerrit_workflow_tools.core.comment_write import (
 )
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.gerrit.service import GerritService
-from gerrit_workflow_tools.core.review_checkout import ReviewState, find_review, load_state
+from gerrit_workflow_tools.core.review.checkout import ReviewState, find_review, load_state
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.changeish import change_label
 from gerrit_workflow_tools.render.comments import first_line

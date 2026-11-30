@@ -25,7 +25,7 @@ from gerrit_workflow_tools.cli_show import main as show_main
 from gerrit_workflow_tools.core.change_checkout import CheckoutRefusal
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import git
-from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError, ReviewRefusal, ReviewUsageError
+from gerrit_workflow_tools.core.review.checkout import ReviewChainEndError, ReviewRefusal, ReviewUsageError
 from gerrit_workflow_tools.core.rewrite.refusal import history_rewrite_refusal
 from gerrit_workflow_tools.core.rewrite.reorder import ReorderRefusal, StackStep, UncommittedChanges, rewrite_stack
 from gerrit_workflow_tools.core.stack.local_stack import get_stack_snapshot

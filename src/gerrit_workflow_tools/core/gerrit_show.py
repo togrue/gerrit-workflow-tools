@@ -22,8 +22,8 @@ from gerrit_workflow_tools.core.gerrit.changes import ChangeApi
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest, GerritUnavailableError, norm_change_id
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none
-from gerrit_workflow_tools.core.inbox import review_turns, to_review_needs_you_as_reviewer
 from gerrit_workflow_tools.core.local_comments import local_chains_of
+from gerrit_workflow_tools.core.review.inbox import review_turns, to_review_needs_you_as_reviewer
 from gerrit_workflow_tools.core.stack.annotated_targets import annotate_targets
 from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.stack.changeish import unresolved_change_message, unresolved_rev_message

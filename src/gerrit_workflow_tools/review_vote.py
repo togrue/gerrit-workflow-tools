@@ -14,7 +14,7 @@ from gerrit_workflow_tools.cli_args import read_message
 from gerrit_workflow_tools.cli_common import ExitCode, confirm_publish
 from gerrit_workflow_tools.core.gerrit.comments import PUBLISH_GUARD_ENV, publish_blocked
 from gerrit_workflow_tools.core.gerrit.service import GerritService
-from gerrit_workflow_tools.core.review_target import (
+from gerrit_workflow_tools.core.review.target import (
     VotePlan,
     VoteTarget,
     plan_vote,
@@ -22,7 +22,7 @@ from gerrit_workflow_tools.core.review_target import (
     send_vote,
     vote_changes,
 )
-from gerrit_workflow_tools.core.votes import format_votes, parse_votes
+from gerrit_workflow_tools.core.review.votes import format_votes, parse_votes
 from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.render.comments import format_pending_drafts
 from gerrit_workflow_tools.render.review_json import sent_vote_json

@@ -61,7 +61,7 @@ A change is **ready to review** when it is open, not WIP, not private, and passe
 
 ### Your turn
 
-Whether a change you review waits on you or on its author comes from Gerrit's **attention set**, which every ChangeInfo carries (`attention_set`, `removed_from_attention_set`): no extra request. In it, it is your turn (an upload, a reply to you, never reviewed); taken out of it (your reply), it is the author's. On a server with the attention set switched off, or one that never had you in it, the fallback: your turn while the current patch set was uploaded after your last Code-Review vote, or since the change was created when you never voted. One function decides it (`core/review_chain.py:your_turn_since`); `ger show` and the Change view read the same verdict.
+Whether a change you review waits on you or on its author comes from Gerrit's **attention set**, which every ChangeInfo carries (`attention_set`, `removed_from_attention_set`): no extra request. In it, it is your turn (an upload, a reply to you, never reviewed); taken out of it (your reply), it is the author's. On a server with the attention set switched off, or one that never had you in it, the fallback: your turn while the current patch set was uploaded after your last Code-Review vote, or since the change was created when you never voted. One function decides it (`core/review/chain.py:your_turn_since`); `ger show` and the Change view read the same verdict.
 
 A chain is your turn while any member is. The others are chains you reviewed that **wait on the author**: they stay in the section, after the ones whose turn is yours, but the heading, the summary, the `next:` line and the headline speak of your turn only.
 
@@ -155,9 +155,9 @@ Shown without colour. In a colour terminal the bar is solid cells (`█`) in the
 
 | Part | Meaning |
 |------|---------|
-| `━━ To review  2 chains` | The section and how many chains it holds; *outgoing* adds how many need you (failed CI, unresolved comments or a negative vote: `core.inbox.author_action`) |
+| `━━ To review  2 chains` | The section and how many chains it holds; *outgoing* adds how many need you (failed CI, unresolved comments or a negative vote: `core.review.inbox.author_action`) |
 | `c<n>` | The chain top's change number: the entry point. With terminal hyperlinks on it opens the change in Gerrit, and so does every member's `c<n>` |
-| bar | The chain's **chain progress** (`core/chain_progress.py`): ten cells shared out over its changes by where each stands, best first. Every state a member is in keeps at least one cell |
+| bar | The chain's **chain progress** (`core/review/chain_progress.py`): ten cells shared out over its changes by where each stands, best first. Every state a member is in keeps at least one cell |
 | `1/3` | How many of the chain's changes Gerrit would submit now, of all |
 | owner | Chain-top owner, cut at 18 characters (*to review* only) |
 | `waiting 3d` | Unreviewed age: how long the chain has waited for your review (*to review*). A chain whose every change you reviewed has none: `idle …` instead |
@@ -300,9 +300,9 @@ Site variation in label names and workflow is real, which is why the query is ov
 
 ## Architecture notes
 
-Settled in [adr/0004-inbox-is-host-scoped.md](../../adr/0004-inbox-is-host-scoped.md): **the inbox is scoped to a Gerrit host, not a working directory.** Nothing in `ger inbox` may build a **stack context**. Narrowing to the clone's project reads only `ger.project` / the remote URL (`core/inbox.py:project_scope`).
+Settled in [adr/0004-inbox-is-host-scoped.md](../../adr/0004-inbox-is-host-scoped.md): **the inbox is scoped to a Gerrit host, not a working directory.** Nothing in `ger inbox` may build a **stack context**. Narrowing to the clone's project reads only `ger.project` / the remote URL (`core/review/inbox.py:project_scope`).
 
-Query-driven fetch is a sibling of `GerritService.fetch_gerrit_data`: `GerritService.fetch_review_chains(query)`. Chain assembly is a pure function over ChangeInfo payloads (`core/review_chain.py`), testable against `ChangeStore`.
+Query-driven fetch is a sibling of `GerritService.fetch_gerrit_data`: `GerritService.fetch_review_chains(query)`. Chain assembly is a pure function over ChangeInfo payloads (`core/review/chain.py`), testable against `ChangeStore`.
 
 New binding vocabulary lives in [CONTEXT.md](../../CONTEXT.md): **review chain**, **chain top**, **unreviewed age**, **wait age**, **inbox section**.
 

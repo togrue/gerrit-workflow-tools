@@ -18,8 +18,8 @@ import argparse
 import sys
 from pathlib import Path
 
+from gerrit_workflow_tools.core.review.votes import VOTE_HELP
 from gerrit_workflow_tools.core.stack.changeish import as_change_only
-from gerrit_workflow_tools.core.votes import VOTE_HELP
 
 
 HELP_JSON = "Write machine-readable JSON to stdout."

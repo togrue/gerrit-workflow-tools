@@ -2,7 +2,7 @@
 patchset), the changes a vote goes to, and the vote itself: planned, then sent.
 
 Which patchset a review checks out is :mod:`~gerrit_workflow_tools.core.gerrit.patchset`'s;
-:mod:`~gerrit_workflow_tools.core.review_checkout` only runs git. ``ger review --vote`` and
+:mod:`~gerrit_workflow_tools.core.review.checkout` only runs git. ``ger review --vote`` and
 ``ger serve``'s ``/vote`` both plan with :func:`plan_vote` and send with :func:`send_vote`.
 """
 
@@ -20,15 +20,15 @@ from gerrit_workflow_tools.core.gerrit.patchset import GerritPatchset, resolve_c
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.review_checkout import (
+from gerrit_workflow_tools.core.review.checkout import (
     ReviewState,
     ReviewUsageError,
     find_review,
     neighbour,
 )
+from gerrit_workflow_tools.core.review.votes import DEFAULT_LABEL, votes_ruled_out, your_votes
 from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.core.usage import Refusal, UsageError
-from gerrit_workflow_tools.core.votes import DEFAULT_LABEL, votes_ruled_out, your_votes
 
 
 @dataclass(frozen=True)
@@ -88,7 +88,7 @@ def review_neighbour(
     current patchset, its URL, and the chain it was found in (base first): what ``ger review
     --next`` / ``--prev`` checks out, and the chain it moves along, so nobody asks Gerrit for it again.
 
-    Raises :class:`~gerrit_workflow_tools.core.review_checkout.ReviewChainEndError` at the end of the chain.
+    Raises :class:`~gerrit_workflow_tools.core.review.checkout.ReviewChainEndError` at the end of the chain.
     """
     # The change under review stays in the chain when it was abandoned or merged meanwhile: the walk goes on from it.
     chain = related_chain_numbers(service, state.key, state.patch_set, keep=state.number)

@@ -6,7 +6,7 @@ from __future__ import annotations
 from enum import Enum
 
 from gerrit_workflow_tools.core.attention.reasons import Attention
-from gerrit_workflow_tools.core.review_chain import ChainMember, ReviewChain
+from gerrit_workflow_tools.core.review.chain import ChainMember, ReviewChain
 
 
 class MemberProgress(Enum):

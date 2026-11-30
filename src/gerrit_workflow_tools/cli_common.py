@@ -26,7 +26,7 @@ from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest
 from gerrit_workflow_tools.core.gerrit.stack_context import NoWorkingBranchError
 from gerrit_workflow_tools.core.git.run import GitError, UnknownRevisionError
 from gerrit_workflow_tools.core.git.upstream import NeedsUpstreamError
-from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError
+from gerrit_workflow_tools.core.review.checkout import ReviewChainEndError
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.change_id import ChangeIdIssuesError, DuplicateChangeIdError
 from gerrit_workflow_tools.core.usage import Refusal, UsageError

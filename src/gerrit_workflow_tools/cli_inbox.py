@@ -22,8 +22,8 @@ from gerrit_workflow_tools.cli_args import (
 )
 from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
-from gerrit_workflow_tools.core.inbox import OUTGOING, TO_REVIEW, load_inbox, project_scope
-from gerrit_workflow_tools.core.review_chain import host_from_web_base
+from gerrit_workflow_tools.core.review.chain import host_from_web_base
+from gerrit_workflow_tools.core.review.inbox import OUTGOING, TO_REVIEW, load_inbox, project_scope
 from gerrit_workflow_tools.render.ai_text import inbox_ai_lines
 from gerrit_workflow_tools.render.inbox_text import render_inbox_text
 from gerrit_workflow_tools.render.review_json import iso_utc, sections_json

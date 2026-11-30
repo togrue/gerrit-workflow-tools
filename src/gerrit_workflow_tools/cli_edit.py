@@ -34,7 +34,7 @@ from gerrit_workflow_tools.core.attention.edit_walk import (
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.git.run import git_out
 from gerrit_workflow_tools.core.git.state import rebase_underway
-from gerrit_workflow_tools.core.review_checkout import staged_review_refusal
+from gerrit_workflow_tools.core.review.checkout import staged_review_refusal
 from gerrit_workflow_tools.core.rewrite.rebase_next_step import attention_stop_hint, rebase_refusal
 from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseAction, unmerged_paths
 from gerrit_workflow_tools.core.rewrite.refusal import closed_change_refusal, pinned_target_refusal

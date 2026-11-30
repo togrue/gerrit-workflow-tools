@@ -17,7 +17,7 @@ from gerrit_workflow_tools.core.git.run import GitError, commit_sha_or_none, git
 from gerrit_workflow_tools.core.git.state import checked_out_branch_name, git_dir, repo_toplevel
 from gerrit_workflow_tools.core.git.tracked_changes import tracked_changes
 from gerrit_workflow_tools.core.git.upstream import track_remote_branch
-from gerrit_workflow_tools.core.review_worktree import ensure_review_worktree, review_worktree_path
+from gerrit_workflow_tools.core.review._worktree import ensure_review_worktree, review_worktree_path
 from gerrit_workflow_tools.core.rewrite.refusal import CheckoutOverEdits, submodule_refusal
 from gerrit_workflow_tools.core.stack.changeish import change_label
 from gerrit_workflow_tools.core.usage import Refusal, UsageError
@@ -255,7 +255,7 @@ def open_review(
     Raises :class:`UsageError` when the worktree holds your edits, :class:`ReviewRefusal` when the
     branch has your commits and ``options.force`` is not set. Never discards an edit. Also returns the old tip
     of a branch ``force`` moved off commits of yours, so they can be recovered, and where a left-over
-    folder in the review worktree's place was moved to (:mod:`core.review_worktree`).
+    folder in the review worktree's place was moved to (:mod:`core.review._worktree`).
     """
     mode = options.mode
     remote = settings.gerrit_remote

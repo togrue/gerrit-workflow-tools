@@ -18,8 +18,8 @@ from urllib.parse import urlparse
 from gerrit_workflow_tools.core.attention.reasons import Attention, ci_failed, comment_reasons
 from gerrit_workflow_tools.core.comment_chains import ChainTurns
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView, parse_gerrit_time
-from gerrit_workflow_tools.core.review_chain_graph import ChainComponent, chain_components
-from gerrit_workflow_tools.core.votes import your_votes
+from gerrit_workflow_tools.core.review._chain_graph import ChainComponent, chain_components
+from gerrit_workflow_tools.core.review.votes import your_votes
 
 
 @dataclass(frozen=True)

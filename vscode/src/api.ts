@@ -59,7 +59,7 @@ export interface Member {
   sha: string | null;
   /** Gerrit would submit it now: its submit requirements are met. */
   submittable: boolean;
-  /** Where it stands on its way in (core/chain_progress.py). */
+  /** Where it stands on its way in (core/review/chain_progress.py). */
   progress: Progress;
 }
 

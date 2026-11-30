@@ -1,7 +1,7 @@
 """``ger serve``'s vote: what it would send (``GET /vote``), and sending it (``POST /vote``).
 
 ``ger review --vote`` with the choices made in the editor: the same core plans and sends
-(``core.review_target``: ``plan_vote``, ``send_vote``).
+(``core.review.target``: ``plan_vote``, ``send_vote``).
 The only endpoint that publishes to Gerrit; the client asks a person first, as the command does.
 Spec: docu/spec/commands/serve.md.
 """
@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
-from gerrit_workflow_tools.core.review_target import (
+from gerrit_workflow_tools.core.review.target import (
     VoteMoved,
     moved_since_preview,
     plan_vote,
@@ -19,7 +19,7 @@ from gerrit_workflow_tools.core.review_target import (
     vote_changes,
     vote_options,
 )
-from gerrit_workflow_tools.core.votes import parse_votes
+from gerrit_workflow_tools.core.review.votes import parse_votes
 from gerrit_workflow_tools.render.review_json import sent_vote_json, vote_plan_json
 from gerrit_workflow_tools.server.request import BadRequest, Context, Request, safe_rev
 

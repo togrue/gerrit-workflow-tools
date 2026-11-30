@@ -114,7 +114,7 @@ class Worktree:
 
     def staged_review_branch(self) -> str | None:
         """The ``change-<number>`` branch of a review staged here, HEAD at its parent (``ger review``)."""
-        from gerrit_workflow_tools.core.review_checkout import staged_review_branch
+        from gerrit_workflow_tools.core.review.checkout import staged_review_branch
 
         return staged_review_branch(self.repository_dir, self.cwd)
 

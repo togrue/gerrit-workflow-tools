@@ -26,7 +26,7 @@ from gerrit_workflow_tools.core.git.state import (
     is_bookkeeping_branch,
     refs_for_push_branch_name,
 )
-from gerrit_workflow_tools.core.review_checkout import BRANCH_PREFIX
+from gerrit_workflow_tools.core.review.checkout import BRANCH_PREFIX
 from gerrit_workflow_tools.core.stack.change_status import PatchsetStatus, patchset_status
 from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range, read_commit_rows
 from gerrit_workflow_tools.core.usage import Refusal

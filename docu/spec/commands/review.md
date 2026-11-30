@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | **Implemented** |
-| **Module** | `cli_review.py`; the files seen in `core/reviewed_files.py`; the vote in `review_vote.py`, planned and sent by `core/review_target.py` (`plan_vote`, `send_vote`: `ger serve` sends through the same); checkout and review state in `core/review_checkout.py`; votes on `CommentApi` in `core/gerrit/comments.py`; the chain from `GerritRest.get_related` |
+| **Module** | `cli_review.py`; the files seen in `core/review/reviewed_files.py`; the vote in `review_vote.py`, planned and sent by `core/review/target.py` (`plan_vote`, `send_vote`: `ger serve` sends through the same); checkout and review state in `core/review/checkout.py`; votes on `CommentApi` in `core/gerrit/comments.py`; the chain from `GerritRest.get_related` |
 | **Requires** | A git repository, `ger.webUrl`, credentials |
 
 Review someone else's change in your editor. `ger review` checks the change out, shows *what this commit changed* to every git tool you already use, walks up and down its review chain, and publishes your comments with your vote.
@@ -102,7 +102,7 @@ At either end of the chain, `ger review` exits non-zero, as the attention walk d
 
 ## Voting and publishing
 
-`--vote +1` votes Code-Review (a bare `+N` or `-N` is always `Code-Review`); `--vote LABEL=N` (also `LABEL+N`, `LABEL-N`) votes another label. `CR` is short for `Code-Review` and `V` for `Verified`. Several `--vote`s may be given. The grammar is `core/votes.py`'s, shared with `ger reply --publish --vote`.
+`--vote +1` votes Code-Review (a bare `+N` or `-N` is always `Code-Review`); `--vote LABEL=N` (also `LABEL+N`, `LABEL-N`) votes another label. `CR` is short for `Code-Review` and `V` for `Verified`. Several `--vote`s may be given. The grammar is `core/review/votes.py`'s, shared with `ger reply --publish --vote`.
 
 What it votes on:
 
@@ -145,7 +145,7 @@ next: ger review --seen tests/test_percent.py
 **JSON**: `{change, patch_set, reviewed, marked, seen, files}`: `reviewed` false for `--unseen`,
 `marked` the paths set (each once), `seen` the files marked now, `files` the patchset's files.
 Without a review going on it exits non-zero. `ger serve`'s `POST /reviewed` sets the same flag through
-the same function (`core/reviewed_files.py`; [serve](serve.md#get-reviewedchangenumberpatchsetn)).
+the same function (`core/review/reviewed_files.py`; [serve](serve.md#get-reviewedchangenumberpatchsetn)).
 
 ---
 
@@ -175,7 +175,7 @@ next: cd ../proj-review · ger comment PATH:LINE -m … · ger review --next
 
 The last line names the two or three steps of the loop that fit where you are: below the top of a chain, `ger comment PATH:LINE -m … · ger review --next`; at its top, `ger review --vote +1 --chain · ger review --done` (just `--vote +1` for a single change). The chain vote it suggests never touches a change that carries your vote, a negative one included: those keep it. The `cd` (to the review worktree, relative when shorter) comes first only when you are not in it. `--status` ends with the same line. On a terminal it wraps between steps ([SPEC.md](../../SPEC.md#output-formats)).
 
-When you have reviewed an older patchset of the change (posted a vote, comment or reply on it), the two lines before it say what changed since: the **review delta** (`core/review_delta.py`, the one the VS Code extension shows), narrowed to the files either patchset touched when it was rebased, and the `git diff` that shows it. Nothing is said for patchset 1 or a patchset you already reviewed, and a failure to compute it never fails the review.
+When you have reviewed an older patchset of the change (posted a vote, comment or reply on it), the two lines before it say what changed since: the **review delta** (`core/review/delta.py`, the one the VS Code extension shows), narrowed to the files either patchset touched when it was rebased, and the `git diff` that shows it. Nothing is said for patchset 1 or a patchset you already reviewed, and a failure to compute it never fails the review.
 
 **`--ai`** (or `--format ai`): the human output with colour and hyperlinks off ([Output formats](../../SPEC.md#output-formats)).
 

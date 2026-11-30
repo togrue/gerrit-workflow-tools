@@ -418,7 +418,7 @@ def _interfaces() -> dict[str, set[str]]:
 # A deep package does a lot behind few names.
 INTERFACE_BASELINE: dict[str, int] = {
     "(root)": 5,
-    "core": 138,
+    "core": 82,
     "core/attention": 24,
     "core/ci": 22,
     "core/config": 19,
@@ -427,6 +427,7 @@ INTERFACE_BASELINE: dict[str, int] = {
     "core/gerrit/cache": 6,
     "core/git": 53,
     "core/push": 29,
+    "core/review": 59,
     "core/reviewers": 26,
     "core/rewrite": 66,
     "core/stack": 70,
@@ -481,8 +482,6 @@ def test_private_modules_stay_in_their_package() -> None:
 # belong in exists (docu/architecture.md § Consolidation backlog: packages by concept).
 PUBLIC_INTERNAL_DEBT: dict[str, str] = {
     "core/local_comments.py": "packages by concept",
-    "core/review_chain_graph.py": "packages by concept",
-    "core/review_worktree.py": "packages by concept",
     "render/comments_markdown.py": "packages by concept",
     "render/detail_lines.py": "packages by concept",
     "server/actions.py": "packages by concept",
@@ -555,7 +554,7 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/gerrit_show.py": 5,
     "src/gerrit_workflow_tools/core/git/run.py": 2,
     "src/gerrit_workflow_tools/core/http_connect.py": 1,
-    "src/gerrit_workflow_tools/core/inbox.py": 1,
+    "src/gerrit_workflow_tools/core/review/inbox.py": 1,
     "src/gerrit_workflow_tools/core/push/plan.py": 3,
     "src/gerrit_workflow_tools/core/push/checks.py": 1,
     "src/gerrit_workflow_tools/core/push/options.py": 1,
@@ -564,9 +563,9 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/stack/ready_strategy.py": 2,
     "src/gerrit_workflow_tools/core/rewrite/reorder.py": 1,
     "src/gerrit_workflow_tools/core/rewrite/preview.py": 2,
-    "src/gerrit_workflow_tools/core/review_chain.py": 2,
-    "src/gerrit_workflow_tools/core/review_delta.py": 1,
-    "src/gerrit_workflow_tools/core/review_target.py": 1,
+    "src/gerrit_workflow_tools/core/review/chain.py": 2,
+    "src/gerrit_workflow_tools/core/review/delta.py": 1,
+    "src/gerrit_workflow_tools/core/review/target.py": 1,
     "src/gerrit_workflow_tools/core/reviewers/_strategy.py": 1,
     "src/gerrit_workflow_tools/core/rewrite/reword.py": 1,
     "src/gerrit_workflow_tools/core/rewrite/step_outcome.py": 1,
