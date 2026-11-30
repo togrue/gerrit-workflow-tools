@@ -28,7 +28,7 @@ from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.reorder import ReorderRefusal, StackStep, UncommittedChanges, rewrite_stack
 from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError, ReviewRefusal, ReviewUsageError
 from gerrit_workflow_tools.core.rewrite_refusal import history_rewrite_refusal
-from gerrit_workflow_tools.core.stack import get_stack_snapshot
+from gerrit_workflow_tools.core.stack.local_stack import get_stack_snapshot
 from gerrit_workflow_tools.server.httpd import failure_response
 from tests.change_store import ChangeStore
 from tests.conftest import run_cli

@@ -18,12 +18,12 @@ from gerrit_workflow_tools.cli_push import main as push_main
 from gerrit_workflow_tools.cli_show import main as show_main
 from gerrit_workflow_tools.core.attention import determine_attention
 from gerrit_workflow_tools.core.config.settings import ConfigError
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.git.rev_range import resolve_rev_range
 from gerrit_workflow_tools.core.git.run import git, git_out
-from gerrit_workflow_tools.core.ready_calc import compute_ready
 from gerrit_workflow_tools.core.reviewer import ReviewerAccount
-from gerrit_workflow_tools.core.stack import commits_in_range
+from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
+from gerrit_workflow_tools.core.stack.local_stack import commits_in_range
+from gerrit_workflow_tools.core.stack.ready import compute_ready
 from gerrit_workflow_tools.render.style import (
     ANSI_DIM_GRAY,
     ANSI_GREEN,
@@ -599,7 +599,7 @@ def _install_log_git_mocks(
         return subprocess.CompletedProcess(args=list(args), returncode=0, stdout="", stderr="")
 
     monkeypatch.setattr("gerrit_workflow_tools.core.git.state.git_out", fake_git_out)
-    monkeypatch.setattr("gerrit_workflow_tools.core.stack.git", fake_git)
+    monkeypatch.setattr("gerrit_workflow_tools.core.stack.local_stack.git", fake_git)
     return git_out_calls, git_calls
 
 
@@ -705,7 +705,7 @@ def test_load_commits_in_range_default_first_parent_excludes_side_branch(merged_
     returned; the 2 side-branch commits are excluded.
     """
     repo = merged_side_branch_repo
-    from gerrit_workflow_tools.core.stack import merge_base_with_target
+    from gerrit_workflow_tools.core.stack.local_stack import merge_base_with_target
 
     _fork, _disp, target_tip = merge_base_with_target(repo)
     rev_range = f"{target_tip}..HEAD"
@@ -725,7 +725,7 @@ def test_load_commits_in_range_follow_merges_includes_side_branch(merged_side_br
     returned including the 2 side-branch commits.
     """
     repo = merged_side_branch_repo
-    from gerrit_workflow_tools.core.stack import merge_base_with_target
+    from gerrit_workflow_tools.core.stack.local_stack import merge_base_with_target
 
     _fork, _disp, target_tip = merge_base_with_target(repo)
     rev_range = f"{target_tip}..HEAD"

@@ -17,7 +17,7 @@ import pytest
 from gerrit_workflow_tools.cli_inbox import main as inbox_main
 from gerrit_workflow_tools.cli_log import main as log_main
 from gerrit_workflow_tools.cli_show import main as show_main
-from gerrit_workflow_tools.core.stack import Commit
+from gerrit_workflow_tools.core.stack.local_stack import Commit
 from gerrit_workflow_tools.server.api import GerApi
 from tests.change_store import ChangeStore
 from tests.conftest import json_stdout, run_cli

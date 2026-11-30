@@ -10,12 +10,12 @@ import pytest
 
 from gerrit_workflow_tools.cli_ci import main as ci_main
 from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.core.annotated_stack import annotate
 from gerrit_workflow_tools.core.attention import Attention
 from gerrit_workflow_tools.core.ci.links import CiVerdict
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import get_stack_snapshot
+from gerrit_workflow_tools.core.stack.annotated import annotate
+from gerrit_workflow_tools.core.stack.local_stack import get_stack_snapshot
 from tests.change_store import ChangeStore
 from tests.ci_fakes import FAILING_LOG, JENKINS, FakeCiHttp, jenkins_build
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head

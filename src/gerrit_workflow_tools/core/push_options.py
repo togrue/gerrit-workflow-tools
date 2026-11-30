@@ -17,7 +17,7 @@ from gerrit_workflow_tools.core.reviewer import ReviewerStrategy
 
 if TYPE_CHECKING:
     from gerrit_workflow_tools.core.push import PushPlan
-    from gerrit_workflow_tools.core.stack import Commit
+    from gerrit_workflow_tools.core.stack.local_stack import Commit
 
 
 @dataclass(frozen=True)

@@ -23,9 +23,9 @@ from gerrit_workflow_tools.core.attention_cursor import (
     resolve_edit_attention_target,
 )
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.git.state import Worktree
+from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
 
 
 def _cursors(repo: Path) -> AttentionCursors:

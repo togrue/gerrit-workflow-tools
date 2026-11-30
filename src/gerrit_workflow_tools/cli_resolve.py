@@ -13,13 +13,13 @@ from gerrit_workflow_tools.cli_args import (
 )
 from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.cli_notes import print_resolution_note
-from gerrit_workflow_tools.core.changeish import change_label, unresolved_change_message
 from gerrit_workflow_tools.core.gerrit.change_resolution import (
     ChangeResolutionError,
     Resolution,
     resolve_changeish,
 )
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
+from gerrit_workflow_tools.core.stack.changeish import change_label, unresolved_change_message
 
 
 def _build_parser() -> argparse.ArgumentParser:

@@ -39,7 +39,7 @@ from gerrit_workflow_tools.core.rebase_state import RebaseAction, unmerged_paths
 from gerrit_workflow_tools.core.review_checkout import staged_review_refusal
 from gerrit_workflow_tools.core.rewrite_refusal import closed_change_refusal, pinned_target_refusal
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import pinned_count, rewrite_base
+from gerrit_workflow_tools.core.stack.local_stack import pinned_count, rewrite_base
 from gerrit_workflow_tools.core.step_outcome import refusal_recorded
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.rebase_run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase

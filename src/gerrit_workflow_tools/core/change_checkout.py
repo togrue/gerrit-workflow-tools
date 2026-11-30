@@ -19,7 +19,6 @@ from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.patchset import GerritPatchset, ResolvedChange, patchset_of
 from gerrit_workflow_tools.core.gerrit.rest import norm_change_id
 from gerrit_workflow_tools.core.gerrit.stack_context import build_triplet
-from gerrit_workflow_tools.core.gerrit_change_status import PatchsetStatus, patchset_status
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none, git_out
 from gerrit_workflow_tools.core.git.state import (
     checked_out_branch_name,
@@ -28,7 +27,8 @@ from gerrit_workflow_tools.core.git.state import (
     refs_for_push_branch_name,
 )
 from gerrit_workflow_tools.core.review_checkout import BRANCH_PREFIX
-from gerrit_workflow_tools.core.stack import Commit, commits_in_range, read_commit_rows
+from gerrit_workflow_tools.core.stack.change_status import PatchsetStatus, patchset_status
+from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range, read_commit_rows
 from gerrit_workflow_tools.core.usage import Refusal
 
 

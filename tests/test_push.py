@@ -20,8 +20,8 @@ from gerrit_workflow_tools.core.config.write import set_branch_config
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.state import git_dir
-from gerrit_workflow_tools.core.ready_calc import compute_ready
-from gerrit_workflow_tools.core.stack import Commit, commits_in_range
+from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range
+from gerrit_workflow_tools.core.stack.ready import compute_ready
 from gerrit_workflow_tools.core.step_outcome import last_outcome
 from gerrit_workflow_tools.push_input_line import parse as parse_push_options_line
 from gerrit_workflow_tools.push_options_history import load_push_options_history

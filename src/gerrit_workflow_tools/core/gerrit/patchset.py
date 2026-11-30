@@ -11,13 +11,17 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from gerrit_workflow_tools.core.changeish import as_change_only, parse as parse_changeish, unresolved_change_message
 from gerrit_workflow_tools.core.gerrit.change_resolution import Resolution, resolve_changeish
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError, build_triplet
 from gerrit_workflow_tools.core.git.run import GitError, commit_sha_or_none, git
 from gerrit_workflow_tools.core.git.state import resolve_working_branch
+from gerrit_workflow_tools.core.stack.changeish import (
+    as_change_only,
+    parse as parse_changeish,
+    unresolved_change_message,
+)
 
 
 @dataclass(frozen=True)

@@ -11,7 +11,6 @@ from dataclasses import asdict
 from typing import Any
 
 from gerrit_workflow_tools.core.agent_runbook import set_hold
-from gerrit_workflow_tools.core.annotated_stack import annotate
 from gerrit_workflow_tools.core.comment_anchor import LocationError
 from gerrit_workflow_tools.core.comment_chain import CommentState
 from gerrit_workflow_tools.core.comment_target import resolve_comment_target, target_at_commit
@@ -37,6 +36,7 @@ from gerrit_workflow_tools.core.review_checkout import (
 )
 from gerrit_workflow_tools.core.review_target import related_chain_numbers, review_neighbour
 from gerrit_workflow_tools.core.reword import reword_commit
+from gerrit_workflow_tools.core.stack.annotated import annotate
 from gerrit_workflow_tools.render.review_json import review_state_json
 from gerrit_workflow_tools.render.show_json import changed_comment_json, written_comment_json
 from gerrit_workflow_tools.server import views

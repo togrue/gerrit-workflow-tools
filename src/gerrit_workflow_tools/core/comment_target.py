@@ -16,7 +16,7 @@ from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionErro
 from gerrit_workflow_tools.core.gerrit_show import resolve_show_commit_row
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 from gerrit_workflow_tools.core.review_checkout import ReviewState
-from gerrit_workflow_tools.core.stack import read_commit_rows
+from gerrit_workflow_tools.core.stack.local_stack import read_commit_rows
 
 
 class MissingChangeIdError(ChangeResolutionError):

@@ -13,7 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from gerrit_workflow_tools.core.call_trace import record_call
-from gerrit_workflow_tools.core.changeish import unresolved_rev_message
+from gerrit_workflow_tools.core.stack.changeish import unresolved_rev_message
 
 
 logger = logging.getLogger(__name__)

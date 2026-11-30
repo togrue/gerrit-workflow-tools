@@ -164,7 +164,7 @@ class GerritService:
         *triplets* (one per row) names the change for it: a change shown for itself.
         """
 
-        from gerrit_workflow_tools.core.gerrit_change_status import build_log_commit, overlay_code_facts
+        from gerrit_workflow_tools.core.stack.change_status import build_log_commit, overlay_code_facts
 
         stack = self.stack_context()
         keys = [

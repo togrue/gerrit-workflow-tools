@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from gerrit_workflow_tools.core.annotated_stack import AnnotatedStack, NextStepKind, StackOverview
 from gerrit_workflow_tools.core.attention import attention_severity, blocking_reason
 from gerrit_workflow_tools.core.ci.content import CiContent
 from gerrit_workflow_tools.core.comment_chain import CommentChain
 from gerrit_workflow_tools.core.comment_chains import gerrit_inline_comment_url
 from gerrit_workflow_tools.core.comment_write import ChangedComment, WrittenComment
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.rebase_next_step import stop_refusal
 from gerrit_workflow_tools.core.rebase_state import RebaseAction, RebaseProgress
+from gerrit_workflow_tools.core.stack.annotated import AnnotatedStack, NextStepKind, StackOverview
+from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.core.upstream_moved import UpstreamMoved
 from gerrit_workflow_tools.render.ci_content import ci_content_json
 

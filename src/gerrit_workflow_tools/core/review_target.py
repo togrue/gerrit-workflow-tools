@@ -20,13 +20,13 @@ from gerrit_workflow_tools.core.gerrit.patchset import GerritPatchset, resolve_c
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.review_checkout import (
     ReviewState,
     ReviewUsageError,
     find_review,
     neighbour,
 )
+from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.core.usage import Refusal, UsageError
 from gerrit_workflow_tools.core.votes import DEFAULT_LABEL, votes_ruled_out, your_votes
 

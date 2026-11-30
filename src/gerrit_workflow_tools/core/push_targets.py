@@ -9,13 +9,13 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from gerrit_workflow_tools.core.code_facts import CodeChange, CodeFacts, code_change, files_dropped
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError, build_triplet
-from gerrit_workflow_tools.core.gerrit_change_status import PatchsetStatus, patchset_status
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import Commit
+from gerrit_workflow_tools.core.stack.change_status import PatchsetStatus, patchset_status
+from gerrit_workflow_tools.core.stack.code_facts import CodeChange, CodeFacts, code_change, files_dropped
+from gerrit_workflow_tools.core.stack.local_stack import Commit
 
 
 _CODE_WORDS = {CodeChange.REBASED: "rebase only", CodeChange.CHANGED: "code changed"}

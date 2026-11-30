@@ -17,10 +17,10 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from gerrit_workflow_tools.core.fixups import autosquash_order, fixup_target_sha
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.replay_session import answers_line_by_line, replay_in_one
-from gerrit_workflow_tools.core.stack import Commit, StackSnapshot, pinned_count, rewrite_base
+from gerrit_workflow_tools.core.stack.fixups import autosquash_order, fixup_target_sha
+from gerrit_workflow_tools.core.stack.local_stack import Commit, StackSnapshot, pinned_count, rewrite_base
 
 
 # The scratch commits are never reachable from a ref; they only need to be writable.

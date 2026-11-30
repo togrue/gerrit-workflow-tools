@@ -10,7 +10,7 @@ from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import Commit
+from gerrit_workflow_tools.core.stack.local_stack import Commit
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import (
     build_details_by_change_id,
@@ -82,7 +82,7 @@ def test_fmt_cr_all_variants():
 
 def test_attention_text_variants():
     from gerrit_workflow_tools.core.attention import annotate_attention
-    from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
+    from gerrit_workflow_tools.core.stack.change_status import LogCommit
     from gerrit_workflow_tools.render.status_fmt import attention_text
 
     def _commit(**kw) -> LogCommit:
@@ -119,7 +119,7 @@ def test_attention_text_variants():
 
 
 def test_enriched_subject_truncates_long_summary():
-    from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
+    from gerrit_workflow_tools.core.stack.change_status import LogCommit
     from gerrit_workflow_tools.rebase_enricher import _SUBJECT_WIDTH, _enriched_subject
 
     long_summary = "x" * (_SUBJECT_WIDTH + 20)
@@ -142,7 +142,7 @@ def test_enriched_subject_truncates_long_summary():
 
 def test_enriched_subject_missing_change_id():
     from gerrit_workflow_tools.core.attention import annotate_attention
-    from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
+    from gerrit_workflow_tools.core.stack.change_status import LogCommit
     from gerrit_workflow_tools.rebase_enricher import _enriched_subject
 
     commit = LogCommit(
@@ -165,7 +165,7 @@ def test_enriched_subject_missing_change_id():
 
 def test_enriched_subject_not_pushed_shows_dash():
     from gerrit_workflow_tools.core.attention import annotate_attention
-    from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
+    from gerrit_workflow_tools.core.stack.change_status import LogCommit
     from gerrit_workflow_tools.rebase_enricher import _enriched_subject
 
     commit = LogCommit(
@@ -488,7 +488,7 @@ def test_cli_rebase_sets_sequence_editor_env(stack_repo: Path, monkeypatch):
 
 def test_cli_rebase_passes_merge_base_to_git(stack_repo: Path, monkeypatch):
     from gerrit_workflow_tools.cli_rebase import main as rebase_main
-    from gerrit_workflow_tools.core.stack import merge_base_with_target
+    from gerrit_workflow_tools.core.stack.local_stack import merge_base_with_target
 
     monkeypatch.chdir(stack_repo)
     expected_base, _, _ = merge_base_with_target(stack_repo)
@@ -536,8 +536,8 @@ def test_cli_rebase_accepts_a_gerrit_change_number(stack_repo: Path, monkeypatch
     """`ger rebase change:<n>` now resolves. It could not before: cli_rebase passed no Gerrit
     implementation, so every by-number changeish failed with 'without a Gerrit client'."""
     from gerrit_workflow_tools.cli_rebase import main as rebase_main
-    from gerrit_workflow_tools.core.change_id import extract_valid_change_id
     from gerrit_workflow_tools.core.git.run import git_out
+    from gerrit_workflow_tools.core.stack.change_id import extract_valid_change_id
     from tests.change_store import ChangeStore
     from tests.cli_gerrit_mocks import change_info_for_sha
 
@@ -660,8 +660,8 @@ def test_enrich_todo_drop_merged_equivalent_skips_reword(stack_repo: Path, monke
 
 
 def test_compute_merged_equivalent_sha_match(stack_repo: Path):
-    from gerrit_workflow_tools.core.code_facts import merged_equivalent, read_code_facts
     from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
+    from gerrit_workflow_tools.core.stack.code_facts import merged_equivalent, read_code_facts
     from tests.cli_gerrit_mocks import change_info_for_sha
 
     sha = git_out("rev-parse", "HEAD", cwd=stack_repo)
@@ -672,7 +672,7 @@ def test_compute_merged_equivalent_sha_match(stack_repo: Path):
 
 def test_commit_blocks_chain_for_submittability_merged():
     from gerrit_workflow_tools.core.attention import commit_blocks_chain_for_submittability
-    from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
+    from gerrit_workflow_tools.core.stack.change_status import LogCommit
 
     def lc(**kw: object) -> LogCommit:
         base: dict = {

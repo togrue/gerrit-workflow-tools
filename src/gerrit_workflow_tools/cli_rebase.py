@@ -16,7 +16,7 @@ from gerrit_workflow_tools.core.rebase_state import RebaseAction, rebase_in_prog
 from gerrit_workflow_tools.core.remote_tip import resolve_rebase_onto_remote_ref
 from gerrit_workflow_tools.core.review_checkout import staged_review_refusal
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import Commit, get_stack_snapshot, pinned_count, rewrite_base
+from gerrit_workflow_tools.core.stack.local_stack import Commit, get_stack_snapshot, pinned_count, rewrite_base
 from gerrit_workflow_tools.core.step_outcome import refusal_recorded
 from gerrit_workflow_tools.core.upstream_moved import upstream_moved
 from gerrit_workflow_tools.core.usage import UsageError

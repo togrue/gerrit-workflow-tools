@@ -39,15 +39,15 @@ __all__ = [
     "resolve_first_edit_attention_sha",
     "stack_log_commit",
 ]
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import Commit, StackSnapshot, get_stack_snapshot
+from gerrit_workflow_tools.core.stack.change_status import LogCommit
+from gerrit_workflow_tools.core.stack.local_stack import Commit, StackSnapshot, get_stack_snapshot
 from gerrit_workflow_tools.core.words import counted
 
 
 if TYPE_CHECKING:
-    from gerrit_workflow_tools.core.annotated_stack import AnnotatedStack
     from gerrit_workflow_tools.core.gerrit.change_resolution import StackCommit
+    from gerrit_workflow_tools.core.stack.annotated import AnnotatedStack
 
 
 _NO_EDIT_ATTENTION = "no commit needs edit attention (comments to answer, a failed build or a negative vote)"
@@ -75,8 +75,8 @@ def load_edit_attention_stack(run: RunContext, *, rows: Sequence[Commit] | None 
     require it before calling. *rows* are the local stack's commit rows when the caller has
     read them already (``get_stack_snapshot``); they are annotated instead of read again.
     """
-    from gerrit_workflow_tools.core.annotated_stack import load_annotated_stack
     from gerrit_workflow_tools.core.git.run import GitError
+    from gerrit_workflow_tools.core.stack.annotated import load_annotated_stack
 
     stack_view = load_annotated_stack(run, None, rows=rows)
     if not stack_view.commits:

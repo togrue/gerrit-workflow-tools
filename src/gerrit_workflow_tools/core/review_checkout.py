@@ -11,7 +11,6 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
-from gerrit_workflow_tools.core.changeish import change_label
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.patchset import GerritPatchset, fetch_patchset
 from gerrit_workflow_tools.core.git.run import GitError, commit_sha_or_none, git, git_out
@@ -20,6 +19,7 @@ from gerrit_workflow_tools.core.git.tracked_changes import tracked_changes
 from gerrit_workflow_tools.core.git.upstream import track_remote_branch
 from gerrit_workflow_tools.core.review_worktree import ensure_review_worktree, review_worktree_path
 from gerrit_workflow_tools.core.rewrite_refusal import CheckoutOverEdits, submodule_refusal
+from gerrit_workflow_tools.core.stack.changeish import change_label
 from gerrit_workflow_tools.core.usage import Refusal, UsageError
 from gerrit_workflow_tools.core.words import counted
 

@@ -59,8 +59,8 @@ flowchart TB
   end
 
   subgraph core [Core domain — core/]
-    stack[stack.py · ready_calc.py · change_id.py]
-    status[annotated_stack.py · gerrit_change_status.py · attention.py · comment_chains.py]
+    stack[stack/local_stack.py · stack/ready.py · stack/change_id.py]
+    status[stack/annotated.py · stack/change_status.py · attention.py · comment_chains.py]
     config[config/settings.py · git/state.py · git/upstream.py]
     git[git/run.py]
     reviewers[reviewer.py · reviewer_completion.py]
@@ -133,11 +133,11 @@ per-host Gerrit cache, so they give the same answers. Details:
 Enforced by [`tests/test_architecture.py`](../tests/test_architecture.py), which runs in the pre-commit hook:
 
 - `core/` imports only `core/`, and never prints or prompts.
-- The substrate (`core/git/run.py`, `core/config/settings.py`, `core/config/_listing.py`, `core/config/keys.py`, `core/config/write.py`, `core/call_trace.py`, `core/changeish.py`, `core/change_id.py`) imports nothing above itself.
+- The substrate (`core/git/run.py`, `core/config/settings.py`, `core/config/_listing.py`, `core/config/keys.py`, `core/config/write.py`, `core/call_trace.py`, `core/stack/changeish.py`, `core/stack/change_id.py`) imports nothing above itself.
 - `render/` does not import `cli_*`.
 - A command module is imported only by `cli_ger.py` and `bash_completion_generator.py`.
 - No module imports another module's `_private` name.
-- One owner per concept: git runs through `core/git/run.py` (ssh, for the event stream, only in `core/gerrit/event_source.py`), commit rows are read by `core/stack.py`, `HttpGerritRest` is built by `GerritService` (on first use) plus the few owners the test names, and a `GerritService` only by `RunContext.open`.
+- One owner per concept: git runs through `core/git/run.py` (ssh, for the event stream, only in `core/gerrit/event_source.py`), commit rows are read by `core/stack/local_stack.py`, `HttpGerritRest` is built by `GerritService` (on first use) plus the few owners the test names, and a `GerritService` only by `RunContext.open`.
 - Every command builds its runtime with `init_cli_runtime` and wraps its body in `run_cli_command`. `cli_bash_completion.py` is exempt: it runs from shell startup and must not load `core/`.
 - A package's **interface**, the names modules outside it import from it, is pinned per package and only shrinks: a deep package does much behind few names. A module only its own package uses is private (its file name starts with an underscore), and no other package imports it. A package's `__init__.py` re-exports nothing, so a command loads only the modules it uses.
 - Modules stay at or under 800 lines, loose on purpose: a tight cap only splits one concept over several files. Larger ones are pinned at their size and only shrink; so do counts of `# noqa` for Ruff's function-size rules (C901, PLR0912, PLR0913, PLR0915). The totals of other `# noqa` codes and of `# type: ignore` per tree may only go down as well. What the tests cannot see, a periodic [rules review](rules-review.md) looks for.
@@ -206,9 +206,9 @@ The **local stack** is commits in `upstream_tip..HEAD` (or an explicit `REV_RANG
 ```mermaid
 flowchart LR
   cmd[cli_log · cli_push · cli_edit · …]
-  stack[core/stack.py]
-  ready[core/ready_calc.py]
-  cid[core/change_id.py]
+  stack[core/stack/local_stack.py]
+  ready[core/stack/ready.py]
+  cid[core/stack/change_id.py]
   git[core/git/run.py]
 
   cmd --> stack
@@ -234,7 +234,7 @@ Read-only commands overlay Gerrit state on local commits:
 ```mermaid
 sequenceDiagram
   participant CLI as cli_log / cli_show / rebase_enricher
-  participant Stack as stack.py
+  participant Stack as stack/local_stack.py
   participant Svc as GerritService
   participant Res as stack_context
   participant REST as rest.py
@@ -260,11 +260,11 @@ sequenceDiagram
 
 **Shared pipeline:** `GerritService.fetch_gerrit_data` is the local-stack enrichment entry point used by `ger log`, `ger show`, and the rebase enricher. `GerritService.fetch_review_chains` is the query-driven sibling used by `ger inbox` — it must not resolve stack context.
 
-**Annotated stack:** `core/annotated_stack.py` composes the local stack, the overlay and attention. `annotate(rows, service=…, cwd=…)` serves callers that already have rows (`ger log`, `ger show`, the rebase enricher); `load_annotated_stack(run, rev_range, …)` serves callers that start from a revision range (`ger log`, `ger edit --first-attention-commit`); with none it loads the run's local stack, the **rebasing stack** while a rebase is underway (`AnnotatedStack.rebase`), which `ger log` and `GET /stack` both show. `load_stack_overview` is that answer whole (`StackOverview`): the annotated stack with the ready boundary's verdict (`blocked`, `ready`), the rebase underway and how far the upstream moved, each computed once; `ger log` and `GET /stack` both take it. It neither prints nor prompts.
+**Annotated stack:** `core/stack/annotated.py` composes the local stack, the overlay and attention. `annotate(rows, service=…, cwd=…)` serves callers that already have rows (`ger log`, `ger show`, the rebase enricher); `load_annotated_stack(run, rev_range, …)` serves callers that start from a revision range (`ger log`, `ger edit --first-attention-commit`); with none it loads the run's local stack, the **rebasing stack** while a rebase is underway (`AnnotatedStack.rebase`), which `ger log` and `GET /stack` both show. `load_stack_overview` is that answer whole (`StackOverview`): the annotated stack with the ready boundary's verdict (`blocked`, `ready`), the rebase underway and how far the upstream moved, each computed once; `ger log` and `GET /stack` both take it. It neither prints nor prompts.
 
 **Fetch ≠ identity:** the overlay batch-loads with compact `project:P (change:I1 OR …)` queries (no `branch:` in the query). Client-side aliasing binds each requested target-branch triplet to the matching `ChangeInfo` row; other-branch duplicates stay cached under their own ids and are ignored for overlay status. Multi-branch **resolution notes** for `ger log` are derived from the local cache, with no per-Change-Id re-query.
 
-**Status model:** `gerrit_change_status.py` defines `LogCommit` and the patchset states. `attention.py` owns the **attention** verdict (`determine_attention()`, `ci_failed()`, chain-blocking) and how urgent each reason is (`REASON_SEVERITY`, `attention_severity()`, served as `severity` beside every `attention_reasons`); somebody's change that waits on your review is seen as yours to review (`as_your_review()`), not as its author's; the exit code, edit-attention walks, the trailing hints and the inbox all read `attention_reasons`, and render (and the VS Code extension) only maps reasons to text. `attention_cursor.py` / `edit_attention_walk.py` own the **attention cursor** and resume/next/first selection for `ger edit` / `show` / `sha`.
+**Status model:** `stack/change_status.py` defines `LogCommit` and the patchset states. `attention.py` owns the **attention** verdict (`determine_attention()`, `ci_failed()`, chain-blocking) and how urgent each reason is (`REASON_SEVERITY`, `attention_severity()`, served as `severity` beside every `attention_reasons`); somebody's change that waits on your review is seen as yours to review (`as_your_review()`), not as its author's; the exit code, edit-attention walks, the trailing hints and the inbox all read `attention_reasons`, and render (and the VS Code extension) only maps reasons to text. `attention_cursor.py` / `edit_attention_walk.py` own the **attention cursor** and resume/next/first selection for `ger edit` / `show` / `sha`.
 
 **Rendering:** `render/commit_row.py` (full rows for log/show) and `render/status_fmt.py` (compact tokens for rebase todo lines) both consume `LogCommit`.
 
@@ -277,7 +277,7 @@ Any input that might mean “a commit or Gerrit change” flows through one gram
 ```mermaid
 flowchart TB
   input[changeish: git ref · Change-Id · triplet · change:N · URL · q:query]
-  classify[core/changeish.py · parse]
+  classify[core/stack/changeish.py · parse]
   stack_ctx[stack_context.resolve_stack_context]
   resolve[change_resolution.resolve_changeish]
   stack_resolve[change_resolution.resolve_stack_changeish]
@@ -298,7 +298,7 @@ flowchart TB
 | `ger resolve` | `cli_resolve.py` | Inspect resolution only (no side effects) |
 | `ger show` | `core/gerrit_show.py` → `resolve_show_commit_row` | Pick one commit row, then enrich |
 | `ger fix`, `ger edit`, `ger reword`, `ger rebase` | `resolve_stack_changeish` | Map a changeish to a commit in the local stack. `require_in_stack` is the one axis on which they differ ([ADR-0003](adr/0003-ger-fix-targets-the-local-stack.md)) |
-| `ger log` | `core/annotated_stack.py` | Resolution notes per Change-Id |
+| `ger log` | `core/stack/annotated.py` | Resolution notes per Change-Id |
 | `ger push` | `cli_push.py`, `core/push.py` | Push plan, then triplets for REST via `core/push_reviewers.py` |
 
 Stack context (`project`, `target_branch`, `push_branch`) comes from `git/state.py` + `gerrit/project_id.py`, over a `Settings`. Contract: [spec/change-and-commit-identifiers.md](spec/change-and-commit-identifiers.md).
@@ -502,18 +502,18 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/rewrite_refusal.py` | Why rewriting the local stack, or a switch, cannot start: the one wording each rewrite shares (`history_rewrite_refusal`), its parts over what the index and work tree hold (`uncommitted_changes_refusal`, `submodule_refusal`, `CheckoutOverEdits`), what `ger review` would refuse here, said beforehand (`review_here_refusal`), a target whose change Gerrit already closed (`closed_change_refusal`, for `ger edit` / `reword` / `fix`), a target a merge pins (`pinned_target_refusal`, same three), and a merge a rebase would leave out (`merge_replay_refusal`, every ger-started rebase) |
 | `core/rebasing_stack.py` | The **rebasing stack**: the local stack while a rebase is underway, each commit with its **rebase step** (`load_rebasing_stack`, `RebasingStack`, `RebaseStep`), and where the rebase stopped as `GET /stack` serves it, the stop `ger rebase --continue|--skip` refuses by (`stopped_rebase`) |
 | `core/call_trace.py` | git/Gerrit/CI call timing and response sizes (`record_call`): for `--debug-log`, as text (`format_call_trace_summary`; `cli_common.print_call_trace_summary` prints it), and per piece of work (`collect_calls`: a `ger serve` request, a command under `GER_TRACE`, `run_traced`), as JSON (`call_trace_json`); `set_call_observer`, the hook `ger serve --profile` listens on |
-| `core/changeish.py` | The changeish grammar: what an input naming a commit or change looks like |
-| `core/change_id.py` | Change-Id footer: `parse_change_id_footer` (raw footer value), `validate_change_id_value`, `extract_valid_change_id`, `change_id_of_rev`, `classify_issues` and the errors its issues are worth (`change_id_issues_error`: `ChangeIdIssuesError`, `DuplicateChangeIdError`), generate and fix |
-| `core/stack.py` | Local stack: `Commit` (the one commit-row type), `get_stack_snapshot` (the one stack loader), `read_commit_rows` (a fold's squash template read as the message will be: `squash_cleaned`), `read_commit_meta`, `read_rewrite_rows`, ranges, merge-base |
-| `core/fixups.py` | `fixup!`/`squash!` commits of a stack: the one test for them (`is_unsquashed_fixup`), what each folds into (`fixup_targets`, `fixup_target_sha`) and their autosquash order (`autosquash_order`) |
-| `core/ready_calc.py` | Ready boundary and push range |
-| `core/ready_strategy.py` | Loading ready-boundary strategies from `.ger/ready/` |
-| `core/annotated_stack.py` | Annotated stack: local stack + Gerrit overlay + attention; the stack overview `ger log` and `GET /stack` answer from (`load_stack_overview`), with what `ger push` would upload (`StackOverview.to_upload`) and the stack's next steps (`StackOverview.next_steps`: `NextStep`, `NextStepKind`) |
+| `core/stack/changeish.py` | The changeish grammar: what an input naming a commit or change looks like |
+| `core/stack/change_id.py` | Change-Id footer: `parse_change_id_footer` (raw footer value), `validate_change_id_value`, `extract_valid_change_id`, `change_id_of_rev`, `classify_issues` and the errors its issues are worth (`change_id_issues_error`: `ChangeIdIssuesError`, `DuplicateChangeIdError`), generate and fix |
+| `core/stack/local_stack.py` | Local stack: `Commit` (the one commit-row type), `get_stack_snapshot` (the one stack loader), `read_commit_rows` (a fold's squash template read as the message will be: `squash_cleaned`), `read_commit_meta`, `read_rewrite_rows`, ranges, merge-base |
+| `core/stack/fixups.py` | `fixup!`/`squash!` commits of a stack: the one test for them (`is_unsquashed_fixup`), what each folds into (`fixup_targets`, `fixup_target_sha`) and their autosquash order (`autosquash_order`) |
+| `core/stack/ready.py` | Ready boundary and push range |
+| `core/stack/ready_strategy.py` | Loading ready-boundary strategies from `.ger/ready/` |
+| `core/stack/annotated.py` | Annotated stack: local stack + Gerrit overlay + attention; the stack overview `ger log` and `GET /stack` answer from (`load_stack_overview`), with what `ger push` would upload (`StackOverview.to_upload`) and the stack's next steps (`StackOverview.next_steps`: `NextStep`, `NextStepKind`) |
 | `core/git/rev_range.py` | The revision range a stack is read from: the default for a branch or a bare ref (`resolve_rev_range`), and the branches whose `@{upstream}` a range needs (`branches_needing_upstream`). Runs no git and never prompts |
-| `core/gerrit_change_status.py` | `LogCommit`, patchset status, whether a `newer` commit has **diverged** (`is_diverged`) |
-| `core/code_facts.py` | What the repository knows about the code an overlay compares (`CodeFacts`, `read_code_facts`: one git batch) merged equivalence (`merged_equivalent`), and the files a commit ahead of Gerrit no longer changes (`files_dropped`) |
-| `core/patchset_history.py` | Whether Gerrit's patchset is in a local commit's history (`built_on`: branch, reflog, `lastPush/<branch>`), and ger's record of a patchset it took over (`refs/ger/taken/`, `record_taken`); ADR-0015 |
-| `core/annotated_targets.py` | Commits named on the command line (`ger show`, `ger ci`) judged as the local stack sees them: within the whole stack, and merged when the upstream contains them (`annotate_targets`, `local_stack_or_none`) |
+| `core/stack/change_status.py` | `LogCommit`, patchset status, whether a `newer` commit has **diverged** (`is_diverged`) |
+| `core/stack/code_facts.py` | What the repository knows about the code an overlay compares (`CodeFacts`, `read_code_facts`: one git batch) merged equivalence (`merged_equivalent`), and the files a commit ahead of Gerrit no longer changes (`files_dropped`) |
+| `core/stack/patchset_history.py` | Whether Gerrit's patchset is in a local commit's history (`built_on`: branch, reflog, `lastPush/<branch>`), and ger's record of a patchset it took over (`refs/ger/taken/`, `record_taken`); ADR-0015 |
+| `core/stack/annotated_targets.py` | Commits named on the command line (`ger show`, `ger ci`) judged as the local stack sees them: within the whole stack, and merged when the upstream contains them (`annotate_targets`, `local_stack_or_none`) |
 | `core/attention.py` | Attention: reason names, `determine_attention()`, `ci_failed()`, `comment_reasons()` (unresolved comments, drafts to publish or awaiting a reply, by whose turn), chain-blocking (the commit that blocks, `LogCommit.blocks_chain`, and why: `blocking_reason()`), edit attention |
 | `core/attention_cursor.py` | Attention cursor: Change-Id walk position, TTL, lazy adopt, history |
 | `core/edit_attention_walk.py` | Edit-attention walk: load stack, resume/next/first target, the commit `ger edit` stops on (`EditTarget`), cursor status |

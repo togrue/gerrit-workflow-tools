@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from gerrit_workflow_tools.core.annotated_stack import NextStep, NextStepKind, StackOverview
 from gerrit_workflow_tools.core.attention import Attention
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.rebase_next_step import CONTINUE, reused_note
 from gerrit_workflow_tools.core.rebase_state import RebaseProgress, RebaseStop
 from gerrit_workflow_tools.core.rebasing_stack import RebaseStep, RebasingStack
+from gerrit_workflow_tools.core.stack.annotated import NextStep, NextStepKind, StackOverview
+from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.upstream_moved import UpstreamMoved
 from gerrit_workflow_tools.core.words import counted, plural
 from gerrit_workflow_tools.render.commit_row import (

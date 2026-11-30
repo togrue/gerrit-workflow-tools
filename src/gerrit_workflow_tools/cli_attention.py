@@ -14,10 +14,10 @@ from gerrit_workflow_tools.core.edit_attention_walk import (
     resolve_attention_query,
 )
 from gerrit_workflow_tools.core.gerrit.change_resolution import StackCommit, resolve_stack_changeish
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.git.rev_range import branches_needing_upstream, resolve_rev_range
 from gerrit_workflow_tools.core.git.run import GitError
 from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.upstream_interactive import require_branch_upstream
 
 

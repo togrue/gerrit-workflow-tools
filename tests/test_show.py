@@ -1040,7 +1040,7 @@ def test_gshow_stack_comments_use_triplet_when_change_id_on_two_branches(
     store.set_comments(
         str(main_row["id"]),
         {
-            "stack.py": [
+            "stack/local_stack.py": [
                 {
                     "id": "stack-c1",
                     "line": 1,

@@ -70,7 +70,7 @@ See [§2.2](#22-disambiguation-rules).
 Every human output `ger` prints names a change as `c120045`: the inbox rows, the resolution
 and sibling notes, `ger resolve`, the candidates of an ambiguity error. It is short enough for a
 dense row and is accepted back by every command that takes a changeish (`change_label` in
-`core/changeish.py` writes it). `--json` keeps the plain number.
+`core/stack/changeish.py` writes it). `--json` keeps the plain number.
 
 ### 1.2 Prefix scheme (recommended)
 
@@ -136,7 +136,7 @@ it as follows.
   Every command's help says which of the two its argument is, from one shared wording
   (`cli_args.changeish_help`).
 - **Not found reads the same everywhere**: `cannot resolve '<input>': <what is missing>`, with
-  exactly these endings, all from `core/changeish.py` (non-zero exit):
+  exactly these endings, all from `core/stack/changeish.py` (non-zero exit):
 
   | Ending | When |
   |--------|------|

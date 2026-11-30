@@ -8,7 +8,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from gerrit_workflow_tools.core.change_id import parse_change_id_footer, validate_change_id_value
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import (
     GitError,
@@ -20,6 +19,7 @@ from gerrit_workflow_tools.core.git.run import (
 )
 from gerrit_workflow_tools.core.git.state import configured_upstream_abbrev, resolve_branch_for_branch_config
 from gerrit_workflow_tools.core.git.upstream import gone_upstream, missing_upstream_error
+from gerrit_workflow_tools.core.stack.change_id import parse_change_id_footer, validate_change_id_value
 
 
 logger = logging.getLogger(__name__)

@@ -10,9 +10,9 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
-from gerrit_workflow_tools.core.changeish import ChangeishKind, change_label
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError, build_triplet
-from gerrit_workflow_tools.core.stack import Commit, abbreviated_sha
+from gerrit_workflow_tools.core.stack.changeish import ChangeishKind, change_label
+from gerrit_workflow_tools.core.stack.local_stack import Commit, abbreviated_sha
 from gerrit_workflow_tools.core.words import counted
 
 

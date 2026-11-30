@@ -9,8 +9,6 @@ from enum import Enum
 from pathlib import Path
 from typing import NamedTuple
 
-from gerrit_workflow_tools.core.change_id import parse_change_id_footer
-from gerrit_workflow_tools.core.fixups import is_unsquashed_fixup
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.credentials import gerrit_user_for
 from gerrit_workflow_tools.core.gerrit.rest import (
@@ -22,25 +20,27 @@ from gerrit_workflow_tools.core.gerrit.stack_context import (
     ChangeResolutionError,
     build_triplet,
 )
-from gerrit_workflow_tools.core.gerrit_change_status import (
-    PatchsetStatus,
-    is_diverged,
-    overlay_code_facts,
-    patchset_status,
-)
 from gerrit_workflow_tools.core.git.run import GitError, UnknownRevisionError, git_out
 from gerrit_workflow_tools.core.git.state import am_underway, current_branch, rebase_underway
 from gerrit_workflow_tools.core.push_reviewers import chain_people
 from gerrit_workflow_tools.core.push_targets import NextPatchset, next_patchsets
 from gerrit_workflow_tools.core.push_unchanged import AbandonedChange, OutdatedChange, UnchangedChange
-from gerrit_workflow_tools.core.ready_calc import ReadyResult, compute_ready
-from gerrit_workflow_tools.core.ready_strategy import lacks_change_id
 from gerrit_workflow_tools.core.rebase_next_step import FINISH
 from gerrit_workflow_tools.core.rebase_state import AM_UNDERWAY
 from gerrit_workflow_tools.core.remote_tip import git_or_none
 from gerrit_workflow_tools.core.reword import add_missing_change_ids
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import Commit, RewriteCommit, read_commit_rows
+from gerrit_workflow_tools.core.stack.change_id import parse_change_id_footer
+from gerrit_workflow_tools.core.stack.change_status import (
+    PatchsetStatus,
+    is_diverged,
+    overlay_code_facts,
+    patchset_status,
+)
+from gerrit_workflow_tools.core.stack.fixups import is_unsquashed_fixup
+from gerrit_workflow_tools.core.stack.local_stack import Commit, RewriteCommit, read_commit_rows
+from gerrit_workflow_tools.core.stack.ready import ReadyResult, compute_ready
+from gerrit_workflow_tools.core.stack.ready_strategy import lacks_change_id
 
 
 class PushBlocker(Enum):

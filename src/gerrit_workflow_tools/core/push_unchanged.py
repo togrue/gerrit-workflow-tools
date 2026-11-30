@@ -23,7 +23,7 @@ from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.push_options import PushOptions
 from gerrit_workflow_tools.core.reviewer import ReviewerStrategy
-from gerrit_workflow_tools.core.stack import Commit
+from gerrit_workflow_tools.core.stack.local_stack import Commit
 
 
 @dataclass(frozen=True)

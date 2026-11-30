@@ -8,15 +8,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from gerrit_workflow_tools.core.change_id import validate_change_id_value
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.extensions.registry import ExtensionRegistry
-from gerrit_workflow_tools.core.fixups import is_unsquashed_fixup
-from gerrit_workflow_tools.core.stack import Commit
+from gerrit_workflow_tools.core.stack.change_id import validate_change_id_value
+from gerrit_workflow_tools.core.stack.fixups import is_unsquashed_fixup
+from gerrit_workflow_tools.core.stack.local_stack import Commit
 
 
 if TYPE_CHECKING:
-    from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
+    from gerrit_workflow_tools.core.stack.change_status import LogCommit
 
 
 _REGISTRY = ExtensionRegistry("ready", "ger_ready", label="ready boundary")
@@ -80,7 +80,7 @@ def blocked_shas_for_stack(  # noqa: PLR0913
     """
 
     # Imported lazily to avoid a ready_strategy ↔ ready_calc import cycle at module load.
-    from gerrit_workflow_tools.core.ready_calc import compose_ready_boundary
+    from gerrit_workflow_tools.core.stack.ready import compose_ready_boundary
 
     strategy = find_ready_boundary_via_registry(
         root,
@@ -111,7 +111,7 @@ def change_ids_push_adds(commits: list[Commit]) -> frozenset[str]:
     without a valid Change-Id, and the newer of two that carry the same one. A malformed footer
     or an unsquashed ``fixup!`` first holds the push back instead.
     """
-    from gerrit_workflow_tools.core.ready_calc import change_id_boundary_for_commits
+    from gerrit_workflow_tools.core.stack.ready import change_id_boundary_for_commits
 
     first = change_id_boundary_for_commits(commits).block_index
     if first is None or not lacks_change_id(commits[first].change_id, commits[first].subject):

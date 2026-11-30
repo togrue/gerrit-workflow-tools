@@ -9,7 +9,7 @@ A merge commit cannot be replayed by ``git rebase``: it and every commit below i
 they are, and the rewrite starts on top of it. The commits the merge brings in are never walked.
 
 The stack stays on the commit it sits on: an upstream that has moved on is not rebased onto
-(:func:`~gerrit_workflow_tools.core.stack.rewrite_base`).
+(:func:`~gerrit_workflow_tools.core.stack.local_stack.rewrite_base`).
 
 Folding never merges two commit messages: a message with two **Change-Id** footers is not a
 Gerrit change. One of the two messages survives whole, and with it its Change-Id.
@@ -34,7 +34,7 @@ from gerrit_workflow_tools.core.rebase_next_step import rebase_refusal
 from gerrit_workflow_tools.core.rebase_state import unmerged_paths
 from gerrit_workflow_tools.core.reorder_preview import PickConflict, PreviewUnavailable, first_conflict
 from gerrit_workflow_tools.core.rewrite_refusal import submodule_refusal, uncommitted_changes_refusal
-from gerrit_workflow_tools.core.stack import Commit, get_stack_snapshot, pinned_count, rewrite_base
+from gerrit_workflow_tools.core.stack.local_stack import Commit, get_stack_snapshot, pinned_count, rewrite_base
 from gerrit_workflow_tools.core.usage import Refusal
 
 

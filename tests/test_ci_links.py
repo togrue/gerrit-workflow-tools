@@ -17,8 +17,8 @@ from gerrit_workflow_tools.core.ci.links import (
     prefer_checks_links,
 )
 from gerrit_workflow_tools.core.ci.strategy import LazyRows, clear_ci_strategy_cache, extract_ci_links_via_registry
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.render.detail_lines import format_ci_lines
 from gerrit_workflow_tools.render.style import ANSI_DIM_GRAY, init_color_mode, init_hyperlink_mode, strip_ansi
 from tests.change_store import ChangeStore

@@ -36,7 +36,7 @@ OPTIONS
 
 DEFAULT RANGE
     If --range is omitted, ger sha searches the local stack: upstream..HEAD of the
-    working branch, first parents only (core.stack.get_stack_snapshot, as ger log).
+    working branch, first parents only (core.stack.local_stack.get_stack_snapshot, as ger log).
 
 EXIT STATUS
     The codes every ger command shares (cli_common.ExitCode, docu/spec/exit-codes.md):
@@ -54,12 +54,12 @@ from pathlib import Path
 from gerrit_workflow_tools.cli_args import add_color_args, add_output_format_args, add_verbose_and_debug_log_args
 from gerrit_workflow_tools.cli_attention import add_attention_query_args, resolve_attention_query_or_exit
 from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
-from gerrit_workflow_tools.core.change_id import CHANGE_ID_VALUE_RE, DuplicateChangeIdError
-from gerrit_workflow_tools.core.changeish import no_commit_with_change_id_message
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.git.state import current_branch
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import Commit, commits_in_range, get_stack_snapshot, read_commit_rows
+from gerrit_workflow_tools.core.stack.change_id import CHANGE_ID_VALUE_RE, DuplicateChangeIdError
+from gerrit_workflow_tools.core.stack.changeish import no_commit_with_change_id_message
+from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range, get_stack_snapshot, read_commit_rows
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.render.style import color_short_sha
 from gerrit_workflow_tools.upstream_interactive import require_branch_upstream

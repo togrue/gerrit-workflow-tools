@@ -6,9 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from gerrit_workflow_tools.core.annotated_targets import annotate_targets
 from gerrit_workflow_tools.core.attention import Attention, as_your_review
-from gerrit_workflow_tools.core.changeish import unresolved_change_message, unresolved_rev_message
 from gerrit_workflow_tools.core.ci.content import CiContent
 from gerrit_workflow_tools.core.ci.service import CiContentService
 from gerrit_workflow_tools.core.comment_chain import CommentChain
@@ -23,11 +21,13 @@ from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.changes import ChangeApi
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest, GerritUnavailableError, norm_change_id
 from gerrit_workflow_tools.core.gerrit.service import GerritService
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 from gerrit_workflow_tools.core.inbox import review_turns, to_review_needs_you_as_reviewer
 from gerrit_workflow_tools.core.local_comments import local_chains_of
-from gerrit_workflow_tools.core.stack import (
+from gerrit_workflow_tools.core.stack.annotated_targets import annotate_targets
+from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
+from gerrit_workflow_tools.core.stack.changeish import unresolved_change_message, unresolved_rev_message
+from gerrit_workflow_tools.core.stack.local_stack import (
     Commit,
     CommitMeta,
     StackSnapshot,
@@ -160,7 +160,7 @@ def resolve_range_endpoint_sha(  # noqa: PLR0913
     if resolution.selected is not None:
         change_id = resolution.selected.change_id
     elif resolution.kind == "change-id":
-        from gerrit_workflow_tools.core.changeish import parse
+        from gerrit_workflow_tools.core.stack.changeish import parse
 
         parsed = parse(raw)
         change_id = parsed.change_id

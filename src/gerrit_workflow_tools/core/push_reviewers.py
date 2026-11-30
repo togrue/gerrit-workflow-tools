@@ -6,8 +6,6 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from gerrit_workflow_tools.core.change_id import change_id_of_rev
-from gerrit_workflow_tools.core.changeish import parse
 from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.project_id import resolve_gerrit_project_name
@@ -23,7 +21,9 @@ from gerrit_workflow_tools.core.reviewer import (
     reviewer_handles,
 )
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import Commit
+from gerrit_workflow_tools.core.stack.change_id import change_id_of_rev
+from gerrit_workflow_tools.core.stack.changeish import parse
+from gerrit_workflow_tools.core.stack.local_stack import Commit
 from gerrit_workflow_tools.core.words import counted
 
 

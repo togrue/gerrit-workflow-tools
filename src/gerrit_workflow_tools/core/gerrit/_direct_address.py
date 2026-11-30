@@ -6,7 +6,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from gerrit_workflow_tools.core.changeish import Changeish, address_problem, unresolved_change_message
 from gerrit_workflow_tools.core.gerrit._resolution import single_query_match
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.rest import (
@@ -15,6 +14,7 @@ from gerrit_workflow_tools.core.gerrit.rest import (
     GerritRest,
 )
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
+from gerrit_workflow_tools.core.stack.changeish import Changeish, address_problem, unresolved_change_message
 
 
 def _fetch_change_row(get_change: Callable[[str], dict[str, Any]], change_key: str, raw: str) -> dict[str, Any]:

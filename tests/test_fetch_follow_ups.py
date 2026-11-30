@@ -11,7 +11,7 @@ from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import StackContext
 from gerrit_workflow_tools.core.repository import Repository
 from gerrit_workflow_tools.core.reviewer import ReviewerAccount
-from gerrit_workflow_tools.core.stack import Commit
+from gerrit_workflow_tools.core.stack.local_stack import Commit
 
 
 def _row() -> Commit:

@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Collection, Sequence
 
 from gerrit_workflow_tools.core.attention import Attention, Severity, attention_severity, blocking_reason
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.inbox import OUTGOING, TO_REVIEW
 from gerrit_workflow_tools.core.review_chain import ChainMember
+from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.words import counted
 
 

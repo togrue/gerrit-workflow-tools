@@ -7,23 +7,23 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from gerrit_workflow_tools.core.change_id import ChangeIdRow, first_change_id_boundary
-from gerrit_workflow_tools.core.changeish import not_in_stack_message
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.fixups import UNSQUASHED_FIXUP_ADVICE, is_unsquashed_fixup
 from gerrit_workflow_tools.core.gerrit.change_resolution import local_commit_sha
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.git.state import repo_toplevel
-from gerrit_workflow_tools.core.ready_strategy import (
+from gerrit_workflow_tools.core.stack.change_id import ChangeIdRow, first_change_id_boundary
+from gerrit_workflow_tools.core.stack.changeish import not_in_stack_message
+from gerrit_workflow_tools.core.stack.fixups import UNSQUASHED_FIXUP_ADVICE, is_unsquashed_fixup
+from gerrit_workflow_tools.core.stack.local_stack import Commit, get_stack_snapshot
+from gerrit_workflow_tools.core.stack.ready_strategy import (
     BoundaryResult,
     find_ready_boundary_via_registry,
 )
-from gerrit_workflow_tools.core.stack import Commit, get_stack_snapshot
 from gerrit_workflow_tools.core.usage import UsageError
 
 
 if TYPE_CHECKING:
-    from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
+    from gerrit_workflow_tools.core.stack.change_status import LogCommit
 
 logger = logging.getLogger(__name__)
 

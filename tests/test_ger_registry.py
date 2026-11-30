@@ -17,9 +17,9 @@ from gerrit_workflow_tools.core.extensions.registry import (
     run_registry_callables,
 )
 from gerrit_workflow_tools.core.git.run import git
-from gerrit_workflow_tools.core.ready_calc import compute_ready
-from gerrit_workflow_tools.core.ready_strategy import clear_ready_strategy_cache
-from gerrit_workflow_tools.core.stack import commits_in_range, get_stack_snapshot, merge_base_with_target
+from gerrit_workflow_tools.core.stack.local_stack import commits_in_range, get_stack_snapshot, merge_base_with_target
+from gerrit_workflow_tools.core.stack.ready import compute_ready
+from gerrit_workflow_tools.core.stack.ready_strategy import clear_ready_strategy_cache
 from gerrit_workflow_tools.summary_highlight import build_summary_highlighter
 from tests.fixtures import trust_local_registries
 
@@ -159,7 +159,7 @@ def test_runtime_local_failure_falls_back_to_global(
         stack_repo / ".ger",
         "ready",
         """
-from gerrit_workflow_tools.core.ready_strategy import BoundaryResult
+from gerrit_workflow_tools.core.stack.ready_strategy import BoundaryResult
 def _boom(*, commits, stop_pattern, overlay=None):
     raise RuntimeError("local broke")
 STRATEGIES = {"testproj": _boom}
@@ -170,7 +170,7 @@ STRATEGIES = {"testproj": _boom}
         _config_root(tmp_path, web),
         "ready",
         """
-from gerrit_workflow_tools.core.ready_strategy import BoundaryResult
+from gerrit_workflow_tools.core.stack.ready_strategy import BoundaryResult
 def _global(*, commits, stop_pattern, overlay=None):
     return BoundaryResult(block_index=0, reason="from global")
 STRATEGIES = {"testproj": _global}
@@ -193,7 +193,7 @@ def test_ready_boundary_strategy_blocks_first_commit(stack_repo: Path) -> None:
         stack_repo / ".ger",
         "ready",
         """
-from gerrit_workflow_tools.core.ready_strategy import BoundaryResult
+from gerrit_workflow_tools.core.stack.ready_strategy import BoundaryResult
 def _boundary(*, commits, stop_pattern, overlay=None):
     return BoundaryResult(block_index=0, reason="scripted hold")
 STRATEGIES = {"testproj": _boundary}
@@ -220,7 +220,7 @@ def test_highlighter_uses_ready_boundary_not_stop_regex(stack_repo: Path) -> Non
         stack_repo / ".ger",
         "ready",
         """
-from gerrit_workflow_tools.core.ready_strategy import BoundaryResult
+from gerrit_workflow_tools.core.stack.ready_strategy import BoundaryResult
 def _boundary(*, commits, stop_pattern, overlay=None):
     return BoundaryResult(block_index=0, reason="scripted hold")
 STRATEGIES = {"testproj": _boundary}

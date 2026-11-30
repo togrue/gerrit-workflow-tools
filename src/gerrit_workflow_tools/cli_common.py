@@ -18,7 +18,6 @@ from gerrit_workflow_tools.cli_logging import configure_logging
 from gerrit_workflow_tools.cli_terminal import assume_yes, confirm, stdin_is_terminal
 from gerrit_workflow_tools.core.attention import NoEditAttentionError
 from gerrit_workflow_tools.core.call_trace import format_call_trace_summary
-from gerrit_workflow_tools.core.change_id import ChangeIdIssuesError, DuplicateChangeIdError
 from gerrit_workflow_tools.core.ci.content import CiContentError
 from gerrit_workflow_tools.core.comment_target import MissingChangeIdError
 from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
@@ -29,6 +28,7 @@ from gerrit_workflow_tools.core.git.run import GitError, UnknownRevisionError
 from gerrit_workflow_tools.core.git.upstream import NeedsUpstreamError
 from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError
 from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.core.stack.change_id import ChangeIdIssuesError, DuplicateChangeIdError
 from gerrit_workflow_tools.core.usage import Refusal, UsageError
 from gerrit_workflow_tools.registry_trust_prompt import settle_registry_trust
 from gerrit_workflow_tools.render.style import (

@@ -11,12 +11,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from gerrit_workflow_tools.core.annotated_stack import AnnotatedStack, annotate
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.git.run import GitError, git
 from gerrit_workflow_tools.core.git.upstream import NeedsUpstreamError
-from gerrit_workflow_tools.core.stack import Commit, StackSnapshot, get_stack_snapshot
+from gerrit_workflow_tools.core.stack.annotated import AnnotatedStack, annotate
+from gerrit_workflow_tools.core.stack.local_stack import Commit, StackSnapshot, get_stack_snapshot
 
 
 def local_stack_or_none(

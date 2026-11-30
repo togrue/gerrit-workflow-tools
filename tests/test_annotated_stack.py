@@ -1,4 +1,4 @@
-"""Tests for core.annotated_stack — the shape log, show, edit and the enricher share."""
+"""Tests for core.stack.annotated — the shape log, show, edit and the enricher share."""
 
 from __future__ import annotations
 
@@ -7,16 +7,16 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.core.annotated_stack import (
-    annotate,
-    load_annotated_stack,
-)
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.git.rev_range import branches_needing_upstream, resolve_rev_range
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import commits_in_range
+from gerrit_workflow_tools.core.stack.annotated import (
+    annotate,
+    load_annotated_stack,
+)
+from gerrit_workflow_tools.core.stack.local_stack import commits_in_range
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, change_info_for_sha, stack_rows_mb_to_head
 

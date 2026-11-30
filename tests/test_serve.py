@@ -40,7 +40,7 @@ from gerrit_workflow_tools.core.reorder import ReorderRefusal, StackStep, rewrit
 from gerrit_workflow_tools.core.reorder_preview import PickConflict, PreviewUnavailable, first_conflict, swap_conflicts
 from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError
 from gerrit_workflow_tools.core.review_delta import patchset_delta_files
-from gerrit_workflow_tools.core.stack import Commit, read_commit_meta
+from gerrit_workflow_tools.core.stack.local_stack import Commit, read_commit_meta
 from gerrit_workflow_tools.server.api import GerApi
 from gerrit_workflow_tools.server.httpd import GerHttpServer, _Handler, failure_response
 from gerrit_workflow_tools.server.request import BadRequest, NoRoute

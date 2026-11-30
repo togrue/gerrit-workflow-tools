@@ -18,9 +18,9 @@ from gerrit_workflow_tools.core.attention_strategy import clear_attention_strate
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.extensions.registry import clear_extension_registry_cache
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.review_chain import member_attention_reasons
 from gerrit_workflow_tools.core.reviewer import ReviewerAccount
+from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.render.commit_row import attention_tokens
 from gerrit_workflow_tools.render.status_fmt import attention_text
 from tests.fixtures import trust_local_registries

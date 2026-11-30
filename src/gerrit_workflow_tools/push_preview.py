@@ -21,7 +21,7 @@ from gerrit_workflow_tools.core.push_reviewers import PushMark, needs_rest_assig
 from gerrit_workflow_tools.core.push_targets import NEW_CHANGE
 from gerrit_workflow_tools.core.push_unchanged import StateUpdate
 from gerrit_workflow_tools.core.reviewer import ReviewerStrategy
-from gerrit_workflow_tools.core.stack import Commit
+from gerrit_workflow_tools.core.stack.local_stack import Commit
 from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.push_input_line import KW_CHAIN_REVIEWERS
 from gerrit_workflow_tools.render.style import (

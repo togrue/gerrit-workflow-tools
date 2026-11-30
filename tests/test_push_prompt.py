@@ -15,7 +15,7 @@ import pytest
 
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_push import main as push_main
-from gerrit_workflow_tools.core.stack import commits_in_range
+from gerrit_workflow_tools.core.stack.local_stack import commits_in_range
 from gerrit_workflow_tools.push_input_line import parse
 from gerrit_workflow_tools.push_input_prompt import LINE_HELP
 from tests.change_store import ChangeStore

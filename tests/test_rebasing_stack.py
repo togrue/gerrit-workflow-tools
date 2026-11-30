@@ -11,15 +11,15 @@ import pytest
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_log import main as log_main
 from gerrit_workflow_tools.cli_push import main as push_main
-from gerrit_workflow_tools.core.annotated_stack import AnnotatedStack, load_annotated_stack
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.gerrit_change_status import PatchsetStatus
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.state import git_dir
 from gerrit_workflow_tools.core.rebase_next_step import rebase_refusal
 from gerrit_workflow_tools.core.rebase_state import RebaseStop, rebase_in_progress, rebase_progress
 from gerrit_workflow_tools.core.rebasing_stack import RebaseStep
 from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.core.stack.annotated import AnnotatedStack, load_annotated_stack
+from gerrit_workflow_tools.core.stack.change_status import PatchsetStatus
 from gerrit_workflow_tools.server.api import GerApi
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head

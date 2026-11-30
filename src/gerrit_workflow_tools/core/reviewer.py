@@ -14,7 +14,7 @@ from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest, p
 from gerrit_workflow_tools.core.gerrit.stack_context import stack_project
 from gerrit_workflow_tools.core.git.state import repo_toplevel
 from gerrit_workflow_tools.core.reviewers_strategy import default_reviewers_via_registry
-from gerrit_workflow_tools.core.stack import get_stack_snapshot
+from gerrit_workflow_tools.core.stack.local_stack import get_stack_snapshot
 
 
 @dataclass(frozen=True)

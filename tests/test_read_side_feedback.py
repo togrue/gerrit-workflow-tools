@@ -144,7 +144,7 @@ def test_log_advises_on_an_abandoned_change_and_marks_a_merged_one(
 
 def test_log_help_explains_every_status_token_it_can_print(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The legend comes from the tokens' one definition: every token the column can show is explained."""
-    from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
+    from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
     from gerrit_workflow_tools.render.status_fmt import code_review_token, patchset_token, verified_token
 
     def make_log_commit(

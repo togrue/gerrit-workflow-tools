@@ -20,7 +20,7 @@ ger fix [options] REF_OR_CHANGE
 
 ### Change resolution
 
-`REF_OR_CHANGE` is a **changeish** parsed by **`core/changeish.py`** — same grammar as `ger show` (git ref default; `change:<n>` for a Gerrit change number; triplet/URL for an exact pick). Full grammar: [change-and-commit-identifiers.md](../change-and-commit-identifiers.md).
+`REF_OR_CHANGE` is a **changeish** parsed by **`core/stack/changeish.py`** — same grammar as `ger show` (git ref default; `change:<n>` for a Gerrit change number; triplet/URL for an exact pick). Full grammar: [change-and-commit-identifiers.md](../change-and-commit-identifiers.md).
 
 It is then resolved by `resolve_stack_changeish` — the same path as [`ger edit`](edit.md),
 [`ger reword`](edit.md) and [`ger rebase`](rebase.md) — **to a commit on the local stack**, and

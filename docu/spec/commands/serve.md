@@ -313,7 +313,7 @@ For a view that draws the stack, each commit also says:
   commits above the newest merge can.
 - `fixup_of` — for an unsquashed `fixup!`/`squash!` commit, the id of the commit below it that it
   folds into: the nearest one with the subject it names, as `ger fix` writes it
-  (`core/stack.py`, `fixup_targets`); `null` for any other commit, and for a fixup whose original
+  (`core/stack/local_stack.py`, `fixup_targets`); `null` for any other commit, and for a fixup whose original
   is not below it.
 - `rebase` — while a rebase is underway (`rebase_in_progress`), the stack is the one `ger log`
   shows then: the commits on `HEAD` above the upstream, as they are now (a replayed or amended

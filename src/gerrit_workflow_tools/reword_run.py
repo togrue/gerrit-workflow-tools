@@ -16,7 +16,7 @@ from gerrit_workflow_tools.core.rebase_next_step import rebase_refusal
 from gerrit_workflow_tools.core.reword import message_from_edit, message_to_edit, reword_commit
 from gerrit_workflow_tools.core.rewrite_outcome import rewrite_outcome, stack_before
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import Commit, StackSnapshot
+from gerrit_workflow_tools.core.stack.local_stack import Commit, StackSnapshot
 from gerrit_workflow_tools.core.usage import Refusal
 from gerrit_workflow_tools.rebase_run import print_outcome
 

@@ -14,7 +14,7 @@ from gerrit_workflow_tools.core.git.run import (
     git,
     is_unknown_revision,
 )
-from gerrit_workflow_tools.core.stack import CommitMeta
+from gerrit_workflow_tools.core.stack.local_stack import CommitMeta
 
 
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -113,7 +113,7 @@ _SHOW_FORMAT = "%H%x00%P%x00%an%x00%ae%x00%aI%x00%B%x00"
 
 
 def show_commit_diff(cwd: Path | str | None, rev: str) -> ShownCommitDiff:
-    """:func:`commit_diff` and :func:`~gerrit_workflow_tools.core.stack.read_commit_meta` in one ``git show``.
+    """:func:`commit_diff` and ``local_stack.read_commit_meta`` in one ``git show``.
 
     Starting git is what costs on Windows: one call instead of four (resolve, parent, diff, message).
     A merge is diffed against its first parent, a root commit against the empty tree.

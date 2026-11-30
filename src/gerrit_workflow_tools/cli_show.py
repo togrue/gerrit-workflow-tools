@@ -20,8 +20,6 @@ from gerrit_workflow_tools.cli_attention import add_attention_query_args, show_r
 from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.cli_notes import print_resolution_note
 from gerrit_workflow_tools.cli_terminal import paged
-from gerrit_workflow_tools.core.annotated_targets import local_stack_or_none
-from gerrit_workflow_tools.core.changeish import change_label
 from gerrit_workflow_tools.core.ci.http import CiHttp
 from gerrit_workflow_tools.core.ci.service import CiContentService
 from gerrit_workflow_tools.core.comment_chains import COMMENT_SELECTIONS
@@ -37,7 +35,9 @@ from gerrit_workflow_tools.core.gerrit_show import (
 from gerrit_workflow_tools.core.git.commit_diff import numbered_diff
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import StackSnapshot, read_commit_meta
+from gerrit_workflow_tools.core.stack.annotated_targets import local_stack_or_none
+from gerrit_workflow_tools.core.stack.changeish import change_label
+from gerrit_workflow_tools.core.stack.local_stack import StackSnapshot, read_commit_meta
 from gerrit_workflow_tools.render.diff_text import diff_lines
 from gerrit_workflow_tools.render.download_meter import DownloadMeter
 from gerrit_workflow_tools.render.show_json import commit_json_payload

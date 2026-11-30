@@ -13,13 +13,11 @@ from typing import Any, TypeVar, cast
 from gerrit_workflow_tools import __version__
 from gerrit_workflow_tools.cli_common import failure_exit
 from gerrit_workflow_tools.core.agent_runbook import load_holds, plan_runbook
-from gerrit_workflow_tools.core.annotated_stack import load_stack_overview
 from gerrit_workflow_tools.core.attention import Attention, commit_needs_edit_attention
 from gerrit_workflow_tools.core.ci.content import introduced_fingerprints
 from gerrit_workflow_tools.core.comment_chains import COMMENT_SELECTIONS
 from gerrit_workflow_tools.core.comment_write import new_comment_state
 from gerrit_workflow_tools.core.config.keys import legacy_keys_notice
-from gerrit_workflow_tools.core.fixups import fixup_targets
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit.change_view import parse_gerrit_time
 from gerrit_workflow_tools.core.gerrit.rest import norm_change_id
@@ -38,7 +36,9 @@ from gerrit_workflow_tools.core.review_chain import host_from_web_base
 from gerrit_workflow_tools.core.review_checkout import find_review, staged_review
 from gerrit_workflow_tools.core.review_target import drafts_published_by, related_chain, related_chain_numbers
 from gerrit_workflow_tools.core.rewrite_refusal import review_here_refusal
-from gerrit_workflow_tools.core.stack import merge_commits, pinned_below
+from gerrit_workflow_tools.core.stack.annotated import load_stack_overview
+from gerrit_workflow_tools.core.stack.fixups import fixup_targets
+from gerrit_workflow_tools.core.stack.local_stack import merge_commits, pinned_below
 from gerrit_workflow_tools.core.step_outcome import current_outcome
 from gerrit_workflow_tools.render.agent_runbook import runbook_json
 from gerrit_workflow_tools.render.review_json import (

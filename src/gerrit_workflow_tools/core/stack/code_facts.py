@@ -26,7 +26,7 @@ class CodeFacts:
     """``git patch-id`` of each present single-parent commit with a non-empty diff."""
     built_on: frozenset[str] = frozenset()
     """Gerrit's current patch sets that are in the history of the local commit compared to them
-    (``core/patchset_history.py``): the ones a ``newer`` commit has not **diverged** from."""
+    (``core/stack/patchset_history.py``): the ones a ``newer`` commit has not **diverged** from."""
     files: dict[str, frozenset[str]] = field(default_factory=dict)
     """The files each present single-parent commit with a non-empty diff changes, from the same diff
     as its patch-id (a path git quotes is left out)."""

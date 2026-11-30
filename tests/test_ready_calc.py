@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from gerrit_workflow_tools.core.ready_calc import compute_ready
-from gerrit_workflow_tools.core.stack import commits_in_range, merge_base_with_target
+from gerrit_workflow_tools.core.stack.local_stack import commits_in_range, merge_base_with_target
+from gerrit_workflow_tools.core.stack.ready import compute_ready
 
 
 def test_compute_ready_stop_pattern_boundary_push_tip_before_block(stack_repo: Path) -> None:

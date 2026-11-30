@@ -25,7 +25,7 @@ from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionErro
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.git.tracked_changes import TrackedChanges, tracked_changes
 from gerrit_workflow_tools.core.rebase_next_step import rebase_refusal
-from gerrit_workflow_tools.core.stack import Commit, StackSnapshot, rewrite_base
+from gerrit_workflow_tools.core.stack.local_stack import Commit, StackSnapshot, rewrite_base
 from gerrit_workflow_tools.core.usage import UsageError
 
 
@@ -185,7 +185,7 @@ def pinned_target_refusal(
     """Why stack commit *target* may not be rewritten by *action*, because a merge pins it, or ``None``.
 
     The lowest *pinned* commits of the local stack *snapshot*
-    (:func:`~gerrit_workflow_tools.core.stack.pinned_count`) end at its newest merge. Rewriting one of
+    (:func:`~gerrit_workflow_tools.core.stack.local_stack.pinned_count`) end at its newest merge. Rewriting one of
     those means replaying that merge, which :func:`merge_replay_refusal` refuses; the commits above
     it rebase from the merge and stay rewritable. *action* is ``edit``, ``drop`` or
     ``fix``. Asks git nothing unless it refuses.

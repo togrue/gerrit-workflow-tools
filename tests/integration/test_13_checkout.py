@@ -16,7 +16,7 @@ import pytest
 from gerrit_workflow_tools.cli_checkout import main as ger_checkout_main
 from gerrit_workflow_tools.cli_push import main as ger_push_main
 from gerrit_workflow_tools.core.git.run import git, git_out
-from gerrit_workflow_tools.core.stack import get_stack_snapshot
+from gerrit_workflow_tools.core.stack.local_stack import get_stack_snapshot
 from tests.conftest import run_cli
 from tests.helpers import force_zero_change_trust_window
 from tests.integration.conftest import GerritIntegrationContext

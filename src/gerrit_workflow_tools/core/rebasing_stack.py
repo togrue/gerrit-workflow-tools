@@ -11,7 +11,7 @@ from enum import Enum
 from pathlib import Path
 
 from gerrit_workflow_tools.core.rebase_state import RebaseProgress, rebase_progress, stop_changes
-from gerrit_workflow_tools.core.stack import Commit, commits_in_range, read_commit_rows
+from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range, read_commit_rows
 
 
 class RebaseStep(Enum):

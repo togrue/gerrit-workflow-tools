@@ -18,7 +18,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from gerrit_workflow_tools.core.changeish import as_change_only
+from gerrit_workflow_tools.core.stack.changeish import as_change_only
 from gerrit_workflow_tools.core.votes import VOTE_HELP
 
 

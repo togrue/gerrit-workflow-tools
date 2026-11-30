@@ -10,9 +10,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from gerrit_workflow_tools.core.attention import Attention
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.inbox import OUTGOING, InboxSection
 from gerrit_workflow_tools.core.review_chain import ReviewChain, format_age
+from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.render.status_fmt import (
     AUTHOR,

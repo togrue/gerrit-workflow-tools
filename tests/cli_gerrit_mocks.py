@@ -11,9 +11,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from gerrit_workflow_tools.core.change_id import parse_change_id_footer
 from gerrit_workflow_tools.core.git.run import git_out
-from gerrit_workflow_tools.core.stack import Commit, commits_in_range, merge_base_with_target
+from gerrit_workflow_tools.core.stack.change_id import parse_change_id_footer
+from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range, merge_base_with_target
 
 
 def change_info_for_sha(

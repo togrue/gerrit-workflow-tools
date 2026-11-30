@@ -10,16 +10,16 @@ from pathlib import Path
 
 from gerrit_workflow_tools.cli_common import refresh_requested
 from gerrit_workflow_tools.cli_logging import configure_logging
-from gerrit_workflow_tools.core.annotated_stack import annotate
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.git.editor import resolve_git_editor, run_git_editor
 from gerrit_workflow_tools.core.git.run import GitError
-from gerrit_workflow_tools.core.ready_strategy import blocked_shas_for_stack
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import Commit, read_commit_rows
+from gerrit_workflow_tools.core.stack.annotated import annotate
+from gerrit_workflow_tools.core.stack.change_status import LogCommit
+from gerrit_workflow_tools.core.stack.local_stack import Commit, read_commit_rows
+from gerrit_workflow_tools.core.stack.ready_strategy import blocked_shas_for_stack
 from gerrit_workflow_tools.core.upstream_moved import merged_with_same_code
 from gerrit_workflow_tools.render.stack_log import READY_BOUNDARY_MARKER
 from gerrit_workflow_tools.render.status_fmt import (

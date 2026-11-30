@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Literal
 
 from gerrit_workflow_tools.cli_terminal import stdin_is_terminal
-from gerrit_workflow_tools.core.fixups import UNSQUASHED_FIXUP_ADVICE
 from gerrit_workflow_tools.core.git.editor import module_editor_command
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.rebase_abort import abort_loss, keep_uncommitted
@@ -31,7 +30,8 @@ from gerrit_workflow_tools.core.rewrite_outcome import (
 )
 from gerrit_workflow_tools.core.rewrite_refusal import history_rewrite_refusal, merge_replay_refusal
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import Commit, read_commit_rows
+from gerrit_workflow_tools.core.stack.fixups import UNSQUASHED_FIXUP_ADVICE
+from gerrit_workflow_tools.core.stack.local_stack import Commit, read_commit_rows
 from gerrit_workflow_tools.core.step_outcome import record_outcome
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.core.words import counted

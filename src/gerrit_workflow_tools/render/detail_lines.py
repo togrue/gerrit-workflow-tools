@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from gerrit_workflow_tools.core.ci.links import CiPipeline, CiVerdict
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
+from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.render.style import (
     ANSI_DIM,
     ANSI_DIM_GRAY,

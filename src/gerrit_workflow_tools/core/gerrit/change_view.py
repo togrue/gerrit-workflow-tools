@@ -14,9 +14,9 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import quote
 
-from gerrit_workflow_tools.core.changeish import Changeish
 from gerrit_workflow_tools.core.gerrit.change_queries import change_freshness_key
 from gerrit_workflow_tools.core.reviewer import ReviewerAccount, reviewer_accounts_from_change_info
+from gerrit_workflow_tools.core.stack.changeish import Changeish
 
 
 def parse_gerrit_time(raw: object) -> datetime | None:

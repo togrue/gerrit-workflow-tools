@@ -27,8 +27,8 @@ from gerrit_workflow_tools.core.attention import (
 )
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.change_view import parse_gerrit_time
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.git.state import Worktree
+from gerrit_workflow_tools.core.stack.change_status import LogCommit
 
 
 EditAttentionMode = Literal["resume", "next", "first"]

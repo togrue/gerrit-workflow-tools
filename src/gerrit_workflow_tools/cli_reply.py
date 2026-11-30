@@ -20,8 +20,6 @@ from gerrit_workflow_tools.cli_args import (
     read_message,
 )
 from gerrit_workflow_tools.cli_common import ExitCode, confirm_publish, init_cli_runtime, run_cli_command
-from gerrit_workflow_tools.core.annotated_stack import annotate
-from gerrit_workflow_tools.core.changeish import as_change_only
 from gerrit_workflow_tools.core.comment_chain import InlineComment
 from gerrit_workflow_tools.core.comment_chains import (
     ChainRef,
@@ -37,6 +35,8 @@ from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit_show import gerrit_rest_key, resolve_show_targets
 from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.core.stack.annotated import annotate
+from gerrit_workflow_tools.core.stack.changeish import as_change_only
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.core.votes import parse_votes
 from gerrit_workflow_tools.core.words import counted

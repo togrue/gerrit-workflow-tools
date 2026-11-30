@@ -16,15 +16,15 @@ from gerrit_workflow_tools.cli_args import (
 )
 from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.cli_notes import print_resolution_note
-from gerrit_workflow_tools.core.annotated_targets import annotate_targets, local_stack_or_none
 from gerrit_workflow_tools.core.attention import Attention
 from gerrit_workflow_tools.core.ci.content import BodyMode, CiContent, CiContentError
 from gerrit_workflow_tools.core.ci.http import CiHttp
 from gerrit_workflow_tools.core.ci.service import CiContentService
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.gerrit_show import resolve_show_targets
+from gerrit_workflow_tools.core.stack.annotated_targets import annotate_targets, local_stack_or_none
+from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.render.ci_content import (
     ci_content_json,
     format_ci_section_human,

@@ -19,11 +19,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.git.state import configured_upstream_abbrev
 from gerrit_workflow_tools.core.reorder_preview import PickConflict, PickStop, PreviewUnavailable, replay_conflict
-from gerrit_workflow_tools.core.stack import Commit
+from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
+from gerrit_workflow_tools.core.stack.local_stack import Commit
 from gerrit_workflow_tools.core.words import counted
 
 

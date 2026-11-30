@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
 from gerrit_workflow_tools.core.attention import Attention
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
+from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.render.status_fmt import (
     MERGED,
     PRIVATE,

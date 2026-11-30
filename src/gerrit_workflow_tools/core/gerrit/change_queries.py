@@ -13,7 +13,6 @@ from functools import partial
 from typing import Any
 from urllib.parse import quote
 
-from gerrit_workflow_tools.core.changeish import Changeish, parse
 from gerrit_workflow_tools.core.gerrit.rest import (
     LOG_QUERY_OPTIONS,
     GerritApiError,
@@ -22,6 +21,7 @@ from gerrit_workflow_tools.core.gerrit.rest import (
     parallel_map,
     pick_change_from_query_result,
 )
+from gerrit_workflow_tools.core.stack.changeish import Changeish, parse
 
 
 logger = logging.getLogger(__name__)

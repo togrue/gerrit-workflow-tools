@@ -25,7 +25,7 @@ PKG_DIR = Path(__file__).resolve().parents[1] / "src" / PKG
 
 
 def _modules() -> dict[str, Path]:
-    """Package-relative path (``core/stack.py``) → file, for every module in the package."""
+    """Package-relative path (``core/stack/local_stack.py``) → file, for every module in the package."""
     return {p.relative_to(PKG_DIR).as_posix(): p for p in sorted(PKG_DIR.rglob("*.py"))}
 
 
@@ -123,8 +123,8 @@ def test_core_imports_only_core() -> None:
 # The bottom of core: every other module may use these, they use nothing above them.
 SUBSTRATE = {
     "core/call_trace.py",
-    "core/change_id.py",
-    "core/changeish.py",
+    "core/stack/change_id.py",
+    "core/stack/changeish.py",
     "core/config/settings.py",
     "core/config/_listing.py",
     "core/config/keys.py",
@@ -232,8 +232,8 @@ CONCEPTS = [
     Concept(
         name="git log record separator (%x1e)",
         pattern=r"x1e",
-        owners={"core/stack.py": "reads commit rows"},
-        fix="Read commit rows through core/stack.py instead of formatting and splitting `git log` yourself.",
+        owners={"core/stack/local_stack.py": "reads commit rows"},
+        fix="Read commit rows through core/stack/local_stack.py; do not format and split `git log` yourself.",
     ),
     Concept(
         name="subprocess",
@@ -418,13 +418,14 @@ def _interfaces() -> dict[str, set[str]]:
 # A deep package does a lot behind few names.
 INTERFACE_BASELINE: dict[str, int] = {
     "(root)": 5,
-    "core": 306,
+    "core": 264,
     "core/ci": 22,
     "core/config": 19,
     "core/extensions": 6,
     "core/gerrit": 67,
     "core/gerrit/cache": 6,
     "core/git": 53,
+    "core/stack": 70,
     "render": 73,
     "server": 8,
 }
@@ -476,10 +477,7 @@ def test_private_modules_stay_in_their_package() -> None:
 # belong in exists (docu/architecture.md § Consolidation backlog: packages by concept).
 PUBLIC_INTERNAL_DEBT: dict[str, str] = {
     "core/attention_strategy.py": "packages by concept",
-    "core/code_facts.py": "packages by concept",
     "core/local_comments.py": "packages by concept",
-    "core/patchset_history.py": "packages by concept",
-    "core/ready_calc.py": "packages by concept",
     "core/replay_session.py": "packages by concept",
     "core/review_chain_graph.py": "packages by concept",
     "core/review_worktree.py": "packages by concept",
@@ -534,8 +532,8 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/cli_rebase.py": 3,
     "src/gerrit_workflow_tools/cli_reply.py": 2,
     "src/gerrit_workflow_tools/cli_review.py": 4,
-    "src/gerrit_workflow_tools/core/annotated_stack.py": 2,
-    "src/gerrit_workflow_tools/core/annotated_targets.py": 1,
+    "src/gerrit_workflow_tools/core/stack/annotated.py": 2,
+    "src/gerrit_workflow_tools/core/stack/annotated_targets.py": 1,
     "src/gerrit_workflow_tools/core/attention_strategy.py": 1,
     "src/gerrit_workflow_tools/core/call_trace.py": 1,
     "src/gerrit_workflow_tools/core/change_checkout.py": 1,
@@ -561,8 +559,8 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/push_checks.py": 1,
     "src/gerrit_workflow_tools/core/push_options.py": 1,
     "src/gerrit_workflow_tools/core/push_reviewers.py": 3,
-    "src/gerrit_workflow_tools/core/ready_calc.py": 2,
-    "src/gerrit_workflow_tools/core/ready_strategy.py": 2,
+    "src/gerrit_workflow_tools/core/stack/ready.py": 2,
+    "src/gerrit_workflow_tools/core/stack/ready_strategy.py": 2,
     "src/gerrit_workflow_tools/core/reorder.py": 1,
     "src/gerrit_workflow_tools/core/reorder_preview.py": 2,
     "src/gerrit_workflow_tools/core/review_chain.py": 2,

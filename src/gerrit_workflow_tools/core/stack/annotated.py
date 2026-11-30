@@ -30,15 +30,15 @@ from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolution
 from gerrit_workflow_tools.core.gerrit.narrowing import resolution_from_change_rows
 from gerrit_workflow_tools.core.gerrit.rest import GerritUnavailableError
 from gerrit_workflow_tools.core.gerrit.service import GerritService
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus, local_log_commit
 from gerrit_workflow_tools.core.git.rev_range import resolve_rev_range
 from gerrit_workflow_tools.core.git.run import GitError, git
 from gerrit_workflow_tools.core.git.upstream import NeedsUpstreamError
-from gerrit_workflow_tools.core.ready_strategy import blocked_shas_for_stack, change_ids_push_adds
 from gerrit_workflow_tools.core.rebase_state import RebaseProgress, rebase_progress
 from gerrit_workflow_tools.core.rebasing_stack import RebasingStack, load_rebasing_stack
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import Commit, commits_in_range, upstream_tracking_tip_and_display
+from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus, local_log_commit
+from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range, upstream_tracking_tip_and_display
+from gerrit_workflow_tools.core.stack.ready_strategy import blocked_shas_for_stack, change_ids_push_adds
 from gerrit_workflow_tools.core.upstream_moved import UpstreamMoved, merged_same, upstream_moved
 
 
@@ -61,9 +61,9 @@ class AnnotatedStack:
     reports this, once."""
     blocker: LogCommit | None = None
     """The commit that holds the chain back (:attr:`LogCommit.blocks_chain`), which may be one
-    below :attr:`commits` when they were judged in the local stack (``core/annotated_targets.py``)."""
+    below :attr:`commits` when they were judged in the local stack (``core/stack/annotated_targets.py``)."""
     around: list[LogCommit] = field(default_factory=list)
-    """The local stack :attr:`commits` were judged within (``core/annotated_targets.py``), annotated
+    """The local stack :attr:`commits` were judged within (``core/stack/annotated_targets.py``), annotated
     as well; empty when they were judged on their own."""
 
     def __bool__(self) -> bool:
@@ -212,7 +212,7 @@ def load_annotated_stack(  # noqa: PLR0913
     ``first_parent=False`` for ``--follow-merges``.
 
     *rows* are the local stack's commit rows when the caller has read them already
-    (:func:`~gerrit_workflow_tools.core.stack.get_stack_snapshot`): with no *rev_range* they are
+    (:func:`~gerrit_workflow_tools.core.stack.local_stack.get_stack_snapshot`): with no *rev_range* they are
     annotated instead of read again, unless a rebase is underway, whose stack is its own.
 
     Returns an empty stack when the range holds no commits — deciding whether that is an

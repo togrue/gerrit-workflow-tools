@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from gerrit_workflow_tools.core.ci.links import CiLink, CiPatchset, CiPipeline
-from gerrit_workflow_tools.core.code_facts import (
+from gerrit_workflow_tools.core.reviewer import ReviewerAccount
+from gerrit_workflow_tools.core.stack.code_facts import (
     CodeChange,
     CodeFacts,
     code_change,
@@ -17,13 +18,12 @@ from gerrit_workflow_tools.core.code_facts import (
     norm_sha,
     read_code_facts,
 )
-from gerrit_workflow_tools.core.patchset_history import built_on
-from gerrit_workflow_tools.core.reviewer import ReviewerAccount
+from gerrit_workflow_tools.core.stack.patchset_history import built_on
 
 
 if TYPE_CHECKING:
     from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
-    from gerrit_workflow_tools.core.stack import Commit
+    from gerrit_workflow_tools.core.stack.local_stack import Commit
 
 
 class PatchsetStatus(str, Enum):

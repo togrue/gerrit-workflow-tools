@@ -35,8 +35,8 @@ from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.extensions.registry import SOURCE_DIGEST
 from gerrit_workflow_tools.core.extensions.trust import source_digest
 from gerrit_workflow_tools.core.gerrit.rest import parallel_map
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.git.state import repo_toplevel
+from gerrit_workflow_tools.core.stack.change_status import LogCommit
 
 
 logger = logging.getLogger(__name__)

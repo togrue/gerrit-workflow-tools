@@ -12,7 +12,7 @@ import pytest
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_push import main as push_main
 from gerrit_workflow_tools.core.git.run import git
-from gerrit_workflow_tools.core.stack import Commit, commits_in_range
+from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range
 from gerrit_workflow_tools.push_input_line import parse as parse_push_options_line
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import at_older_patchsets, build_details_by_change_id, web_edit

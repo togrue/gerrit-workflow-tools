@@ -9,12 +9,12 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from gerrit_workflow_tools.core.changeish import CHANGE_ID_RE
 from gerrit_workflow_tools.core.git.run import GitError, git_out
+from gerrit_workflow_tools.core.stack.changeish import CHANGE_ID_RE
 
 
 # Gerrit Change-Id line value: I + 40 hex digits, either case. The grammar itself lives in
-# core.changeish; this alias keeps footer validation reading naturally at its call sites.
+# core.stack.changeish; this alias keeps footer validation reading naturally at its call sites.
 CHANGE_ID_VALUE_RE = CHANGE_ID_RE
 
 # Footer line: the trailer key is case-insensitive (as git treats trailer keys), and the
