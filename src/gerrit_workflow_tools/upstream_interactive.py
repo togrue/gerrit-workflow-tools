@@ -1,4 +1,4 @@
-"""Asking for a missing upstream at a terminal: the CLI side of ``core/upstream.py``."""
+"""Asking for a missing upstream at a terminal: the CLI side of ``core/git/upstream.py``."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ from pathlib import Path
 
 from gerrit_workflow_tools.cli_terminal import prompt_toolkit_can_run
 from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
-from gerrit_workflow_tools.core.git_run import GitError, git
-from gerrit_workflow_tools.core.git_state import configured_upstream_abbrev, is_detached_head
-from gerrit_workflow_tools.core.upstream import (
+from gerrit_workflow_tools.core.git.run import GitError, git
+from gerrit_workflow_tools.core.git.state import configured_upstream_abbrev, is_detached_head
+from gerrit_workflow_tools.core.git.upstream import (
     MissingUpstreamError,
     NeedsUpstreamError,
     branch_has_upstream,

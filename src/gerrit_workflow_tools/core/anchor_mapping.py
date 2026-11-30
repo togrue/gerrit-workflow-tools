@@ -20,8 +20,8 @@ from pathlib import Path
 
 from gerrit_workflow_tools.core.comment_anchor import Anchor, CommentLocation, CommentRange, blob_of
 from gerrit_workflow_tools.core.comment_chain import ContextLine
-from gerrit_workflow_tools.core.git_run import git
-from gerrit_workflow_tools.core.git_state import repo_toplevel
+from gerrit_workflow_tools.core.git.run import git
+from gerrit_workflow_tools.core.git.state import repo_toplevel
 
 
 _EMPTY_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"

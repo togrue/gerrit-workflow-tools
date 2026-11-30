@@ -17,7 +17,7 @@ import pytest
 from gerrit_workflow_tools.cli_fix import main as ger_fix_main
 from gerrit_workflow_tools.cli_resolve import main as ger_resolve_main
 from gerrit_workflow_tools.cli_show import main as ger_show_main
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git.run import git, git_out
 from tests.helpers import force_zero_change_trust_window
 from tests.integration.conftest import GerritIntegrationContext
 from tests.integration.gerrit_http import GerritHttpSession

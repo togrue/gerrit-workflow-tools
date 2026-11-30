@@ -136,7 +136,7 @@ def test_version(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_cache_without_a_subcommand_is_info(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from gerrit_workflow_tools.core.git_run import git
+    from gerrit_workflow_tools.core.git.run import git
 
     git("config", "ger.webUrl", "https://g.example", cwd=stack_repo)
     code, out, err = _run_ger(stack_repo, ["cache"], monkeypatch)

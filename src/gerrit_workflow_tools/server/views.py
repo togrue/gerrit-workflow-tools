@@ -24,8 +24,9 @@ from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolution
 from gerrit_workflow_tools.core.gerrit.change_view import parse_gerrit_time
 from gerrit_workflow_tools.core.gerrit.rest import norm_change_id
 from gerrit_workflow_tools.core.gerrit_show import load_shown_commits, resolve_show_targets
-from gerrit_workflow_tools.core.git_run import commit_sha_or_none
-from gerrit_workflow_tools.core.git_state import rebase_underway
+from gerrit_workflow_tools.core.git.run import commit_sha_or_none
+from gerrit_workflow_tools.core.git.state import rebase_underway
+from gerrit_workflow_tools.core.git.upstream import branch_has_upstream
 from gerrit_workflow_tools.core.http_connect import CONNECT_TIMEOUT
 from gerrit_workflow_tools.core.inbox import RebaseHeadline, load_inbox, pick_headline, project_scope
 from gerrit_workflow_tools.core.push_checks import push_blocked
@@ -39,7 +40,6 @@ from gerrit_workflow_tools.core.review_target import drafts_published_by, relate
 from gerrit_workflow_tools.core.rewrite_refusal import review_here_refusal
 from gerrit_workflow_tools.core.stack import merge_commits, pinned_below
 from gerrit_workflow_tools.core.step_outcome import current_outcome
-from gerrit_workflow_tools.core.upstream import branch_has_upstream
 from gerrit_workflow_tools.render.agent_runbook import runbook_json
 from gerrit_workflow_tools.render.review_json import (
     chain_json,

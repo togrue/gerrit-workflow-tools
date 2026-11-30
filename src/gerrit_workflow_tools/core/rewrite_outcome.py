@@ -14,7 +14,7 @@ from gerrit_workflow_tools.core.config.settings import ConfigError
 from gerrit_workflow_tools.core.fixups import fixed_subject, is_unsquashed_fixup
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.git_run import git_out
+from gerrit_workflow_tools.core.git.run import git_out
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack import Commit, commits_in_range, get_stack_snapshot, read_commit_rows
 

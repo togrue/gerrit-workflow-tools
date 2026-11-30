@@ -18,8 +18,8 @@ from gerrit_workflow_tools.cli_log import main as log_main
 from gerrit_workflow_tools.cli_push import main as push_main
 from gerrit_workflow_tools.core.config.write import set_branch_config
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
-from gerrit_workflow_tools.core.git_run import git, git_out
-from gerrit_workflow_tools.core.git_state import git_dir
+from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.git.state import git_dir
 from gerrit_workflow_tools.core.ready_calc import compute_ready
 from gerrit_workflow_tools.core.stack import Commit, commits_in_range
 from gerrit_workflow_tools.core.step_outcome import last_outcome
@@ -1208,7 +1208,7 @@ def test_push_error_not_rebased_exits(stack_repo: Path, monkeypatch: pytest.Monk
 
 
 def test_push_warn_policy_skips_when_fetch_impossible(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from gerrit_workflow_tools.core.git_run import GitError
+    from gerrit_workflow_tools.core.git.run import GitError
 
     def git_fetch_fail(*args, **kwargs):
         if args and args[0] == "fetch":

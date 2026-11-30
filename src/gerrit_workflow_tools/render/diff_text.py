@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from gerrit_workflow_tools.core.commit_diff import DiffLine
+from gerrit_workflow_tools.core.git.commit_diff import DiffLine
 from gerrit_workflow_tools.render.style import ANSI_BOLD, ANSI_CYAN, ANSI_DIM, ANSI_GREEN, ANSI_RED, color_text
 
 

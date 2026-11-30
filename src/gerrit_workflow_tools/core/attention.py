@@ -16,7 +16,7 @@ from pathlib import Path
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.fixups import is_unsquashed_fixup
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
-from gerrit_workflow_tools.core.git_run import GitError
+from gerrit_workflow_tools.core.git.run import GitError
 
 
 class NoEditAttentionError(GitError):

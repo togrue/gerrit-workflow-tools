@@ -14,7 +14,7 @@ from gerrit_workflow_tools.cli_inbox import main as inbox_main
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.rest import LIGHT_QUERY_OPTIONS, LOG_QUERY_OPTIONS
 from gerrit_workflow_tools.core.gerrit.service import GerritService
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.inbox import (
     DEFAULT_OUTGOING_QUERY,
     DEFAULT_TO_REVIEW_QUERY,

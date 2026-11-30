@@ -10,7 +10,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager, redirect_stdout
 from typing import TextIO, TypeVar
 
-from gerrit_workflow_tools.core.git_editor import run_git_pager
+from gerrit_workflow_tools.core.git.editor import run_git_pager
 
 
 _T = TypeVar("_T")

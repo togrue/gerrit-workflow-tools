@@ -13,7 +13,7 @@ import shutil
 from pathlib import Path
 
 import gerrit_workflow_tools
-from gerrit_workflow_tools.core.git_editor import run_editor_cli
+from gerrit_workflow_tools.core.git.editor import run_editor_cli
 from gerrit_workflow_tools.core.usage import UsageError
 
 

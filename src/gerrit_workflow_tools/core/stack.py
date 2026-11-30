@@ -10,7 +10,7 @@ from pathlib import Path
 
 from gerrit_workflow_tools.core.change_id import parse_change_id_footer, validate_change_id_value
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.git_run import (
+from gerrit_workflow_tools.core.git.run import (
     GitError,
     commit_sha_or_none,
     git,
@@ -18,8 +18,8 @@ from gerrit_workflow_tools.core.git_run import (
     is_unknown_revision,
     unknown_revision_error,
 )
-from gerrit_workflow_tools.core.git_state import configured_upstream_abbrev, resolve_branch_for_branch_config
-from gerrit_workflow_tools.core.upstream import gone_upstream, missing_upstream_error
+from gerrit_workflow_tools.core.git.state import configured_upstream_abbrev, resolve_branch_for_branch_config
+from gerrit_workflow_tools.core.git.upstream import gone_upstream, missing_upstream_error
 
 
 logger = logging.getLogger(__name__)

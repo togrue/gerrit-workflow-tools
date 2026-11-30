@@ -21,8 +21,8 @@ from gerrit_workflow_tools.core.ci.content import CiContent, CiFinding, introduc
 from gerrit_workflow_tools.core.comment_chain import CommentChain
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
 from gerrit_workflow_tools.core.gerrit_show import ShownCommit
-from gerrit_workflow_tools.core.git_run import GitError
-from gerrit_workflow_tools.core.git_state import git_dir
+from gerrit_workflow_tools.core.git.run import GitError
+from gerrit_workflow_tools.core.git.state import git_dir
 
 
 _HOLD_FILE = ("ger", "agent-hold.json")

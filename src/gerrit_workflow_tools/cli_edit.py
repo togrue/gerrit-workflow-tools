@@ -32,8 +32,8 @@ from gerrit_workflow_tools.core.edit_attention_walk import (
     resolve_first_edit_attention_sha,
 )
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
-from gerrit_workflow_tools.core.git_run import git_out
-from gerrit_workflow_tools.core.git_state import rebase_underway
+from gerrit_workflow_tools.core.git.run import git_out
+from gerrit_workflow_tools.core.git.state import rebase_underway
 from gerrit_workflow_tools.core.rebase_next_step import attention_stop_hint, rebase_refusal
 from gerrit_workflow_tools.core.rebase_state import RebaseAction, unmerged_paths
 from gerrit_workflow_tools.core.review_checkout import staged_review_refusal

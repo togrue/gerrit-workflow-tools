@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from gerrit_workflow_tools.core.git_run import (
+from gerrit_workflow_tools.core.git.run import (
     GitError,
     UnknownRevisionError,
     commit_sha_or_none,

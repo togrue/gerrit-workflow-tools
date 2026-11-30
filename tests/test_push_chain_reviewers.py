@@ -15,7 +15,7 @@ import pytest
 
 from gerrit_workflow_tools.cli_push import main as push_main
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.push_reviewers import chain_people
 from gerrit_workflow_tools.core.stack import Commit, commits_in_range
 from tests.change_store import ChangeStore

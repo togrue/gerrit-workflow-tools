@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Literal
 
 from gerrit_workflow_tools.core.config.keys import ConfigScope, current_key, gerrit_host_key, legacy_key
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 
 
 @dataclass(frozen=True)

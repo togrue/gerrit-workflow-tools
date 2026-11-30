@@ -14,7 +14,7 @@ from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.credentials import GerritAuth, gerrit_auth_from_settings
 from gerrit_workflow_tools.core.gerrit.event_source import discover_ssh_target
 from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from tests.conftest import run_cli
 
 

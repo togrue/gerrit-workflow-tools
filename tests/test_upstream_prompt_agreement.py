@@ -21,7 +21,7 @@ from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_log import main as log_main
 from gerrit_workflow_tools.cli_reply import main as reply_main
 from gerrit_workflow_tools.cli_show import main as show_main
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from tests.change_store import ChangeStore
 from tests.conftest import run_cli
 

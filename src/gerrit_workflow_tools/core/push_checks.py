@@ -28,8 +28,8 @@ from gerrit_workflow_tools.core.gerrit_change_status import (
     overlay_code_facts,
     patchset_status,
 )
-from gerrit_workflow_tools.core.git_run import GitError, UnknownRevisionError, git_out
-from gerrit_workflow_tools.core.git_state import am_underway, current_branch, rebase_underway
+from gerrit_workflow_tools.core.git.run import GitError, UnknownRevisionError, git_out
+from gerrit_workflow_tools.core.git.state import am_underway, current_branch, rebase_underway
 from gerrit_workflow_tools.core.push_reviewers import chain_people
 from gerrit_workflow_tools.core.push_targets import NextPatchset, next_patchsets
 from gerrit_workflow_tools.core.push_unchanged import AbandonedChange, OutdatedChange, UnchangedChange

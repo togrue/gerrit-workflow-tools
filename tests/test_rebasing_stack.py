@@ -14,8 +14,8 @@ from gerrit_workflow_tools.cli_push import main as push_main
 from gerrit_workflow_tools.core.annotated_stack import AnnotatedStack, load_annotated_stack
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit_change_status import PatchsetStatus
-from gerrit_workflow_tools.core.git_run import git, git_out
-from gerrit_workflow_tools.core.git_state import git_dir
+from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.git.state import git_dir
 from gerrit_workflow_tools.core.rebase_next_step import rebase_refusal
 from gerrit_workflow_tools.core.rebase_state import RebaseStop, rebase_in_progress, rebase_progress
 from gerrit_workflow_tools.core.rebasing_stack import RebaseStep

@@ -8,7 +8,7 @@ import pytest
 
 from gerrit_workflow_tools.core.anchor_mapping import Hunk, MappedLines, blob_hunks, map_lines, place_anchor
 from gerrit_workflow_tools.core.comment_anchor import Anchor, anchor_at, fit_to_file, parse_location
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git.run import git, git_out
 
 
 LINES = [f"line {n}" for n in range(1, 11)]

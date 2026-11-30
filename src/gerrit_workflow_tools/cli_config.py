@@ -18,7 +18,7 @@ from gerrit_workflow_tools.core.config.editor_file import (
 from gerrit_workflow_tools.core.config.form import resolve_config_form
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.config.write import apply_config_write, migrate_legacy_keys, scope_unscoped_secrets
-from gerrit_workflow_tools.core.git_editor import run_git_editor
+from gerrit_workflow_tools.core.git.editor import run_git_editor
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.core.words import counted
 

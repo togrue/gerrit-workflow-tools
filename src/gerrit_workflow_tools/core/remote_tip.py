@@ -7,8 +7,8 @@ import logging
 from pathlib import Path
 
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.git_run import GitError, git, git_out
-from gerrit_workflow_tools.core.git_state import current_branch, effective_gerrit_destination_branch
+from gerrit_workflow_tools.core.git.run import GitError, git, git_out
+from gerrit_workflow_tools.core.git.state import current_branch, effective_gerrit_destination_branch
 
 
 logger = logging.getLogger(__name__)

@@ -18,8 +18,8 @@ from gerrit_workflow_tools.cli_edit import (
 from gerrit_workflow_tools.cli_rebase import main as rebase_main
 from gerrit_workflow_tools.core.attention_cursor import AttentionCursors
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.git_run import git, git_out
-from gerrit_workflow_tools.core.git_state import Worktree
+from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.git.state import Worktree
 from gerrit_workflow_tools.core.run_context import RunContext
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head
@@ -67,7 +67,7 @@ def test_resolve_first_edit_attention_oldest_ci_failed(web_stack_repo: Path, mon
 
 
 def test_resolve_first_edit_attention_none_when_green(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from gerrit_workflow_tools.core.git_run import GitError
+    from gerrit_workflow_tools.core.git.run import GitError
 
     _configure_repo(stack_repo)
     rows = stack_rows_mb_to_head(stack_repo)
@@ -114,7 +114,7 @@ def test_edit_bare_resume_starts_at_oldest(web_stack_repo: Path, monkeypatch: py
     code, _out, err = run_cli(web_stack_repo, edit_main, [], monkeypatch, gerrit=ChangeStore(details))
     assert code == 0, err
     assert captured["short_sha"] == rows[0].short_sha
-    from gerrit_workflow_tools.core.git_state import resolve_working_branch
+    from gerrit_workflow_tools.core.git.state import resolve_working_branch
 
     settings = Settings.from_cwd(web_stack_repo)
     branch = resolve_working_branch(web_stack_repo, settings=settings)
@@ -264,7 +264,7 @@ def test_edit_ambiguous_change_id_exits_ambiguous(dup_repo: Path, monkeypatch: p
 def test_edit_rejects_a_commit_below_the_stack(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """`ger edit` rewrites a stack commit, so the upstream tip is out of range."""
     from gerrit_workflow_tools.cli_common import ExitCode
-    from gerrit_workflow_tools.core.git_run import git_out
+    from gerrit_workflow_tools.core.git.run import git_out
 
     upstream_tip = git_out("rev-parse", "@{upstream}", cwd=stack_repo)
     code, _out, err = run_cli(stack_repo, edit_main, [upstream_tip], monkeypatch)

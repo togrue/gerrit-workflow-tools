@@ -17,8 +17,8 @@ from gerrit_workflow_tools.core.attention import (
 )
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
-from gerrit_workflow_tools.core.git_run import GitError, git
-from gerrit_workflow_tools.core.rev_range import resolve_rev_range
+from gerrit_workflow_tools.core.git.rev_range import resolve_rev_range
+from gerrit_workflow_tools.core.git.run import GitError, git
 from gerrit_workflow_tools.core.run_context import RunContext
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import change_info_for_sha

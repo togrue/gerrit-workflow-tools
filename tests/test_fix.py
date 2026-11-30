@@ -8,7 +8,7 @@ import pytest
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_fix import main as ger_fix_main
 from gerrit_workflow_tools.core.change_id import extract_valid_change_id
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git.run import git, git_out
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import change_info_for_sha
 from tests.conftest import run_cli

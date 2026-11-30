@@ -17,8 +17,8 @@ from gerrit_workflow_tools.core.ci.http import CiHttp
 from gerrit_workflow_tools.core.gerrit.event_source import EventSource
 from gerrit_workflow_tools.core.gerrit.event_stream import EventStream, StreamState, StreamStatus
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
-from gerrit_workflow_tools.core.git_run import GitError
-from gerrit_workflow_tools.core.git_state import repo_toplevel
+from gerrit_workflow_tools.core.git.run import GitError
+from gerrit_workflow_tools.core.git.state import repo_toplevel
 from gerrit_workflow_tools.server.activity import Activity, follow_events
 from gerrit_workflow_tools.server.api import PREFIX, GerApi
 from gerrit_workflow_tools.server.httpd import GerHttpServer

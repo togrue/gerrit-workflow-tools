@@ -13,7 +13,7 @@ from gerrit_workflow_tools.cli_log import main as log_main
 from gerrit_workflow_tools.cli_rebase import main as rebase_main
 from gerrit_workflow_tools.core import reorder_preview
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.reorder_preview import PickStop
 from gerrit_workflow_tools.core.stack import get_stack_snapshot
 from gerrit_workflow_tools.core.upstream_moved import UpstreamMoved, upstream_moved

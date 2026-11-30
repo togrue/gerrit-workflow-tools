@@ -25,10 +25,10 @@ from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeAmbiguousError, ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest
 from gerrit_workflow_tools.core.gerrit.stack_context import NoWorkingBranchError
-from gerrit_workflow_tools.core.git_run import GitError, UnknownRevisionError
+from gerrit_workflow_tools.core.git.run import GitError, UnknownRevisionError
+from gerrit_workflow_tools.core.git.upstream import NeedsUpstreamError
 from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.upstream import NeedsUpstreamError
 from gerrit_workflow_tools.core.usage import Refusal, UsageError
 from gerrit_workflow_tools.registry_trust_prompt import settle_registry_trust
 from gerrit_workflow_tools.render.style import (

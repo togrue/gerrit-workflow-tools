@@ -13,7 +13,7 @@ from gerrit_workflow_tools.core.gerrit.cache import GerritCache
 from gerrit_workflow_tools.core.gerrit.change_queries import alias_batch_fetch_results, batch_load_change_details
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import StackContext
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.repository import Repository
 from gerrit_workflow_tools.core.run_context import RunContext
 from tests.change_store import ChangeStore

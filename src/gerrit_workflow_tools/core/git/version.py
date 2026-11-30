@@ -15,7 +15,7 @@ import shutil
 from pathlib import Path
 
 from gerrit_workflow_tools.core.gerrit.paths import xdg_cache_home
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 
 
 logger = logging.getLogger(__name__)

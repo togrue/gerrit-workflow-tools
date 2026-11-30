@@ -20,7 +20,7 @@ from gerrit_workflow_tools.cli_log import main as log_main
 from gerrit_workflow_tools.cli_resolve import main as resolve_main
 from gerrit_workflow_tools.cli_show import main as show_main
 from gerrit_workflow_tools.core.gerrit.rest import LIGHT_QUERY_OPTIONS, LOG_QUERY_OPTIONS
-from gerrit_workflow_tools.core.git_run import _run_git, git, git_out
+from gerrit_workflow_tools.core.git.run import _run_git, git, git_out
 from gerrit_workflow_tools.core.rebase_state import rebase_in_progress
 from gerrit_workflow_tools.server.api import GerApi
 from tests.change_store import ChangeStore, RecordedCall
@@ -76,7 +76,7 @@ def _configure_web(repo: Path) -> None:
 @contextmanager
 def _count_git() -> Iterator[MagicMock]:
     """Wrap the git subprocess seam for the duration of one CLI invocation."""
-    with patch("gerrit_workflow_tools.core.git_run._run_git", wraps=_run_git) as run:
+    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=_run_git) as run:
         yield run
 
 

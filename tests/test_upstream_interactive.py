@@ -8,9 +8,9 @@ import pytest
 
 from gerrit_workflow_tools.cli_terminal import _is_windows_console
 from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
-from gerrit_workflow_tools.core.git_run import git, git_out
-from gerrit_workflow_tools.core.git_state import is_detached_head
-from gerrit_workflow_tools.core.upstream import branch_has_upstream, read_recent_upstream_abbrevs
+from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.git.state import is_detached_head
+from gerrit_workflow_tools.core.git.upstream import branch_has_upstream, read_recent_upstream_abbrevs
 from gerrit_workflow_tools.upstream_interactive import (
     ensure_branch_upstream_interactive,
     prompt_upstream_abbrev_interactive,
@@ -143,7 +143,7 @@ def test_an_upstream_that_is_configured_and_gone_is_said_as_gone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """State 20 of the outside-the-happy-path run: git said "[origin/no-such-branch: gone]", ger "no upstream"."""
-    from gerrit_workflow_tools.core.upstream import upstream_choice
+    from gerrit_workflow_tools.core.git.upstream import upstream_choice
 
     repo = _make_repo_with_origin(tmp_path)
     git("config", "branch.feature.remote", "origin", cwd=repo)

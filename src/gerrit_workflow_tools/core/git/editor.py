@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 
 
 def module_editor_command(module: str) -> str:

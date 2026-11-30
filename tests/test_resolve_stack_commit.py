@@ -11,7 +11,7 @@ from gerrit_workflow_tools.core.gerrit.change_resolution import (
     ChangeResolutionError,
     resolve_stack_changeish,
 )
-from gerrit_workflow_tools.core.git_run import git_out
+from gerrit_workflow_tools.core.git.run import git_out
 from gerrit_workflow_tools.core.run_context import RunContext
 from tests.fixtures import _cid
 

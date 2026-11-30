@@ -14,12 +14,12 @@ from typing import Any, Literal
 from gerrit_workflow_tools.core.changeish import change_label
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit_patchset import GerritPatchset, fetch_patchset
-from gerrit_workflow_tools.core.git_run import GitError, commit_sha_or_none, git, git_out
-from gerrit_workflow_tools.core.git_state import checked_out_branch_name, git_dir, repo_toplevel
+from gerrit_workflow_tools.core.git.run import GitError, commit_sha_or_none, git, git_out
+from gerrit_workflow_tools.core.git.state import checked_out_branch_name, git_dir, repo_toplevel
+from gerrit_workflow_tools.core.git.tracked_changes import tracked_changes
+from gerrit_workflow_tools.core.git.upstream import track_remote_branch
 from gerrit_workflow_tools.core.review_worktree import ensure_review_worktree, review_worktree_path
 from gerrit_workflow_tools.core.rewrite_refusal import CheckoutOverEdits, submodule_refusal
-from gerrit_workflow_tools.core.tracked_changes import tracked_changes
-from gerrit_workflow_tools.core.upstream import track_remote_branch
 from gerrit_workflow_tools.core.usage import Refusal, UsageError
 from gerrit_workflow_tools.core.words import counted
 

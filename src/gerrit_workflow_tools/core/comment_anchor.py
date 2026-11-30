@@ -14,8 +14,8 @@ from typing import Any
 
 from gerrit_workflow_tools.core.gerrit.rest import printable_path
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.git_run import git
-from gerrit_workflow_tools.core.git_state import repo_toplevel
+from gerrit_workflow_tools.core.git.run import git
+from gerrit_workflow_tools.core.git.state import repo_toplevel
 from gerrit_workflow_tools.core.words import counted
 
 

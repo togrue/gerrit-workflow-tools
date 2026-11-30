@@ -27,7 +27,7 @@ from pathlib import Path
 
 from gerrit_workflow_tools.core.ci._log import normalize_log_path
 from gerrit_workflow_tools.core.ci.content import CiFinding
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 
 
 @dataclass(frozen=True)

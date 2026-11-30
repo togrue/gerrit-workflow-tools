@@ -16,8 +16,8 @@ from gerrit_workflow_tools.core.gerrit.change_resolution import Resolution, reso
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError, build_triplet
-from gerrit_workflow_tools.core.git_run import GitError, commit_sha_or_none, git
-from gerrit_workflow_tools.core.git_state import resolve_working_branch
+from gerrit_workflow_tools.core.git.run import GitError, commit_sha_or_none, git
+from gerrit_workflow_tools.core.git.state import resolve_working_branch
 
 
 @dataclass(frozen=True)

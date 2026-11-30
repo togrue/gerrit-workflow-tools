@@ -15,8 +15,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
-from gerrit_workflow_tools.core.git_run import git
-from gerrit_workflow_tools.core.git_state import LAST_PUSH_PREFIX, Worktree, is_bookkeeping_branch
+from gerrit_workflow_tools.core.git.run import git
+from gerrit_workflow_tools.core.git.state import LAST_PUSH_PREFIX, Worktree, is_bookkeeping_branch
 
 
 TAKEN_PREFIX = "refs/ger/taken/"

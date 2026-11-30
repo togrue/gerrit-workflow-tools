@@ -41,7 +41,7 @@ from gerrit_workflow_tools.core.gerrit.stack_context import (
     StackContext,
     resolve_stack_context,
 )
-from gerrit_workflow_tools.core.git_run import GitError, commit_sha_or_none
+from gerrit_workflow_tools.core.git.run import GitError, commit_sha_or_none
 from gerrit_workflow_tools.core.stack import Commit, StackSnapshot, get_stack_snapshot, read_commit_rows
 
 

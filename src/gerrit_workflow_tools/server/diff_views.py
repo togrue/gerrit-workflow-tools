@@ -13,10 +13,10 @@ from typing import Any
 from gerrit_workflow_tools.core.anchor_mapping import WorktreeMap
 from gerrit_workflow_tools.core.change_id import split_change_id_footer
 from gerrit_workflow_tools.core.comment_chain import CommentChain
-from gerrit_workflow_tools.core.commit_diff import EMPTY_TREE, file_text, show_commit_diff
 from gerrit_workflow_tools.core.gerrit_patchset import fetch_patchset, resolve_change, resolve_patchset
 from gerrit_workflow_tools.core.gerrit_show import resolve_show_targets
-from gerrit_workflow_tools.core.git_run import commit_sha_or_none
+from gerrit_workflow_tools.core.git.commit_diff import EMPTY_TREE, file_text, show_commit_diff
+from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 from gerrit_workflow_tools.core.review_delta import last_reviewed_patch_set, load_review_delta
 from gerrit_workflow_tools.core.reviewed_files import ReviewedPathError, mark_reviewed, reviewed_files
 from gerrit_workflow_tools.render.review_json import iso_utc

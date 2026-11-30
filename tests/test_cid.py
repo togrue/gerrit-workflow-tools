@@ -20,7 +20,7 @@ from gerrit_workflow_tools.core.change_id import (
     parse_change_id_footer,
     split_change_id_footer,
 )
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git.run import git, git_out
 from tests.conftest import run_cli
 from tests.fixtures import GCID_CLI_CHANGE_IDS, _cid, finalize_git_template
 

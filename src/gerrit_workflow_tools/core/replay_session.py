@@ -13,8 +13,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from gerrit_workflow_tools.core.git_run import GitPipe, git
-from gerrit_workflow_tools.core.git_version import git_version
+from gerrit_workflow_tools.core.git.run import GitPipe, git
+from gerrit_workflow_tools.core.git.version import git_version
 
 
 ANSWERS_LINE_BY_LINE = (2, 49, 0)

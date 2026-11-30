@@ -16,8 +16,8 @@ from typing import Literal
 
 from gerrit_workflow_tools.cli_terminal import stdin_is_terminal
 from gerrit_workflow_tools.core.fixups import UNSQUASHED_FIXUP_ADVICE
-from gerrit_workflow_tools.core.git_editor import module_editor_command
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git.editor import module_editor_command
+from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.rebase_abort import abort_loss, keep_uncommitted
 from gerrit_workflow_tools.core.rebase_next_step import ABORT, go_on_refusal, stop_next_step, where_head_is
 from gerrit_workflow_tools.core.rebase_state import RebaseAction, RebaseProgress, RebaseStop

@@ -16,7 +16,7 @@ from gerrit_workflow_tools.core.ger_registry import (
     resolve_tier_callables,
     run_registry_callables,
 )
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.ready_calc import compute_ready
 from gerrit_workflow_tools.core.ready_strategy import clear_ready_strategy_cache
 from gerrit_workflow_tools.core.stack import commits_in_range, get_stack_snapshot, merge_base_with_target

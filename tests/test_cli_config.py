@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from gerrit_workflow_tools.cli_ger import main as ger_main
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from tests.conftest import run_cli
 
 

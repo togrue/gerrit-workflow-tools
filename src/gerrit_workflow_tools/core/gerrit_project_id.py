@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.git_run import GitError, git_out
+from gerrit_workflow_tools.core.git.run import GitError, git_out
 
 
 def parse_project_name_from_remote_url(remote_url: str) -> str | None:

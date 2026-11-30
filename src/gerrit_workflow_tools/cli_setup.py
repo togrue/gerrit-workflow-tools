@@ -25,7 +25,7 @@ from gerrit_workflow_tools.core.gerrit_setup import (
     signed_in,
     web_url_problem,
 )
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.usage import Refusal, UsageError
 from gerrit_workflow_tools.render.wrap import say

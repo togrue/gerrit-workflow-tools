@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack import Commit
 from tests.change_store import ChangeStore
@@ -331,7 +331,7 @@ def test_main_enriches_todo_and_launches_editor(tmp_path: Path, stack_repo: Path
     with (
         patch("gerrit_workflow_tools.rebase_enricher.Settings.from_cwd", return_value=Settings.from_map({})),
         patch("gerrit_workflow_tools.rebase_enricher._enrich_todo", return_value=enriched_text),
-        patch("gerrit_workflow_tools.core.git_editor.subprocess.run", mock_run),
+        patch("gerrit_workflow_tools.core.git.editor.subprocess.run", mock_run),
     ):
         code = enricher_main(["_", str(todo)])
 
@@ -365,7 +365,7 @@ def test_main_on_gerrit_error_prepends_comment_and_still_opens_editor(tmp_path: 
             "gerrit_workflow_tools.rebase_enricher._enrich_todo",
             side_effect=GerritApiError("connection refused"),
         ),
-        patch("gerrit_workflow_tools.core.git_editor.subprocess.run", mock_run),
+        patch("gerrit_workflow_tools.core.git.editor.subprocess.run", mock_run),
     ):
         code = enricher_main(["_", str(todo)])
 
@@ -396,7 +396,7 @@ def test_main_returns_editor_exit_code(tmp_path: Path, stack_repo: Path, monkeyp
     monkeypatch.setenv("GIT_EDITOR", "vim")
     mock_run = MagicMock(return_value=MagicMock(returncode=42))
 
-    with patch("gerrit_workflow_tools.core.git_editor.subprocess.run", mock_run):
+    with patch("gerrit_workflow_tools.core.git.editor.subprocess.run", mock_run):
         code = enricher_main(["_", str(todo)], gerrit=_store(details))
 
     assert code == 42
@@ -422,7 +422,7 @@ def test_resolve_editor_prefers_the_rebase_editor_variable(tmp_path: Path, monke
 
 
 def test_resolve_editor_falls_back_to_git_editor(tmp_path: Path, monkeypatch):
-    from gerrit_workflow_tools.core.git_editor import resolve_git_editor
+    from gerrit_workflow_tools.core.git.editor import resolve_git_editor
 
     monkeypatch.delenv("GREBASE_EDITOR", raising=False)
     monkeypatch.setenv("GIT_EDITOR", "nano")
@@ -432,7 +432,7 @@ def test_resolve_editor_falls_back_to_git_editor(tmp_path: Path, monkeypatch):
 
 
 def test_resolve_editor_falls_back_to_editor_env(tmp_path: Path, monkeypatch):
-    from gerrit_workflow_tools.core.git_editor import resolve_git_editor
+    from gerrit_workflow_tools.core.git.editor import resolve_git_editor
 
     monkeypatch.delenv("GREBASE_EDITOR", raising=False)
     monkeypatch.delenv("GIT_EDITOR", raising=False)
@@ -442,7 +442,7 @@ def test_resolve_editor_falls_back_to_editor_env(tmp_path: Path, monkeypatch):
 
 
 def test_resolve_editor_vi_fallback(tmp_path: Path, monkeypatch):
-    from gerrit_workflow_tools.core.git_editor import resolve_git_editor
+    from gerrit_workflow_tools.core.git.editor import resolve_git_editor
 
     for var in ("GREBASE_EDITOR", "GIT_EDITOR", "VISUAL", "EDITOR"):
         monkeypatch.delenv(var, raising=False)
@@ -454,7 +454,7 @@ def test_resolve_editor_vi_fallback(tmp_path: Path, monkeypatch):
 # cli_rebase
 # ---------------------------------------------------------------------------
 
-# subprocess.run is a global — patching it via the module affects git_run.py
+# subprocess.run is a global — patching it via the module affects git/run.py
 # too. Use a smart fake that only intercepts the "git rebase -i" launch and
 # forwards all other calls (rev-parse, config reads, …) to the real subprocess.
 _real_subprocess_run = subprocess.run
@@ -537,7 +537,7 @@ def test_cli_rebase_accepts_a_gerrit_change_number(stack_repo: Path, monkeypatch
     implementation, so every by-number changeish failed with 'without a Gerrit client'."""
     from gerrit_workflow_tools.cli_rebase import main as rebase_main
     from gerrit_workflow_tools.core.change_id import extract_valid_change_id
-    from gerrit_workflow_tools.core.git_run import git_out
+    from gerrit_workflow_tools.core.git.run import git_out
     from tests.change_store import ChangeStore
     from tests.cli_gerrit_mocks import change_info_for_sha
 
@@ -559,7 +559,7 @@ def test_cli_rebase_accepts_a_gerrit_change_number(stack_repo: Path, monkeypatch
 def test_cli_rebase_does_not_require_the_base_to_be_in_the_stack(stack_repo: Path, monkeypatch):
     """REV is the commit to rebase *from*, so unlike `ger edit` it may sit below the stack."""
     from gerrit_workflow_tools.cli_rebase import main as rebase_main
-    from gerrit_workflow_tools.core.git_run import git_out
+    from gerrit_workflow_tools.core.git.run import git_out
 
     upstream_tip = git_out("rev-parse", "@{upstream}", cwd=stack_repo)
     captured: dict = {}
@@ -584,7 +584,7 @@ def test_cli_rebase_debug_log_sets_env_flag(stack_repo: Path, monkeypatch):
 
 def test_cli_rebase_onto_remote_passes_remote_ref(stack_repo: Path, monkeypatch):
     from gerrit_workflow_tools.cli_rebase import main as rebase_main
-    from gerrit_workflow_tools.core.git_run import git
+    from gerrit_workflow_tools.core.git.run import git
 
     git("update-ref", "refs/remotes/origin/main", "main", cwd=stack_repo)
     captured: dict = {}
@@ -598,7 +598,7 @@ def test_cli_rebase_onto_remote_passes_remote_ref(stack_repo: Path, monkeypatch)
 
 def test_cli_rebase_onto_remote_sets_drop_env_when_flag(stack_repo: Path, monkeypatch):
     from gerrit_workflow_tools.cli_rebase import main as rebase_main
-    from gerrit_workflow_tools.core.git_run import git
+    from gerrit_workflow_tools.core.git.run import git
 
     git("update-ref", "refs/remotes/origin/main", "main", cwd=stack_repo)
     captured: dict = {}
@@ -612,7 +612,7 @@ def test_cli_rebase_onto_remote_sets_drop_env_when_flag(stack_repo: Path, monkey
 def test_cli_rebase_no_forms_override_the_config(stack_repo: Path, monkeypatch):
     """ger.rebaseOntoRemote and ger.rebaseDropMergedEquivalent default on; the --no- forms turn them off."""
     from gerrit_workflow_tools.cli_rebase import main as rebase_main
-    from gerrit_workflow_tools.core.git_run import git
+    from gerrit_workflow_tools.core.git.run import git
 
     git("update-ref", "refs/remotes/origin/main", "main", cwd=stack_repo)
     git("config", "ger.rebaseOntoRemote", "true", cwd=stack_repo)

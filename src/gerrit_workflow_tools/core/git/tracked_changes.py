@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from gerrit_workflow_tools.core.git_run import git_out
+from gerrit_workflow_tools.core.git.run import git_out
 
 
 _GITLINK, _ABSENT = "160000", "000000"

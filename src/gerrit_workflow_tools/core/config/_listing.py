@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from gerrit_workflow_tools.core.config.keys import ConfigScope, canonical_cfg_key
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 
 
 _SCOPE_BY_NAME = {scope.value: scope for scope in ConfigScope}

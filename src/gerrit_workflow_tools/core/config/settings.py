@@ -1,7 +1,7 @@
 """The git/Gerrit settings snapshot — one ``git config --list --show-scope``, read once.
 
 Settings only. Anything that asks what the repository currently looks like (branch, HEAD,
-upstream, rebase state) lives in :mod:`gerrit_workflow_tools.core.git_state`, which imports
+upstream, rebase state) lives in :mod:`gerrit_workflow_tools.core.git.state`, which imports
 from here; this module never queries repository state, so the dependency stays one-way.
 
 A :class:`Settings` is immutable and carries every key it will ever answer, so reading one

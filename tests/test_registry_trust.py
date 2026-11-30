@@ -23,7 +23,7 @@ from gerrit_workflow_tools.core.ger_registry import (
     clear_extension_registry_cache,
     resolve_tier_callables,
 )
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.registry_trust import (
     RegistryTooLargeError,
     read_registry_source,

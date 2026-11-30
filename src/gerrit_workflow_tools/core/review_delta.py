@@ -14,10 +14,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
-from gerrit_workflow_tools.core.commit_diff import FileChange, commit_diff, diff_between
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit_patchset import fetch_patchset, resolve_change
-from gerrit_workflow_tools.core.git_run import commit_sha_or_none
+from gerrit_workflow_tools.core.git.commit_diff import FileChange, commit_diff, diff_between
+from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 
 
 @dataclass(frozen=True)

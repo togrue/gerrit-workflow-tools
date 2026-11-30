@@ -18,7 +18,7 @@ import pytest
 from gerrit_workflow_tools.cli_comment import main as ger_comment_main
 from gerrit_workflow_tools.cli_push import main as ger_push_main
 from gerrit_workflow_tools.cli_review import main as ger_review_main
-from gerrit_workflow_tools.core.git_run import git_out
+from gerrit_workflow_tools.core.git.run import git_out
 from gerrit_workflow_tools.core.local_comments import LocalCommentStore
 from tests.conftest import run_cli
 from tests.helpers import force_zero_change_trust_window

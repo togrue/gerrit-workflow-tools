@@ -10,7 +10,7 @@ from enum import Enum
 from pathlib import Path
 
 from gerrit_workflow_tools.core.changeish import CHANGE_ID_RE
-from gerrit_workflow_tools.core.git_run import GitError, git_out
+from gerrit_workflow_tools.core.git.run import GitError, git_out
 
 
 # Gerrit Change-Id line value: I + 40 hex digits, either case. The grammar itself lives in

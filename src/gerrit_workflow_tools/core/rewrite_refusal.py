@@ -22,10 +22,10 @@ from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
+from gerrit_workflow_tools.core.git.tracked_changes import TrackedChanges, tracked_changes
 from gerrit_workflow_tools.core.rebase_next_step import rebase_refusal
 from gerrit_workflow_tools.core.stack import Commit, StackSnapshot, rewrite_base
-from gerrit_workflow_tools.core.tracked_changes import TrackedChanges, tracked_changes
 from gerrit_workflow_tools.core.usage import UsageError
 
 

@@ -25,13 +25,13 @@ from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import build_triplet
 from gerrit_workflow_tools.core.gerrit_change_status import PatchsetStatus, patchset_status
 from gerrit_workflow_tools.core.gerrit_patchset import fetch_patchset, resolve_change
-from gerrit_workflow_tools.core.git_run import git, git_out
-from gerrit_workflow_tools.core.git_state import checked_out_branch_name, resolve_upstream_abbrev_ref
+from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.git.state import checked_out_branch_name, resolve_upstream_abbrev_ref
+from gerrit_workflow_tools.core.git.upstream import track_remote_branch
 from gerrit_workflow_tools.core.patchset_history import record_taken
 from gerrit_workflow_tools.core.reorder_preview import PickConflict, PreviewUnavailable, first_conflict
 from gerrit_workflow_tools.core.review_checkout import refuse_own_edits
 from gerrit_workflow_tools.core.stack import get_stack_snapshot, merge_commits
-from gerrit_workflow_tools.core.upstream import track_remote_branch
 from gerrit_workflow_tools.core.words import counted
 
 

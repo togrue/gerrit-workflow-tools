@@ -5,7 +5,7 @@ Every history-moving ger command asks whether a rebase is underway before it sta
 way on is refused, is :mod:`gerrit_workflow_tools.core.rebase_next_step`. Why a rewrite cannot
 start over your changes is :mod:`gerrit_workflow_tools.core.rewrite_refusal`.
 Which branch a stopped rebase belongs to stays with branch resolution in
-:mod:`gerrit_workflow_tools.core.git_state`; the local stack while it runs is
+:mod:`gerrit_workflow_tools.core.git.state`; the local stack while it runs is
 :mod:`gerrit_workflow_tools.core.rebasing_stack`.
 """
 
@@ -15,9 +15,9 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from gerrit_workflow_tools.core.git_run import git
-from gerrit_workflow_tools.core.git_state import am_underway, git_dir, rebase_underway
-from gerrit_workflow_tools.core.tracked_changes import tracked_changes
+from gerrit_workflow_tools.core.git.run import git
+from gerrit_workflow_tools.core.git.state import am_underway, git_dir, rebase_underway
+from gerrit_workflow_tools.core.git.tracked_changes import tracked_changes
 
 
 def rebase_in_progress(cwd: Path | str | None) -> bool:

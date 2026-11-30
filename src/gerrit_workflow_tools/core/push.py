@@ -13,8 +13,8 @@ from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.comments import publish_blocked
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.git_run import GitError, git
-from gerrit_workflow_tools.core.git_state import (
+from gerrit_workflow_tools.core.git.run import GitError, git
+from gerrit_workflow_tools.core.git.state import (
     LAST_PUSH_PREFIX,
     effective_gerrit_destination_branch,
     refs_for_push_branch_name,

@@ -19,9 +19,9 @@ from gerrit_workflow_tools.cli_show import main as show_main
 from gerrit_workflow_tools.core.attention import determine_attention
 from gerrit_workflow_tools.core.config.settings import ConfigError
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git.rev_range import resolve_rev_range
+from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.ready_calc import compute_ready
-from gerrit_workflow_tools.core.rev_range import resolve_rev_range
 from gerrit_workflow_tools.core.reviewer import ReviewerAccount
 from gerrit_workflow_tools.core.stack import commits_in_range
 from gerrit_workflow_tools.render.style import (
@@ -598,7 +598,7 @@ def _install_log_git_mocks(
         git_calls.append((args, cwd, check))
         return subprocess.CompletedProcess(args=list(args), returncode=0, stdout="", stderr="")
 
-    monkeypatch.setattr("gerrit_workflow_tools.core.git_state.git_out", fake_git_out)
+    monkeypatch.setattr("gerrit_workflow_tools.core.git.state.git_out", fake_git_out)
     monkeypatch.setattr("gerrit_workflow_tools.core.stack.git", fake_git)
     return git_out_calls, git_calls
 

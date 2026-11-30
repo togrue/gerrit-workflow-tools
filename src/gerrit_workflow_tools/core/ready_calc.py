@@ -13,7 +13,7 @@ from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.fixups import UNSQUASHED_FIXUP_ADVICE, is_unsquashed_fixup
 from gerrit_workflow_tools.core.gerrit.change_resolution import local_commit_sha
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.git_state import repo_toplevel
+from gerrit_workflow_tools.core.git.state import repo_toplevel
 from gerrit_workflow_tools.core.ready_strategy import (
     BoundaryResult,
     find_ready_boundary_via_registry,

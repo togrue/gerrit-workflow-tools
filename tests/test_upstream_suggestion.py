@@ -16,10 +16,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from gerrit_workflow_tools.core import upstream
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.git_run import _run_git, git, git_out
-from gerrit_workflow_tools.core.upstream import infer_nearest_remote_tracking_branch
+from gerrit_workflow_tools.core.git import upstream
+from gerrit_workflow_tools.core.git.run import _run_git, git, git_out
+from gerrit_workflow_tools.core.git.upstream import infer_nearest_remote_tracking_branch
 
 
 PREFIX = "refs/remotes/origin/"
@@ -199,7 +199,7 @@ _PATHS_MAY_DIFFER = {"criss-cross"}
 
 @contextmanager
 def _count_git() -> Iterator[MagicMock]:
-    with patch("gerrit_workflow_tools.core.git_run._run_git", wraps=_run_git) as run:
+    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=_run_git) as run:
         yield run
 
 

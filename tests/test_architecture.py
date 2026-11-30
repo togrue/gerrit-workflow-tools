@@ -129,7 +129,7 @@ SUBSTRATE = {
     "core/config/_listing.py",
     "core/config/keys.py",
     "core/config/write.py",
-    "core/git_run.py",
+    "core/git/run.py",
 }
 
 
@@ -239,11 +239,11 @@ CONCEPTS = [
         name="subprocess",
         pattern=r"\bsubprocess\.(run|Popen|call|check_call|check_output)\(",
         owners={
-            "core/git_run.py": "runs git",
-            "core/git_editor.py": "opens the user's editor (not git)",
+            "core/git/run.py": "runs git",
+            "core/git/editor.py": "opens the user's editor (not git)",
             "core/gerrit/event_source.py": "runs ssh for Gerrit's event stream (not git)",
         },
-        fix="Run git through core/git_run.py; extend git_run if it lacks what you need.",
+        fix="Run git through core/git/run.py; extend git_run if it lacks what you need.",
     ),
     Concept(
         name="HttpGerritRest construction",
@@ -418,10 +418,11 @@ def _interfaces() -> dict[str, set[str]]:
 # A deep package does a lot behind few names.
 INTERFACE_BASELINE: dict[str, int] = {
     "(root)": 5,
-    "core": 356,
+    "core": 322,
     "core/ci": 22,
     "core/config": 19,
     "core/gerrit": 51,
+    "core/git": 53,
     "render": 73,
     "server": 8,
 }
@@ -481,7 +482,6 @@ PUBLIC_INTERNAL_DEBT: dict[str, str] = {
     "core/gerrit/change_queries.py": "packages by concept",
     "core/gerrit/direct_address.py": "packages by concept",
     "core/gerrit/resolution.py": "packages by concept",
-    "core/git_version.py": "packages by concept",
     "core/local_comments.py": "packages by concept",
     "core/patchset_history.py": "packages by concept",
     "core/ready_calc.py": "packages by concept",
@@ -489,7 +489,6 @@ PUBLIC_INTERNAL_DEBT: dict[str, str] = {
     "core/review_chain_graph.py": "packages by concept",
     "core/review_worktree.py": "packages by concept",
     "core/reviewers_strategy.py": "packages by concept",
-    "core/tracked_changes.py": "packages by concept",
     "render/comments_markdown.py": "packages by concept",
     "render/detail_lines.py": "packages by concept",
     "server/actions.py": "packages by concept",
@@ -560,7 +559,7 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/gerrit/event_stream.py": 1,
     "src/gerrit_workflow_tools/core/gerrit/service.py": 1,
     "src/gerrit_workflow_tools/core/gerrit_show.py": 5,
-    "src/gerrit_workflow_tools/core/git_run.py": 2,
+    "src/gerrit_workflow_tools/core/git/run.py": 2,
     "src/gerrit_workflow_tools/core/http_connect.py": 1,
     "src/gerrit_workflow_tools/core/inbox.py": 1,
     "src/gerrit_workflow_tools/core/push.py": 3,

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from gerrit_workflow_tools.core.change_id import parse_change_id_footer
-from gerrit_workflow_tools.core.git_run import git_out
+from gerrit_workflow_tools.core.git.run import git_out
 from gerrit_workflow_tools.core.stack import Commit, commits_in_range, merge_base_with_target
 
 

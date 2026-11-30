@@ -25,7 +25,7 @@ from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
 from gerrit_workflow_tools.core.gerrit.rest import resolve_gerrit_web_base
 from gerrit_workflow_tools.core.gerrit.stack_context import resolve_stack_context
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from tests.cli_gerrit_mocks import head_change_id
 from tests.conftest import run_cli
 from tests.integration.conftest import GerritIntegrationContext

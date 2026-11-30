@@ -76,7 +76,7 @@ def load_edit_attention_stack(run: RunContext, *, rows: Sequence[Commit] | None 
     read them already (``get_stack_snapshot``); they are annotated instead of read again.
     """
     from gerrit_workflow_tools.core.annotated_stack import load_annotated_stack
-    from gerrit_workflow_tools.core.git_run import GitError
+    from gerrit_workflow_tools.core.git.run import GitError
 
     stack_view = load_annotated_stack(run, None, rows=rows)
     if not stack_view.commits:
@@ -265,7 +265,7 @@ def resolve_edit_target(
     reached the commit.
     """
     from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_stack_changeish
-    from gerrit_workflow_tools.core.git_run import GitError
+    from gerrit_workflow_tools.core.git.run import GitError
 
     snapshot = get_stack_snapshot(run.cwd, branch, settings=run.settings)
     named = None

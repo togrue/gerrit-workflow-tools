@@ -29,11 +29,11 @@ from gerrit_workflow_tools.cli_show import main as show_main
 from gerrit_workflow_tools.core import call_trace, reorder, reorder_preview
 from gerrit_workflow_tools.core.ci.content import CiContent, CiFinding, CiProvenance, introduced_fingerprints
 from gerrit_workflow_tools.core.ci.links import CiLink
-from gerrit_workflow_tools.core.commit_diff import commit_diff, show_commit_diff
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit_patchset import changes_ref
-from gerrit_workflow_tools.core.git_run import UnknownRevisionError, _run_git, git, git_out
+from gerrit_workflow_tools.core.git.commit_diff import commit_diff, show_commit_diff
+from gerrit_workflow_tools.core.git.run import UnknownRevisionError, _run_git, git, git_out
 from gerrit_workflow_tools.core.inbox import DEFAULT_OUTGOING_QUERY, build_to_review_query
 from gerrit_workflow_tools.core.rebase_state import rebase_in_progress
 from gerrit_workflow_tools.core.reorder import ReorderRefusal, StackStep, rewrite_stack
@@ -262,7 +262,7 @@ def test_stack_says_how_far_the_upstream_moved_and_what_rebasing_onto_it_would_m
     assert json.loads(out)["upstream"] == stack["upstream"], "one model, two shells"
 
     # Every refresh simulates it again (attributes may have changed, ADR-0014), at the same cost.
-    with patch("gerrit_workflow_tools.core.git_run._run_git", wraps=_run_git) as run:
+    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=_run_git) as run:
         assert _get(api, "/stack")["upstream"] == stack["upstream"]
     simulated = [
         c.args[0] for c in run.call_args_list if c.args[0] in ("merge-tree", "commit-tree") or "--cherry-pick" in c.args

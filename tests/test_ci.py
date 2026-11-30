@@ -12,7 +12,7 @@ from gerrit_workflow_tools.cli_ci import main as ci_main
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_show import main as show_main
 from gerrit_workflow_tools.core.ci.service import TAIL_LINES
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git.run import git, git_out
 from tests.change_store import ChangeStore
 from tests.ci_fakes import FAILING_LOG, JENKINS, FakeCiHttp, jenkins_build
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head

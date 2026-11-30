@@ -15,7 +15,7 @@ import pytest
 
 from gerrit_workflow_tools.cli_edit import main as edit_main
 from gerrit_workflow_tools.cli_show import main as show_main
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.server.api import GerApi
 from tests.conftest import json_stdout, run_cli
 from tests.helpers import plain_git

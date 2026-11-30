@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.rebase_abort import abort_loss
 from gerrit_workflow_tools.core.rebase_state import rebase_in_progress
 from gerrit_workflow_tools.core.rebasing_stack import stopped_rebase

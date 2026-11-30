@@ -25,7 +25,7 @@ from gerrit_workflow_tools.core.comment_chain import CommentChain, InlineComment
 from gerrit_workflow_tools.core.comment_chains import CommentSelection, local_comment_chain, select_chains
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.git_run import GitError, git, git_out
+from gerrit_workflow_tools.core.git.run import GitError, git, git_out
 
 
 REF = "refs/ger/comments"

@@ -25,7 +25,6 @@ from gerrit_workflow_tools.core.changeish import change_label
 from gerrit_workflow_tools.core.ci.http import CiHttp
 from gerrit_workflow_tools.core.ci.service import CiContentService
 from gerrit_workflow_tools.core.comment_chains import COMMENT_SELECTIONS
-from gerrit_workflow_tools.core.commit_diff import numbered_diff
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.gerrit.stack_context import resolve_stack_context
@@ -35,7 +34,8 @@ from gerrit_workflow_tools.core.gerrit_show import (
     load_shown_commits,
     resolve_show_targets,
 )
-from gerrit_workflow_tools.core.git_run import commit_sha_or_none
+from gerrit_workflow_tools.core.git.commit_diff import numbered_diff
+from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack import StackSnapshot, read_commit_meta
 from gerrit_workflow_tools.render.diff_text import diff_lines

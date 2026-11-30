@@ -35,7 +35,7 @@ from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.ger_registry import SOURCE_DIGEST
 from gerrit_workflow_tools.core.gerrit.rest import parallel_map
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
-from gerrit_workflow_tools.core.git_state import repo_toplevel
+from gerrit_workflow_tools.core.git.state import repo_toplevel
 from gerrit_workflow_tools.core.registry_trust import source_digest
 
 

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from tests.change_store import tag_parallel_jobs
 from tests.fixtures import (
     configure_gerrit_target,

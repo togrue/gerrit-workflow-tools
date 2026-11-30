@@ -11,8 +11,8 @@ from collections.abc import Collection
 from pathlib import Path
 
 from gerrit_workflow_tools.core.attention import Attention
-from gerrit_workflow_tools.core.git_run import git
-from gerrit_workflow_tools.core.git_state import am_underway, git_dir, rebase_underway
+from gerrit_workflow_tools.core.git.run import git
+from gerrit_workflow_tools.core.git.state import am_underway, git_dir, rebase_underway
 from gerrit_workflow_tools.core.rebase_state import (
     AM_UNDERWAY,
     RebaseAction,

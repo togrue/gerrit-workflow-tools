@@ -15,8 +15,8 @@ from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
-from gerrit_workflow_tools.core.git_editor import resolve_git_editor, run_git_editor
-from gerrit_workflow_tools.core.git_run import GitError
+from gerrit_workflow_tools.core.git.editor import resolve_git_editor, run_git_editor
+from gerrit_workflow_tools.core.git.run import GitError
 from gerrit_workflow_tools.core.ready_strategy import blocked_shas_for_stack
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack import Commit, read_commit_rows

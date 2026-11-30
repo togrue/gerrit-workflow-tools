@@ -19,9 +19,9 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from gerrit_workflow_tools.core.git_run import commit_sha_or_none
-from gerrit_workflow_tools.core.git_state import git_dir, rebase_underway
-from gerrit_workflow_tools.core.tracked_changes import tracked_changes
+from gerrit_workflow_tools.core.git.run import commit_sha_or_none
+from gerrit_workflow_tools.core.git.state import git_dir, rebase_underway
+from gerrit_workflow_tools.core.git.tracked_changes import tracked_changes
 from gerrit_workflow_tools.core.usage import UsageError
 
 

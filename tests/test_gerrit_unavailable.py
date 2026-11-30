@@ -23,7 +23,7 @@ from gerrit_workflow_tools.core.gerrit import http_rest
 from gerrit_workflow_tools.core.gerrit.credentials import GerritAuth
 from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
 from gerrit_workflow_tools.core.gerrit.rest import GerritUnavailableError
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from tests.conftest import json_stdout, run_cli
 
 
