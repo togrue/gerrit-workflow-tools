@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -22,7 +23,9 @@ from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_
 from tests.conftest import json_stdout, run_cli
 
 
-WEB = "https://g.example"
+# The review worktree beside the checkout, as `cd` takes it on this OS (`..\stack-review` on Windows).
+# The review worktree beside the checkout, as `cd` takes it on this OS (``..\\stack-review`` on Windows).
+_SIBLING_REVIEW = os.path.join("..", "stack-review")
 _NO_PROMPT = "no prompt to answer (non-interactive, --json or --ai): pass -y to publish"
 
 
@@ -652,7 +655,7 @@ def test_review_says_how_to_get_there_and_what_to_run_next(
     store, _keys, _shas = gerrit
     _, out, _ = _review(stack_repo, store, ["102"], monkeypatch)
     # Below the top: comment and walk on; only the steps that fit where you are.
-    assert out.splitlines()[-1] == "next: cd ../stack-review · ger comment PATH:LINE -m … · ger review --next"
+    assert out.splitlines()[-1] == f"next: cd {_SIBLING_REVIEW} · ger comment PATH:LINE -m … · ger review --next"
     _, out, _ = _review(_worktree(stack_repo), store, ["--next"], monkeypatch)  # the top: vote, then done
     assert out.splitlines()[-1] == "next: ger review --vote +1 --chain · ger review --done"
 
@@ -688,7 +691,7 @@ def test_comment_from_your_checkout_on_a_file_only_the_reviewed_change_has_goes_
     code, out, err = run_cli(stack_repo, comment_main, ["c.txt:1", "-m", "nit"], monkeypatch, gerrit=store)
     assert code == ExitCode.OK, err
     assert out.splitlines()[:2] == [
-        "comment on c102 (under review in ../stack-review)",
+        f"comment on c102 (under review in {_SIBLING_REVIEW})",
         "draft on c.txt:1 (patchset 1)",
     ]
     assert [d["message"] for rows in store.list_drafts(keys[2]).values() for d in rows] == ["nit"]
