@@ -47,7 +47,6 @@ class GerritService:
         rest: GerritRest | None = None,
         cache: GerritCache | None = None,
         *,
-        trust_window_seconds: int = DEFAULT_CHANGE_TRUST_WINDOW_SECONDS,
         refresh: bool = False,
         repo: Repository,
     ) -> None:
@@ -58,7 +57,8 @@ class GerritService:
         # The repository of the run this service belongs to: its settings, its working
         # branch and the stack context on it, each read once for the run.
         self.repo = repo
-        self.trust_window_seconds = trust_window_seconds
+        # How long a cached change is trusted without asking Gerrit; never set by a caller.
+        self.trust_window_seconds = DEFAULT_CHANGE_TRUST_WINDOW_SECONDS
         self.refresh = refresh
         # Whether this host serves the Checks plugin: True / False / None when not yet
         # known. A property of the host, not of any change, so it is answered from the
