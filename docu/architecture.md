@@ -55,7 +55,7 @@ flowchart TB
     render[render/commit_row.py · render/status_fmt.py · render/comments.py]
     highlight[summary_highlight.py]
     push_ui[cli/push/confirm.py · cli/push/_input_line.py · cli/push/_input_prompt.py · cli/push/options_history.py]
-    rebase_hook[rebase_enricher.py · rebase_sequence_editor.py]
+    rebase_hook[cli/rebase/enricher.py · cli/rebase/sequence_editor.py]
   end
 
   subgraph core [Core domain — core/]
@@ -641,10 +641,10 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `registry_trust_prompt.py` | `settle_registry_trust`: before a command runs, asks whether untrusted project registries may run, or warns that they will not |
 | `cli/push/options_history.py` | Push-options history per Gerrit host and project, and Up/Down recall |
 | `cli/push/_reviewer_catalog.py` | Reviewer discovery and soft validation for the push prompt |
-| `rebase_enricher.py` | `GIT_SEQUENCE_EDITOR`: annotate the rebase todo with Gerrit status |
-| `rebase_sequence_editor.py` | `GIT_SEQUENCE_EDITOR`: patch one `pick` line for `ger edit` |
-| `rebase_run.py` | Running `git rebase` from a command: `require_history_rewrite` before, `run_interactive_rebase` / `go_on_with_rebase` (refused first by `rebase_next_step.go_on_refusal`, of the stop `rebasing_stack.stopped_rebase` reads) and the conflict next step after; git's own advice kept off its stderr (`_git_rebase`, the one way a command runs a rebase the user sees) |
-| `reword_run.py` | Rewording a commit from a command (`ger reword`, `ger edit --reword`), with no rebase: the message from the user's editor (`message_from_editor`), the reword itself through `core/rewrite/reword.py`, and what it says once done (`reword`) |
+| `cli/rebase/enricher.py` | `GIT_SEQUENCE_EDITOR`: annotate the rebase todo with Gerrit status |
+| `cli/rebase/sequence_editor.py` | `GIT_SEQUENCE_EDITOR`: patch one `pick` line for `ger edit` |
+| `cli/rebase/run.py` | Running `git rebase` from a command: `require_history_rewrite` before, `run_interactive_rebase` / `go_on_with_rebase` (refused first by `rebase_next_step.go_on_refusal`, of the stop `rebasing_stack.stopped_rebase` reads) and the conflict next step after; git's own advice kept off its stderr (`_git_rebase`, the one way a command runs a rebase the user sees) |
+| `cli/rebase/reword_run.py` | Rewording a commit from a command (`ger reword`, `ger edit --reword`), with no rebase: the message from the user's editor (`message_from_editor`), the reword itself through `core/rewrite/reword.py`, and what it says once done (`reword`) |
 | `bash_completion_generator.py` | Bash completion generated from live argparse definitions |
 
 ### Local service (`server/`)

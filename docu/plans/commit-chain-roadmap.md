@@ -8,8 +8,8 @@ Written 2026-11-11, after the reorder conflict preview landed.
 | Operation | Path today |
 |-----------|-----------|
 | reorder, squash, drop | `core/rewrite/reorder.py`: preview with `merge-tree` (`core/rewrite/preview.py`), then `git rebase -i` with a generated todo |
-| edit, reword | `cli_edit.py`: `git rebase -i` with `rebase_sequence_editor.py` patching one line |
-| rebase onto upstream | `cli_rebase.py`: `git rebase -i` with `rebase_enricher.py` |
+| edit, reword | `cli_edit.py`: `git rebase -i` with `cli/rebase/sequence_editor.py` patching one line |
+| rebase onto upstream | `cli_rebase.py`: `git rebase -i` with `cli/rebase/enricher.py` |
 | fix | `git commit --fixup`, folded by a later autosquash |
 | undo | `/stack/undo`, only for the rewrite just made, only from the extension |
 

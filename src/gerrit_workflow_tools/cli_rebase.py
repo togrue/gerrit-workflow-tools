@@ -6,6 +6,7 @@ import argparse
 import logging
 import sys
 
+from gerrit_workflow_tools.cli.rebase.run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase
 from gerrit_workflow_tools.cli_args import add_on_off_arg, add_verbose_and_debug_log_args, changeish_help
 from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, run_cli_command
 from gerrit_workflow_tools.cli_notes import print_resolution_note
@@ -20,7 +21,6 @@ from gerrit_workflow_tools.core.rewrite.upstream_moved import upstream_moved
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.local_stack import Commit, get_stack_snapshot, pinned_count, rewrite_base
 from gerrit_workflow_tools.core.usage import UsageError
-from gerrit_workflow_tools.rebase_run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase
 from gerrit_workflow_tools.upstream_interactive import require_branch_upstream
 
 
@@ -108,7 +108,7 @@ def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> 
     """CLI entry for ``ger rebase``: interactive rebase with Gerrit status annotations.
 
     Sets ``GIT_SEQUENCE_EDITOR`` to the enricher wrapper
-    (:mod:`gerrit_workflow_tools.rebase_enricher`) which annotates each pick line with
+    (:mod:`gerrit_workflow_tools.cli.rebase.enricher`) which annotates each pick line with
     the commit's Gerrit verified/CR/comments status before opening the real editor.
 
     The real editor is resolved by the enricher from ``GREBASE_EDITOR``, ``GIT_EDITOR``,
@@ -185,7 +185,7 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:  # noqa: 
     code = run_interactive_rebase(
         run,
         base,
-        sequence_editor="rebase_enricher",
+        sequence_editor="gerrit_workflow_tools.cli.rebase.enricher",
         env=env,
         autosquash=args.autosquash,
         before=read,

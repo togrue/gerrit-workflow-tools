@@ -113,7 +113,7 @@ def run_interactive_rebase(  # noqa: PLR0913
     undo: Undo = "cherry-pick",
     before: tuple[Commit, ...] | None = None,
 ) -> int:
-    """``git rebase -i`` with package module *sequence_editor* as editor; return git's exit code.
+    """``git rebase -i`` with module *sequence_editor* (dotted) as editor; return git's exit code.
 
     *autosquash* ``False`` keeps every ``fixup!`` commit where it is whatever ``rebase.autosquash``
     says, ``True`` folds them, ``None`` leaves it to git config. A stop ends with the shared next
@@ -127,7 +127,7 @@ def run_interactive_rebase(  # noqa: PLR0913
     if refusal := merge_replay_refusal(run.cwd, base, before or ()):
         raise UsageError(refusal)
     before = stack_before(run) if before is None else before
-    env = {**env, "GIT_SEQUENCE_EDITOR": module_editor_command(f"gerrit_workflow_tools.{sequence_editor}")}
+    env = {**env, "GIT_SEQUENCE_EDITOR": module_editor_command(sequence_editor)}
     squash = [] if autosquash is None else ["--autosquash" if autosquash else "--no-autosquash"]
     code = _git_rebase(run.cwd, "-i", *squash, base, env=env)
     if not print_stop(run.cwd, walk_on, repo_dir=run.worktree.repository_dir) and code == 0:

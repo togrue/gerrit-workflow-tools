@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Literal
 
+from gerrit_workflow_tools.cli.rebase.reword_run import message_from_editor, reword
+from gerrit_workflow_tools.cli.rebase.run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase
 from gerrit_workflow_tools.cli_args import (
     add_color_args,
     add_message_args,
@@ -42,10 +44,8 @@ from gerrit_workflow_tools.core.rewrite.step_outcome import refusal_recorded
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.local_stack import pinned_count, rewrite_base
 from gerrit_workflow_tools.core.usage import UsageError
-from gerrit_workflow_tools.rebase_run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase
 from gerrit_workflow_tools.render.status_fmt import attention_text
 from gerrit_workflow_tools.render.wrap import say
-from gerrit_workflow_tools.reword_run import message_from_editor, reword
 
 
 logger = logging.getLogger(__name__)
@@ -299,7 +299,7 @@ def _run_interactive_stack_rebase(  # noqa: C901, PLR0912, PLR0915
     returncode = run_interactive_rebase(
         run,
         rebase_fork,
-        sequence_editor="rebase_sequence_editor",
+        sequence_editor="gerrit_workflow_tools.cli.rebase.sequence_editor",
         env=env,
         walk_on=_WALK_ON if cursor_change_id and cursor_action != "set" else None,
         undo="reset" if action == "drop" else "cherry-pick",  # a drop changed nothing else: reset takes it back
