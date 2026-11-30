@@ -43,7 +43,7 @@ def _configure_gerrit_project(repo, project: str) -> None:
 
 
 def _clear_gerrit_cache(repo: Path) -> None:
-    from gerrit_workflow_tools.core.gerrit.cache import GerritCache
+    from gerrit_workflow_tools.core.gerrit.cache.store import GerritCache
 
     web = resolve_gerrit_web_base(Settings.from_cwd(repo))
     GerritCache.for_web_base(web).clear()

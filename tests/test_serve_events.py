@@ -18,7 +18,7 @@ import pytest
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_serve import main as serve_main
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.gerrit.cache import GerritCache
+from gerrit_workflow_tools.core.gerrit.cache.store import GerritCache
 from gerrit_workflow_tools.core.gerrit.event_stream import EventStream, StreamState
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.server.activity import Activity, follow_events

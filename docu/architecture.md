@@ -72,7 +72,7 @@ flowchart TB
     resolution[change_resolution.py · stack_context.py]
     service[service.py]
     rest[rest.py]
-    cache[cache.py · paths.py]
+    cache[cache/store.py · paths.py]
     view[change_view.py]
     events[event_stream.py · event_source.py]
   end
@@ -238,7 +238,7 @@ sequenceDiagram
   participant Svc as GerritService
   participant Res as stack_context
   participant REST as rest.py
-  participant Cache as cache.py
+  participant Cache as cache/store.py
   participant Status as gerrit_change_status
   participant Attn as attention
   participant Render as render/
@@ -301,7 +301,7 @@ flowchart TB
 | `ger log` | `core/annotated_stack.py` | Resolution notes per Change-Id |
 | `ger push` | `cli_push.py`, `core/push.py` | Push plan, then triplets for REST via `core/push_reviewers.py` |
 
-Stack context (`project`, `target_branch`, `push_branch`) comes from `git/state.py` + `gerrit_project_id.py`, over a `Settings`. Contract: [spec/change-and-commit-identifiers.md](spec/change-and-commit-identifiers.md).
+Stack context (`project`, `target_branch`, `push_branch`) comes from `git/state.py` + `gerrit/project_id.py`, over a `Settings`. Contract: [spec/change-and-commit-identifiers.md](spec/change-and-commit-identifiers.md).
 
 ---
 
@@ -523,7 +523,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/review_chain_graph.py` | A review chain's relation graph: changes linked along first-parent SHAs, base-to-top order, the chain top (`chain_components`) |
 | `core/inbox.py` | The inbox: **inbox section** queries (`build_to_review_query`), `load_inbox` (both sections), `section_summary`, what an outgoing chain waits on its author for (`author_action`), the **headline** (`pick_headline`; a rebase underway, handed in as a `RebaseHeadline`, leads it), and which changes you review and whose turn each is (`review_turns`: the *to review* query, narrowed to them; `to_review_needs_you_as_reviewer`: whether only changes that list you can match) |
 | `core/chain_progress.py` | **Chain progress**: where each change of a review chain stands on its way in (`member_progress`: submittable, approved, comments, blocked, unreviewed) and how many stand where (`chain_progress`): `ger inbox`'s chain bar |
-| `core/gerrit_patchset.py` | One Gerrit patchset: which one a changeish names (`resolve_change`, `resolve_patchset`, `GerritPatchset`), its `refs/changes/…` ref, fetching it |
+| `core/gerrit/patchset.py` | One Gerrit patchset: which one a changeish names (`resolve_change`, `resolve_patchset`, `GerritPatchset`), its `refs/changes/…` ref, fetching it |
 | `core/review_target.py` | What a review acts on: the review chain it walks (`related_chain_numbers`), the changes a vote goes to (`vote_changes`, `changes_by_number`, `vote_targets`: drafts and ruled-out votes per change), and the vote: `plan_vote` (a `VotePlan`), `send_vote`. `ger review --vote` and `ger serve` share both |
 | `core/change_checkout.py` | Checking a change out to work on it: the **local version** (`find_local_versions`), what to do with it (`plan_checkout`, `choose_action`), which commits above it take Gerrit's patchset (`gerrit_above`) |
 | `core/change_checkout_apply.py` | Doing what `ger checkout` decided (`apply_checkout`): moving the local version onto the patchset, taking the commits above as Gerrit has them or rebasing them, merging your edits into it; every outdated commit of the local stack (`update_stack`) |
@@ -552,12 +552,12 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/ci/_paths.py` | Resolving **CI finding** paths to the files of a commit (`tracked_paths`, `resolve_finding_paths`) |
 | `core/ci/_jenkins.py` | The built-in Jenkins CI content provider |
 | `core/ci/http.py` | `CiHttp`: the HTTP seam CI content providers fetch through; `UrllibCiHttp`, CI credential headers |
-| `core/gerrit_setup.py` | The Gerrit connection a first run sets up, checked before `ger setup` saves it: the web URL's form (`web_url_problem`) and the plain-http opt-in (`needs_insecure_opt_in`), a run on the values as they would be saved (`run_with`) and who its credentials sign in as (`signed_in`, `SignedIn`) |
+| `core/gerrit/setup.py` | The Gerrit connection a first run sets up, checked before `ger setup` saves it: the web URL's form (`web_url_problem`) and the plain-http opt-in (`needs_insecure_opt_in`), a run on the values as they would be saved (`run_with`) and who its credentials sign in as (`signed_in`, `SignedIn`) |
 | `core/http_connect.py` | Opening connections to a host with several addresses: `connect` races them and remembers the one that answered, `urlopen` uses it and follows a redirect to another origin without the credentials, and why a connection failed, in a few words (`why_unreachable`) |
 | `core/extensions/registry.py` | The shared two-tier loader for `.ger/<domain>/` extension registries; the local tier only when trusted. Imports a registry and its helpers only from its `RegistrySource`, never from disk or bytecode |
 | `core/extensions/trust.py` | Whether a project-local registry may run: `ger.scriptsDir` from uncloned config, or a trusted digest of its code (`record_trust`, `untrusted_local_registries`); `RegistrySource` (`read_registry_source`: a registry's sources, read once, what is hashed is what runs); `source_digest` |
 | `core/gerrit_show.py` | `ger show` row resolution, including remote-only changes; `load_shown_commits` (overlay, comment chains and CI content per target; a change that waits on your review leads with that) |
-| `core/gerrit_project_id.py` | Gerrit project from config or remote URL |
+| `core/gerrit/project_id.py` | Gerrit project from config or remote URL |
 | `core/git/commit_diff.py` | What one commit changed: `commit_diff` (files against the first parent), `diff_between`, `file_text`, and its unified diff with each line numbered (`numbered_diff`) |
 | `core/review_delta.py` | The **review delta**: `last_reviewed_patch_set`, `load_review_delta` (the patchset you reviewed against the current one, another patchset, or the local commit) |
 | `core/reviewed_files.py` | Gerrit's per-file *reviewed* flag of one patchset (`reviewed_files`, `mark_reviewed`): `ger review --seen` and `ger serve`'s `/reviewed` share it |
@@ -591,18 +591,18 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/gerrit/service.py` | `GerritService`: cache-aware batching, trust window, `fetch_gerrit_data`, `fetch_review_chains` |
 | `core/gerrit/changes.py` | `ChangeApi`: ChangeInfo payloads through the cache (`get_payloads` by id, `query` for a listing, `by_commit`: light request first, details only for what moved), footer lookups, reviewer writes |
 | `core/gerrit/comments.py` | `CommentApi`: inline comments for a change through the follow-up cache; which changes hold drafts of yours (`drafted_changes`, one `has:draft` query, `DraftedChanges` asked once per call; `draft_counts`); whose turn a change's unresolved chains are, your drafts counted (`turns`, `turns_by_change`) |
-| `core/gerrit/cache.py` | `GerritCache`: SQLite persistence of ChangeInfo keyed by triplet; the trust window (`load_changes`), `reconcile` (which rows are current, from freshness tokens), invalidation |
-| `core/gerrit/cache_follow_ups.py` | `FollowUpCache` (mixed into `GerritCache`): a change's comments and Checks rows, valid while its freshness token stands; `DEFAULT_CHANGE_TRUST_WINDOW_SECONDS` |
-| `core/gerrit/cache_facts.py` | `RememberedFacts` (mixed into `GerritCache`): host capabilities, the user's account id, settled commits, each with its lifetime |
-| `core/gerrit/cache_schema.py` | The cache's tables and `SCHEMA_VERSION`: a version change drops and recreates them, there are no migrations |
-| `core/gerrit/cache_rows.py` | What a cache row holds: the ChangeInfo fields the cache keys on, the comments context key, avatar stripping, follow-up payloads read back; `CacheInfo` (row counts) |
+| `core/gerrit/cache/store.py` | `GerritCache`: SQLite persistence of ChangeInfo keyed by triplet; the trust window (`load_changes`), `reconcile` (which rows are current, from freshness tokens), invalidation |
+| `core/gerrit/cache/follow_ups.py` | `FollowUpCache` (mixed into `GerritCache`): a change's comments and Checks rows, valid while its freshness token stands; `DEFAULT_CHANGE_TRUST_WINDOW_SECONDS` |
+| `core/gerrit/cache/_facts.py` | `RememberedFacts` (mixed into `GerritCache`): host capabilities, the user's account id, settled commits, each with its lifetime |
+| `core/gerrit/cache/_schema.py` | The cache's tables and `SCHEMA_VERSION`: a version change drops and recreates them, there are no migrations |
+| `core/gerrit/cache/rows.py` | What a cache row holds: the ChangeInfo fields the cache keys on, the comments context key, avatar stripping, follow-up payloads read back; `CacheInfo` (row counts) |
 | `core/gerrit/event_source.py` | Where the **event stream** comes from: the `EventSource` seam, `SshEventSource` (the one place ssh runs), `discover_ssh_target` (host, port, user from what ger already knows) |
 | `core/gerrit/event_stream.py` | Following the **event stream**: `EventStream` (one reader, reconnect, capped backoff, `StreamStatus`), `parse_event`, and what an event means (`apply_event`: drop that change's cached rows, ADR-0012) |
 | `core/gerrit/change_view.py` | `ChangeView`: one ChangeInfo payload parsed once (labels, revisions, parents, owner, votes, reviewers) |
 | `core/gerrit/change_resolution.py` | Changeish resolution: narrowing a changeish to one change, and to a local stack commit |
-| `core/gerrit/direct_address.py` | `fetch_addressed_change`: the one ChangeInfo a triplet, change number, `refs/changes/…` ref, URL or query names; a 404 is "not found", any other Gerrit failure is Gerrit's |
+| `core/gerrit/_direct_address.py` | `fetch_addressed_change`: the one ChangeInfo a triplet, change number, `refs/changes/…` ref, URL or query names; a 404 is "not found", any other Gerrit failure is Gerrit's |
 | `core/gerrit/narrowing.py` | Change-Id narrowing (spec §3.1): `narrow_matches`, `resolution_from_change_rows` — picking one of a Change-Id's changes by push branch, without contacting Gerrit |
-| `core/gerrit/resolution.py` | The resolution model: `Resolution`, `SelectedChange`, `ChangeAmbiguousError`, resolution notes |
+| `core/gerrit/_resolution.py` | The resolution model: `Resolution`, `SelectedChange`, `ChangeAmbiguousError`, resolution notes |
 | `core/gerrit/stack_context.py` | `StackContext` (project, target and push branch of a stack), resolving it, triplets. Kept per run (`Repository.stack`), never per process |
 | `core/gerrit/paths.py` | Cache DB path and host key |
 

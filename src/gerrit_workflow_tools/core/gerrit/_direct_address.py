@@ -7,8 +7,8 @@ from collections.abc import Callable
 from typing import Any
 
 from gerrit_workflow_tools.core.changeish import Changeish, address_problem, unresolved_change_message
+from gerrit_workflow_tools.core.gerrit._resolution import single_query_match
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
-from gerrit_workflow_tools.core.gerrit.resolution import single_query_match
 from gerrit_workflow_tools.core.gerrit.rest import (
     LIGHT_QUERY_OPTIONS,
     GerritApiError,

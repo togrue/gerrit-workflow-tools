@@ -6,7 +6,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from gerrit_workflow_tools.core.gerrit.cache_rows import dict_rows, payload_number, payload_triplet
+from gerrit_workflow_tools.core.gerrit.cache.rows import dict_rows, payload_number, payload_triplet
 from gerrit_workflow_tools.core.gerrit.change_queries import (
     batch_load_change_details,
     batch_load_changes_by_commit,

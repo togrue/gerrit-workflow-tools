@@ -18,9 +18,8 @@ from gerrit_workflow_tools.core.changeish import (
     unresolved_rev_message,
 )
 from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
-from gerrit_workflow_tools.core.gerrit.direct_address import fetch_addressed_change
-from gerrit_workflow_tools.core.gerrit.narrowing import narrow_matches
-from gerrit_workflow_tools.core.gerrit.resolution import (
+from gerrit_workflow_tools.core.gerrit._direct_address import fetch_addressed_change
+from gerrit_workflow_tools.core.gerrit._resolution import (
     ChangeAmbiguousError,
     LocalSibling,
     Resolution,
@@ -31,6 +30,7 @@ from gerrit_workflow_tools.core.gerrit.resolution import (
     local_sibling_note,
     shadowed_change_note,
 )
+from gerrit_workflow_tools.core.gerrit.narrowing import narrow_matches
 from gerrit_workflow_tools.core.gerrit.rest import (
     LIGHT_QUERY_OPTIONS,
     GerritRest,
@@ -52,7 +52,7 @@ if TYPE_CHECKING:
 
 # The changeish grammar lives in core.changeish; this module decides what a parsed changeish
 # *means*. ChangeishKind is re-exported because Resolution.kind is part of the JSON contract; the
-# resolution model (core.gerrit.resolution) is re-exported so callers keep one import.
+# resolution model (core.gerrit._resolution) is re-exported so callers keep one import.
 __all__ = [
     "ChangeAmbiguousError",
     "ChangeResolutionError",

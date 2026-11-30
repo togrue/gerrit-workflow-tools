@@ -1,7 +1,7 @@
 """The tables of the Gerrit cache, and the version that says when an old database is dropped.
 
 Rows are disposable: a schema change bumps :data:`SCHEMA_VERSION`, and
-:class:`~gerrit_workflow_tools.core.gerrit.cache.GerritCache` drops and recreates everything
+:class:`~gerrit_workflow_tools.core.gerrit.cache.store.GerritCache` drops and recreates everything
 on first use. There are no migrations.
 """
 

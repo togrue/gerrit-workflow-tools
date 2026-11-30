@@ -16,10 +16,10 @@ from typing import TYPE_CHECKING
 
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
+from gerrit_workflow_tools.core.gerrit.patchset import GerritPatchset, ResolvedChange, patchset_of
 from gerrit_workflow_tools.core.gerrit.rest import norm_change_id
 from gerrit_workflow_tools.core.gerrit.stack_context import build_triplet
 from gerrit_workflow_tools.core.gerrit_change_status import PatchsetStatus, patchset_status
-from gerrit_workflow_tools.core.gerrit_patchset import GerritPatchset, ResolvedChange, patchset_of
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none, git_out
 from gerrit_workflow_tools.core.git.state import (
     checked_out_branch_name,

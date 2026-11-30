@@ -481,7 +481,7 @@ def test_log_after_the_trust_window_is_one_probe_and_then_nothing(
     changes in full to learn nothing the probe does not say (ADR-0013). The probe's answer
     is trusted for the next window like a fetch, so a second command right after asks nothing.
     """
-    import gerrit_workflow_tools.core.gerrit.cache as cache_mod
+    import gerrit_workflow_tools.core.gerrit.cache.store as cache_mod
 
     _configure_web(stack_repo)
     rows = stack_rows_mb_to_head(stack_repo)
@@ -519,7 +519,7 @@ def test_show_asks_who_carries_the_change_id_once_and_needs_no_probe(
     The Change-Id lookup already says whether the cached change moved, so the stack's own
     probe is not sent after it; and its answer is kept for the trust window like a change.
     """
-    import gerrit_workflow_tools.core.gerrit.cache as cache_mod
+    import gerrit_workflow_tools.core.gerrit.cache.store as cache_mod
 
     _configure_web(stack_repo)
     details = build_details_by_change_id(stack_rows_mb_to_head(stack_repo))
@@ -600,7 +600,7 @@ def test_the_editor_poll_stays_within_its_git_budget_and_asks_gerrit_lightly(
     cold, warm and past the trust window; the stack's changes are asked for once, and later
     only by the light probe that /overview sends past the trust window (ADR-0013).
     """
-    import gerrit_workflow_tools.core.gerrit.cache as cache_mod
+    import gerrit_workflow_tools.core.gerrit.cache.store as cache_mod
 
     clock = {"t": 1000}
     monkeypatch.setattr(cache_mod, "_now", lambda: clock["t"])

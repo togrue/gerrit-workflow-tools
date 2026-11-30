@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 from gerrit_workflow_tools.core.changeish import change_label
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.gerrit_patchset import GerritPatchset, fetch_patchset
+from gerrit_workflow_tools.core.gerrit.patchset import GerritPatchset, fetch_patchset
 from gerrit_workflow_tools.core.git.run import GitError, commit_sha_or_none, git, git_out
 from gerrit_workflow_tools.core.git.state import checked_out_branch_name, git_dir, repo_toplevel
 from gerrit_workflow_tools.core.git.tracked_changes import tracked_changes

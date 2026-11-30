@@ -1,7 +1,7 @@
 """What a review acts on: the review chain it walks (Gerrit's related changes of the reviewed
 patchset), the changes a vote goes to, and the vote itself: planned, then sent.
 
-Which patchset a review checks out is :mod:`~gerrit_workflow_tools.core.gerrit_patchset`'s;
+Which patchset a review checks out is :mod:`~gerrit_workflow_tools.core.gerrit.patchset`'s;
 :mod:`~gerrit_workflow_tools.core.review_checkout` only runs git. ``ger review --vote`` and
 ``ger serve``'s ``/vote`` both plan with :func:`plan_vote` and send with :func:`send_vote`.
 """
@@ -16,11 +16,11 @@ from typing import Literal
 from gerrit_workflow_tools.core.comment_chain import CommentChain
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.comments import PUBLISH_GUARD_ENV, publish_blocked
+from gerrit_workflow_tools.core.gerrit.patchset import GerritPatchset, resolve_change, resolve_patchset
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
-from gerrit_workflow_tools.core.gerrit_patchset import GerritPatchset, resolve_change, resolve_patchset
 from gerrit_workflow_tools.core.review_checkout import (
     ReviewState,
     ReviewUsageError,

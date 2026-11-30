@@ -14,7 +14,7 @@ from gerrit_workflow_tools.cli_checkout import main as checkout_main
 from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_log import main as log_main
 from gerrit_workflow_tools.cli_push import main as push_main
-from gerrit_workflow_tools.core.gerrit_patchset import changes_ref
+from gerrit_workflow_tools.core.gerrit.patchset import changes_ref
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.stack import get_stack_snapshot
 from tests.change_store import ChangeStore

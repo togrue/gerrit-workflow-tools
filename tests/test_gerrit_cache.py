@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.core.gerrit.cache import GerritCache
+from gerrit_workflow_tools.core.gerrit.cache.store import GerritCache
 from gerrit_workflow_tools.core.gerrit.change_queries import change_freshness_key
 
 
@@ -36,7 +36,7 @@ def _change(
 def test_change_cache_skips_probe_inside_trust_window(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     triplet = "proj~main~Iaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     cache = GerritCache(tmp_path / "cache.db", web_base="https://g.example")
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 1000)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 1000)
     cache.upsert_changes([_change(triplet, updated="u1")])
 
     def probe_updated(_ids: list[str]) -> dict[str, str]:
@@ -45,7 +45,7 @@ def test_change_cache_skips_probe_inside_trust_window(tmp_path: Path, monkeypatc
     def fetch_changes(_ids: list[str]) -> dict[str, dict[str, Any]]:
         raise AssertionError("fresh cache hit should not refetch")
 
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 1009)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 1009)
     rows = cache.load_changes(
         [triplet],
         probe_updated=probe_updated,
@@ -58,7 +58,7 @@ def test_change_cache_skips_probe_inside_trust_window(tmp_path: Path, monkeypatc
 def test_change_cache_probes_after_trust_window(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     triplet = "proj~main~Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     cache = GerritCache(tmp_path / "cache.db", web_base="https://g.example")
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 1000)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 1000)
     cache.upsert_changes([_change(triplet, updated="u1")])
     probed: list[list[str]] = []
 
@@ -69,7 +69,7 @@ def test_change_cache_probes_after_trust_window(tmp_path: Path, monkeypatch: pyt
     def fetch_changes(_ids: list[str]) -> dict[str, dict[str, Any]]:
         raise AssertionError("matching updated timestamp should keep cached payload")
 
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 1011)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 1011)
     rows = cache.load_changes(
         [triplet],
         probe_updated=probe_updated,
@@ -87,7 +87,7 @@ def test_a_probe_that_confirms_a_row_starts_its_trust_window_again(
     triplet = "proj~main~Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     cache = GerritCache(tmp_path / "cache.db", web_base="https://g.example")
     clock = {"t": 1000}
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: clock["t"])
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: clock["t"])
     cache.upsert_changes([_change(triplet, updated="u1")])
     probed: list[list[str]] = []
 
@@ -115,7 +115,7 @@ def test_a_probe_that_confirms_a_row_starts_its_trust_window_again(
 def test_change_cache_refetches_when_updated_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     triplet = "proj~main~Icccccccccccccccccccccccccccccccccccccccc"
     cache = GerritCache(tmp_path / "cache.db", web_base="https://g.example")
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 1000)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 1000)
     cache.upsert_changes([_change(triplet, updated="u1")])
 
     def probe_updated(_ids: list[str]) -> dict[str, str]:
@@ -125,7 +125,7 @@ def test_change_cache_refetches_when_updated_changes(tmp_path: Path, monkeypatch
         assert ids == [triplet]
         return {triplet: _change(triplet, updated="u2")}
 
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 1011)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 1011)
     rows = cache.load_changes(
         [triplet],
         probe_updated=probe_updated,
@@ -256,7 +256,7 @@ def test_load_comments_refetches_on_token_change_inside_trust_window(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cache = GerritCache(tmp_path / "c.db", web_base="https://gerrit.example.com")
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 1000)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 1000)
     bodies = iter(["first", "second"])
 
     def fetch(_triplet: str) -> dict[str, list[dict[str, Any]]]:
@@ -324,7 +324,7 @@ def test_change_cache_refetches_when_meta_rev_id_moves_but_updated_does_not(
 ) -> None:
     triplet = "proj~main~Ieeeefeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
     cache = GerritCache(tmp_path / "cache.db", web_base="https://g.example")
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 1000)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 1000)
     v1 = _change(triplet, updated="t")
     v1["meta_rev_id"] = "meta-a"
     v2 = _change(triplet, updated="t")
@@ -346,7 +346,7 @@ def test_change_cache_refetches_when_meta_rev_id_moves_but_updated_does_not(
         fetch_changes=lambda _ids: {triplet: v1},
         trust_window_seconds=0,
     )
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 1011)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 1011)
     rows = cache.load_changes(
         [triplet],
         probe_updated=probe_updated,
@@ -364,7 +364,7 @@ def test_change_cache_refetches_when_comment_counts_move_but_updated_does_not(
 
     triplet = "proj~main~Iffffffffffffffffffffffffffffffffffffffff"
     cache = GerritCache(tmp_path / "cache.db", web_base="https://g.example")
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 1000)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 1000)
     v1 = _change(triplet, updated="t")
     v1["unresolved_comment_count"] = 1
     v1["total_comment_count"] = 1
@@ -378,7 +378,7 @@ def test_change_cache_refetches_when_comment_counts_move_but_updated_does_not(
         fetch_changes=lambda _ids: {triplet: v1},
         trust_window_seconds=0,
     )
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 1011)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 1011)
     rows = cache.load_changes(
         [triplet],
         probe_updated=lambda _ids: {triplet: change_freshness_key(v2) or ""},
@@ -444,7 +444,7 @@ def test_no_such_change_is_trusted_for_the_trust_window_and_no_longer(
     triplet = "proj~main~Innnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
     cache = GerritCache(tmp_path / "c.db", web_base="https://g.example")
     clock = {"t": 1000}
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: clock["t"])
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: clock["t"])
     pushed: dict[str, dict[str, Any]] = {}
     asked: list[int] = []
 
@@ -470,7 +470,7 @@ def test_a_clock_set_back_does_not_stretch_the_trust_window(tmp_path: Path, monk
     """A row stamped in the future is not trusted until that time comes: it is checked now."""
     triplet = "proj~main~Icccccccccccccccccccccccccccccccccccccccc"
     cache = GerritCache(tmp_path / "c.db", web_base="https://g.example")
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 5000)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 5000)
     cache.upsert_changes([_change(triplet, updated="u1")])
     probed: list[list[str]] = []
 
@@ -478,7 +478,7 @@ def test_a_clock_set_back_does_not_stretch_the_trust_window(tmp_path: Path, monk
         probed.append(ids)
         return {triplet: "u1"}
 
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 1400)  # an hour earlier
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 1400)  # an hour earlier
     cache.load_changes([triplet], probe_updated=probe, fetch_changes=lambda _ids: {}, trust_window_seconds=10)
     assert probed == [[triplet]]
 
@@ -493,7 +493,7 @@ def test_missing_ttl_does_not_stick_beside_cached_siblings(tmp_path: Path, monke
     known = "proj~main~Iaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     was_missing = "proj~main~Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     cache = GerritCache(tmp_path / "c.db", web_base="https://g.example")
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 1000)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 1000)
 
     cache.load_changes(
         [was_missing],
@@ -508,7 +508,7 @@ def test_missing_ttl_does_not_stick_beside_cached_siblings(tmp_path: Path, monke
         fetched.append(list(ids))
         return {was_missing: _change(was_missing, number=2)}
 
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: 1005)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: 1005)
     rows = cache.load_changes(
         [known, was_missing],
         probe_updated=lambda _ids: {},
@@ -563,7 +563,7 @@ def test_invalidating_a_change_drops_it_under_every_key_it_is_stored_under(tmp_p
 def test_who_carries_a_change_id_is_remembered_for_the_trust_window_and_dropped_by_a_write(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import gerrit_workflow_tools.core.gerrit.cache as cache_mod
+    import gerrit_workflow_tools.core.gerrit.cache.store as cache_mod
 
     clock = {"t": 1000}
     monkeypatch.setattr(cache_mod, "_now", lambda: clock["t"])

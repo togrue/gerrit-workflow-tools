@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.gerrit_project_id import resolve_gerrit_project_name
+from gerrit_workflow_tools.core.gerrit.project_id import resolve_gerrit_project_name
 from gerrit_workflow_tools.core.git.state import (
     effective_gerrit_destination_branch,
     refs_for_push_branch_name,

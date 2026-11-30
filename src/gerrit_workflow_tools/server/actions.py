@@ -23,7 +23,7 @@ from gerrit_workflow_tools.core.comment_write import (
     write_comment,
 )
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError
-from gerrit_workflow_tools.core.gerrit_patchset import resolve_patchset
+from gerrit_workflow_tools.core.gerrit.patchset import resolve_patchset
 from gerrit_workflow_tools.core.gerrit_show import gerrit_rest_key, resolve_show_targets
 from gerrit_workflow_tools.core.git.state import checked_out_branch_name
 from gerrit_workflow_tools.core.git.upstream import set_branch_upstream

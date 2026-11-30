@@ -509,7 +509,7 @@ def test_refresh_asks_for_everything_again(tmp_path: Path) -> None:
 def test_what_a_chain_sits_on_is_remembered_by_how_final_it_is(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A merged change stays merged; a commit Gerrit shows no change for may be one you cannot see yet."""
     clock = {"t": 1_000_000}
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: clock["t"])
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: clock["t"])
     merged = dict(_waiting(1, "aaa", "root"), status="MERGED")
     on_merged, on_unknown = _waiting(2, "bbb", "aaa"), _waiting(3, "ccc", "history")
     store = _store(merged, on_merged, on_unknown, stub=[on_merged, on_unknown])

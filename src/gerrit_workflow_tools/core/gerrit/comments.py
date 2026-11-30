@@ -20,7 +20,7 @@ from gerrit_workflow_tools.core.comment_chains import (
     find_chains,
     parse_chain_ref,
 )
-from gerrit_workflow_tools.core.gerrit.cache_rows import comments_context_key, dict_rows
+from gerrit_workflow_tools.core.gerrit.cache.rows import comments_context_key, dict_rows
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.rest import LIGHT_QUERY_OPTIONS, GerritApiError, parallel_map, printable_path
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError

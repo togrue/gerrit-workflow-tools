@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `src/gerrit_workflow_tools/cli_setup.py`; checks in `core/gerrit_setup.py` |
+| **Module** | `src/gerrit_workflow_tools/cli_setup.py`; checks in `core/gerrit/setup.py` |
 | **Requires** | A terminal to ask in, or `--url`, `--user` and `--token-file` |
 
 Configure `ger.webUrl` and that host's user and token (`ger.<webUrl>.user`, `ger.<webUrl>.token`) in

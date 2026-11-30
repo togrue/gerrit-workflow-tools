@@ -3,7 +3,7 @@
 Whether the host has a capability (the Checks plugin), the account id of the configured user,
 and commits Gerrit has no open change for. Each has its own lifetime, far longer than the
 trust window of a change, because asking again would almost always give the same answer.
-:class:`~gerrit_workflow_tools.core.gerrit.cache.GerritCache` mixes this in and brings the
+:class:`~gerrit_workflow_tools.core.gerrit.cache.store.GerritCache` mixes this in and brings the
 database connection and the clock.
 """
 
@@ -14,8 +14,8 @@ import sqlite3
 from collections.abc import Iterable
 from typing import Any
 
-from gerrit_workflow_tools.core.gerrit.cache_rows import json_dumps
-from gerrit_workflow_tools.core.gerrit.cache_schema import meta_get, meta_set, placeholders
+from gerrit_workflow_tools.core.gerrit.cache._schema import meta_get, meta_set, placeholders
+from gerrit_workflow_tools.core.gerrit.cache.rows import json_dumps
 
 
 DEFAULT_CAPABILITY_TTL_SECONDS = 7 * 24 * 60 * 60

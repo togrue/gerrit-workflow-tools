@@ -17,7 +17,7 @@ from gerrit_workflow_tools.core.config.keys import ConfigScope, gerrit_host_key,
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.config.write import ConfigWrite, apply_config_write, scope_unscoped_secrets
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest
-from gerrit_workflow_tools.core.gerrit_setup import (
+from gerrit_workflow_tools.core.gerrit.setup import (
     INSECURE_HTTP,
     needs_insecure_opt_in,
     normalize_web_url,

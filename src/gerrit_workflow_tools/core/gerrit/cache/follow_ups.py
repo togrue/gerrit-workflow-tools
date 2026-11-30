@@ -2,7 +2,7 @@
 
 A follow-up is served only while it is provably current: while the change's freshness token
 (``change_freshness_key``, ADR-0007) is the one it was stored under, or, without a token,
-inside the trust window. :class:`~gerrit_workflow_tools.core.gerrit.cache.GerritCache` mixes
+inside the trust window. :class:`~gerrit_workflow_tools.core.gerrit.cache.store.GerritCache` mixes
 this in and brings the database connection and the clock.
 """
 
@@ -13,8 +13,8 @@ import sqlite3
 from collections.abc import Callable
 from typing import Any, TypeVar
 
-from gerrit_workflow_tools.core.gerrit.cache_rows import decode_checks, decode_comments, json_dumps
-from gerrit_workflow_tools.core.gerrit.cache_schema import placeholders
+from gerrit_workflow_tools.core.gerrit.cache._schema import placeholders
+from gerrit_workflow_tools.core.gerrit.cache.rows import decode_checks, decode_comments, json_dumps
 
 
 # How long a cached row is served without asking Gerrit (the **trust window**).

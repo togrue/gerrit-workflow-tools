@@ -1,6 +1,6 @@
 """What a Gerrit cache row holds: the keys and ChangeInfo fields it is stored under, payloads read back.
 
-Pure functions over payloads, no SQLite: :mod:`gerrit_workflow_tools.core.gerrit.cache` stores and
+Pure functions over payloads, no SQLite: :mod:`gerrit_workflow_tools.core.gerrit.cache.store` stores and
 serves the rows.
 """
 

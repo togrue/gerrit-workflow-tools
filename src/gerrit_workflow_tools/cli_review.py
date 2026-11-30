@@ -24,9 +24,9 @@ from gerrit_workflow_tools.cli_common import ExitCode, init_cli_runtime, may_pro
 from gerrit_workflow_tools.cli_terminal import ask_choice
 from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.config.write import ConfigWrite, apply_config_write
+from gerrit_workflow_tools.core.gerrit.patchset import resolve_patchset
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest
 from gerrit_workflow_tools.core.gerrit.service import GerritService
-from gerrit_workflow_tools.core.gerrit_patchset import resolve_patchset
 from gerrit_workflow_tools.core.git.commit_diff import commit_diff
 from gerrit_workflow_tools.core.git.run import GitError
 from gerrit_workflow_tools.core.review_checkout import (

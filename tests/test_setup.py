@@ -18,7 +18,7 @@ from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.cli_ger import main as ger_main
 from gerrit_workflow_tools.cli_setup import main as setup_main
 from gerrit_workflow_tools.core.gerrit.rest import GerritUnavailableError
-from gerrit_workflow_tools.core.gerrit_setup import web_url_problem
+from gerrit_workflow_tools.core.gerrit.setup import web_url_problem
 from gerrit_workflow_tools.core.git.run import git, git_out
 from tests.change_store import ChangeStore
 from tests.conftest import run_cli

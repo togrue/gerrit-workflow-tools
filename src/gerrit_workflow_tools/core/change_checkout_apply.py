@@ -21,10 +21,10 @@ from gerrit_workflow_tools.core.change_checkout import (
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.changes import ChangeApi
+from gerrit_workflow_tools.core.gerrit.patchset import fetch_patchset, resolve_change
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import build_triplet
 from gerrit_workflow_tools.core.gerrit_change_status import PatchsetStatus, patchset_status
-from gerrit_workflow_tools.core.gerrit_patchset import fetch_patchset, resolve_change
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.state import checked_out_branch_name, resolve_upstream_abbrev_ref
 from gerrit_workflow_tools.core.git.upstream import track_remote_branch

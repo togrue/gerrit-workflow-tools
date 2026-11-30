@@ -142,7 +142,7 @@ def _dated(payloads: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
 
 
 def _load_at(repo: Path, store: ChangeStore, monkeypatch: pytest.MonkeyPatch, now: int):  # type: ignore[no-untyped-def]
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: now)
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: now)
     return load_annotated_stack(RunContext.open(repo, settings=Settings.from_cwd(repo), gerrit=store), _range(repo))
 
 

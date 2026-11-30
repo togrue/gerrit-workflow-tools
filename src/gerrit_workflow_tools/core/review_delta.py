@@ -14,8 +14,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
+from gerrit_workflow_tools.core.gerrit.patchset import fetch_patchset, resolve_change
 from gerrit_workflow_tools.core.gerrit.service import GerritService
-from gerrit_workflow_tools.core.gerrit_patchset import fetch_patchset, resolve_change
 from gerrit_workflow_tools.core.git.commit_diff import FileChange, commit_diff, diff_between
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 

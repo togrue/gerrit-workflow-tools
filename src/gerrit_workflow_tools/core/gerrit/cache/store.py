@@ -10,13 +10,22 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from gerrit_workflow_tools.core.gerrit.cache_facts import FACT_PREFIXES, RememberedFacts
-from gerrit_workflow_tools.core.gerrit.cache_follow_ups import (
+from gerrit_workflow_tools.core.gerrit.cache._facts import FACT_PREFIXES, RememberedFacts
+from gerrit_workflow_tools.core.gerrit.cache._schema import (
+    DATA_TABLES,
+    SCHEMA_VERSION,
+    create_tables,
+    drop_tables,
+    meta_get,
+    meta_set,
+    placeholders,
+)
+from gerrit_workflow_tools.core.gerrit.cache.follow_ups import (
     DEFAULT_CHANGE_TRUST_WINDOW_SECONDS,
     FOLLOW_UP_KEYS,
     FollowUpCache,
 )
-from gerrit_workflow_tools.core.gerrit.cache_rows import (
+from gerrit_workflow_tools.core.gerrit.cache.rows import (
     CacheInfo,
     dict_rows,
     footer_of_triplet,
@@ -25,15 +34,6 @@ from gerrit_workflow_tools.core.gerrit.cache_rows import (
     payload_triplet,
     payload_updated,
     strip_avatars,
-)
-from gerrit_workflow_tools.core.gerrit.cache_schema import (
-    DATA_TABLES,
-    SCHEMA_VERSION,
-    create_tables,
-    drop_tables,
-    meta_get,
-    meta_set,
-    placeholders,
 )
 from gerrit_workflow_tools.core.gerrit.change_queries import alias_batch_fetch_results, change_freshness_key
 from gerrit_workflow_tools.core.gerrit.paths import gerrit_cache_db_path, gerrit_cache_host
