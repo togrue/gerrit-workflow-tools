@@ -6,7 +6,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Protocol
 
-from gerrit_workflow_tools.core.reviewer import account_slug_from_gerrit
+from gerrit_workflow_tools.core.reviewers.accounts import account_slug_from_gerrit
 
 
 # Tokens accepted as bare reviewer login prefixes (aligned with push-input grammar).

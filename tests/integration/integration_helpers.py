@@ -18,7 +18,7 @@ import pytest
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.stack_context import build_triplet, resolve_stack_context
 from gerrit_workflow_tools.core.git.run import GitError, git, git_out
-from gerrit_workflow_tools.core.reviewer import account_slug_from_gerrit, reviewer_accounts_from_change_info
+from gerrit_workflow_tools.core.reviewers.accounts import account_slug_from_gerrit, reviewer_accounts_from_change_info
 from gerrit_workflow_tools.core.stack.local_stack import commits_in_range, merge_base_with_target
 from tests.conftest import run_cli
 from tests.integration.gerrit_http import GerritHttpSession, quote_change_id

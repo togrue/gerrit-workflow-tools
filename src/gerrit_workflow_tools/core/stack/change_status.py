@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from gerrit_workflow_tools.core.ci.links import CiLink, CiPatchset, CiPipeline
-from gerrit_workflow_tools.core.reviewer import ReviewerAccount
+from gerrit_workflow_tools.core.reviewers.accounts import ReviewerAccount
 from gerrit_workflow_tools.core.stack.code_facts import (
     CodeChange,
     CodeFacts,

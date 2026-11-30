@@ -20,7 +20,7 @@ from gerrit_workflow_tools.core.attention import determine_attention
 from gerrit_workflow_tools.core.config.settings import ConfigError
 from gerrit_workflow_tools.core.git.rev_range import resolve_rev_range
 from gerrit_workflow_tools.core.git.run import git, git_out
-from gerrit_workflow_tools.core.reviewer import ReviewerAccount
+from gerrit_workflow_tools.core.reviewers.accounts import ReviewerAccount
 from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.stack.local_stack import commits_in_range
 from gerrit_workflow_tools.core.stack.ready import compute_ready

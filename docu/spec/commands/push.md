@@ -80,7 +80,7 @@ the new change gets the chain's **people**: the `REVIEWER` accounts of the pushe
 has, in order, without CCs, without you, and without bots, which are accounts Gerrit tags
 `SERVICE_USER` and accounts whose only votes there are on the CI label (`ger.inboxVerifiedLabel`,
 `Verified`): a CI votes Verified and never Code-Review (`chain_people` in
-`core/push_reviewers.py`). They are added over REST right after the push, to the new changes only
+`core/reviewers/after_push.py`). They are added over REST right after the push, to the new changes only
 (`POST /changes/{id}/reviewers` batch), and the push says so: `added pg-alice, pg-bob to change
 2179, as on the rest of the chain`. A failure warns (`pushed, but could not add …`) and exits
 non-zero, as other reviewer failures do. The preview names them in a line under the new change,

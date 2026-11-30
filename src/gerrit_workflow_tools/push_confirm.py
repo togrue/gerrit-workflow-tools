@@ -24,8 +24,8 @@ from gerrit_workflow_tools.core.push import (
     unknown_plan_reviewers,
 )
 from gerrit_workflow_tools.core.push_options import PushOptions, push_argv
-from gerrit_workflow_tools.core.push_reviewers import change_ref_of
-from gerrit_workflow_tools.core.reviewer import ReviewerStrategy
+from gerrit_workflow_tools.core.reviewers.accounts import ReviewerStrategy
+from gerrit_workflow_tools.core.reviewers.after_push import change_ref_of
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.core.words import counted

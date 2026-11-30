@@ -30,17 +30,6 @@ from gerrit_workflow_tools.core.push_checks import (
 )
 from gerrit_workflow_tools.core.push_options import PushOptions, push_argvs
 from gerrit_workflow_tools.core.push_result import PushResult, gerrit_rejection, push_rejected_no_new_changes, result_of
-from gerrit_workflow_tools.core.push_reviewers import (
-    PushMark,
-    ReviewerApplyResult,
-    add_chain_people,
-    apply_reviewer_strategy_after_push_service,
-    change_refs_for_commits,
-    credential_error,
-    needs_rest_assignment,
-    push_marks,
-    unknown_reviewers,
-)
 from gerrit_workflow_tools.core.push_targets import NextPatchset, pushed_changes
 from gerrit_workflow_tools.core.push_unchanged import (
     AbandonedChange,
@@ -51,7 +40,18 @@ from gerrit_workflow_tools.core.push_unchanged import (
     planned_updates,
     unreached_options_warning,
 )
-from gerrit_workflow_tools.core.reviewer import ReviewerStrategy, resolve_push_reviewers
+from gerrit_workflow_tools.core.reviewers.accounts import ReviewerStrategy, resolve_push_reviewers
+from gerrit_workflow_tools.core.reviewers.after_push import (
+    PushMark,
+    ReviewerApplyResult,
+    add_chain_people,
+    apply_reviewer_strategy_after_push_service,
+    change_refs_for_commits,
+    credential_error,
+    needs_rest_assignment,
+    push_marks,
+    unknown_reviewers,
+)
 from gerrit_workflow_tools.core.rewrite.remote_tip import rebase_check
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range

@@ -11,7 +11,10 @@ from gerrit_workflow_tools.core.attention_strategy import (
 )
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.extensions.registry import clear_extension_registry_cache
-from gerrit_workflow_tools.core.reviewers_strategy import clear_reviewers_strategy_cache, default_reviewers_via_registry
+from gerrit_workflow_tools.core.reviewers._strategy import (
+    clear_reviewers_strategy_cache,
+    default_reviewers_via_registry,
+)
 from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.stack.local_stack import Commit
 from tests.fixtures import trust_local_registries

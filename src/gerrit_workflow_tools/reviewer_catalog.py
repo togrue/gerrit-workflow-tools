@@ -20,8 +20,8 @@ from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError, resolve_stack_context
-from gerrit_workflow_tools.core.reviewer import gerrit_credentials_configured
-from gerrit_workflow_tools.core.reviewer_completion import (
+from gerrit_workflow_tools.core.reviewers.accounts import gerrit_credentials_configured
+from gerrit_workflow_tools.core.reviewers.completion import (
     ReviewerLookup,
     account_query_exact_lookup,
     fetch_reviewer_slugs_for_prefix,

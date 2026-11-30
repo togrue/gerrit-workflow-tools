@@ -219,7 +219,7 @@ class GerritService:
         *drafted*: the changes holding drafts of yours).
 
         A failed follow-up leaves its fields as they were."""
-        from gerrit_workflow_tools.core.reviewer import reviewer_accounts_from_reviewer_list
+        from gerrit_workflow_tools.core.reviewers.accounts import reviewer_accounts_from_reviewer_list
 
         def _comments() -> None:
             turns = self.comments.turns(change, me, drafted)

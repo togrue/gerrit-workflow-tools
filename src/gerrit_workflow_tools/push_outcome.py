@@ -11,9 +11,9 @@ from gerrit_workflow_tools.cli_common import ExitCode
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.push import PushPlan, PushRefusal, changes_nothing, publishable_drafts, sent_commits
 from gerrit_workflow_tools.core.push_result import NOTHING_TO_PUSH, PushResult
-from gerrit_workflow_tools.core.push_reviewers import ReviewerApplyChangeOutcome, ReviewerApplyResult
 from gerrit_workflow_tools.core.push_targets import PushedChange
 from gerrit_workflow_tools.core.push_unchanged import StateUpdateFailure
+from gerrit_workflow_tools.core.reviewers.after_push import ReviewerApplyChangeOutcome, ReviewerApplyResult
 from gerrit_workflow_tools.core.rewrite.step_outcome import record_outcome
 from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.push_preview import (

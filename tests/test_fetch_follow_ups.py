@@ -10,7 +10,7 @@ from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import StackContext
 from gerrit_workflow_tools.core.repository import Repository
-from gerrit_workflow_tools.core.reviewer import ReviewerAccount
+from gerrit_workflow_tools.core.reviewers.accounts import ReviewerAccount
 from gerrit_workflow_tools.core.stack.local_stack import Commit
 
 

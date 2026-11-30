@@ -17,10 +17,10 @@ from gerrit_workflow_tools.core.push import (
 from gerrit_workflow_tools.core.push_checks import PushBoundary
 from gerrit_workflow_tools.core.push_options import push_argvs, wip_commits
 from gerrit_workflow_tools.core.push_result import NOTHING_TO_PUSH
-from gerrit_workflow_tools.core.push_reviewers import PushMark, needs_rest_assignment
 from gerrit_workflow_tools.core.push_targets import NEW_CHANGE
 from gerrit_workflow_tools.core.push_unchanged import StateUpdate
-from gerrit_workflow_tools.core.reviewer import ReviewerStrategy
+from gerrit_workflow_tools.core.reviewers.accounts import ReviewerStrategy
+from gerrit_workflow_tools.core.reviewers.after_push import PushMark, needs_rest_assignment
 from gerrit_workflow_tools.core.stack.local_stack import Commit
 from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.push_input_line import KW_CHAIN_REVIEWERS

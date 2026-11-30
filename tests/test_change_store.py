@@ -10,7 +10,7 @@ from functools import partial
 import pytest
 
 from gerrit_workflow_tools.core.gerrit.rest import BareChangeIdError, GerritApiError, GerritRest, parallel_map
-from gerrit_workflow_tools.core.reviewer import reviewer_accounts_from_change_info
+from gerrit_workflow_tools.core.reviewers.accounts import reviewer_accounts_from_change_info
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import change_info_for_sha
 

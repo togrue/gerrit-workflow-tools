@@ -6,7 +6,7 @@ from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.push import PushPlan, revise
 from gerrit_workflow_tools.core.push_checks import PushBoundary
 from gerrit_workflow_tools.core.push_options import PushOptions, push_refspec
-from gerrit_workflow_tools.core.reviewer import ReviewerStrategy
+from gerrit_workflow_tools.core.reviewers.accounts import ReviewerStrategy
 from gerrit_workflow_tools.core.stack.local_stack import Commit
 
 

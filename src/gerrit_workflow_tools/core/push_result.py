@@ -6,9 +6,9 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from gerrit_workflow_tools.core.push_reviewers import ReviewerApplyResult
 from gerrit_workflow_tools.core.push_targets import PushedChange
 from gerrit_workflow_tools.core.push_unchanged import StateUpdate, StateUpdateFailure
+from gerrit_workflow_tools.core.reviewers.after_push import ReviewerApplyResult
 
 
 NOTHING_TO_PUSH = "nothing to push: Gerrit already has these commits"

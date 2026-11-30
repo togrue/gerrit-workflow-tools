@@ -13,7 +13,7 @@ from gerrit_workflow_tools.core.gerrit.credentials import gerrit_auth_from_setti
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest, parallel_map
 from gerrit_workflow_tools.core.gerrit.stack_context import stack_project
 from gerrit_workflow_tools.core.git.state import repo_toplevel
-from gerrit_workflow_tools.core.reviewers_strategy import default_reviewers_via_registry
+from gerrit_workflow_tools.core.reviewers._strategy import default_reviewers_via_registry
 from gerrit_workflow_tools.core.stack.local_stack import get_stack_snapshot
 
 

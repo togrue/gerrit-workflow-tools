@@ -7,7 +7,7 @@ design decision: say in the commit why the product needs it kept for tests.
 
 from gerrit_workflow_tools.core.attention_strategy import clear_attention_strategy_cache
 from gerrit_workflow_tools.core.gerrit.event_stream import StreamMode
-from gerrit_workflow_tools.core.reviewers_strategy import clear_reviewers_strategy_cache
+from gerrit_workflow_tools.core.reviewers._strategy import clear_reviewers_strategy_cache
 from gerrit_workflow_tools.core.stack.ready_strategy import clear_ready_strategy_cache
 from gerrit_workflow_tools.reviewer_catalog import ReviewerCatalog
 

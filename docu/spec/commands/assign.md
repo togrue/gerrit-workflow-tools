@@ -39,7 +39,7 @@ ger assign [options] <targets>
 
 ## Implementation notes (for future spec updates)
 
-- Likely shares `core/push_reviewers.py` / REST mutation paths with push.
+- Likely shares `core/reviewers/after_push.py` / REST mutation paths with push.
 - Should reuse stack resolution from `core/stack/local_stack.py` and change lookup from `GerritService`.
 - Document exit codes and `--dry-run` when implemented.
 

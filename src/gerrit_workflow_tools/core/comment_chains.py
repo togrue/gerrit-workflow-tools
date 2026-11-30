@@ -142,7 +142,7 @@ def _context_lines_from_raw(comment: dict[str, Any]) -> tuple[ContextLine, ...]:
 
 def _inline_comment_from_raw(path: str, comment: dict[str, Any], *, draft: bool = False) -> InlineComment:
     from gerrit_workflow_tools.core.gerrit.change_view import parse_gerrit_time
-    from gerrit_workflow_tools.core.reviewer import format_gerrit_account_label
+    from gerrit_workflow_tools.core.reviewers.accounts import format_gerrit_account_label
 
     raw_msg = comment.get("message")
     raw_id = comment.get("id")

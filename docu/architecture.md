@@ -63,8 +63,8 @@ flowchart TB
     status[stack/annotated.py · stack/change_status.py · attention.py · comment_chains.py]
     config[config/settings.py · git/state.py · git/upstream.py]
     git[git/run.py]
-    reviewers[reviewer.py · reviewer_completion.py]
-    push_core[push.py · push_reviewers.py · gerrit_show.py]
+    reviewers[reviewers/accounts.py · reviewers/completion.py]
+    push_core[push.py · reviewers/after_push.py · gerrit_show.py]
     ci[ci/service.py · ci/_jenkins.py · ci/http.py · ci/findings.py]
   end
 
@@ -299,7 +299,7 @@ flowchart TB
 | `ger show` | `core/gerrit_show.py` → `resolve_show_commit_row` | Pick one commit row, then enrich |
 | `ger fix`, `ger edit`, `ger reword`, `ger rebase` | `resolve_stack_changeish` | Map a changeish to a commit in the local stack. `require_in_stack` is the one axis on which they differ ([ADR-0003](adr/0003-ger-fix-targets-the-local-stack.md)) |
 | `ger log` | `core/stack/annotated.py` | Resolution notes per Change-Id |
-| `ger push` | `cli_push.py`, `core/push.py` | Push plan, then triplets for REST via `core/push_reviewers.py` |
+| `ger push` | `cli_push.py`, `core/push.py` | Push plan, then triplets for REST via `core/reviewers/after_push.py` |
 
 Stack context (`project`, `target_branch`, `push_branch`) comes from `git/state.py` + `gerrit/project_id.py`, over a `Settings`. Contract: [spec/change-and-commit-identifiers.md](spec/change-and-commit-identifiers.md).
 
@@ -337,7 +337,7 @@ sequenceDiagram
   end
 ```
 
-`core/push.py` returns a push plan or a push refusal and accepts a revised plan when reviewer options change. `execute` is the only call that runs `git push`. The confirm loop stays in the command ([ADR-0008](adr/0008-push-confirm-loop-stays-in-the-command.md)): it and the prompts it calls (`-i`, the options line, the Y/n/r question, the save-reviewers question) live in `push_confirm.py`, and what they show (commit list, boundary notice, status line) in `push_preview.py`. Push-specific UI lives in `push_input_line.py` (line editor state) and `push_input_prompt.py` (prompt-toolkit). Reviewer catalog/completion: `reviewer_catalog.py`, `core/reviewer_completion.py`. The refspec segments those lines edit are `refspec_option_segments` in `core/push_options.py`.
+`core/push.py` returns a push plan or a push refusal and accepts a revised plan when reviewer options change. `execute` is the only call that runs `git push`. The confirm loop stays in the command ([ADR-0008](adr/0008-push-confirm-loop-stays-in-the-command.md)): it and the prompts it calls (`-i`, the options line, the Y/n/r question, the save-reviewers question) live in `push_confirm.py`, and what they show (commit list, boundary notice, status line) in `push_preview.py`. Push-specific UI lives in `push_input_line.py` (line editor state) and `push_input_prompt.py` (prompt-toolkit). Reviewer catalog/completion: `reviewer_catalog.py`, `core/reviewers/completion.py`. The refspec segments those lines edit are `refspec_option_segments` in `core/push_options.py`.
 
 ---
 
@@ -573,10 +573,10 @@ One row per module, by package-relative path. **Owns** is the concept the module
 | `core/push_unchanged.py` | Push options on changes Gerrit already has at that commit: `planned_updates` (only what differs), `apply_updates` over REST, `OutdatedChange` (Gerrit has a newer patch set: nothing is set), and the warning when options reached nothing |
 | `core/push_targets.py` | What each commit a push sends becomes on Gerrit: a new change, or the next patch set of one (`NextPatchset`: rebase only or code changed, owner, reviewers, files it no longer changes), read from what the push loads anyway; after it, `pushed_changes`: the patch set each became, for the closing lines |
 | `core/push_checks.py` | What a push looks at before it runs: the branch it pushes, its ready boundary and the commits below it, the remote rebase check, what Gerrit already holds, the commits a merge brings in that `git push` uploads unlisted (`side_commits_warning`) |
-| `core/push_reviewers.py` | Post-push reviewer strategies and the reviewer marks a push preview reads |
-| `core/reviewer.py` | `ReviewerAccount`, reviewer-name parsing and resolution to account ids, and who a push asks for |
-| `core/reviewer_completion.py` | Account search for completion UIs |
-| `core/reviewers_strategy.py` | Loading default-reviewer strategies from `.ger/reviewers/` |
+| `core/reviewers/after_push.py` | Post-push reviewer strategies and the reviewer marks a push preview reads |
+| `core/reviewers/accounts.py` | `ReviewerAccount`, reviewer-name parsing and resolution to account ids, and who a push asks for |
+| `core/reviewers/completion.py` | Account search for completion UIs |
+| `core/reviewers/_strategy.py` | Loading default-reviewer strategies from `.ger/reviewers/` |
 | `core/git/upstream.py` | Which upstream a branch has and should have (the suggestion, recent picks), and setting it |
 | `core/rewrite/upstream_moved.py` | How far the upstream moved on past the local stack (`behind`), the one command that rebases onto it, and where that rebase would stop (simulated on every call); what `--drop-merged-equivalent` drops: `upstream_moved`, `UpstreamMoved`, `merged_with_same_code` |
 
@@ -668,7 +668,7 @@ One row per module, by package-relative path. **Owns** is the concept the module
 
 Concepts that still exist more than once, ranked by how far the copies have **drifted** — divergence is the cost, not line count. Each item names the exceptions that track it in [`tests/test_architecture.py`](../tests/test_architecture.py); fixing the item means deleting them. Resolve each drift to *one* stated behaviour, and record a choice that would otherwise be re-suggested as an ADR.
 
-1. **One reviewer normalizer.** Reviewer logic is spread over `core/reviewer.py`, `core/reviewer_completion.py`, `core/push_reviewers.py`, `core/reviewers_strategy.py` and `reviewer_catalog.py`.
+1. **One reviewer normalizer.** Reviewer logic is spread over `core/reviewers/accounts.py`, `core/reviewers/completion.py`, `core/reviewers/after_push.py`, `core/reviewers/_strategy.py` and `reviewer_catalog.py`.
 2. **Show resolution vs generic resolution.** `core/gerrit_show.py` wraps `resolve_changeish` and builds a row for a remote-only change itself (through the service's `ChangeApi`, so the cache: every caller passes `changes`, which is now required), next to what `ger resolve` already exposes. `gerrit_show.resolve_range_endpoint_sha` re-implements `change_resolution.resolve_to_stack_sha`.
 3. **Packages by concept.** `core/` grew flat, with the concept in a file-name prefix (`ci_*`, `push_*`, `rebase_*`, …) instead of a package. Modules move into one package per concept; the modules only their package uses become private. Tracked by `PUBLIC_INTERNAL_DEBT` in `test_modules_only_their_package_uses_are_private`.
 4. **Flags defined per command.** A flag several commands take (`--branch`, `-y`, `--dry-run`, `--debug-log`, …) was written out in each, with its own help text, so the same flag drifted apart. Tracked by `test_a_flag_means_one_thing` and `test_help_text_style`.
