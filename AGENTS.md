@@ -36,8 +36,11 @@ leaves the codebase with fewer ways to do a thing than before.
    extract, promote, merge copies. Tests stay green; no feature code in it.
 3. **Build** the change on top, in its own commit. Test through public entry points (a
    command's `main`, a `core/` function), with `ChangeStore` standing in for Gerrit.
-4. **Finish** when ruff, mypy and the full test suite are green and the commit body
-   states the net line change in `src/` (from `git diff --stat`).
+4. **Finish.** Done means `bash check.sh` and the full test suite are green on the commit
+   you hand over, plus `npm test` and `npm run e2e` when `vscode/` changed (see
+   [Build and check](#build-and-check)). The pre-commit hook runs only the fast guardrails
+   and CI runs the rest too late, so a change that has not passed both locally is not
+   done. The commit body states the net line change in `src/` (from `git diff --stat`).
 
 ## Shape
 
