@@ -6,8 +6,8 @@ import secrets
 
 import pytest
 
-from gerrit_workflow_tools.cli_push import main as ger_push_main
-from gerrit_workflow_tools.core.git_run import git_out
+from gerrit_workflow_tools.cli.commands.push import main as ger_push_main
+from gerrit_workflow_tools.core.git.run import git_out
 from tests.conftest import run_cli
 from tests.integration.gerrit_http import GerritHttpSession
 from tests.integration.integration_helpers import (

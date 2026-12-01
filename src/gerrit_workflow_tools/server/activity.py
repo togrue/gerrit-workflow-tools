@@ -12,8 +12,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.gerrit.cache import GerritCache
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.gerrit.cache.store import GerritCache
 from gerrit_workflow_tools.core.gerrit.credentials import gerrit_user_for
 from gerrit_workflow_tools.core.gerrit.event_source import (
     EventSource,
@@ -30,8 +30,8 @@ from gerrit_workflow_tools.core.gerrit.event_stream import (
     StreamStatus,
     apply_event,
 )
+from gerrit_workflow_tools.core.gerrit.project_id import resolve_gerrit_project_name
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
-from gerrit_workflow_tools.core.gerrit_project_id import resolve_gerrit_project_name
 
 
 MAX_WAIT_SECONDS = 30

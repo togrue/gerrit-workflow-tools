@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.core.ci_http import CHUNK_BYTES, UrllibCiHttp
+from gerrit_workflow_tools.core.ci.http import CHUNK_BYTES, UrllibCiHttp
 from gerrit_workflow_tools.render.download_meter import QUIET_SECONDS, DownloadMeter, format_bytes
 
 

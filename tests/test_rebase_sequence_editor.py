@@ -7,7 +7,7 @@ import pytest
 
 @pytest.mark.parametrize("action", ["edit", "reword", "drop"])
 def test_sequence_editor_replaces_pick_with_the_action(tmp_path: Path, monkeypatch, action: str):
-    from gerrit_workflow_tools.rebase_sequence_editor import main as seq_main
+    from gerrit_workflow_tools.cli.rebase.sequence_editor import main as seq_main
 
     todo = tmp_path / "git-rebase-todo"
     todo.write_text(
@@ -21,7 +21,7 @@ def test_sequence_editor_replaces_pick_with_the_action(tmp_path: Path, monkeypat
 
 
 def test_sequence_editor_missing_sha_fails(tmp_path: Path, monkeypatch):
-    from gerrit_workflow_tools.rebase_sequence_editor import main as seq_main
+    from gerrit_workflow_tools.cli.rebase.sequence_editor import main as seq_main
 
     todo = tmp_path / "todo"
     todo.write_text("pick aaa1111 x\n", encoding="utf-8")

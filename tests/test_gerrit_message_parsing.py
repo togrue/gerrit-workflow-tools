@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from gerrit_workflow_tools.core.ci_links import CiLink, CiVerdict, apply_ci_strategy
-from gerrit_workflow_tools.core.ci_strategy import default_extract_ci_links
-from gerrit_workflow_tools.core.gerrit_message_parsing import (
+from gerrit_workflow_tools.core.ci.build_messages import (
     ci_links_from_build_failed_messages,
     ci_pipelines_from_build_messages,
     jenkins_build_url_from_text,
     jenkins_job_url_to_console,
     parse_change_message,
 )
+from gerrit_workflow_tools.core.ci.links import CiLink, CiVerdict, apply_ci_strategy
+from gerrit_workflow_tools.core.ci.strategy import default_extract_ci_links
 
 
 def test_jenkins_job_url_to_console_appends_console() -> None:

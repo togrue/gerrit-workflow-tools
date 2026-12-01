@@ -8,18 +8,18 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_push import main as push_main
-from gerrit_workflow_tools.core.annotated_stack import AnnotatedStack, load_annotated_stack
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.gerrit_change_status import PatchsetStatus
-from gerrit_workflow_tools.core.git_run import git, git_out
-from gerrit_workflow_tools.core.git_state import git_dir
-from gerrit_workflow_tools.core.rebase_next_step import rebase_refusal
-from gerrit_workflow_tools.core.rebase_state import RebaseStop, rebase_in_progress, rebase_progress
-from gerrit_workflow_tools.core.rebasing_stack import RebaseStep
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.push import main as push_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.git.state import git_dir
+from gerrit_workflow_tools.core.rewrite.rebase_next_step import rebase_refusal
+from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseStop, rebase_in_progress, rebase_progress
+from gerrit_workflow_tools.core.rewrite.rebasing_stack import RebaseStep
 from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.core.stack.annotated import AnnotatedStack, load_annotated_stack
+from gerrit_workflow_tools.core.stack.change_status import PatchsetStatus
 from gerrit_workflow_tools.server.api import GerApi
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head
@@ -542,7 +542,7 @@ def test_a_conflict_folding_a_fixup_is_named_by_the_commit_it_folds_into(
     (stack_repo / "d.txt").write_text("changed at the tip\n", encoding="utf-8")
     git("commit", "-q", "-a", f"--fixup={target}", cwd=stack_repo)
     fixup = git_out("log", "-1", "--format=%h", cwd=stack_repo)
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 
     monkeypatch.setenv("GIT_EDITOR", "true")
     code, _out, err = run_cli(stack_repo, rebase_main, ["--autosquash"], monkeypatch, gerrit=store)

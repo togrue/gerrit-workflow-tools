@@ -8,19 +8,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from gerrit_workflow_tools.core.change_id import extract_valid_change_id
-from gerrit_workflow_tools.core.changeish import (
-    Changeish,
-    ChangeishKind,
-    not_in_stack_message,
-    parse,
-    unresolved_change_message,
-    unresolved_rev_message,
-)
-from gerrit_workflow_tools.core.config import ConfigError, Settings
-from gerrit_workflow_tools.core.gerrit.direct_address import fetch_addressed_change
-from gerrit_workflow_tools.core.gerrit.narrowing import narrow_matches
-from gerrit_workflow_tools.core.gerrit.resolution import (
+from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
+from gerrit_workflow_tools.core.gerrit._direct_address import fetch_addressed_change
+from gerrit_workflow_tools.core.gerrit._resolution import (
     ChangeAmbiguousError,
     LocalSibling,
     Resolution,
@@ -31,6 +21,7 @@ from gerrit_workflow_tools.core.gerrit.resolution import (
     local_sibling_note,
     shadowed_change_note,
 )
+from gerrit_workflow_tools.core.gerrit.narrowing import narrow_matches
 from gerrit_workflow_tools.core.gerrit.rest import (
     LIGHT_QUERY_OPTIONS,
     GerritRest,
@@ -41,8 +32,17 @@ from gerrit_workflow_tools.core.gerrit.stack_context import (
     StackContext,
     resolve_stack_context,
 )
-from gerrit_workflow_tools.core.git_run import GitError, commit_sha_or_none
-from gerrit_workflow_tools.core.stack import Commit, StackSnapshot, get_stack_snapshot, read_commit_rows
+from gerrit_workflow_tools.core.git.run import GitError, commit_sha_or_none
+from gerrit_workflow_tools.core.stack.change_id import extract_valid_change_id
+from gerrit_workflow_tools.core.stack.changeish import (
+    Changeish,
+    ChangeishKind,
+    not_in_stack_message,
+    parse,
+    unresolved_change_message,
+    unresolved_rev_message,
+)
+from gerrit_workflow_tools.core.stack.local_stack import Commit, StackSnapshot, get_stack_snapshot, read_commit_rows
 
 
 if TYPE_CHECKING:
@@ -50,9 +50,9 @@ if TYPE_CHECKING:
     from gerrit_workflow_tools.core.gerrit.service import GerritService
 
 
-# The changeish grammar lives in core.changeish; this module decides what a parsed changeish
+# The changeish grammar lives in core.stack.changeish; this module decides what a parsed changeish
 # *means*. ChangeishKind is re-exported because Resolution.kind is part of the JSON contract; the
-# resolution model (core.gerrit.resolution) is re-exported so callers keep one import.
+# resolution model (core.gerrit._resolution) is re-exported so callers keep one import.
 __all__ = [
     "ChangeAmbiguousError",
     "ChangeResolutionError",

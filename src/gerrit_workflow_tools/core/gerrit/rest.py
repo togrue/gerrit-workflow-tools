@@ -12,8 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Protocol, TypeVar
 from urllib.parse import quote, unquote, urlsplit
 
-from gerrit_workflow_tools.core.changeish import is_change_id
-from gerrit_workflow_tools.core.config import ConfigError, Settings
+from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
+from gerrit_workflow_tools.core.stack.changeish import is_change_id
 
 
 logger = logging.getLogger(__name__)

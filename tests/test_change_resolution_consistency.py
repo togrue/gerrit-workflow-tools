@@ -13,15 +13,15 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_changeid import main as change_id_main
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_push import main as push_main
-from gerrit_workflow_tools.cli_resolve import main as resolve_main
-from gerrit_workflow_tools.cli_show import main as gshow_main
-from gerrit_workflow_tools.core.comment_chains import collect_comment_chains
+from gerrit_workflow_tools.cli.commands.change_id import main as change_id_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.push import main as push_main
+from gerrit_workflow_tools.cli.commands.resolve import main as resolve_main
+from gerrit_workflow_tools.cli.commands.show import main as gshow_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.core.comments.chains import collect_comment_chains
 from gerrit_workflow_tools.core.gerrit.stack_context import build_triplet
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.run_context import RunContext
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import (
@@ -84,7 +84,12 @@ def test_not_found_reads_the_same_in_every_command(
     command: str, argv: list[str], message: str, stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """One family of not-found wordings: ``cannot resolve '<input>': <what is missing>``."""
-    from gerrit_workflow_tools import cli_checkout, cli_edit, cli_fix, cli_sha
+    from gerrit_workflow_tools.cli.commands import (
+        checkout as cli_checkout,
+        edit as cli_edit,
+        fix as cli_fix,
+        sha as cli_sha,
+    )
 
     mains = {
         "show": gshow_main,
@@ -200,7 +205,7 @@ def test_push_and_edit_take_rev_as_the_same_stack_changeish(
     form: str, stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``ger push REV`` resolves REV like every focus command: to the local stack commit of that change."""
-    from gerrit_workflow_tools.core.config import Settings
+    from gerrit_workflow_tools.core.config.settings import Settings
     from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_stack_changeish
     from tests.cli_gerrit_mocks import at_older_patchsets, build_details_by_change_id
 
@@ -406,7 +411,7 @@ def test_fix_of_the_dev_sibling_fixes_the_stack_commit_and_says_it_targets_main(
     form: str, stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``ger fix`` still targets the stack commit carrying the Change-Id (spec §4), and says so."""
-    from gerrit_workflow_tools.cli_fix import main as fix_main
+    from gerrit_workflow_tools.cli.commands.fix import main as fix_main
 
     store, cid, sha = _siblings(stack_repo)
     changeish = build_triplet("testproj", "dev", cid) if form == "dev-triplet" else "change:119900"
@@ -432,7 +437,12 @@ def test_a_bare_number_names_a_change_wherever_only_a_change_fits(
     command: str, argv: list[str], stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``--change N`` (and inbox's ``cN``) is change N in every command, as ``ger checkout N`` always was."""
-    from gerrit_workflow_tools import cli_checkout, cli_comment, cli_reply, cli_review
+    from gerrit_workflow_tools.cli.commands import (
+        checkout as cli_checkout,
+        comment as cli_comment,
+        reply as cli_reply,
+        review as cli_review,
+    )
 
     mains = {
         "comment": cli_comment.main,
@@ -510,7 +520,7 @@ def test_every_command_addresses_a_change_on_two_branches_by_one_unique_id(
     command resolves a change once, by the stack's push branch, and every later request
     (comments, drafts, reviewers, checks, …) names that change, the one on ``main``.
     """
-    from gerrit_workflow_tools.cli_reply import main as reply_main
+    from gerrit_workflow_tools.cli.commands.reply import main as reply_main
 
     mains = {"log": log_main, "show": gshow_main, "resolve": resolve_main, "reply": reply_main}
     store, on_main = _stack_with_dev_siblings(stack_repo)
@@ -612,8 +622,8 @@ def test_push_prompt_completes_reviewers_on_the_push_branch_change(
     import sys
     from unittest.mock import MagicMock
 
-    from gerrit_workflow_tools.push_input_line import ParseResult, parse as parse_push_options_line
-    from gerrit_workflow_tools.reviewer_catalog import ReviewerCatalog
+    from gerrit_workflow_tools.cli.push._input_line import ParseResult, parse as parse_push_options_line
+    from gerrit_workflow_tools.cli.push._reviewer_catalog import ReviewerCatalog
 
     store, on_main = _stack_with_dev_siblings(
         stack_repo, accounts={7: {"_account_id": 7, "username": "alice"}}, older_patchsets=True
@@ -632,12 +642,12 @@ def test_push_prompt_completes_reviewers_on_the_push_branch_change(
         return parse_push_options_line("")
 
     monkeypatch.setattr(sys, "stdin", _TtyStdin())
-    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.options_line_available", lambda: True)
-    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.prompt_reviewers_line", _prompt)
-    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.prompt_save_reviewers", lambda: False)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.options_line_available", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line", _prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_save_reviewers", lambda: False)
     monkeypatch.setattr("builtins.input", lambda *_a: pytest.fail("the options line replaces the [Y/n/r] question"))
     pushed = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", pushed)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", pushed)
 
     code, _out, err = run_cli(stack_repo, push_main, argv, monkeypatch, gerrit=store)
 

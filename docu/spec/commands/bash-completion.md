@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `src/gerrit_workflow_tools/cli_bash_completion.py` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/bash_completion.py` |
 | **Requires** | Bash |
 
 Print, install, or uninstall tab-completion for `ger` subcommands.

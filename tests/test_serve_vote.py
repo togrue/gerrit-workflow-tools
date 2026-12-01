@@ -8,10 +8,10 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_reply import main as reply_main
-from gerrit_workflow_tools.cli_review import main as review_main
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.cli.commands.reply import main as reply_main
+from gerrit_workflow_tools.cli.commands.review import main as review_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.usage import Refusal, UsageError
 from gerrit_workflow_tools.server.api import GerApi
 from gerrit_workflow_tools.server.httpd import failure_response

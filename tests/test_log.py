@@ -12,18 +12,18 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_push import main as push_main
-from gerrit_workflow_tools.cli_show import main as show_main
-from gerrit_workflow_tools.core.attention import determine_attention
-from gerrit_workflow_tools.core.config import ConfigError
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
-from gerrit_workflow_tools.core.git_run import git, git_out
-from gerrit_workflow_tools.core.ready_calc import compute_ready
-from gerrit_workflow_tools.core.rev_range import resolve_rev_range
-from gerrit_workflow_tools.core.reviewer import ReviewerAccount
-from gerrit_workflow_tools.core.stack import commits_in_range
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.push import main as push_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.core.attention.reasons import determine_attention
+from gerrit_workflow_tools.core.config.settings import ConfigError
+from gerrit_workflow_tools.core.git.rev_range import resolve_rev_range
+from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.reviewers.accounts import ReviewerAccount
+from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
+from gerrit_workflow_tools.core.stack.local_stack import commits_in_range
+from gerrit_workflow_tools.core.stack.ready import compute_ready
 from gerrit_workflow_tools.render.style import (
     ANSI_DIM_GRAY,
     ANSI_GREEN,
@@ -307,13 +307,13 @@ def test_log_missing_upstream_never_prompts_for_machine_output(
 ) -> None:
     """On a terminal, ``--ai`` and ``--json`` report the setup hint rather than open the upstream prompt."""
     git("branch", "--unset-upstream", cwd=web_stack_repo, check=False)
-    monkeypatch.setattr("gerrit_workflow_tools.cli_common.stdin_is_terminal", lambda: True)
-    monkeypatch.setattr("gerrit_workflow_tools.upstream_interactive.prompt_toolkit_can_run", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.common.stdin_is_terminal", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.upstream_interactive.prompt_toolkit_can_run", lambda: True)
 
     def _no_prompt(*_args: object, **_kwargs: object) -> str | None:
         raise AssertionError("prompted for an upstream")
 
-    monkeypatch.setattr("gerrit_workflow_tools.upstream_interactive.prompt_upstream_abbrev_interactive", _no_prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive", _no_prompt)
     code, out, err = run_cli(web_stack_repo, log_main, [flag], monkeypatch)
     assert code == ExitCode.CONFIG
     assert out == ""
@@ -598,8 +598,8 @@ def _install_log_git_mocks(
         git_calls.append((args, cwd, check))
         return subprocess.CompletedProcess(args=list(args), returncode=0, stdout="", stderr="")
 
-    monkeypatch.setattr("gerrit_workflow_tools.core.git_state.git_out", fake_git_out)
-    monkeypatch.setattr("gerrit_workflow_tools.core.stack.git", fake_git)
+    monkeypatch.setattr("gerrit_workflow_tools.core.git.state.git_out", fake_git_out)
+    monkeypatch.setattr("gerrit_workflow_tools.core.stack.local_stack.git", fake_git)
     return git_out_calls, git_calls
 
 
@@ -705,7 +705,7 @@ def test_load_commits_in_range_default_first_parent_excludes_side_branch(merged_
     returned; the 2 side-branch commits are excluded.
     """
     repo = merged_side_branch_repo
-    from gerrit_workflow_tools.core.stack import merge_base_with_target
+    from gerrit_workflow_tools.core.stack.local_stack import merge_base_with_target
 
     _fork, _disp, target_tip = merge_base_with_target(repo)
     rev_range = f"{target_tip}..HEAD"
@@ -725,7 +725,7 @@ def test_load_commits_in_range_follow_merges_includes_side_branch(merged_side_br
     returned including the 2 side-branch commits.
     """
     repo = merged_side_branch_repo
-    from gerrit_workflow_tools.core.stack import merge_base_with_target
+    from gerrit_workflow_tools.core.stack.local_stack import merge_base_with_target
 
     _fork, _disp, target_tip = merge_base_with_target(repo)
     rev_range = f"{target_tip}..HEAD"

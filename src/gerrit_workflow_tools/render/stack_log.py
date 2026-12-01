@@ -4,14 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from gerrit_workflow_tools.core.annotated_stack import NextStep, NextStepKind, StackOverview
-from gerrit_workflow_tools.core.attention import Attention
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
-from gerrit_workflow_tools.core.rebase_next_step import CONTINUE, reused_note
-from gerrit_workflow_tools.core.rebase_state import RebaseProgress, RebaseStop
-from gerrit_workflow_tools.core.rebasing_stack import RebaseStep, RebasingStack
-from gerrit_workflow_tools.core.upstream_moved import UpstreamMoved
+from gerrit_workflow_tools.core.attention.reasons import Attention
+from gerrit_workflow_tools.core.rewrite.rebase_next_step import CONTINUE, reused_note
+from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseProgress, RebaseStop
+from gerrit_workflow_tools.core.rewrite.rebasing_stack import RebaseStep, RebasingStack
+from gerrit_workflow_tools.core.rewrite.upstream_moved import UpstreamMoved
+from gerrit_workflow_tools.core.stack.annotated import NextStep, NextStepKind, StackOverview
+from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.words import counted, plural
+from gerrit_workflow_tools.render._detail_lines import continuation_lines
 from gerrit_workflow_tools.render.commit_row import (
     RowLayout,
     attention_column,
@@ -20,7 +21,6 @@ from gerrit_workflow_tools.render.commit_row import (
     oneline_body,
     oneline_line,
 )
-from gerrit_workflow_tools.render.detail_lines import continuation_lines
 from gerrit_workflow_tools.render.status_fmt import chain_blocked_text, log_labels
 from gerrit_workflow_tools.render.style import (
     ANSI_BOLD,
@@ -32,8 +32,8 @@ from gerrit_workflow_tools.render.style import (
     color_text,
     visible_len,
 )
+from gerrit_workflow_tools.render.summary_highlight import SummaryHighlighter
 from gerrit_workflow_tools.render.wrap import note_lines
-from gerrit_workflow_tools.summary_highlight import SummaryHighlighter
 
 
 # Readable without colour (piped, NO_COLOR): commits above it are what `ger push` sends.

@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_fix import main as ger_fix_main
-from gerrit_workflow_tools.core.change_id import extract_valid_change_id
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.cli.commands.fix import main as ger_fix_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.stack.change_id import extract_valid_change_id
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import change_info_for_sha
 from tests.conftest import run_cli
@@ -123,7 +123,7 @@ def test_ger_fix_change_not_on_stack_is_an_error(web_stack_repo: Path, monkeypat
 
 
 def test_cli_ger_dispatches_fix(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from gerrit_workflow_tools.cli_ger import main as ger_main
+    from gerrit_workflow_tools.cli.main import main as ger_main
 
     (stack_repo / "a.txt").write_text("via ger\n", encoding="utf-8")
     git("add", "a.txt", cwd=stack_repo)
@@ -210,8 +210,8 @@ def test_fix_hint_folds_the_fixup_and_ger_edit_never_folds_it_behind_your_back(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``ger fix`` names ``ger rebase --autosquash``; ``ger edit`` keeps fixups even with rebase.autosquash."""
-    from gerrit_workflow_tools.cli_edit import main as edit_main
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.edit import main as edit_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 
     git("config", "ger.webUrl", "https://g.example", cwd=stack_repo)
     git("config", "rebase.autosquash", "true", cwd=stack_repo)
@@ -263,7 +263,7 @@ _NOTES = "one\ntwo\nthree\nfour\nfive\nsix\n"
 @pytest.fixture(params=["in-one-process", "pick-by-pick"])
 def replay(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """Each fold check both ways: one ``merge-tree --stdin`` (git 2.49+), and a git that answers only at its end."""
-    from gerrit_workflow_tools.core import reorder_preview
+    from gerrit_workflow_tools.core.rewrite import preview as reorder_preview
 
     if request.param == "pick-by-pick":
         monkeypatch.setattr(reorder_preview, "answers_line_by_line", lambda _cwd: False)
@@ -360,6 +360,6 @@ def test_fix_fold_folds_it_at_once(stack_repo: Path, monkeypatch: pytest.MonkeyP
 )
 def test_the_fixup_made_is_read_from_git_commits_summary_line(stdout: str, made: str | None) -> None:
     """What ``git log -1 --format='%h %s'`` would say, without asking: ``None`` sends ger fix to ask."""
-    from gerrit_workflow_tools.cli_fix import _made
+    from gerrit_workflow_tools.cli.commands.fix import _made
 
     assert _made(stdout) == made

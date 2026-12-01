@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import sys
 
-from gerrit_workflow_tools.core.attention import Attention
-from gerrit_workflow_tools.core.chain_progress import MemberProgress, chain_progress, member_progress
-from gerrit_workflow_tools.core.changeish import change_label
-from gerrit_workflow_tools.core.inbox import OUTGOING, TO_REVIEW, InboxSection, not_ready_why, section_summary
-from gerrit_workflow_tools.core.review_chain import ChainMember, ReviewChain, format_age
+from gerrit_workflow_tools.core.attention.reasons import Attention
+from gerrit_workflow_tools.core.review.chain import ChainMember, ReviewChain, format_age
+from gerrit_workflow_tools.core.review.chain_progress import MemberProgress, chain_progress, member_progress
+from gerrit_workflow_tools.core.review.inbox import OUTGOING, TO_REVIEW, InboxSection, not_ready_why, section_summary
+from gerrit_workflow_tools.core.stack.changeish import change_label
 from gerrit_workflow_tools.render.status_fmt import AUTHOR, REVIEWER, SECTION_HEADINGS, member_hints
 from gerrit_workflow_tools.render.style import (
     ANSI_BOLD,
@@ -31,8 +31,8 @@ from gerrit_workflow_tools.render.style import (
     is_hyperlink_enabled,
     visible_len,
 )
+from gerrit_workflow_tools.render.summary_highlight import SummaryHighlighter
 from gerrit_workflow_tools.render.wrap import say
-from gerrit_workflow_tools.summary_highlight import SummaryHighlighter
 
 
 _EMPTY = {TO_REVIEW: "(nothing to review)", OUTGOING: "(no open chains of yours)"}

@@ -22,28 +22,29 @@ from unittest.mock import patch
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_serve import main as serve_main
-from gerrit_workflow_tools.cli_show import main as show_main
-from gerrit_workflow_tools.core import call_trace, reorder, reorder_preview
-from gerrit_workflow_tools.core.ci_content import CiContent, CiFinding, CiProvenance, introduced_fingerprints
-from gerrit_workflow_tools.core.ci_links import CiLink
-from gerrit_workflow_tools.core.commit_diff import commit_diff, show_commit_diff
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.serve import main as serve_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.core import call_trace
+from gerrit_workflow_tools.core.ci.content import CiContent, CiFinding, CiProvenance, introduced_fingerprints
+from gerrit_workflow_tools.core.ci.links import CiLink
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.gerrit.patchset import changes_ref
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.gerrit_patchset import changes_ref
-from gerrit_workflow_tools.core.git_run import UnknownRevisionError, _run_git, git, git_out
-from gerrit_workflow_tools.core.inbox import DEFAULT_OUTGOING_QUERY, build_to_review_query
-from gerrit_workflow_tools.core.rebase_state import rebase_in_progress
-from gerrit_workflow_tools.core.reorder import ReorderRefusal, StackStep, rewrite_stack
-from gerrit_workflow_tools.core.reorder_preview import PickConflict, PreviewUnavailable, first_conflict, swap_conflicts
-from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError
-from gerrit_workflow_tools.core.review_delta import patchset_delta_files
-from gerrit_workflow_tools.core.stack import Commit, read_commit_meta
+from gerrit_workflow_tools.core.git.commit_diff import commit_diff, show_commit_diff
+from gerrit_workflow_tools.core.git.run import UnknownRevisionError, _run_git, git, git_out
+from gerrit_workflow_tools.core.review.checkout import ReviewChainEndError
+from gerrit_workflow_tools.core.review.delta import patchset_delta_files
+from gerrit_workflow_tools.core.review.inbox import DEFAULT_OUTGOING_QUERY, build_to_review_query
+from gerrit_workflow_tools.core.rewrite import preview as reorder_preview, reorder
+from gerrit_workflow_tools.core.rewrite.preview import PickConflict, PreviewUnavailable, first_conflict, swap_conflicts
+from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress
+from gerrit_workflow_tools.core.rewrite.reorder import ReorderRefusal, StackStep, rewrite_stack
+from gerrit_workflow_tools.core.stack.local_stack import Commit, read_commit_meta
+from gerrit_workflow_tools.server._request import BadRequest, NoRoute
 from gerrit_workflow_tools.server.api import GerApi
 from gerrit_workflow_tools.server.httpd import GerHttpServer, _Handler, failure_response
-from gerrit_workflow_tools.server.request import BadRequest, NoRoute
 from tests.change_store import ChangeStore
 from tests.ci_fakes import JENKINS, FakeCiHttp, jenkins_build
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head, web_edit
@@ -262,7 +263,7 @@ def test_stack_says_how_far_the_upstream_moved_and_what_rebasing_onto_it_would_m
     assert json.loads(out)["upstream"] == stack["upstream"], "one model, two shells"
 
     # Every refresh simulates it again (attributes may have changed, ADR-0014), at the same cost.
-    with patch("gerrit_workflow_tools.core.git_run._run_git", wraps=_run_git) as run:
+    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=_run_git) as run:
         assert _get(api, "/stack")["upstream"] == stack["upstream"]
     simulated = [
         c.args[0] for c in run.call_args_list if c.args[0] in ("merge-tree", "commit-tree") or "--cherry-pick" in c.args
@@ -278,7 +279,7 @@ def test_refresh_rereads_the_local_stack_inside_the_trust_window(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``?refresh=1`` (the extension's Refresh) and ``ger --refresh log`` distrust the cache (ADR-0001)."""
-    from gerrit_workflow_tools.cli_ger import main as ger_main
+    from gerrit_workflow_tools.cli.main import main as ger_main
 
     store, keys, rows = _gerrit(stack_repo)
     api = GerApi(stack_repo, gerrit=store)

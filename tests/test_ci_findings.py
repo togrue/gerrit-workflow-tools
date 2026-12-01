@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import time
 
-from gerrit_workflow_tools.core.ci_content import CiFinding
-from gerrit_workflow_tools.core.ci_findings import find_ci_findings
-from gerrit_workflow_tools.core.ci_log import clean_log_lines
+from gerrit_workflow_tools.core.ci._log import clean_log_lines
+from gerrit_workflow_tools.core.ci.content import CiFinding
+from gerrit_workflow_tools.core.ci.findings import find_ci_findings
 
 
 PYTEST_LONG = """\

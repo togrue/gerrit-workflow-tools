@@ -11,9 +11,9 @@ from __future__ import annotations
 from functools import cached_property
 from pathlib import Path
 
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.stack_context import NoWorkingBranchError, StackContext, resolve_stack_context
-from gerrit_workflow_tools.core.git_state import Worktree, rebase_underway
+from gerrit_workflow_tools.core.git.state import Worktree, rebase_underway
 
 
 class Repository:

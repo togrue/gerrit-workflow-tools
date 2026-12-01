@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from gerrit_workflow_tools.core.changeish import (
+from gerrit_workflow_tools.core.stack.changeish import (
     Changeish,
     as_change_only,
     is_change_id,

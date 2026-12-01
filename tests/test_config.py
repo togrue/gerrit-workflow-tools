@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.config_keys import DEFAULT_STOP_PATTERN, DEFAULT_WARNING_PATTERN, ConfigScope
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.config.keys import DEFAULT_STOP_PATTERN, DEFAULT_WARNING_PATTERN, ConfigScope
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.git.run import git
 
 
 # Most of these need no repository: a Settings is just the key/value map git would have

@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
-from gerrit_workflow_tools.core.attention import Attention
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
+from gerrit_workflow_tools.core.attention.reasons import Attention
+from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.render.status_fmt import (
     MERGED,
     PRIVATE,
@@ -34,7 +34,7 @@ from gerrit_workflow_tools.render.style import (
     truncate,
     visible_len,
 )
-from gerrit_workflow_tools.summary_highlight import SummaryHighlighter
+from gerrit_workflow_tools.render.summary_highlight import SummaryHighlighter
 
 
 # Fixed width for the abbreviated SHA so status columns line up across commits.

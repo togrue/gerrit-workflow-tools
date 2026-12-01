@@ -5,9 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.git_run import _run_git, git
-from gerrit_workflow_tools.core.git_state import (
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.git.run import _run_git, git
+from gerrit_workflow_tools.core.git.state import (
     checked_out_branch_name,
     configured_upstream_abbrev,
     resolve_upstream_abbrev_ref,
@@ -55,7 +55,7 @@ def test_resolve_upstream_abbrev_ref_settings_first(tmp_path: Path) -> None:
     def boom(*_a: object, **_k: object) -> None:
         raise AssertionError("git should not run when branch upstream is in Settings")
 
-    with patch("gerrit_workflow_tools.core.git_state.git", side_effect=boom):
+    with patch("gerrit_workflow_tools.core.git.state.git", side_effect=boom):
         assert resolve_upstream_abbrev_ref(tmp_path, "feature", settings=settings) == "origin/main"
 
 
@@ -69,7 +69,7 @@ def test_the_checked_out_branch_is_read_anew_after_a_checkout(tmp_path: Path) ->
     git("commit", "-m", "init", cwd=repo)
     git("checkout", "-b", "feature", cwd=repo)
 
-    with patch("gerrit_workflow_tools.core.git_run._run_git", wraps=_run_git) as run:
+    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=_run_git) as run:
         assert checked_out_branch_name(repo) == "feature"
         git("checkout", "main", cwd=repo)
         assert checked_out_branch_name(repo) == "main"

@@ -17,15 +17,15 @@ from unittest.mock import patch
 
 import pytest
 
-from gerrit_workflow_tools.cli_log import main as ger_log_main
-from gerrit_workflow_tools.cli_push import main as ger_push_main
-from gerrit_workflow_tools.cli_resolve import main as ger_resolve_main
-from gerrit_workflow_tools.cli_show import main as ger_show_main
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.cli.commands.log import main as ger_log_main
+from gerrit_workflow_tools.cli.commands.push import main as ger_push_main
+from gerrit_workflow_tools.cli.commands.resolve import main as ger_resolve_main
+from gerrit_workflow_tools.cli.commands.show import main as ger_show_main
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
 from gerrit_workflow_tools.core.gerrit.rest import resolve_gerrit_web_base
 from gerrit_workflow_tools.core.gerrit.stack_context import resolve_stack_context
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from tests.cli_gerrit_mocks import head_change_id
 from tests.conftest import run_cli
 from tests.integration.conftest import GerritIntegrationContext
@@ -43,7 +43,7 @@ def _configure_gerrit_project(repo, project: str) -> None:
 
 
 def _clear_gerrit_cache(repo: Path) -> None:
-    from gerrit_workflow_tools.core.gerrit.cache import GerritCache
+    from gerrit_workflow_tools.core.gerrit.cache.store import GerritCache
 
     web = resolve_gerrit_web_base(Settings.from_cwd(repo))
     GerritCache.for_web_base(web).clear()

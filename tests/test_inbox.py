@@ -9,13 +9,13 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_inbox import main as inbox_main
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.cli.commands.inbox import main as inbox_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.rest import LIGHT_QUERY_OPTIONS, LOG_QUERY_OPTIONS
 from gerrit_workflow_tools.core.gerrit.service import GerritService
-from gerrit_workflow_tools.core.git_run import git
-from gerrit_workflow_tools.core.inbox import (
+from gerrit_workflow_tools.core.git.run import git
+from gerrit_workflow_tools.core.review.inbox import (
     DEFAULT_OUTGOING_QUERY,
     DEFAULT_TO_REVIEW_QUERY,
     build_to_review_query,
@@ -509,7 +509,7 @@ def test_refresh_asks_for_everything_again(tmp_path: Path) -> None:
 def test_what_a_chain_sits_on_is_remembered_by_how_final_it_is(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A merged change stays merged; a commit Gerrit shows no change for may be one you cannot see yet."""
     clock = {"t": 1_000_000}
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache._now", lambda: clock["t"])
+    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.cache.store._now", lambda: clock["t"])
     merged = dict(_waiting(1, "aaa", "root"), status="MERGED")
     on_merged, on_unknown = _waiting(2, "bbb", "aaa"), _waiting(3, "ccc", "history")
     store = _store(merged, on_merged, on_unknown, stub=[on_merged, on_unknown])

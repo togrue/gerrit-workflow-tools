@@ -1,27 +1,27 @@
 """``ger show``'s human text for one commit: the headline, attention, author, links, message, CI, comments.
 
-The command reads what to show (``core/gerrit_show.py``) and the commit's author and message
-(``core.stack.read_commit_meta``); this only lays it out, as lines.
+The command reads what to show (``core/show.py``) and the commit's author and message
+(``core.stack.local_stack.read_commit_meta``); this only lays it out, as lines.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from gerrit_workflow_tools.core.attention import Attention
-from gerrit_workflow_tools.core.comment_chains import CommentSelection
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
-from gerrit_workflow_tools.core.gerrit_show import ShownCommit
-from gerrit_workflow_tools.core.review_chain import format_age
-from gerrit_workflow_tools.core.stack import CommitMeta
+from gerrit_workflow_tools.core.attention.reasons import Attention
+from gerrit_workflow_tools.core.comments.chains import CommentSelection
+from gerrit_workflow_tools.core.review.chain import format_age
+from gerrit_workflow_tools.core.show import ShownCommit
+from gerrit_workflow_tools.core.stack.change_status import LogCommit
+from gerrit_workflow_tools.core.stack.local_stack import CommitMeta
+from gerrit_workflow_tools.render._detail_lines import continuation_lines
 from gerrit_workflow_tools.render.ci_content import format_ci_section_human
 from gerrit_workflow_tools.render.comments import box_width, empty_comments_message, format_unresolved_section_human
 from gerrit_workflow_tools.render.commit_row import attention_summary, show_headline, votes_text
-from gerrit_workflow_tools.render.detail_lines import continuation_lines
 from gerrit_workflow_tools.render.status_fmt import chain_blocked_text
 from gerrit_workflow_tools.render.style import ANSI_DIM, ANSI_YELLOW, color_text, format_link, terminal_width
+from gerrit_workflow_tools.render.summary_highlight import SummaryHighlighter
 from gerrit_workflow_tools.render.wrap import wrap_lines
-from gerrit_workflow_tools.summary_highlight import SummaryHighlighter
 
 
 def commit_separator() -> str:

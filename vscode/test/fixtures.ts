@@ -140,7 +140,7 @@ export function content(collapse_warnings: boolean, findings: CiFinding[], extra
   };
 }
 
-/** Where a change stands, as core/chain_progress.py says it, for fixtures that do not set it. */
+/** Where a change stands, as core/review/chain_progress.py says it, for fixtures that do not set it. */
 function progressOf(change: Partial<Member>): Progress {
   const reasons = change.attention_reasons ?? [];
   if (change.submittable) {

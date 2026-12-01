@@ -5,8 +5,8 @@ from unittest.mock import patch
 
 import pytest
 
-from gerrit_workflow_tools.core import git_run
-from gerrit_workflow_tools.core.git_version import git_version, parse_git_version
+from gerrit_workflow_tools.core.git import run as git_run
+from gerrit_workflow_tools.core.git.version import git_version, parse_git_version
 
 
 @pytest.mark.parametrize(
@@ -24,7 +24,7 @@ def test_the_version_is_read_from_what_git_version_says(said: str, version: tupl
 
 def test_the_version_is_asked_once_per_git_executable(tmp_path: Path) -> None:
     """The first run asks ``git version``; the next ones read it from ger's cache."""
-    with patch("gerrit_workflow_tools.core.git_run._run_git", wraps=git_run._run_git) as run:
+    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=git_run._run_git) as run:
         first = git_version(tmp_path)
         again = git_version(tmp_path)
     assert first is not None and first == again
@@ -32,7 +32,7 @@ def test_the_version_is_asked_once_per_git_executable(tmp_path: Path) -> None:
 
 
 def test_a_cache_written_for_another_git_is_not_believed(tmp_path: Path) -> None:
-    from gerrit_workflow_tools.core import git_version as module
+    from gerrit_workflow_tools.core.git import version as module
 
     git_version(tmp_path)
     module._cache_file().write_text('{"key": "elsewhere", "version": "git version 1.0.0"}', encoding="utf-8")

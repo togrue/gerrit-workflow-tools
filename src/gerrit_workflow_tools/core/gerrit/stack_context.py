@@ -5,14 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.gerrit_project_id import resolve_gerrit_project_name
-from gerrit_workflow_tools.core.git_state import (
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.gerrit.project_id import resolve_gerrit_project_name
+from gerrit_workflow_tools.core.git.state import (
     effective_gerrit_destination_branch,
     refs_for_push_branch_name,
     resolve_working_branch,
 )
-from gerrit_workflow_tools.core.upstream import NeedsUpstreamError, branch_has_upstream
+from gerrit_workflow_tools.core.git.upstream import NeedsUpstreamError, branch_has_upstream
 
 
 class ChangeResolutionError(RuntimeError):

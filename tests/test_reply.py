@@ -8,9 +8,9 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_reply import main as reply_main
-from gerrit_workflow_tools.cli_show import main as show_main
+from gerrit_workflow_tools.cli.commands.reply import main as reply_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head
@@ -279,7 +279,7 @@ def test_publish_prompt_defaults_to_no(
     web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch, answer: str, published: bool
 ) -> None:
     store, _key = _store_with_draft(web_stack_repo)
-    monkeypatch.setattr("gerrit_workflow_tools.cli_common.stdin_is_terminal", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.common.stdin_is_terminal", lambda: True)
     monkeypatch.setattr("sys.stdin", io.StringIO(answer))
     code, _out, err = run_cli(web_stack_repo, reply_main, ["--publish"], monkeypatch, gerrit=store)
     assert code == ExitCode.OK, "a no is your choice: the command did what you asked"
@@ -289,7 +289,7 @@ def test_publish_prompt_defaults_to_no(
 
 def test_publish_with_ai_needs_yes_even_on_a_terminal(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store, _key = _store_with_draft(web_stack_repo)
-    monkeypatch.setattr("gerrit_workflow_tools.cli_common.stdin_is_terminal", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.common.stdin_is_terminal", lambda: True)
     monkeypatch.setattr("sys.stdin", io.StringIO("y\n"))
     code, _out, err = run_cli(web_stack_repo, reply_main, ["--publish", "--ai"], monkeypatch, gerrit=store)
     assert code == ExitCode.USAGE

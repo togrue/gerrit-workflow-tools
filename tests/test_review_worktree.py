@@ -1,4 +1,4 @@
-"""The review worktree's folder when something is already there (core/review_worktree.py)."""
+"""The review worktree's folder when something is already there (core/review/_worktree.py)."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.core.git_run import git, git_out
-from gerrit_workflow_tools.core.review_worktree import ReviewWorktreeBlocked
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.review._worktree import ReviewWorktreeBlocked
 from gerrit_workflow_tools.server.api import GerApi
 from tests.change_store import ChangeStore
 from tests.test_review import _review, _worktree, gerrit  # noqa: F401  (the fixture)

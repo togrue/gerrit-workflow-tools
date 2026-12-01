@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_ci import main as ci_main
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_show import main as show_main
-from gerrit_workflow_tools.core.ci_content_service import TAIL_LINES
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.cli.commands.ci import main as ci_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.core.ci.service import TAIL_LINES
+from gerrit_workflow_tools.core.git.run import git, git_out
 from tests.change_store import ChangeStore
 from tests.ci_fakes import FAILING_LOG, JENKINS, FakeCiHttp, jenkins_build
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head
@@ -196,7 +196,7 @@ def test_ci_says_why_a_request_failed_in_words_once(stack_repo: Path, monkeypatc
     import socket
     from urllib.error import URLError
 
-    from gerrit_workflow_tools.core import ci_http
+    from gerrit_workflow_tools.core.ci import http as ci_http
 
     def unreachable(*_args: object, **_kwargs: object) -> None:
         raise URLError(socket.gaierror(-2, "Name or service not known"))
@@ -278,7 +278,7 @@ def test_the_last_pushed_builds_raise_no_attention_on_new_code(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The verdict is not about the local code: no ci-failed, but ger log -v still lists the build, labelled."""
-    from gerrit_workflow_tools.cli_log import main as log_main
+    from gerrit_workflow_tools.cli.commands.log import main as log_main
 
     _calc(stack_repo, _CALC)
     store = _store(stack_repo)

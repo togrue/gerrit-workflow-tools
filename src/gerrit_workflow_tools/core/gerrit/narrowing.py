@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from gerrit_workflow_tools.core.gerrit.resolution import (
+from gerrit_workflow_tools.core.gerrit._resolution import (
     ChangeAmbiguousError,
     Resolution,
     SelectedChange,

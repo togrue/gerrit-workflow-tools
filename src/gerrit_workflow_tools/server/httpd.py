@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import SplitResult, parse_qs, unquote, urlsplit
 
-from gerrit_workflow_tools.cli_common import ExitCode, failure_exit
+from gerrit_workflow_tools.cli.common import ExitCode, failure_exit
 from gerrit_workflow_tools.core.call_trace import (
     CallTally,
     CallTraceEntry,
@@ -29,10 +29,10 @@ from gerrit_workflow_tools.core.call_trace import (
     format_call_trace_summary,
     reset_call_trace,
 )
-from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError
+from gerrit_workflow_tools.core.review.checkout import ReviewChainEndError
+from gerrit_workflow_tools.server._request import BadRequest, NoRoute
 from gerrit_workflow_tools.server.api import GerApi
 from gerrit_workflow_tools.server.profile import RequestProfile, ServeProfile
-from gerrit_workflow_tools.server.request import BadRequest, NoRoute
 from gerrit_workflow_tools.server.views import error_json
 
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_ger import main as ger_main
+from gerrit_workflow_tools.cli.main import main as ger_main
 from tests.conftest import run_cli
 
 
@@ -91,7 +91,7 @@ def test_words_agents_try_point_to_the_command(
 
 def test_help_maps_common_tasks_to_commands(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every command the task index names is a real command (the index cannot drift from the registry)."""
-    from gerrit_workflow_tools.cli_ger import _COMMANDS, _TASKS
+    from gerrit_workflow_tools.cli.main import _COMMANDS, _TASKS
 
     code, out, _err = run_cli(stack_repo, ger_main, ["--help"], monkeypatch)
     assert code == 0 and "common tasks:" in out and "GER_ASSUME_YES" in out
@@ -101,7 +101,7 @@ def test_help_maps_common_tasks_to_commands(stack_repo: Path, monkeypatch: pytes
 
 def test_every_command_is_in_exactly_one_help_section() -> None:
     """A new command cannot be left out of `ger --help`, nor listed twice."""
-    from gerrit_workflow_tools.cli_ger import _COMMANDS, _SECTIONS
+    from gerrit_workflow_tools.cli.main import _COMMANDS, _SECTIONS
 
     listed = [name for _title, groups in _SECTIONS for group in groups for name in group]
     assert sorted(listed) == sorted(_COMMANDS)
@@ -136,7 +136,7 @@ def test_version(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_cache_without_a_subcommand_is_info(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from gerrit_workflow_tools.core.git_run import git
+    from gerrit_workflow_tools.core.git.run import git
 
     git("config", "ger.webUrl", "https://g.example", cwd=stack_repo)
     code, out, err = _run_ger(stack_repo, ["cache"], monkeypatch)

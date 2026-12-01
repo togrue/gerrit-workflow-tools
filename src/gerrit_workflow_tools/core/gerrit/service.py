@@ -9,9 +9,9 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.gerrit.cache import GerritCache
-from gerrit_workflow_tools.core.gerrit.cache_follow_ups import DEFAULT_CHANGE_TRUST_WINDOW_SECONDS
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.gerrit.cache.follow_ups import DEFAULT_CHANGE_TRUST_WINDOW_SECONDS
+from gerrit_workflow_tools.core.gerrit.cache.store import GerritCache
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.changes import ChangeApi
 from gerrit_workflow_tools.core.gerrit.comments import CommentApi, DraftedChanges
@@ -25,11 +25,11 @@ from gerrit_workflow_tools.core.gerrit.rest import (
     self_account_id as account_id_of_self,
 )
 from gerrit_workflow_tools.core.gerrit.stack_context import StackContext, build_triplet
-from gerrit_workflow_tools.core.review_chain import ReviewChain, assemble_review_chains
+from gerrit_workflow_tools.core.review.chain import ReviewChain, assemble_review_chains
 
 
 if TYPE_CHECKING:
-    from gerrit_workflow_tools.core.ci_links import CiLink, CiPipeline
+    from gerrit_workflow_tools.core.ci.links import CiLink, CiPipeline
     from gerrit_workflow_tools.core.repository import Repository
 
 
@@ -164,7 +164,7 @@ class GerritService:
         *triplets* (one per row) names the change for it: a change shown for itself.
         """
 
-        from gerrit_workflow_tools.core.gerrit_change_status import build_log_commit, overlay_code_facts
+        from gerrit_workflow_tools.core.stack.change_status import build_log_commit, overlay_code_facts
 
         stack = self.stack_context()
         keys = [
@@ -219,7 +219,7 @@ class GerritService:
         *drafted*: the changes holding drafts of yours).
 
         A failed follow-up leaves its fields as they were."""
-        from gerrit_workflow_tools.core.reviewer import reviewer_accounts_from_reviewer_list
+        from gerrit_workflow_tools.core.reviewers.accounts import reviewer_accounts_from_reviewer_list
 
         def _comments() -> None:
             turns = self.comments.turns(change, me, drafted)
@@ -336,9 +336,9 @@ class GerritService:
     ) -> tuple[list[str], list[CiLink], list[CiPipeline]]:
         """Return failed CI names, transformed links, and Checks-plugin pipelines."""
 
-        from gerrit_workflow_tools.core.ci_links import ci_pipelines_from_checks, failed_check_names
-        from gerrit_workflow_tools.core.ci_strategy import LazyRows, extract_ci_links_via_registry
-        from gerrit_workflow_tools.core.gerrit_message_parsing import ci_pipelines_from_build_messages
+        from gerrit_workflow_tools.core.ci.build_messages import ci_pipelines_from_build_messages
+        from gerrit_workflow_tools.core.ci.links import ci_pipelines_from_checks, failed_check_names
+        from gerrit_workflow_tools.core.ci.strategy import LazyRows, extract_ci_links_via_registry
 
         def _fetch_checks_and_messages(triplet: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
             check_rows = self._checks_or_empty(triplet)

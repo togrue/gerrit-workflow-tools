@@ -9,18 +9,18 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.core.ci_strategy import clear_ci_strategy_cache
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.ger_registry import (
+from gerrit_workflow_tools.core.ci.strategy import clear_ci_strategy_cache
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.extensions.registry import (
     clear_extension_registry_cache,
     resolve_tier_callables,
     run_registry_callables,
 )
-from gerrit_workflow_tools.core.git_run import git
-from gerrit_workflow_tools.core.ready_calc import compute_ready
-from gerrit_workflow_tools.core.ready_strategy import clear_ready_strategy_cache
-from gerrit_workflow_tools.core.stack import commits_in_range, get_stack_snapshot, merge_base_with_target
-from gerrit_workflow_tools.summary_highlight import build_summary_highlighter
+from gerrit_workflow_tools.core.git.run import git
+from gerrit_workflow_tools.core.stack.local_stack import commits_in_range, get_stack_snapshot, merge_base_with_target
+from gerrit_workflow_tools.core.stack.ready import compute_ready
+from gerrit_workflow_tools.core.stack.ready_strategy import clear_ready_strategy_cache
+from gerrit_workflow_tools.render.summary_highlight import build_summary_highlighter
 from tests.fixtures import trust_local_registries
 
 
@@ -47,7 +47,7 @@ def test_local_ci_registry_still_loads(stack_repo: Path) -> None:
         stack_repo / ".ger",
         "ci",
         """
-from gerrit_workflow_tools.core.ci_links import CiLink
+from gerrit_workflow_tools.core.ci.links import CiLink
 def _extract(*, project, checks, messages):
     return [CiLink(label="j", url="https://ci/console", source="checks")]
 STRATEGIES = {"testproj": _extract}
@@ -75,7 +75,7 @@ def test_local_overrides_global(stack_repo: Path, tmp_path: Path, monkeypatch: p
         _config_root(tmp_path, web),
         "ci",
         """
-from gerrit_workflow_tools.core.ci_links import CiLink
+from gerrit_workflow_tools.core.ci.links import CiLink
 def _extract(*, project, checks, messages):
     return [CiLink(label="g", url="https://global/console", source="checks")]
 STRATEGIES = {"testproj": _extract}
@@ -85,7 +85,7 @@ STRATEGIES = {"testproj": _extract}
         stack_repo / ".ger",
         "ci",
         """
-from gerrit_workflow_tools.core.ci_links import CiLink
+from gerrit_workflow_tools.core.ci.links import CiLink
 def _extract(*, project, checks, messages):
     return [CiLink(label="l", url="https://local/console", source="checks")]
 STRATEGIES = {"testproj": _extract}
@@ -129,7 +129,7 @@ def test_local_without_project_key_falls_through_to_global(
         _config_root(tmp_path, web),
         "ci",
         """
-from gerrit_workflow_tools.core.ci_links import CiLink
+from gerrit_workflow_tools.core.ci.links import CiLink
 def _extract(*, project, checks, messages):
     return [CiLink(label="g", url="https://global/console", source="checks")]
 STRATEGIES = {"testproj": _extract}
@@ -159,7 +159,7 @@ def test_runtime_local_failure_falls_back_to_global(
         stack_repo / ".ger",
         "ready",
         """
-from gerrit_workflow_tools.core.ready_strategy import BoundaryResult
+from gerrit_workflow_tools.core.stack.ready_strategy import BoundaryResult
 def _boom(*, commits, stop_pattern, overlay=None):
     raise RuntimeError("local broke")
 STRATEGIES = {"testproj": _boom}
@@ -170,7 +170,7 @@ STRATEGIES = {"testproj": _boom}
         _config_root(tmp_path, web),
         "ready",
         """
-from gerrit_workflow_tools.core.ready_strategy import BoundaryResult
+from gerrit_workflow_tools.core.stack.ready_strategy import BoundaryResult
 def _global(*, commits, stop_pattern, overlay=None):
     return BoundaryResult(block_index=0, reason="from global")
 STRATEGIES = {"testproj": _global}
@@ -193,7 +193,7 @@ def test_ready_boundary_strategy_blocks_first_commit(stack_repo: Path) -> None:
         stack_repo / ".ger",
         "ready",
         """
-from gerrit_workflow_tools.core.ready_strategy import BoundaryResult
+from gerrit_workflow_tools.core.stack.ready_strategy import BoundaryResult
 def _boundary(*, commits, stop_pattern, overlay=None):
     return BoundaryResult(block_index=0, reason="scripted hold")
 STRATEGIES = {"testproj": _boundary}
@@ -220,7 +220,7 @@ def test_highlighter_uses_ready_boundary_not_stop_regex(stack_repo: Path) -> Non
         stack_repo / ".ger",
         "ready",
         """
-from gerrit_workflow_tools.core.ready_strategy import BoundaryResult
+from gerrit_workflow_tools.core.stack.ready_strategy import BoundaryResult
 def _boundary(*, commits, stop_pattern, overlay=None):
     return BoundaryResult(block_index=0, reason="scripted hold")
 STRATEGIES = {"testproj": _boundary}

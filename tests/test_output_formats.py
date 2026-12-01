@@ -14,11 +14,11 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.bash_completion_generator import _parser_builders
-from gerrit_workflow_tools.cli_args import output_format
-from gerrit_workflow_tools.cli_resolve import main as resolve_main
-from gerrit_workflow_tools.cli_sha import main as sha_main
-from gerrit_workflow_tools.cli_show import main as show_main
+from gerrit_workflow_tools.cli.args import output_format
+from gerrit_workflow_tools.cli.bash_completion_generator import _parser_builders
+from gerrit_workflow_tools.cli.commands.resolve import main as resolve_main
+from gerrit_workflow_tools.cli.commands.sha import main as sha_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
 from gerrit_workflow_tools.render.style import is_color_enabled, is_hyperlink_enabled, strip_ansi
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head

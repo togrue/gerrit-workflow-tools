@@ -14,14 +14,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from gerrit_workflow_tools.cli_edit import main as edit_main
-from gerrit_workflow_tools.cli_fix import main as fix_main
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_resolve import main as resolve_main
-from gerrit_workflow_tools.cli_show import main as show_main
+from gerrit_workflow_tools.cli.commands.edit import main as edit_main
+from gerrit_workflow_tools.cli.commands.fix import main as fix_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.resolve import main as resolve_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
 from gerrit_workflow_tools.core.gerrit.rest import LIGHT_QUERY_OPTIONS, LOG_QUERY_OPTIONS
-from gerrit_workflow_tools.core.git_run import _run_git, git, git_out
-from gerrit_workflow_tools.core.rebase_state import rebase_in_progress
+from gerrit_workflow_tools.core.git.run import _run_git, git, git_out
+from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress
 from gerrit_workflow_tools.server.api import GerApi
 from tests.change_store import ChangeStore, RecordedCall
 from tests.cli_gerrit_mocks import at_older_patchsets, build_details_by_change_id, stack_rows_mb_to_head
@@ -76,7 +76,7 @@ def _configure_web(repo: Path) -> None:
 @contextmanager
 def _count_git() -> Iterator[MagicMock]:
     """Wrap the git subprocess seam for the duration of one CLI invocation."""
-    with patch("gerrit_workflow_tools.core.git_run._run_git", wraps=_run_git) as run:
+    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=_run_git) as run:
         yield run
 
 
@@ -481,7 +481,7 @@ def test_log_after_the_trust_window_is_one_probe_and_then_nothing(
     changes in full to learn nothing the probe does not say (ADR-0013). The probe's answer
     is trusted for the next window like a fetch, so a second command right after asks nothing.
     """
-    import gerrit_workflow_tools.core.gerrit.cache as cache_mod
+    import gerrit_workflow_tools.core.gerrit.cache.store as cache_mod
 
     _configure_web(stack_repo)
     rows = stack_rows_mb_to_head(stack_repo)
@@ -519,7 +519,7 @@ def test_show_asks_who_carries_the_change_id_once_and_needs_no_probe(
     The Change-Id lookup already says whether the cached change moved, so the stack's own
     probe is not sent after it; and its answer is kept for the trust window like a change.
     """
-    import gerrit_workflow_tools.core.gerrit.cache as cache_mod
+    import gerrit_workflow_tools.core.gerrit.cache.store as cache_mod
 
     _configure_web(stack_repo)
     details = build_details_by_change_id(stack_rows_mb_to_head(stack_repo))
@@ -600,7 +600,7 @@ def test_the_editor_poll_stays_within_its_git_budget_and_asks_gerrit_lightly(
     cold, warm and past the trust window; the stack's changes are asked for once, and later
     only by the light probe that /overview sends past the trust window (ADR-0013).
     """
-    import gerrit_workflow_tools.core.gerrit.cache as cache_mod
+    import gerrit_workflow_tools.core.gerrit.cache.store as cache_mod
 
     clock = {"t": 1000}
     monkeypatch.setattr(cache_mod, "_now", lambda: clock["t"])

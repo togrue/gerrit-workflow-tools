@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.git_run import git
-from gerrit_workflow_tools.core.registry_trust import record_trust, untrusted_local_registries
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.extensions.trust import record_trust, untrusted_local_registries
+from gerrit_workflow_tools.core.git.run import git
 
 
 def _cid(seed: str) -> str:
@@ -162,7 +162,7 @@ def make_repo_with_merged_side_branch(path: Path) -> Path:
 
 def configure_gerrit_target(path: Path, target: str = "main") -> None:
     """Set branch upstream on ``ger.remote`` for Gerrit push/rebase tests."""
-    from gerrit_workflow_tools.core.git_run import git_out
+    from gerrit_workflow_tools.core.git.run import git_out
 
     branch = git_out("rev-parse", "--abbrev-ref", "HEAD", cwd=path)
     remote = "origin"

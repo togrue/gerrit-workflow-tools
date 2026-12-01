@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | **Partial**: `ger reply CHAIN` (write, update, discard), `ger reply --publish` and publishing with `ger push` are implemented. Planned (see [Delivery](#delivery)): the guided reply, the `unpublished-drafts` attention reason, and `ger edit` listing the open chains at each stop |
-| **Module** | `cli_reply.py`; draft round trips on `CommentApi` in `core/gerrit/comments.py`; chain merging in `core/comment_chains.py` |
+| **Module** | `cli/commands/reply.py`; draft round trips on `CommentApi` in `core/gerrit/comments.py`; chain merging in `core/comments/chains.py` |
 | **Requires** | `ger.webUrl`, credentials |
 
 Answer an inline comment chain as a **draft**, and later publish your drafts. This closes the author's review loop from the terminal: `ger show` reads the chains, you (or an agent) fix the code, `ger reply` answers each chain, and the answers reach reviewers when you push.
@@ -214,7 +214,7 @@ GET    /changes/?q=has:draft+(change:N+OR+...)                 which pushed chan
 GET    /changes/?q=has:draft                                   which of your changes have drafts (nothing on the stack)
 ```
 
-The comment GET today already returns the published `patch_set`. The model keeps it: `InlineComment` gains its patchset and a draft flag, and `build_comment_chains` takes the drafts file map next to the published one. That keeps chain assembly in its one owner, `core/comment_chains.py`, so there is no second threading pass for drafts.
+The comment GET today already returns the published `patch_set`. The model keeps it: `InlineComment` gains its patchset and a draft flag, and `build_comment_chains` takes the drafts file map next to the published one. That keeps chain assembly in its one owner, `core/comments/chains.py`, so there is no second threading pass for drafts.
 
 ---
 

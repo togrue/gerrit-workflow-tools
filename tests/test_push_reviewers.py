@@ -1,4 +1,4 @@
-"""Tests for :mod:`gerrit_workflow_tools.core.push_reviewers`."""
+"""Tests for :mod:`gerrit_workflow_tools.core.reviewers.after_push`."""
 
 from __future__ import annotations
 
@@ -8,14 +8,17 @@ from unittest.mock import MagicMock, call
 
 import pytest
 
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.rest import (
     GerritApiError,
     GerritUnavailableError,
     change_id_for_gerrit_rest_path,
 )
-from gerrit_workflow_tools.core.push_reviewers import ReviewerApplyResult, apply_reviewer_strategy_after_push_service
-from gerrit_workflow_tools.core.reviewer import ReviewerStrategy, reviewer_accounts_from_change_info
+from gerrit_workflow_tools.core.reviewers.accounts import ReviewerStrategy, reviewer_accounts_from_change_info
+from gerrit_workflow_tools.core.reviewers.after_push import (
+    ReviewerApplyResult,
+    apply_reviewer_strategy_after_push_service,
+)
 from gerrit_workflow_tools.core.run_context import RunContext
 from tests.change_store import ChangeStore
 from tests.fixtures import _cid

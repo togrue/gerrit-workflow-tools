@@ -25,6 +25,6 @@ Git notes are keyed by commit SHA. Rebase, amend and squash change the SHA, and 
 
 ## Consequences
 
-- `core/local_comments.py` is the one owner of the ref. Nothing else reads or writes it.
+- `core/comments/local_store.py` is the one owner of the ref. Nothing else reads or writes it.
 - Comments survive `ger cache clear`, a re-clone does not carry them, and `git gc` keeps them.
 - Separate clones do not share comments unless the user pushes and fetches the ref.

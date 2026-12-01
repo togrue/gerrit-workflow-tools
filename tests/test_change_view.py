@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView, parse_gerrit_time
-from gerrit_workflow_tools.core.reviewer import ReviewerAccount
+from gerrit_workflow_tools.core.reviewers.accounts import ReviewerAccount
 
 
 def _view(**payload: Any) -> ChangeView:

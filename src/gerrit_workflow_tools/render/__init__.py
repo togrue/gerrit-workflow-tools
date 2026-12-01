@@ -1,1 +1,1 @@
-"""Rendering helpers for ger CLI output."""
+"""Output formatting shared by commands: commit rows, status words, comments, JSON views."""

@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_show import main as gshow_main
+from gerrit_workflow_tools.cli.commands.show import main as gshow_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.gerrit.rest import LOG_QUERY_OPTIONS
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.render.style import ANSI_YELLOW, GERRIT_LINK_LABEL, strip_ansi
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import (
@@ -117,7 +117,7 @@ def test_gshow_stack_prompts_for_missing_upstream_and_aborts(
     git("branch", "--unset-upstream", "feature", cwd=web_stack_repo, check=False)
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr(
-        "gerrit_workflow_tools.upstream_interactive.prompt_upstream_abbrev_interactive",
+        "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda _cwd, _branch, **_kw: None,
     )
     code, out, _err = run_cli(
@@ -139,7 +139,7 @@ def test_gshow_stack_sets_missing_upstream_then_continues(
     git("branch", "--unset-upstream", "feature", cwd=web_stack_repo, check=False)
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr(
-        "gerrit_workflow_tools.upstream_interactive.prompt_upstream_abbrev_interactive",
+        "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda _cwd, _branch, **_kw: "origin/main",
     )
     code, _out, err = run_cli(
@@ -159,7 +159,7 @@ def test_gshow_head_asks_for_missing_upstream_then_shows(web_stack_repo: Path, m
     git("branch", "--unset-upstream", "feature", cwd=web_stack_repo, check=False)
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr(
-        "gerrit_workflow_tools.upstream_interactive.prompt_upstream_abbrev_interactive",
+        "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda _cwd, _branch, **_kw: "origin/main",
     )
     sha = git_out("rev-parse", "HEAD", cwd=web_stack_repo)
@@ -1040,7 +1040,7 @@ def test_gshow_stack_comments_use_triplet_when_change_id_on_two_branches(
     store.set_comments(
         str(main_row["id"]),
         {
-            "stack.py": [
+            "stack/local_stack.py": [
                 {
                     "id": "stack-c1",
                     "line": 1,
@@ -1294,7 +1294,7 @@ def test_a_change_with_no_local_commit_shows_gerrits_whole_message_and_author(
 
 def test_a_diff_line_carries_the_number_ger_comment_takes() -> None:
     """Finding 19 of the 2026-11-25 review walk: `git diff --cached` shows no line numbers."""
-    from gerrit_workflow_tools.core.commit_diff import number_diff
+    from gerrit_workflow_tools.core.git.commit_diff import number_diff
 
     lines = number_diff(
         [

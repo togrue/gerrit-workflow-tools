@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Collection, Sequence
 
-from gerrit_workflow_tools.core.attention import Attention, Severity, attention_severity, blocking_reason
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
-from gerrit_workflow_tools.core.inbox import OUTGOING, TO_REVIEW
-from gerrit_workflow_tools.core.review_chain import ChainMember
+from gerrit_workflow_tools.core.attention.reasons import Attention, Severity, attention_severity, blocking_reason
+from gerrit_workflow_tools.core.review.chain import ChainMember
+from gerrit_workflow_tools.core.review.inbox import OUTGOING, TO_REVIEW
+from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.words import counted
 
 
@@ -127,7 +127,7 @@ def other_side(reasons: Collection[str]) -> str:
 def comment_hints(count: int, awaiting: int = 0, drafted: int = 0, *, side: str = REVIEWER) -> list[tuple[str, str]]:
     """*count* unresolved comment chains as (reason, text): *awaiting* of them wait on the other side
     (*side*), *drafted* of them are answered by drafts of yours. The reasons are
-    :func:`core.attention.comment_reasons`'s.
+    :func:`core.attention.reasons.comment_reasons`'s.
 
     ``3 unresolved comments``; ``1 of 3 comments to answer`` (the others wait on the other side or
     on your push); ``2 drafts to publish``; ``2 comments wait on the reviewer``.
@@ -214,7 +214,7 @@ _BLOCKING_TEXT = {
 
 
 def blocking_text(commit: LogCommit) -> tuple[str, str]:
-    """Why the chain blocker holds the chain back, as (key, text): :func:`core.attention.blocking_reason` in words."""
+    """Why the chain blocker holds the chain back, as (key, text): :func:`blocking_reason` in words."""
     reason = blocking_reason(commit)
     if reason is None:
         return NOT_SUBMITTABLE, "not submittable"
@@ -241,7 +241,7 @@ def attention_hints(commit: LogCommit) -> list[tuple[str, str]]:
     :data:`SUBMITTABLE`, :data:`MERGED` or :data:`NOT_SUBMITTABLE`. A reason that leaves nothing to
     review replaces every other hint. The commit that blocks the chain says why (:func:`blocking_text`).
 
-    Maps ``commit.attention_reasons`` to text; the verdict itself is ``core.attention``'s.
+    Maps ``commit.attention_reasons`` to text; the verdict itself is ``core.attention.reasons``'s.
     """
     reasons = set(commit.attention_reasons)
     for reason, text in _TERMINAL_TEXT:
@@ -303,7 +303,7 @@ def hints_text(commit: LogCommit) -> str:
 def attention_text(commit: LogCommit) -> str:
     """Short plain-text annotation for a trailing ``# …`` column, or empty string.
 
-    Maps ``commit.attention_reasons`` to text; the verdict itself is ``core.attention``'s.
+    Maps ``commit.attention_reasons`` to text; the verdict itself is ``core.attention.reasons``'s.
     """
     reasons = set(commit.attention_reasons)
     for reason, text in _TERMINAL_TEXT:

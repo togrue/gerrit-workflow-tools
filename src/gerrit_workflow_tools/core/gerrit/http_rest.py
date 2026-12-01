@@ -12,7 +12,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request
 
 from gerrit_workflow_tools.core.call_trace import gerrit_request_label_from_url, record_call
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.credentials import GerritAuth, credential_keys, gerrit_auth_from_settings
 from gerrit_workflow_tools.core.gerrit.rest import (
     LOG_QUERY_OPTIONS,

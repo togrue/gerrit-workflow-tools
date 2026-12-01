@@ -14,16 +14,16 @@ from urllib.error import HTTPError, URLError
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_edit import main as edit_main
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_push import main as push_main
-from gerrit_workflow_tools.cli_show import main as show_main
+from gerrit_workflow_tools.cli.commands.edit import main as edit_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.push import main as push_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
+from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.gerrit import http_rest
 from gerrit_workflow_tools.core.gerrit.credentials import GerritAuth
 from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
 from gerrit_workflow_tools.core.gerrit.rest import GerritUnavailableError
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.core.git.run import git
 from tests.conftest import json_stdout, run_cli
 
 
@@ -142,10 +142,10 @@ def test_unresolvable_revision_reads_the_same_in_every_command(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A bare number is a git rev first, then a change number; every command says so the same way."""
-    from gerrit_workflow_tools.cli_edit import main_reword
-    from gerrit_workflow_tools.cli_fix import main as fix_main
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
-    from gerrit_workflow_tools.cli_resolve import main as resolve_main
+    from gerrit_workflow_tools.cli.commands.edit import main_reword
+    from gerrit_workflow_tools.cli.commands.fix import main as fix_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.resolve import main as resolve_main
     from tests.change_store import ChangeStore
 
     _configure(stack_repo)

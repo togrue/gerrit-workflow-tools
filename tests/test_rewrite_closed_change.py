@@ -11,14 +11,14 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_edit import main as edit_main, main_reword as reword_main
-from gerrit_workflow_tools.cli_fix import main as fix_main
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.git_run import git, git_out
-from gerrit_workflow_tools.core.rewrite_refusal import closed_change_refusal
+from gerrit_workflow_tools.cli.commands.edit import main as edit_main, main_reword as reword_main
+from gerrit_workflow_tools.cli.commands.fix import main as fix_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.rewrite.refusal import closed_change_refusal
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import Commit
+from gerrit_workflow_tools.core.stack.local_stack import Commit
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head
 from tests.conftest import run_cli

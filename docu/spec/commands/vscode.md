@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `src/gerrit_workflow_tools/cli_vscode.py` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/vscode.py` |
 | **Requires** | The editor's command-line program (`code`); for a ger installed from a checkout, npm |
 
 Install the VS Code extension that goes with this ger into your editor.

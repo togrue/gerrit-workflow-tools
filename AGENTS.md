@@ -31,8 +31,8 @@ leaves the codebase with fewer ways to do a thing than before.
 
 1. **Locate.** Name the owning module for every concept the task touches. If the task
    does not fit the model, say so and propose the extension before writing code.
-2. **Make room.** When the owner lacks the shape you need, or a file you must grow is
-   pinned in the size ratchet, land a behaviour-preserving refactor commit first:
+2. **Make room.** When the owner lacks the shape you need, a file you must grow is
+   pinned in the size ratchet, or a package's interface would grow, land a behaviour-preserving refactor commit first:
    extract, promote, merge copies. Tests stay green; no feature code in it.
 3. **Build** the change on top, in its own commit. Test through public entry points (a
    command's `main`, a `core/` function), with `ChangeStore` standing in for Gerrit.
@@ -45,15 +45,23 @@ leaves the codebase with fewer ways to do a thing than before.
 ## Shape
 
 ```
-cli_ger.py        one entry point; dispatches to commands by name
-cli_<command>.py  one file per subcommand; arg parsing and printing only
-cli_common.py     shared CLI runtime: ExitCode, run_cli_command, init_cli_runtime
-cli_args.py       the argparse groups commands share: one definition per flag
-core/             the domain: stack, changeish resolution, attention, CI, reviewers
-core/gerrit/      talking to Gerrit: the GerritRest seam, GerritService, SQLite cache
-render/           shared output formatting
-server/           ger serve: HTTP in, core call, JSON out (a peer of the cli_ layer)
+cli/main.py         one entry point; dispatches to commands by name
+cli/commands/       one module per subcommand; arg parsing and printing only
+cli/common.py       shared CLI runtime: ExitCode, run_cli_command, init_cli_runtime
+cli/args.py         the argparse groups commands share: one definition per flag
+cli/push/, rebase/  what ger push and the rebasing commands show and ask
+core/               the domain, one package per concept: stack/, rewrite/, push/,
+                    review/, comments/, attention/, ci/, reviewers/, checkout/,
+                    git/, config/, extensions/
+core/gerrit/        talking to Gerrit: the GerritRest seam, GerritService, cache/
+render/             shared output formatting
+server/             ger serve: HTTP in, core call, JSON out (a peer of cli/)
 ```
+
+A package's interface is what other packages import from it, pinned per package in
+`tests/test_architecture.py`; a module only its package uses is private (a leading underscore).
+`__init__.py` files re-export nothing, so a command loads only the modules it uses. Prefer
+a deep package: much behind few names.
 
 `vscode/` at the repository root is the VS Code extension, a client of `ger serve` with its
 own build (`npm`). It holds no Gerrit logic: a field it needs is added to core and served.
@@ -65,12 +73,12 @@ into `core/` belongs there.
 
 Fixed obligations on every command:
 
-- Build the runtime with `cli_common.init_cli_runtime`. Do not re-inline it. `ger bash-completion`
+- Build the runtime with `cli.common.init_cli_runtime`. Do not re-inline it. `ger bash-completion`
   alone is exempt, to stay fast at shell startup.
-- Wrap the body in `cli_common.run_cli_command`. That is the only place errors map to codes.
+- Wrap the body in `cli.common.run_cli_command`. That is the only place errors map to codes.
 - Reach Gerrit through the run context's service: `init_cli_runtime(args, gerrit=gerrit)` returns the
   run, and `run.gerrit` is its `GerritService`. Never construct HTTP yourself.
-- Exit with `cli_common.ExitCode` members: `0` when the command completed, non-zero when
+- Exit with `cli.common.ExitCode` members: `0` when the command completed, non-zero when
   something went wrong ([spec/exit-codes.md](docu/spec/exit-codes.md)). Which non-zero value is
   not part of the contract.
 
@@ -85,7 +93,7 @@ Normalise a REST payload once, in `core/`, and reuse the result everywhere.
 ## Guardrails
 
 [`tests/test_architecture.py`](tests/test_architecture.py) pins the layer direction, one
-owner per concept, and the size ratchets. [`tests/test_docs.py`](tests/test_docs.py) keeps
+owner per concept, the size ratchets and each package's interface. [`tests/test_docs.py`](tests/test_docs.py) keeps
 every link, code identifier and catalog in the docs true to the code. Both run in the
 pre-commit hook in about a second.
 

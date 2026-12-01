@@ -17,12 +17,12 @@ from urllib.parse import urlparse
 
 import pytest
 
-from gerrit_workflow_tools.cli_edit import main as ger_edit_main
-from gerrit_workflow_tools.cli_log import main as ger_log_main
-from gerrit_workflow_tools.cli_push import main as ger_push_main
-from gerrit_workflow_tools.cli_show import main as ger_show_main
-from gerrit_workflow_tools.core.config_keys import gerrit_host_key
-from gerrit_workflow_tools.core.git_run import git
+from gerrit_workflow_tools.cli.commands.edit import main as ger_edit_main
+from gerrit_workflow_tools.cli.commands.log import main as ger_log_main
+from gerrit_workflow_tools.cli.commands.push import main as ger_push_main
+from gerrit_workflow_tools.cli.commands.show import main as ger_show_main
+from gerrit_workflow_tools.core.config.keys import gerrit_host_key
+from gerrit_workflow_tools.core.git.run import git
 from tests.integration.conftest import GerritIntegrationContext
 from tests.integration.integration_helpers import ger_push, prepare_topic_repo, run_ger
 from tests.integration.repo_builder import build_linear_chain

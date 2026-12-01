@@ -9,15 +9,15 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_ci import main as ci_main
-from gerrit_workflow_tools.cli_comment import main as comment_main
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_reply import main as reply_main
-from gerrit_workflow_tools.cli_review import main as review_main
-from gerrit_workflow_tools.cli_show import main as show_main
-from gerrit_workflow_tools.core.gerrit_patchset import changes_ref
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.cli.commands.ci import main as ci_main
+from gerrit_workflow_tools.cli.commands.comment import main as comment_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.reply import main as reply_main
+from gerrit_workflow_tools.cli.commands.review import main as review_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.core.gerrit.patchset import changes_ref
+from gerrit_workflow_tools.core.git.run import git, git_out
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head
 from tests.conftest import json_stdout, run_cli
@@ -219,7 +219,7 @@ def test_first_use_asks_where_and_remembers(
     stack_repo: Path, gerrit: tuple[ChangeStore, list[str], list[str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store, _keys, _shas = gerrit
-    monkeypatch.setattr("gerrit_workflow_tools.cli_common.stdin_is_terminal", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.common.stdin_is_terminal", lambda: True)
     monkeypatch.setattr("builtins.input", lambda _prompt: "b")
     assert _review(stack_repo, store, ["102"], monkeypatch)[0] == ExitCode.OK
     assert git_out("config", "--local", "ger.reviewCheckout", cwd=stack_repo) == "branch"
@@ -232,7 +232,7 @@ def test_machine_output_never_asks_even_on_a_terminal(
 ) -> None:
     """An agent in a pty passing --ai must not hang on the first-use question (cli_common.may_prompt)."""
     store, _keys, _shas = gerrit
-    monkeypatch.setattr("gerrit_workflow_tools.cli_common.stdin_is_terminal", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.common.stdin_is_terminal", lambda: True)
     monkeypatch.setattr("builtins.input", lambda _prompt: pytest.fail("prompted"))
     assert _review(stack_repo, store, ["102", output], monkeypatch)[0] == ExitCode.OK
     assert _worktree(stack_repo).is_dir()
@@ -284,7 +284,7 @@ def test_vote_asks_first_and_never_publishes_without_yes_off_a_terminal(
     code, _out, err = _review(stack_repo, store, ["--vote", "CR+2"], monkeypatch)
     reply = run_cli(worktree, reply_main, ["--publish", "--vote", "CR+2"], monkeypatch, gerrit=store)
     assert (code, err.strip()) == (reply[0], reply[2].strip()) == (ExitCode.USAGE, f"error: {_NO_PROMPT}")
-    monkeypatch.setattr("gerrit_workflow_tools.cli_common.stdin_is_terminal", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.common.stdin_is_terminal", lambda: True)
     monkeypatch.setattr("builtins.input", lambda _prompt: "n")
     code, _out, err = _review(stack_repo, store, ["--vote", "CR+2"], monkeypatch)
     assert (code, err.strip().splitlines()[-1]) == (ExitCode.OK, "cancelled")
@@ -710,7 +710,12 @@ def test_a_staged_review_refuses_what_would_rewrite_or_push_the_reviewed_change(
     stack_repo: Path, gerrit: tuple[ChangeStore, list[str], list[str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Staged, the working branch is the review's change-<n>: fix, edit, reword, rebase and push would take it."""
-    from gerrit_workflow_tools import cli_edit, cli_fix, cli_push, cli_rebase
+    from gerrit_workflow_tools.cli.commands import (
+        edit as cli_edit,
+        fix as cli_fix,
+        push as cli_push,
+        rebase as cli_rebase,
+    )
 
     store, _keys, shas = gerrit
     _review(stack_repo, store, ["102"], monkeypatch)

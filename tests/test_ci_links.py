@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.core.ci_links import (
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.core.ci.links import (
     CiLink,
     CiPipeline,
     apply_ci_strategy,
@@ -16,10 +16,10 @@ from gerrit_workflow_tools.core.ci_links import (
     failed_check_names,
     prefer_checks_links,
 )
-from gerrit_workflow_tools.core.ci_strategy import LazyRows, clear_ci_strategy_cache, extract_ci_links_via_registry
-from gerrit_workflow_tools.core.gerrit_change_status import LogCommit, PatchsetStatus
+from gerrit_workflow_tools.core.ci.strategy import LazyRows, clear_ci_strategy_cache, extract_ci_links_via_registry
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.render.detail_lines import format_ci_lines
+from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
+from gerrit_workflow_tools.render._detail_lines import format_ci_lines
 from gerrit_workflow_tools.render.style import ANSI_DIM_GRAY, init_color_mode, init_hyperlink_mode, strip_ansi
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head
@@ -108,7 +108,7 @@ def test_service_fetch_populates_ci_links(stack_repo: Path) -> None:
         stack_repo,
         """
 import re
-from gerrit_workflow_tools.core.ci_links import CiLink
+from gerrit_workflow_tools.core.ci.links import CiLink
 
 def _jenkins(*, project, checks, messages):
     out = []
@@ -272,7 +272,7 @@ def test_service_falls_back_to_messages(stack_repo: Path) -> None:
         stack_repo,
         """
 import re
-from gerrit_workflow_tools.core.ci_links import CiLink
+from gerrit_workflow_tools.core.ci.links import CiLink
 
 def _msg_only(*, project, checks, messages):
     out = []
@@ -463,7 +463,7 @@ def test_log_json_includes_ci_links(web_stack_repo: Path, monkeypatch: pytest.Mo
     _write_registry(
         web_stack_repo,
         """
-from gerrit_workflow_tools.core.ci_links import CiLink
+from gerrit_workflow_tools.core.ci.links import CiLink
 
 def _extract(*, project, checks, messages):
     return [CiLink(label="build", url="https://ci/1/console", source="checks")]

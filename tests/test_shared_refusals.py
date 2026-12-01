@@ -14,21 +14,21 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_changeid import main as change_id_main
-from gerrit_workflow_tools.cli_common import ExitCode, run_cli_command
-from gerrit_workflow_tools.cli_edit import main as edit_main, main_reword
-from gerrit_workflow_tools.cli_fix import main as fix_main
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_push import main as push_main
-from gerrit_workflow_tools.cli_rebase import main as rebase_main
-from gerrit_workflow_tools.cli_show import main as show_main
-from gerrit_workflow_tools.core.change_checkout import CheckoutRefusal
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.git_run import git
-from gerrit_workflow_tools.core.reorder import ReorderRefusal, StackStep, UncommittedChanges, rewrite_stack
-from gerrit_workflow_tools.core.review_checkout import ReviewChainEndError, ReviewRefusal, ReviewUsageError
-from gerrit_workflow_tools.core.rewrite_refusal import history_rewrite_refusal
-from gerrit_workflow_tools.core.stack import get_stack_snapshot
+from gerrit_workflow_tools.cli.commands.change_id import main as change_id_main
+from gerrit_workflow_tools.cli.commands.edit import main as edit_main, main_reword
+from gerrit_workflow_tools.cli.commands.fix import main as fix_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.push import main as push_main
+from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
+from gerrit_workflow_tools.cli.commands.show import main as show_main
+from gerrit_workflow_tools.cli.common import ExitCode, run_cli_command
+from gerrit_workflow_tools.core.checkout.plan import CheckoutRefusal
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.git.run import git
+from gerrit_workflow_tools.core.review.checkout import ReviewChainEndError, ReviewRefusal, ReviewUsageError
+from gerrit_workflow_tools.core.rewrite.refusal import history_rewrite_refusal
+from gerrit_workflow_tools.core.rewrite.reorder import ReorderRefusal, StackStep, UncommittedChanges, rewrite_stack
+from gerrit_workflow_tools.core.stack.local_stack import get_stack_snapshot
 from gerrit_workflow_tools.server.httpd import failure_response
 from tests.change_store import ChangeStore
 from tests.conftest import run_cli
@@ -386,8 +386,8 @@ def test_a_core_refusal_exits_and_answers_the_same_from_every_command(
 def test_the_upstream_prompt_says_what_enter_does(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The guess is prefilled: Enter takes it, Ctrl-C leaves. No 'empty line to abort' riddle."""
     git("branch", "--unset-upstream", cwd=web_stack_repo, check=False)
-    monkeypatch.setattr("gerrit_workflow_tools.cli_common.stdin_is_terminal", lambda: True)
-    monkeypatch.setattr("gerrit_workflow_tools.upstream_interactive.prompt_toolkit_can_run", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.common.stdin_is_terminal", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.upstream_interactive.prompt_toolkit_can_run", lambda: True)
 
     def _session(*_args: object, **_kwargs: object) -> object:
         class _Session:

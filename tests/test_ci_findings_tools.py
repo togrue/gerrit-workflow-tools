@@ -8,9 +8,9 @@ the end pins shapes that only showed up in real build logs.
 
 from __future__ import annotations
 
-from gerrit_workflow_tools.core.ci_content import CiFinding
-from gerrit_workflow_tools.core.ci_findings import find_ci_findings
-from gerrit_workflow_tools.core.ci_log import clean_log_lines
+from gerrit_workflow_tools.core.ci._log import clean_log_lines
+from gerrit_workflow_tools.core.ci.content import CiFinding
+from gerrit_workflow_tools.core.ci.findings import find_ci_findings
 
 
 def _rows(log: str) -> list[tuple[str, str, str, str]]:

@@ -16,12 +16,13 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_inbox import main as inbox_main
-from gerrit_workflow_tools.core.attention import Attention
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.cli.commands.inbox import main as inbox_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.core.attention.reasons import Attention
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
-from gerrit_workflow_tools.core.inbox import (
+from gerrit_workflow_tools.core.review.chain import assemble_review_chains, your_turn_since
+from gerrit_workflow_tools.core.review.inbox import (
     OUTGOING,
     TO_REVIEW,
     Headline,
@@ -29,7 +30,6 @@ from gerrit_workflow_tools.core.inbox import (
     build_to_review_query,
     pick_headline,
 )
-from gerrit_workflow_tools.core.review_chain import assemble_review_chains, your_turn_since
 from tests.conftest import json_stdout, run_cli
 from tests.test_inbox import SELF, _change, _store
 

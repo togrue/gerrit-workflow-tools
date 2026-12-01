@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `src/gerrit_workflow_tools/cli_fix.py` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/fix.py` |
 | **Requires** | Git; Gerrit lookup only when the target is addressed by number ([ADR-0003](../../adr/0003-ger-fix-targets-the-local-stack.md)) |
 
 Create a **fixup** commit: `git commit --fixup=<target>`.
@@ -20,7 +20,7 @@ ger fix [options] REF_OR_CHANGE
 
 ### Change resolution
 
-`REF_OR_CHANGE` is a **changeish** parsed by **`core/changeish.py`** — same grammar as `ger show` (git ref default; `change:<n>` for a Gerrit change number; triplet/URL for an exact pick). Full grammar: [change-and-commit-identifiers.md](../change-and-commit-identifiers.md).
+`REF_OR_CHANGE` is a **changeish** parsed by **`core/stack/changeish.py`** — same grammar as `ger show` (git ref default; `change:<n>` for a Gerrit change number; triplet/URL for an exact pick). Full grammar: [change-and-commit-identifiers.md](../change-and-commit-identifiers.md).
 
 It is then resolved by `resolve_stack_changeish` — the same path as [`ger edit`](edit.md),
 [`ger reword`](edit.md) and [`ger rebase`](rebase.md) — **to a commit on the local stack**, and

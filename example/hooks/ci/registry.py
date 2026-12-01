@@ -18,11 +18,11 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 from urllib.parse import urlparse
 
-from gerrit_workflow_tools.core.ci_content import CiFetchContext, CiFetched
-from gerrit_workflow_tools.core.ci_findings import find_ci_findings
-from gerrit_workflow_tools.core.ci_http import authorization_header
-from gerrit_workflow_tools.core.ci_links import CiLink
-from gerrit_workflow_tools.core.ci_strategy import default_extract_ci_links
+from gerrit_workflow_tools.core.ci.content import CiFetchContext, CiFetched
+from gerrit_workflow_tools.core.ci.findings import find_ci_findings
+from gerrit_workflow_tools.core.ci.http import authorization_header
+from gerrit_workflow_tools.core.ci.links import CiLink
+from gerrit_workflow_tools.core.ci.strategy import default_extract_ci_links
 
 
 # --- CI strategy (link discovery / rewrite) ----------------------------------------

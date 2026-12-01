@@ -1,4 +1,4 @@
-"""Architecture guardrails: layer direction, one owner per concept, size ratchets.
+"""Architecture guardrails: layer direction, one owner per concept, size and interface ratchets.
 
 Every rule carries a table of known exceptions. Each entry is today's debt and names the
 item in ``docu/architecture.md`` § Consolidation backlog that retires it. The tables only
@@ -16,8 +16,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from gerrit_workflow_tools.bash_completion_generator import _parser_builders
-from gerrit_workflow_tools.cli_ger import _COMMANDS
+from gerrit_workflow_tools.cli.bash_completion_generator import _parser_builders
+from gerrit_workflow_tools.cli.main import _COMMANDS
 
 
 PKG = "gerrit_workflow_tools"
@@ -25,7 +25,7 @@ PKG_DIR = Path(__file__).resolve().parents[1] / "src" / PKG
 
 
 def _modules() -> dict[str, Path]:
-    """Package-relative path (``core/stack.py``) → file, for every module in the package."""
+    """Package-relative path (``core/stack/local_stack.py``) → file, for every module in the package."""
     return {p.relative_to(PKG_DIR).as_posix(): p for p in sorted(PKG_DIR.rglob("*.py"))}
 
 
@@ -50,10 +50,19 @@ class Import:
     name: str | None = None
 
 
+# Extension registries (.ger/<domain>/registry.py) import from the package too; the
+# examples stand in for them, so what they use counts as part of a package's interface.
+EXAMPLE_DIR = PKG_DIR.parents[1] / "example"
+EXAMPLE_SOURCES = {
+    f"../example/{p.relative_to(EXAMPLE_DIR).as_posix()}": p.read_text(encoding="utf-8")
+    for p in sorted(EXAMPLE_DIR.rglob("*.py"))
+}
+
+
 def _imports() -> list[Import]:
     """Every first-party import, including lazy ones inside functions and TYPE_CHECKING blocks."""
     found: list[Import] = []
-    for rel, src in SOURCES.items():
+    for rel, src in {**SOURCES, **EXAMPLE_SOURCES}.items():
         for node in ast.walk(ast.parse(src)):
             if isinstance(node, ast.Import):
                 for alias in node.names:
@@ -114,13 +123,13 @@ def test_core_imports_only_core() -> None:
 # The bottom of core: every other module may use these, they use nothing above them.
 SUBSTRATE = {
     "core/call_trace.py",
-    "core/change_id.py",
-    "core/changeish.py",
-    "core/config.py",
-    "core/config_listing.py",
-    "core/config_keys.py",
-    "core/config_write.py",
-    "core/git_run.py",
+    "core/stack/change_id.py",
+    "core/stack/changeish.py",
+    "core/config/settings.py",
+    "core/config/_listing.py",
+    "core/config/keys.py",
+    "core/config/write.py",
+    "core/git/run.py",
 }
 
 
@@ -142,19 +151,19 @@ def test_render_does_not_import_cli() -> None:
     found = {
         f"{i.importer} -> {i.target}"
         for i in IMPORTS
-        if i.importer.startswith("render/") and i.target.startswith("cli_")
+        if i.importer.startswith("render/") and i.target.startswith("cli/")
     }
     _check(
         "render/ imports the CLI layer",
         found,
         {},
-        "render/ formats domain objects; it must not reach into cli_*.",
+        "render/ formats domain objects; it must not reach into cli/.",
     )
 
 
 def test_command_modules_are_leaves() -> None:
     """Nothing imports a command module except the dispatcher and the completion generator."""
-    importers_by_design = {"cli_ger.py", "bash_completion_generator.py"}
+    importers_by_design = {"cli/main.py", "cli/bash_completion_generator.py"}
     found = {
         f"{i.importer} -> {i.target}"
         for i in IMPORTS
@@ -164,7 +173,7 @@ def test_command_modules_are_leaves() -> None:
         "command module imported by another module",
         found,
         {},
-        "Behaviour two commands share belongs in core/ (logic), render/ (output) or cli_common.py (runtime).",
+        "Behaviour two commands share belongs in core/ (logic), render/ (output) or cli/common.py (runtime).",
     )
 
 
@@ -179,30 +188,30 @@ def test_no_private_names_imported_across_modules() -> None:
         found,
         {
             # By design until cli_ger exposes a public registry accessor.
-            "bash_completion_generator.py -> cli_ger.py:_ALIASES": "command registry",
-            "bash_completion_generator.py -> cli_ger.py:_COMMANDS": "command registry",
+            "cli/bash_completion_generator.py -> cli/main.py:_ALIASES": "command registry",
+            "cli/bash_completion_generator.py -> cli/main.py:_COMMANDS": "command registry",
         },
         "Promote the helper to a public name in its owning module (move it down a layer if needed). Never copy it.",
     )
 
 
 def test_argument_groups_come_from_cli_args() -> None:
-    """The shared argparse groups have one home, cli_args.py; cli_common.py is the runtime."""
+    """The shared argparse groups have one home, cli/args.py; cli/common.py is the runtime."""
     defined = {
         node.name
-        for node in ast.parse(SOURCES["cli_args.py"]).body
+        for node in ast.parse(SOURCES["cli/args.py"]).body
         if isinstance(node, ast.FunctionDef) and not node.name.startswith("_")
     }
     found = {
         f"{i.importer} -> {i.name}"
         for i in IMPORTS
-        if i.target == "cli_common.py" and i.name in defined and i.importer != "cli_common.py"
+        if i.target == "cli/common.py" and i.name in defined and i.importer != "cli/common.py"
     }
     _check(
-        "argument group imported from cli_common.py",
+        "argument group imported from cli/common.py",
         found,
         {},
-        "Import argument groups from cli_args.py.",
+        "Import argument groups from cli/args.py.",
     )
 
 
@@ -223,18 +232,18 @@ CONCEPTS = [
     Concept(
         name="git log record separator (%x1e)",
         pattern=r"x1e",
-        owners={"core/stack.py": "reads commit rows"},
-        fix="Read commit rows through core/stack.py instead of formatting and splitting `git log` yourself.",
+        owners={"core/stack/local_stack.py": "reads commit rows"},
+        fix="Read commit rows through core/stack/local_stack.py; do not format and split `git log` yourself.",
     ),
     Concept(
         name="subprocess",
         pattern=r"\bsubprocess\.(run|Popen|call|check_call|check_output)\(",
         owners={
-            "core/git_run.py": "runs git",
-            "core/git_editor.py": "opens the user's editor (not git)",
+            "core/git/run.py": "runs git",
+            "core/git/editor.py": "opens the user's editor (not git)",
             "core/gerrit/event_source.py": "runs ssh for Gerrit's event stream (not git)",
         },
-        fix="Run git through core/git_run.py; extend git_run if it lacks what you need.",
+        fix="Run git through core/git/run.py; extend git_run if it lacks what you need.",
     ),
     Concept(
         name="HttpGerritRest construction",
@@ -242,8 +251,8 @@ CONCEPTS = [
         owners={
             "core/gerrit/http_rest.py": "defines it",
             "core/gerrit/service.py": "builds its client on first use",
-            "cli_fetch_api.py": "GETs raw paths from the real server by purpose",
-            "reviewer_catalog.py": "background worker in the push prompt (ADR-0006)",
+            "cli/commands/fetch_api.py": "GETs raw paths from the real server by purpose",
+            "cli/push/_reviewer_catalog.py": "background worker in the push prompt (ADR-0006)",
         },
         fix="Reach Gerrit through the run context's service (run.gerrit).",
     ),
@@ -262,13 +271,13 @@ CONCEPTS = [
     Concept(
         name="attention reason literal",
         pattern=r"""["'](ci-failed|unresolved-comments|no-reviewers|missing-change-id|invalid-change-id|chain-blocked|review-issues|awaiting-review|not-pushed|ahead-of-gerrit|outdated-patchset)["']""",
-        owners={"core/attention.py": "decides attention and names its reasons"},
-        fix="Use core.attention.Attention. Render maps attention_reasons to text; it never re-derives them.",
+        owners={"core/attention/reasons.py": "decides attention and names its reasons"},
+        fix="Use core.attention.reasons.Attention. Render maps attention_reasons to text; it never re-derives them.",
     ),
     Concept(
         name="y/n confirmation parsing",
         pattern=r"""in \(\s*["']y["']|== ["']y["']|\[[yY]/[nN]\]""",
-        owners={"cli_terminal.py": "ask_choice and confirm parse every prompt's reply"},
+        owners={"cli/terminal.py": "ask_choice and confirm parse every prompt's reply"},
         fix="Ask through cli_terminal.confirm, or ask_choice when the answers are not yes and no.",
     ),
     Concept(
@@ -344,8 +353,8 @@ def test_commands_use_shared_runtime() -> None:
         found,
         {
             # By design: runs from shell startup files, reads no config, and must not load core/.
-            "cli_bash_completion.py lacks init_cli_runtime": "import-light",
-            "cli_bash_completion.py lacks run_cli_command": "import-light",
+            "cli/commands/bash_completion.py lacks init_cli_runtime": "import-light",
+            "cli/commands/bash_completion.py lacks run_cli_command": "import-light",
         },
         "Call cli_common.init_cli_runtime and wrap the body in cli_common.run_cli_command.",
     )
@@ -353,13 +362,13 @@ def test_commands_use_shared_runtime() -> None:
 
 # --- Ratchets ----------------------------------------------------------------------
 
-MAX_LINES = 400
+MAX_LINES = 800
 
 # Files already over MAX_LINES, pinned at their size. They may only shrink; lower the
 # number when they do. A file here that must grow needs an extraction commit first.
-SIZE_BASELINE = {
-    "reviewer_catalog.py": 472,
-}
+# The cap is loose on purpose: a module is judged by its package's interface (below), not
+# by its length. A tight cap only rewards splitting one concept over several files.
+SIZE_BASELINE: dict[str, int] = {}
 
 
 def test_module_size_ratchet() -> None:
@@ -381,6 +390,126 @@ def test_module_size_ratchet() -> None:
     assert not problems, "\n".join(problems)
 
 
+# --- Package interfaces -------------------------------------------------------------
+#
+# A package is one directory of the source tree; a subpackage is a package of its own.
+# Its interface is what modules outside it import from it: each distinct name, and each
+# module imported whole, counted once. Lazy imports count, and so do the example extension
+# registries (``example/``, the API a project's registry uses); the tests do not. A package's
+# __init__.py re-exports nothing: a command imports only the modules it uses, so a run
+# loads only that part of the program.
+
+
+def _package_of(rel: str) -> str:
+    return rel.rpartition("/")[0] or "(root)"
+
+
+def _interfaces() -> dict[str, set[str]]:
+    found: dict[str, set[str]] = {}
+    for i in IMPORTS:
+        package = _package_of(i.target)
+        if _package_of(i.importer) != package:
+            found.setdefault(package, set()).add(f"{i.target}:{i.name or '*'}")
+    return found
+
+
+# The size of each package's interface. A pin may only go down: lower it when the
+# interface shrinks. Raising one, or adding a package, is a design decision for a human.
+# A deep package does a lot behind few names.
+INTERFACE_BASELINE: dict[str, int] = {
+    "(root)": 2,
+    "cli": 45,
+    "cli/commands": 23,
+    "cli/push": 7,
+    "cli/rebase": 5,
+    "core": 38,
+    "core/attention": 24,
+    "core/checkout": 8,
+    "core/ci": 22,
+    "core/comments": 39,
+    "core/config": 19,
+    "core/extensions": 6,
+    "core/gerrit": 67,
+    "core/gerrit/cache": 6,
+    "core/git": 53,
+    "core/push": 29,
+    "core/review": 59,
+    "core/reviewers": 26,
+    "core/rewrite": 66,
+    "core/stack": 70,
+    "render": 76,
+    "server": 8,
+}
+
+
+def test_package_interface_ratchet() -> None:
+    interfaces = _interfaces()
+    packages = {_package_of(rel) for rel in MODULES}
+    problems: list[str] = []
+    for package in sorted(packages):
+        n = len(interfaces.get(package, set()))
+        pinned = INTERFACE_BASELINE.get(package)
+        if pinned is None:
+            problems.append(f"{package}: a package with no pin; its interface has {n} names.")
+        elif n > pinned:
+            problems.append(
+                f"{package}: its interface grew to {n} names (pinned at {pinned}). Use what it already "
+                f"offers, or move the code that needs more into the package."
+            )
+        elif n < pinned:
+            problems.append(f"{package}: its interface shrank to {n} names — lower its pin in INTERFACE_BASELINE.")
+    problems += [
+        f"{p}: in INTERFACE_BASELINE but no longer a package." for p in INTERFACE_BASELINE if p not in packages
+    ]
+    assert not problems, "\n".join(problems)
+
+
+def _is_private_module(rel: str) -> bool:
+    name = rel.rpartition("/")[2]
+    return name.startswith("_") and not name.startswith("__")
+
+
+def test_private_modules_stay_in_their_package() -> None:
+    found = {
+        f"{i.importer} -> {i.target}"
+        for i in IMPORTS
+        if _is_private_module(i.target) and _package_of(i.importer) != _package_of(i.target)
+    }
+    _check(
+        "private module imported from another package",
+        found,
+        {},
+        "A _module is its package's implementation. Import what the package offers publicly, "
+        "or make the module public, which widens the package's interface.",
+    )
+
+
+# Modules of a package only that package uses that are public all the same, each with the
+# backlog item that retires it.
+PUBLIC_INTERNAL_DEBT: dict[str, str] = {}
+
+
+def test_modules_only_their_package_uses_are_private() -> None:
+    importers: dict[str, set[str]] = {}
+    for i in IMPORTS:
+        importers.setdefault(i.target, set()).add(i.importer)
+    found = {
+        rel
+        for rel, by in importers.items()
+        if not _is_private_module(rel)
+        and not rel.endswith("__init__.py")
+        and _package_of(rel) != "(root)"
+        and rel not in COMMAND_MODULES
+        and all(_package_of(b) == _package_of(rel) for b in by)
+    }
+    _check(
+        "module used only inside its package is public",
+        found,
+        PUBLIC_INTERNAL_DEBT,
+        "Rename it to _<name>.py: it is the package's implementation, not part of its interface.",
+    )
+
+
 # A noqa comment for one of Ruff's size rules (C901 complexity, PLR0912 branches, PLR0913
 # arguments, PLR0915 statements) silences the signal that a function should be split.
 # Counts per file, over the repository's Python, may only go down.
@@ -390,66 +519,66 @@ TOO_MANY_BASELINE = {
     "scripts/test_redundancy/mutsup.py": 3,
     "scripts/test_redundancy/overlap.py": 3,
     "scripts/test_redundancy/verdicts.py": 3,
-    "src/gerrit_workflow_tools/cli_changeid.py": 1,
-    "src/gerrit_workflow_tools/cli_comment.py": 1,
-    "src/gerrit_workflow_tools/cli_config.py": 2,
-    "src/gerrit_workflow_tools/cli_edit.py": 3,
-    "src/gerrit_workflow_tools/cli_fix.py": 4,
-    "src/gerrit_workflow_tools/cli_log.py": 1,
-    "src/gerrit_workflow_tools/cli_push.py": 1,
-    "src/gerrit_workflow_tools/cli_rebase.py": 3,
-    "src/gerrit_workflow_tools/cli_reply.py": 2,
-    "src/gerrit_workflow_tools/cli_review.py": 4,
-    "src/gerrit_workflow_tools/core/annotated_stack.py": 2,
-    "src/gerrit_workflow_tools/core/annotated_targets.py": 1,
-    "src/gerrit_workflow_tools/core/attention_strategy.py": 1,
+    "src/gerrit_workflow_tools/cli/commands/change_id.py": 1,
+    "src/gerrit_workflow_tools/cli/commands/comment.py": 1,
+    "src/gerrit_workflow_tools/cli/commands/config.py": 2,
+    "src/gerrit_workflow_tools/cli/commands/edit.py": 3,
+    "src/gerrit_workflow_tools/cli/commands/fix.py": 4,
+    "src/gerrit_workflow_tools/cli/commands/log.py": 1,
+    "src/gerrit_workflow_tools/cli/commands/push.py": 1,
+    "src/gerrit_workflow_tools/cli/commands/rebase.py": 3,
+    "src/gerrit_workflow_tools/cli/commands/reply.py": 2,
+    "src/gerrit_workflow_tools/cli/commands/review.py": 4,
+    "src/gerrit_workflow_tools/core/stack/annotated.py": 2,
+    "src/gerrit_workflow_tools/core/stack/annotated_targets.py": 1,
+    "src/gerrit_workflow_tools/core/attention/_strategy.py": 1,
     "src/gerrit_workflow_tools/core/call_trace.py": 1,
-    "src/gerrit_workflow_tools/core/change_checkout.py": 1,
-    "src/gerrit_workflow_tools/core/change_checkout_apply.py": 1,
-    "src/gerrit_workflow_tools/core/ci_content_service.py": 1,
-    "src/gerrit_workflow_tools/core/ci_findings_tests.py": 1,
-    "src/gerrit_workflow_tools/core/ci_strategy.py": 1,
-    "src/gerrit_workflow_tools/core/comment_chains.py": 1,
-    "src/gerrit_workflow_tools/core/comment_write.py": 2,
-    "src/gerrit_workflow_tools/core/config_form.py": 1,
-    "src/gerrit_workflow_tools/core/edit_attention_walk.py": 1,
-    "src/gerrit_workflow_tools/core/ger_registry.py": 2,
-    "src/gerrit_workflow_tools/core/gerrit/cache.py": 1,
-    "src/gerrit_workflow_tools/core/gerrit/cache_follow_ups.py": 2,
+    "src/gerrit_workflow_tools/core/checkout/plan.py": 1,
+    "src/gerrit_workflow_tools/core/checkout/apply.py": 1,
+    "src/gerrit_workflow_tools/core/ci/service.py": 1,
+    "src/gerrit_workflow_tools/core/ci/_findings_tests.py": 1,
+    "src/gerrit_workflow_tools/core/ci/strategy.py": 1,
+    "src/gerrit_workflow_tools/core/comments/chains.py": 1,
+    "src/gerrit_workflow_tools/core/comments/write.py": 2,
+    "src/gerrit_workflow_tools/core/config/form.py": 1,
+    "src/gerrit_workflow_tools/core/attention/edit_walk.py": 1,
+    "src/gerrit_workflow_tools/core/extensions/registry.py": 2,
+    "src/gerrit_workflow_tools/core/gerrit/cache/store.py": 1,
+    "src/gerrit_workflow_tools/core/gerrit/cache/follow_ups.py": 2,
     "src/gerrit_workflow_tools/core/gerrit/change_resolution.py": 5,
     "src/gerrit_workflow_tools/core/gerrit/event_stream.py": 1,
     "src/gerrit_workflow_tools/core/gerrit/service.py": 1,
-    "src/gerrit_workflow_tools/core/gerrit_show.py": 5,
-    "src/gerrit_workflow_tools/core/git_run.py": 2,
+    "src/gerrit_workflow_tools/core/show.py": 5,
+    "src/gerrit_workflow_tools/core/git/run.py": 2,
     "src/gerrit_workflow_tools/core/http_connect.py": 1,
-    "src/gerrit_workflow_tools/core/inbox.py": 1,
-    "src/gerrit_workflow_tools/core/push.py": 3,
-    "src/gerrit_workflow_tools/core/push_checks.py": 1,
-    "src/gerrit_workflow_tools/core/push_options.py": 1,
-    "src/gerrit_workflow_tools/core/push_reviewers.py": 3,
-    "src/gerrit_workflow_tools/core/ready_calc.py": 2,
-    "src/gerrit_workflow_tools/core/ready_strategy.py": 2,
-    "src/gerrit_workflow_tools/core/reorder.py": 1,
-    "src/gerrit_workflow_tools/core/reorder_preview.py": 2,
-    "src/gerrit_workflow_tools/core/review_chain.py": 2,
-    "src/gerrit_workflow_tools/core/review_delta.py": 1,
-    "src/gerrit_workflow_tools/core/review_target.py": 1,
-    "src/gerrit_workflow_tools/core/reviewers_strategy.py": 1,
-    "src/gerrit_workflow_tools/core/reword.py": 1,
-    "src/gerrit_workflow_tools/core/step_outcome.py": 1,
-    "src/gerrit_workflow_tools/push_confirm.py": 4,
-    "src/gerrit_workflow_tools/push_input_line.py": 1,
-    "src/gerrit_workflow_tools/push_input_prompt.py": 2,
-    "src/gerrit_workflow_tools/push_outcome.py": 1,
-    "src/gerrit_workflow_tools/rebase_enricher.py": 2,
-    "src/gerrit_workflow_tools/rebase_run.py": 2,
+    "src/gerrit_workflow_tools/core/review/inbox.py": 1,
+    "src/gerrit_workflow_tools/core/push/plan.py": 3,
+    "src/gerrit_workflow_tools/core/push/checks.py": 1,
+    "src/gerrit_workflow_tools/core/push/options.py": 1,
+    "src/gerrit_workflow_tools/core/reviewers/after_push.py": 3,
+    "src/gerrit_workflow_tools/core/stack/ready.py": 2,
+    "src/gerrit_workflow_tools/core/stack/ready_strategy.py": 2,
+    "src/gerrit_workflow_tools/core/rewrite/reorder.py": 1,
+    "src/gerrit_workflow_tools/core/rewrite/preview.py": 2,
+    "src/gerrit_workflow_tools/core/review/chain.py": 2,
+    "src/gerrit_workflow_tools/core/review/delta.py": 1,
+    "src/gerrit_workflow_tools/core/review/target.py": 1,
+    "src/gerrit_workflow_tools/core/reviewers/_strategy.py": 1,
+    "src/gerrit_workflow_tools/core/rewrite/reword.py": 1,
+    "src/gerrit_workflow_tools/core/rewrite/step_outcome.py": 1,
+    "src/gerrit_workflow_tools/cli/push/confirm.py": 4,
+    "src/gerrit_workflow_tools/cli/push/_input_line.py": 1,
+    "src/gerrit_workflow_tools/cli/push/_input_prompt.py": 2,
+    "src/gerrit_workflow_tools/cli/push/outcome.py": 1,
+    "src/gerrit_workflow_tools/cli/rebase/enricher.py": 2,
+    "src/gerrit_workflow_tools/cli/rebase/run.py": 2,
     "src/gerrit_workflow_tools/render/ci_content.py": 1,
     "src/gerrit_workflow_tools/render/comments.py": 2,
-    "src/gerrit_workflow_tools/render/comments_markdown.py": 2,
+    "src/gerrit_workflow_tools/render/_comments_markdown.py": 2,
     "src/gerrit_workflow_tools/render/commit_row.py": 1,
-    "src/gerrit_workflow_tools/reviewer_catalog.py": 1,
+    "src/gerrit_workflow_tools/cli/push/_reviewer_catalog.py": 1,
     "src/gerrit_workflow_tools/server/activity.py": 2,
-    "src/gerrit_workflow_tools/server/diff_views.py": 1,
+    "src/gerrit_workflow_tools/server/_diff_views.py": 1,
     "src/gerrit_workflow_tools/server/httpd.py": 1,
     "src/gerrit_workflow_tools/server/views.py": 1,
     "tests/change_store.py": 4,
@@ -574,7 +703,7 @@ def test_a_flag_means_one_thing() -> None:
     """A flag two commands take is one definition: short option, action, metavar and help.
 
     ``ger show --branch`` and ``ger ci --branch`` are the same question, so they get the same
-    answer from one helper in ``cli_args.py``. A leading ``With --x:`` only scopes the help to a
+    answer from one helper in ``cli/args.py``. A leading ``With --x:`` only scopes the help to a
     mode of the command. An exception is either a flag that deliberately means something else
     per command (``--flag``) or one command's own, different flag of that name (``command --flag``).
     """
@@ -606,7 +735,7 @@ def test_a_flag_means_one_thing() -> None:
         "one flag, several definitions",
         found,
         exceptions,
-        "Register the flag through its shared helper in cli_args.py (add one there if the flag has none), "
+        "Register the flag through its shared helper in cli/args.py (add one there if the flag has none), "
         "so every command defines it the same way.",
     )
 
@@ -642,7 +771,7 @@ def _style_problems(text: str) -> list[str]:
 
 
 def test_help_text_style() -> None:
-    """The style in the cli_args.py docstring: sentence case, a final period, plain text.
+    """The style in the cli/args.py docstring: sentence case, a final period, plain text.
 
     ``--help`` is printed as is, so RST markup shows up as literal backticks and asterisks.
     """
@@ -655,5 +784,5 @@ def test_help_text_style() -> None:
         "help text off the house style",
         found,
         {},
-        "Sentence case, end with a period, `single backticks` at most (cli_args.py docstring).",
+        "Sentence case, end with a period, `single backticks` at most (cli/args.py docstring).",
     )

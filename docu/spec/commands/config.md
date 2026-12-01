@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `src/gerrit_workflow_tools/cli_config.py` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/config.py` |
 | **Requires** | Interactive terminal (stdin and stdout are TTYs), except `--migrate` |
 
 Opens ger's git config settings in your git editor as a temporary `key=value` file (same shape as `git config --list`). Save and close to apply; delete all content to abort.
@@ -57,7 +57,7 @@ Every write also removes the key's old name (`gerrit.*`, `inbox.*`, `branch.<nam
 
 Empty file after the editor exits → abort, non-zero exit. Parse errors → a non-zero exit with line numbers. Every catalog key must appear exactly once (active or commented).
 
-Resolution lives in `resolve_config_form` (`core/config_form.py`); file format in `render_config_editor_text` / `parse_config_editor_text` (`core/config_editor_file.py`). Scope comes from `Settings.scope` (`git config --list --show-scope`).
+Resolution lives in `resolve_config_form` (`core/config/form.py`); file format in `render_config_editor_text` / `parse_config_editor_text` (`core/config/editor_file.py`). Scope comes from `Settings.scope` (`git config --list --show-scope`).
 
 `ger.showAfterEdit` (default on) is the `ger edit` flag that makes `ger edit --next` and `--first-attention-commit` run `ger show` after a successful move. See [edit.md](edit.md) and [Configuration.md](../../Configuration.md#ger-edit).
 

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_ger import _COMMANDS
+from gerrit_workflow_tools.cli.main import _COMMANDS
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -170,7 +170,7 @@ def test_module_catalog_lists_every_module() -> None:
     unknown = sorted(listed - actual)
     assert not (missing or unknown), (
         "docu/architecture.md § Module catalog must list every module by package-relative path "
-        "(e.g. `core/stack.py`) with the concept it owns.\n"
+        "(e.g. `core/stack/local_stack.py`) with the concept it owns.\n"
         + "".join(f"  missing: {m}\n" for m in missing)
         + "".join(f"  no such module: {u}\n" for u in unknown)
     )

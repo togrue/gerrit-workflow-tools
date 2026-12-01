@@ -10,13 +10,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from gerrit_workflow_tools.cli_checkout import main as checkout_main
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_log import main as log_main
-from gerrit_workflow_tools.cli_push import main as push_main
-from gerrit_workflow_tools.core.gerrit_patchset import changes_ref
-from gerrit_workflow_tools.core.git_run import git, git_out
-from gerrit_workflow_tools.core.stack import get_stack_snapshot
+from gerrit_workflow_tools.cli.commands.checkout import main as checkout_main
+from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.push import main as push_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.core.gerrit.patchset import changes_ref
+from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.stack.local_stack import get_stack_snapshot
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, change_info_for_sha, stack_rows_mb_to_head
 from tests.conftest import run_cli
@@ -198,7 +198,7 @@ def test_at_a_terminal_the_update_is_asked_and_defaults_to_yes(
 ) -> None:
     ps2 = gerrit.upload(stack_repo, 2, 2, "reworded")
     asked: list[str] = []
-    monkeypatch.setattr("gerrit_workflow_tools.cli_common.stdin_is_terminal", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.common.stdin_is_terminal", lambda: True)
 
     def _answer(prompt: str) -> str:
         asked.append(prompt)
@@ -478,7 +478,7 @@ def _log_reasons(repo: Path, g: Gerrit, monkeypatch: pytest.MonkeyPatch, change_
 
 def _push_refusal(repo: Path, g: Gerrit, monkeypatch: pytest.MonkeyPatch) -> tuple[int, str]:
     sent = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", sent)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", sent)
     code, _out, err = run_cli(repo, push_main, ["-y"], monkeypatch, gerrit=g.store)
     assert sent.called == (code == ExitCode.OK)
     return code, err

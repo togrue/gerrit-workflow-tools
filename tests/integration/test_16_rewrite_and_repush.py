@@ -28,10 +28,10 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_edit import main as ger_edit_main, main_reword as ger_reword_main
-from gerrit_workflow_tools.cli_fix import main as ger_fix_main
-from gerrit_workflow_tools.cli_rebase import main as ger_rebase_main
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.cli.commands.edit import main as ger_edit_main, main_reword as ger_reword_main
+from gerrit_workflow_tools.cli.commands.fix import main as ger_fix_main
+from gerrit_workflow_tools.cli.commands.rebase import main as ger_rebase_main
+from gerrit_workflow_tools.core.git.run import git, git_out
 from tests.integration.conftest import GerritIntegrationContext
 from tests.integration.gerrit_http import GerritHttpSession
 from tests.integration.integration_helpers import (

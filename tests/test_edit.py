@@ -9,17 +9,17 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_edit import (
+from gerrit_workflow_tools.cli.commands.edit import (
     main as edit_main,
     main_reword as reword_main,
     resolve_first_edit_attention_sha,
 )
-from gerrit_workflow_tools.cli_rebase import main as rebase_main
-from gerrit_workflow_tools.core.attention_cursor import AttentionCursors
-from gerrit_workflow_tools.core.config import Settings
-from gerrit_workflow_tools.core.git_run import git, git_out
-from gerrit_workflow_tools.core.git_state import Worktree
+from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.core.attention.cursor import AttentionCursors
+from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.git.state import Worktree
 from gerrit_workflow_tools.core.run_context import RunContext
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head
@@ -67,7 +67,7 @@ def test_resolve_first_edit_attention_oldest_ci_failed(web_stack_repo: Path, mon
 
 
 def test_resolve_first_edit_attention_none_when_green(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from gerrit_workflow_tools.core.git_run import GitError
+    from gerrit_workflow_tools.core.git.run import GitError
 
     _configure_repo(stack_repo)
     rows = stack_rows_mb_to_head(stack_repo)
@@ -114,7 +114,7 @@ def test_edit_bare_resume_starts_at_oldest(web_stack_repo: Path, monkeypatch: py
     code, _out, err = run_cli(web_stack_repo, edit_main, [], monkeypatch, gerrit=ChangeStore(details))
     assert code == 0, err
     assert captured["short_sha"] == rows[0].short_sha
-    from gerrit_workflow_tools.core.git_state import resolve_working_branch
+    from gerrit_workflow_tools.core.git.state import resolve_working_branch
 
     settings = Settings.from_cwd(web_stack_repo)
     branch = resolve_working_branch(web_stack_repo, settings=settings)
@@ -245,7 +245,7 @@ def test_edit_says_where_it_stopped_and_what_comes_next(stack_repo: Path, monkey
 
 def test_edit_unknown_change_id_exits_not_found(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Used to exit 7 (GIT) because resolution errors were wrapped in GitError."""
-    from gerrit_workflow_tools.cli_common import ExitCode
+    from gerrit_workflow_tools.cli.common import ExitCode
 
     code, _out, err = run_cli(stack_repo, edit_main, ["I" + "f" * 40], monkeypatch)
     assert code == ExitCode.NOT_FOUND
@@ -253,7 +253,7 @@ def test_edit_unknown_change_id_exits_not_found(stack_repo: Path, monkeypatch: p
 
 
 def test_edit_ambiguous_change_id_exits_ambiguous(dup_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from gerrit_workflow_tools.cli_common import ExitCode
+    from gerrit_workflow_tools.cli.common import ExitCode
     from tests.fixtures import _cid
 
     code, _out, err = run_cli(dup_repo, edit_main, [_cid("a")], monkeypatch)
@@ -263,8 +263,8 @@ def test_edit_ambiguous_change_id_exits_ambiguous(dup_repo: Path, monkeypatch: p
 
 def test_edit_rejects_a_commit_below_the_stack(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """`ger edit` rewrites a stack commit, so the upstream tip is out of range."""
-    from gerrit_workflow_tools.cli_common import ExitCode
-    from gerrit_workflow_tools.core.git_run import git_out
+    from gerrit_workflow_tools.cli.common import ExitCode
+    from gerrit_workflow_tools.core.git.run import git_out
 
     upstream_tip = git_out("rev-parse", "@{upstream}", cwd=stack_repo)
     code, _out, err = run_cli(stack_repo, edit_main, [upstream_tip], monkeypatch)
@@ -273,7 +273,7 @@ def test_edit_rejects_a_commit_below_the_stack(stack_repo: Path, monkeypatch: py
 
 
 def test_greword_shares_the_same_exit_codes(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from gerrit_workflow_tools.cli_common import ExitCode
+    from gerrit_workflow_tools.cli.common import ExitCode
 
     code, _out, err = run_cli(stack_repo, reword_main, ["I" + "f" * 40], monkeypatch)
     assert code == ExitCode.NOT_FOUND
@@ -307,7 +307,7 @@ def test_edit_walk_runs_show_unless_show_after_edit_is_off(
         calls.append(list(argv or []))
         return 1
 
-    monkeypatch.setattr("gerrit_workflow_tools.cli_ger.run_show", _run_show)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.main.run_show", _run_show)
     _fake_rebase_capture(monkeypatch)
 
     for key, value in config.items():
@@ -329,7 +329,7 @@ def test_greword_next_ignores_show_after_edit(web_stack_repo: Path, monkeypatch:
         calls.append(list(argv or []))
         return 0
 
-    monkeypatch.setattr("gerrit_workflow_tools.cli_ger.run_show", _run_show)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.main.run_show", _run_show)
     monkeypatch.setenv("GIT_EDITOR", "true")  # an editor that runs without a terminal
     _fake_rebase_capture(monkeypatch)
     code, _out, err = run_cli(web_stack_repo, reword_main, ["-n"], monkeypatch, gerrit=ChangeStore(details))
@@ -340,7 +340,7 @@ def test_greword_next_ignores_show_after_edit(web_stack_repo: Path, monkeypatch:
 def test_edit_next_continues_a_stopped_rebase_then_stops_at_the_next_commit(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from gerrit_workflow_tools.core.rebase_state import rebase_in_progress
+    from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress
 
     _configure_repo(stack_repo)
     rows = stack_rows_mb_to_head(stack_repo)
@@ -369,7 +369,7 @@ def test_edit_next_continues_a_stopped_rebase_then_stops_at_the_next_commit(
 
 
 def test_edit_next_does_not_walk_when_continue_fails(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from gerrit_workflow_tools.core.rebase_state import rebase_in_progress
+    from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress
 
     _configure_repo(stack_repo)
     rows = stack_rows_mb_to_head(stack_repo)
@@ -407,7 +407,7 @@ def test_edit_next_does_not_walk_when_continue_fails(stack_repo: Path, monkeypat
 def test_edit_next_stops_when_continue_leaves_the_rebase_running(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from gerrit_workflow_tools.core.rebase_state import rebase_in_progress
+    from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress
 
     _configure_repo(stack_repo)
     rows = stack_rows_mb_to_head(stack_repo)

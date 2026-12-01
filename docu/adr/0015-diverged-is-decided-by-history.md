@@ -15,7 +15,7 @@ integrated. A refusal that removes the guard it refused for is the opposite of "
 ## Decision
 
 Gerrit's current patchset counts as integrated only when it is **in the local commit's history**
-(`core/patchset_history.py`, `built_on`):
+(`core/stack/patchset_history.py`, `built_on`):
 
 - reachable from a branch holding the local commit, as it is now or **as it was** (the branch's
   reflog): pushing a commit and then amending or rebasing it leaves the pushed one there, so a

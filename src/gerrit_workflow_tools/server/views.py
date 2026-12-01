@@ -11,35 +11,35 @@ from functools import partial
 from typing import Any, TypeVar, cast
 
 from gerrit_workflow_tools import __version__
-from gerrit_workflow_tools.cli_common import failure_exit
-from gerrit_workflow_tools.core.agent_runbook import load_holds, plan_runbook
-from gerrit_workflow_tools.core.annotated_stack import load_stack_overview
-from gerrit_workflow_tools.core.attention import Attention, commit_needs_edit_attention
-from gerrit_workflow_tools.core.ci_content import introduced_fingerprints
-from gerrit_workflow_tools.core.comment_chains import COMMENT_SELECTIONS
-from gerrit_workflow_tools.core.comment_write import new_comment_state
-from gerrit_workflow_tools.core.config_keys import legacy_keys_notice
-from gerrit_workflow_tools.core.fixups import fixup_targets
+from gerrit_workflow_tools.cli.common import failure_exit
+from gerrit_workflow_tools.core.attention.agent_runbook import load_holds, plan_runbook
+from gerrit_workflow_tools.core.attention.reasons import Attention, commit_needs_edit_attention
+from gerrit_workflow_tools.core.ci.content import introduced_fingerprints
+from gerrit_workflow_tools.core.comments.chains import COMMENT_SELECTIONS
+from gerrit_workflow_tools.core.comments.write import new_comment_state
+from gerrit_workflow_tools.core.config.keys import legacy_keys_notice
 from gerrit_workflow_tools.core.gerrit.change_resolution import ChangeResolutionError
 from gerrit_workflow_tools.core.gerrit.change_view import parse_gerrit_time
 from gerrit_workflow_tools.core.gerrit.rest import norm_change_id
-from gerrit_workflow_tools.core.gerrit_show import load_shown_commits, resolve_show_targets
-from gerrit_workflow_tools.core.git_run import commit_sha_or_none
-from gerrit_workflow_tools.core.git_state import rebase_underway
+from gerrit_workflow_tools.core.git.run import commit_sha_or_none
+from gerrit_workflow_tools.core.git.state import rebase_underway
+from gerrit_workflow_tools.core.git.upstream import branch_has_upstream
 from gerrit_workflow_tools.core.http_connect import CONNECT_TIMEOUT
-from gerrit_workflow_tools.core.inbox import RebaseHeadline, load_inbox, pick_headline, project_scope
-from gerrit_workflow_tools.core.push_checks import push_blocked
-from gerrit_workflow_tools.core.rebase_abort import abort_loss
-from gerrit_workflow_tools.core.rebase_next_step import go_on_refusal
-from gerrit_workflow_tools.core.rebase_state import RebaseAction
-from gerrit_workflow_tools.core.rebasing_stack import stopped_rebase
-from gerrit_workflow_tools.core.review_chain import host_from_web_base
-from gerrit_workflow_tools.core.review_checkout import find_review, staged_review
-from gerrit_workflow_tools.core.review_target import drafts_published_by, related_chain, related_chain_numbers
-from gerrit_workflow_tools.core.rewrite_refusal import review_here_refusal
-from gerrit_workflow_tools.core.stack import merge_commits, pinned_below
-from gerrit_workflow_tools.core.step_outcome import current_outcome
-from gerrit_workflow_tools.core.upstream import branch_has_upstream
+from gerrit_workflow_tools.core.push.checks import push_blocked
+from gerrit_workflow_tools.core.review.chain import host_from_web_base
+from gerrit_workflow_tools.core.review.checkout import find_review, staged_review
+from gerrit_workflow_tools.core.review.inbox import RebaseHeadline, load_inbox, pick_headline, project_scope
+from gerrit_workflow_tools.core.review.target import drafts_published_by, related_chain, related_chain_numbers
+from gerrit_workflow_tools.core.rewrite.rebase_abort import abort_loss
+from gerrit_workflow_tools.core.rewrite.rebase_next_step import go_on_refusal
+from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseAction
+from gerrit_workflow_tools.core.rewrite.rebasing_stack import stopped_rebase
+from gerrit_workflow_tools.core.rewrite.refusal import review_here_refusal
+from gerrit_workflow_tools.core.rewrite.step_outcome import current_outcome
+from gerrit_workflow_tools.core.show import load_shown_commits, resolve_show_targets
+from gerrit_workflow_tools.core.stack.annotated import load_stack_overview
+from gerrit_workflow_tools.core.stack.fixups import fixup_targets
+from gerrit_workflow_tools.core.stack.local_stack import merge_commits, pinned_below
 from gerrit_workflow_tools.render.agent_runbook import runbook_json
 from gerrit_workflow_tools.render.review_json import (
     chain_json,
@@ -59,8 +59,8 @@ from gerrit_workflow_tools.render.show_json import (
 )
 from gerrit_workflow_tools.render.show_markdown import commit_markdown
 from gerrit_workflow_tools.render.suggested_fixes import comment_text
-from gerrit_workflow_tools.server.diff_views import add_worktree_places, commit_files
-from gerrit_workflow_tools.server.request import BadRequest, Context, Request, safe_rev
+from gerrit_workflow_tools.server._diff_views import add_worktree_places, commit_files
+from gerrit_workflow_tools.server._request import BadRequest, Context, Request, safe_rev
 
 
 API_VERSION = "1.12.0"

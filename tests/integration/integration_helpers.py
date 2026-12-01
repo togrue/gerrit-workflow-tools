@@ -15,11 +15,11 @@ from urllib.parse import quote
 
 import pytest
 
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.stack_context import build_triplet, resolve_stack_context
-from gerrit_workflow_tools.core.git_run import GitError, git, git_out
-from gerrit_workflow_tools.core.reviewer import account_slug_from_gerrit, reviewer_accounts_from_change_info
-from gerrit_workflow_tools.core.stack import commits_in_range, merge_base_with_target
+from gerrit_workflow_tools.core.git.run import GitError, git, git_out
+from gerrit_workflow_tools.core.reviewers.accounts import account_slug_from_gerrit, reviewer_accounts_from_change_info
+from gerrit_workflow_tools.core.stack.local_stack import commits_in_range, merge_base_with_target
 from tests.conftest import run_cli
 from tests.integration.gerrit_http import GerritHttpSession, quote_change_id
 from tests.integration.gerrit_seed import configure_ger_git_repo, set_origin_url
@@ -358,7 +358,7 @@ def ger_json(repo: Path, main_fn: Callable[..., int], argv: list[str], monkeypat
 
 def ger_push(repo: Path, monkeypatch: pytest.MonkeyPatch, *argv: str) -> tuple[str, str]:
     """``ger push --yes --no-rebase-check …`` that must succeed; ``(stdout, stderr)``."""
-    from gerrit_workflow_tools.cli_push import main as ger_push_main
+    from gerrit_workflow_tools.cli.commands.push import main as ger_push_main
 
     code, out, err = run_ger(repo, ger_push_main, ["--yes", "--no-rebase-check", *argv], monkeypatch)
     assert code == 0, f"ger push exited {code}: {out}\n{err}"
@@ -367,7 +367,7 @@ def ger_push(repo: Path, monkeypatch: pytest.MonkeyPatch, *argv: str) -> tuple[s
 
 def log_commits_by_change_id(repo: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, dict[str, Any]]:
     """``ger log --json`` commits keyed by Change-Id."""
-    from gerrit_workflow_tools.cli_log import main as ger_log_main
+    from gerrit_workflow_tools.cli.commands.log import main as ger_log_main
 
     commits = ger_json(repo, ger_log_main, [], monkeypatch)["commits"]
     return {c["change_id"]: c for c in commits if c.get("change_id")}

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools import cli_ger
+from gerrit_workflow_tools.cli import main as cli_ger
 from gerrit_workflow_tools.core.call_trace import (
     CallTally,
     CallTraceEntry,

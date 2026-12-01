@@ -15,7 +15,7 @@ export CLICOLOR=0
 export TERM=dumb
 
 ger() {
-  "$PYTHON_BIN" -m gerrit_workflow_tools.cli_ger "$@"
+  "$PYTHON_BIN" -m gerrit_workflow_tools.cli.main "$@"
 }
 
 print_command() {

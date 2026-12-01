@@ -34,7 +34,7 @@ export interface Activity {
   events: EventsStatus;
 }
 
-/** How urgent a change's attention reasons are, as core says (`core/attention.py`, `REASON_SEVERITY`). */
+/** How urgent a change's attention reasons are, as core says (`core/attention/reasons.py`, `REASON_SEVERITY`). */
 export type Severity = "error" | "warning" | "pending" | "ok";
 
 /** Anything that carries attention reasons, and the severity core gave them. */
@@ -59,7 +59,7 @@ export interface Member {
   sha: string | null;
   /** Gerrit would submit it now: its submit requirements are met. */
   submittable: boolean;
-  /** Where it stands on its way in (core/chain_progress.py). */
+  /** Where it stands on its way in (core/review/chain_progress.py). */
   progress: Progress;
 }
 

@@ -9,18 +9,18 @@ from typing import NoReturn
 
 import pytest
 
+from gerrit_workflow_tools.core.gerrit.patchset import changes_ref
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
-from gerrit_workflow_tools.core.gerrit_patchset import changes_ref
-from gerrit_workflow_tools.core.git_run import git, git_out
-from gerrit_workflow_tools.core.git_state import git_dir
-from gerrit_workflow_tools.core.inbox import RebaseHeadline
-from gerrit_workflow_tools.core.rebase_state import RebaseProgress, RebaseStop, rebase_progress
-from gerrit_workflow_tools.core.reorder import ReorderRefusal, UncommittedChanges
+from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.git.state import git_dir
+from gerrit_workflow_tools.core.review.inbox import RebaseHeadline
+from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseProgress, RebaseStop, rebase_progress
+from gerrit_workflow_tools.core.rewrite.reorder import ReorderRefusal, UncommittedChanges
 from gerrit_workflow_tools.render.review_json import headline_json
 from gerrit_workflow_tools.server import views
+from gerrit_workflow_tools.server._request import BadRequest
 from gerrit_workflow_tools.server.api import GerApi
 from gerrit_workflow_tools.server.httpd import failure_response
-from gerrit_workflow_tools.server.request import BadRequest
 from tests.cli_gerrit_mocks import stack_rows_mb_to_head
 from tests.test_serve import _gerrit, _get, _post
 

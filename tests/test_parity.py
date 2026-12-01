@@ -23,7 +23,7 @@ import re
 from functools import cache
 from pathlib import Path
 
-from gerrit_workflow_tools.cli_ger import _COMMANDS
+from gerrit_workflow_tools.cli.main import _COMMANDS
 
 
 REPO = Path(__file__).resolve().parents[1]

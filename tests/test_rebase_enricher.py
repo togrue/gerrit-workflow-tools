@@ -6,11 +6,11 @@ import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
-from gerrit_workflow_tools.core.git_run import git, git_out
+from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack import Commit
+from gerrit_workflow_tools.core.stack.local_stack import Commit
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import (
     build_details_by_change_id,
@@ -81,8 +81,8 @@ def test_fmt_cr_all_variants():
 
 
 def test_attention_text_variants():
-    from gerrit_workflow_tools.core.attention import annotate_attention
-    from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
+    from gerrit_workflow_tools.core.attention.reasons import annotate_attention
+    from gerrit_workflow_tools.core.stack.change_status import LogCommit
     from gerrit_workflow_tools.render.status_fmt import attention_text
 
     def _commit(**kw) -> LogCommit:
@@ -119,8 +119,8 @@ def test_attention_text_variants():
 
 
 def test_enriched_subject_truncates_long_summary():
-    from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
-    from gerrit_workflow_tools.rebase_enricher import _SUBJECT_WIDTH, _enriched_subject
+    from gerrit_workflow_tools.cli.rebase.enricher import _SUBJECT_WIDTH, _enriched_subject
+    from gerrit_workflow_tools.core.stack.change_status import LogCommit
 
     long_summary = "x" * (_SUBJECT_WIDTH + 20)
     commit = LogCommit(
@@ -141,9 +141,9 @@ def test_enriched_subject_truncates_long_summary():
 
 
 def test_enriched_subject_missing_change_id():
-    from gerrit_workflow_tools.core.attention import annotate_attention
-    from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
-    from gerrit_workflow_tools.rebase_enricher import _enriched_subject
+    from gerrit_workflow_tools.cli.rebase.enricher import _enriched_subject
+    from gerrit_workflow_tools.core.attention.reasons import annotate_attention
+    from gerrit_workflow_tools.core.stack.change_status import LogCommit
 
     commit = LogCommit(
         sha="abc" * 13 + "ab",
@@ -164,9 +164,9 @@ def test_enriched_subject_missing_change_id():
 
 
 def test_enriched_subject_not_pushed_shows_dash():
-    from gerrit_workflow_tools.core.attention import annotate_attention
-    from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
-    from gerrit_workflow_tools.rebase_enricher import _enriched_subject
+    from gerrit_workflow_tools.cli.rebase.enricher import _enriched_subject
+    from gerrit_workflow_tools.core.attention.reasons import annotate_attention
+    from gerrit_workflow_tools.core.stack.change_status import LogCommit
 
     commit = LogCommit(
         sha="abc" * 13 + "ab",
@@ -193,7 +193,7 @@ def test_enriched_subject_not_pushed_shows_dash():
 
 def test_enrich_todo_preserves_comment_and_blank_lines(tmp_path: Path):
     """Comment lines and blank lines are preserved as-is."""
-    from gerrit_workflow_tools.rebase_enricher import _enrich_todo
+    from gerrit_workflow_tools.cli.rebase.enricher import _enrich_todo
 
     text = "\n# some comment\n\n"
     with patch.object(Settings, "gerrit_web_url", property(lambda self: None)):
@@ -204,7 +204,7 @@ def test_enrich_todo_preserves_comment_and_blank_lines(tmp_path: Path):
 
 def test_enrich_todo_passthrough_when_no_commit_lines(tmp_path: Path):
     """If todo has only comment lines (e.g. empty rebase), return unchanged."""
-    from gerrit_workflow_tools.rebase_enricher import _enrich_todo
+    from gerrit_workflow_tools.cli.rebase.enricher import _enrich_todo
 
     text = "# pick abc no pick lines here\n"
     with patch.object(Settings, "gerrit_web_url", property(lambda self: "https://g.example")):
@@ -220,7 +220,7 @@ def test_enrich_todo_passthrough_when_no_commit_lines(tmp_path: Path):
 
 def test_enrich_todo_annotates_with_gerrit_status(stack_repo: Path):
     """Happy path: each pick line gets v+1 cr+2 etc. from the mocked Gerrit API."""
-    from gerrit_workflow_tools.rebase_enricher import _enrich_todo
+    from gerrit_workflow_tools.cli.rebase.enricher import _enrich_todo
 
     rows = stack_rows_mb_to_head(stack_repo)
     details = build_details_by_change_id(rows)
@@ -243,8 +243,8 @@ def test_enrich_todo_annotates_with_gerrit_status(stack_repo: Path):
 
 def test_the_todo_says_what_ger_log_says_with_a_legend_and_the_ready_boundary(stack_repo: Path, monkeypatch) -> None:
     """Each line's hints are its `ger log` row's; one comment line says what the tokens mean."""
-    from gerrit_workflow_tools.cli_log import main as log_main
-    from gerrit_workflow_tools.rebase_enricher import _enrich_todo
+    from gerrit_workflow_tools.cli.commands.log import main as log_main
+    from gerrit_workflow_tools.cli.rebase.enricher import _enrich_todo
     from tests.conftest import run_cli
 
     git("config", "ger.webUrl", "https://g.example", cwd=stack_repo)
@@ -265,7 +265,7 @@ def test_the_todo_says_what_ger_log_says_with_a_legend_and_the_ready_boundary(st
 
 
 def test_enrich_todo_unresolved_comments_shown(stack_repo: Path):
-    from gerrit_workflow_tools.rebase_enricher import _enrich_todo
+    from gerrit_workflow_tools.cli.rebase.enricher import _enrich_todo
 
     rows = stack_rows_mb_to_head(stack_repo)
     details = build_details_by_change_id(rows, per_index_overrides=[{"unresolved_comment_count": 3}])
@@ -278,7 +278,7 @@ def test_enrich_todo_unresolved_comments_shown(stack_repo: Path):
 
 
 def test_enrich_todo_build_failed_shown(stack_repo: Path):
-    from gerrit_workflow_tools.rebase_enricher import _enrich_todo
+    from gerrit_workflow_tools.cli.rebase.enricher import _enrich_todo
 
     rows = stack_rows_mb_to_head(stack_repo)
     details = build_details_by_change_id(rows, per_index_overrides=[{"verified": -1}])
@@ -294,7 +294,7 @@ def test_enrich_todo_on_gerrit_api_error_degrades_gracefully(stack_repo: Path):
     """When the Gerrit API is unreachable, fetch_gerrit_data catches the error internally
     and returns commits as absent/not-pushed rather than raising.  The enricher should
     still succeed and annotate each line with the degraded status."""
-    from gerrit_workflow_tools.rebase_enricher import _enrich_todo
+    from gerrit_workflow_tools.cli.rebase.enricher import _enrich_todo
 
     rows = stack_rows_mb_to_head(stack_repo)
     text = _make_todo(rows)
@@ -314,7 +314,7 @@ def test_enrich_todo_on_gerrit_api_error_degrades_gracefully(stack_repo: Path):
 
 def test_main_enriches_todo_and_launches_editor(tmp_path: Path, stack_repo: Path, monkeypatch):
     """main() writes the enriched text returned by _enrich_todo and opens the editor."""
-    from gerrit_workflow_tools.rebase_enricher import main as enricher_main
+    from gerrit_workflow_tools.cli.rebase.enricher import main as enricher_main
 
     rows = stack_rows_mb_to_head(stack_repo)
     todo = tmp_path / "git-rebase-todo"
@@ -329,9 +329,9 @@ def test_main_enriches_todo_and_launches_editor(tmp_path: Path, stack_repo: Path
     # Mock _enrich_todo to avoid real Gerrit/git calls; only subprocess.run
     # (the editor launch) remains, which is the thing we want to test here.
     with (
-        patch("gerrit_workflow_tools.rebase_enricher.Settings.from_cwd", return_value=Settings.from_map({})),
-        patch("gerrit_workflow_tools.rebase_enricher._enrich_todo", return_value=enriched_text),
-        patch("gerrit_workflow_tools.core.git_editor.subprocess.run", mock_run),
+        patch("gerrit_workflow_tools.cli.rebase.enricher.Settings.from_cwd", return_value=Settings.from_map({})),
+        patch("gerrit_workflow_tools.cli.rebase.enricher._enrich_todo", return_value=enriched_text),
+        patch("gerrit_workflow_tools.core.git.editor.subprocess.run", mock_run),
     ):
         code = enricher_main(["_", str(todo)])
 
@@ -347,8 +347,8 @@ def test_main_enriches_todo_and_launches_editor(tmp_path: Path, stack_repo: Path
 def test_main_on_gerrit_error_prepends_comment_and_still_opens_editor(tmp_path: Path, stack_repo: Path, monkeypatch):
     """When _enrich_todo raises, main() prepends an error comment and opens the editor
     with the original (unenriched) todo — the rebase can still proceed."""
+    from gerrit_workflow_tools.cli.rebase.enricher import main as enricher_main
     from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
-    from gerrit_workflow_tools.rebase_enricher import main as enricher_main
 
     rows = stack_rows_mb_to_head(stack_repo)
     todo = tmp_path / "git-rebase-todo"
@@ -360,12 +360,12 @@ def test_main_on_gerrit_error_prepends_comment_and_still_opens_editor(tmp_path: 
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
 
     with (
-        patch("gerrit_workflow_tools.rebase_enricher.Settings.from_cwd", return_value=Settings.from_map({})),
+        patch("gerrit_workflow_tools.cli.rebase.enricher.Settings.from_cwd", return_value=Settings.from_map({})),
         patch(
-            "gerrit_workflow_tools.rebase_enricher._enrich_todo",
+            "gerrit_workflow_tools.cli.rebase.enricher._enrich_todo",
             side_effect=GerritApiError("connection refused"),
         ),
-        patch("gerrit_workflow_tools.core.git_editor.subprocess.run", mock_run),
+        patch("gerrit_workflow_tools.core.git.editor.subprocess.run", mock_run),
     ):
         code = enricher_main(["_", str(todo)])
 
@@ -385,7 +385,7 @@ def test_main_on_gerrit_error_prepends_comment_and_still_opens_editor(tmp_path: 
 
 
 def test_main_returns_editor_exit_code(tmp_path: Path, stack_repo: Path, monkeypatch):
-    from gerrit_workflow_tools.rebase_enricher import main as enricher_main
+    from gerrit_workflow_tools.cli.rebase.enricher import main as enricher_main
 
     rows = stack_rows_mb_to_head(stack_repo)
     details = build_details_by_change_id(rows)
@@ -396,14 +396,14 @@ def test_main_returns_editor_exit_code(tmp_path: Path, stack_repo: Path, monkeyp
     monkeypatch.setenv("GIT_EDITOR", "vim")
     mock_run = MagicMock(return_value=MagicMock(returncode=42))
 
-    with patch("gerrit_workflow_tools.core.git_editor.subprocess.run", mock_run):
+    with patch("gerrit_workflow_tools.core.git.editor.subprocess.run", mock_run):
         code = enricher_main(["_", str(todo)], gerrit=_store(details))
 
     assert code == 42
 
 
 def test_main_missing_args_returns_1():
-    from gerrit_workflow_tools.rebase_enricher import main as enricher_main
+    from gerrit_workflow_tools.cli.rebase.enricher import main as enricher_main
 
     assert enricher_main(["_"]) == 1
 
@@ -414,7 +414,7 @@ def test_main_missing_args_returns_1():
 
 
 def test_resolve_editor_prefers_the_rebase_editor_variable(tmp_path: Path, monkeypatch):
-    from gerrit_workflow_tools.rebase_enricher import _resolve_editor
+    from gerrit_workflow_tools.cli.rebase.enricher import _resolve_editor
 
     monkeypatch.setenv("GREBASE_EDITOR", "myeditor")
     monkeypatch.setenv("GIT_EDITOR", "other")
@@ -422,7 +422,7 @@ def test_resolve_editor_prefers_the_rebase_editor_variable(tmp_path: Path, monke
 
 
 def test_resolve_editor_falls_back_to_git_editor(tmp_path: Path, monkeypatch):
-    from gerrit_workflow_tools.core.git_editor import resolve_git_editor
+    from gerrit_workflow_tools.core.git.editor import resolve_git_editor
 
     monkeypatch.delenv("GREBASE_EDITOR", raising=False)
     monkeypatch.setenv("GIT_EDITOR", "nano")
@@ -432,7 +432,7 @@ def test_resolve_editor_falls_back_to_git_editor(tmp_path: Path, monkeypatch):
 
 
 def test_resolve_editor_falls_back_to_editor_env(tmp_path: Path, monkeypatch):
-    from gerrit_workflow_tools.core.git_editor import resolve_git_editor
+    from gerrit_workflow_tools.core.git.editor import resolve_git_editor
 
     monkeypatch.delenv("GREBASE_EDITOR", raising=False)
     monkeypatch.delenv("GIT_EDITOR", raising=False)
@@ -442,7 +442,7 @@ def test_resolve_editor_falls_back_to_editor_env(tmp_path: Path, monkeypatch):
 
 
 def test_resolve_editor_vi_fallback(tmp_path: Path, monkeypatch):
-    from gerrit_workflow_tools.core.git_editor import resolve_git_editor
+    from gerrit_workflow_tools.core.git.editor import resolve_git_editor
 
     for var in ("GREBASE_EDITOR", "GIT_EDITOR", "VISUAL", "EDITOR"):
         monkeypatch.delenv(var, raising=False)
@@ -454,7 +454,7 @@ def test_resolve_editor_vi_fallback(tmp_path: Path, monkeypatch):
 # cli_rebase
 # ---------------------------------------------------------------------------
 
-# subprocess.run is a global — patching it via the module affects git_run.py
+# subprocess.run is a global — patching it via the module affects git/run.py
 # too. Use a smart fake that only intercepts the "git rebase -i" launch and
 # forwards all other calls (rev-parse, config reads, …) to the real subprocess.
 _real_subprocess_run = subprocess.run
@@ -474,7 +474,7 @@ def _make_rebase_interceptor(captured: dict):
 
 
 def test_cli_rebase_sets_sequence_editor_env(stack_repo: Path, monkeypatch):
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 
     captured: dict = {}
     monkeypatch.chdir(stack_repo)
@@ -483,12 +483,12 @@ def test_cli_rebase_sets_sequence_editor_env(stack_repo: Path, monkeypatch):
 
     assert code == 0
     assert "GIT_SEQUENCE_EDITOR" in captured["env"]
-    assert "rebase_enricher" in captured["env"]["GIT_SEQUENCE_EDITOR"]
+    assert "gerrit_workflow_tools.cli.rebase.enricher" in captured["env"]["GIT_SEQUENCE_EDITOR"]
 
 
 def test_cli_rebase_passes_merge_base_to_git(stack_repo: Path, monkeypatch):
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
-    from gerrit_workflow_tools.core.stack import merge_base_with_target
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
+    from gerrit_workflow_tools.core.stack.local_stack import merge_base_with_target
 
     monkeypatch.chdir(stack_repo)
     expected_base, _, _ = merge_base_with_target(stack_repo)
@@ -502,7 +502,7 @@ def test_cli_rebase_passes_merge_base_to_git(stack_repo: Path, monkeypatch):
 
 
 def test_cli_rebase_refuses_while_a_rebase_is_stopped(stack_repo: Path, monkeypatch):
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 
     git("checkout", "--detach", "HEAD", cwd=stack_repo)
     write_rebase_head(stack_repo, "feature")
@@ -518,7 +518,7 @@ def test_cli_rebase_refuses_while_a_rebase_is_stopped(stack_repo: Path, monkeypa
 
 def test_cli_rebase_uses_given_rev(stack_repo: Path, monkeypatch):
     """When REV is given, it is resolved and passed as the rebase base."""
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 
     rows = stack_rows_mb_to_head(stack_repo)
     target_sha = rows[0].sha  # Full SHA of the first (oldest) stack commit.
@@ -535,9 +535,9 @@ def test_cli_rebase_uses_given_rev(stack_repo: Path, monkeypatch):
 def test_cli_rebase_accepts_a_gerrit_change_number(stack_repo: Path, monkeypatch):
     """`ger rebase change:<n>` now resolves. It could not before: cli_rebase passed no Gerrit
     implementation, so every by-number changeish failed with 'without a Gerrit client'."""
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
-    from gerrit_workflow_tools.core.change_id import extract_valid_change_id
-    from gerrit_workflow_tools.core.git_run import git_out
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
+    from gerrit_workflow_tools.core.git.run import git_out
+    from gerrit_workflow_tools.core.stack.change_id import extract_valid_change_id
     from tests.change_store import ChangeStore
     from tests.cli_gerrit_mocks import change_info_for_sha
 
@@ -558,8 +558,8 @@ def test_cli_rebase_accepts_a_gerrit_change_number(stack_repo: Path, monkeypatch
 
 def test_cli_rebase_does_not_require_the_base_to_be_in_the_stack(stack_repo: Path, monkeypatch):
     """REV is the commit to rebase *from*, so unlike `ger edit` it may sit below the stack."""
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
-    from gerrit_workflow_tools.core.git_run import git_out
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
+    from gerrit_workflow_tools.core.git.run import git_out
 
     upstream_tip = git_out("rev-parse", "@{upstream}", cwd=stack_repo)
     captured: dict = {}
@@ -572,7 +572,7 @@ def test_cli_rebase_does_not_require_the_base_to_be_in_the_stack(stack_repo: Pat
 
 
 def test_cli_rebase_debug_log_sets_env_flag(stack_repo: Path, monkeypatch):
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 
     captured: dict = {}
     monkeypatch.chdir(stack_repo)
@@ -583,8 +583,8 @@ def test_cli_rebase_debug_log_sets_env_flag(stack_repo: Path, monkeypatch):
 
 
 def test_cli_rebase_onto_remote_passes_remote_ref(stack_repo: Path, monkeypatch):
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
-    from gerrit_workflow_tools.core.git_run import git
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
+    from gerrit_workflow_tools.core.git.run import git
 
     git("update-ref", "refs/remotes/origin/main", "main", cwd=stack_repo)
     captured: dict = {}
@@ -597,8 +597,8 @@ def test_cli_rebase_onto_remote_passes_remote_ref(stack_repo: Path, monkeypatch)
 
 
 def test_cli_rebase_onto_remote_sets_drop_env_when_flag(stack_repo: Path, monkeypatch):
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
-    from gerrit_workflow_tools.core.git_run import git
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
+    from gerrit_workflow_tools.core.git.run import git
 
     git("update-ref", "refs/remotes/origin/main", "main", cwd=stack_repo)
     captured: dict = {}
@@ -611,8 +611,8 @@ def test_cli_rebase_onto_remote_sets_drop_env_when_flag(stack_repo: Path, monkey
 
 def test_cli_rebase_no_forms_override_the_config(stack_repo: Path, monkeypatch):
     """ger.rebaseOntoRemote and ger.rebaseDropMergedEquivalent default on; the --no- forms turn them off."""
-    from gerrit_workflow_tools.cli_rebase import main as rebase_main
-    from gerrit_workflow_tools.core.git_run import git
+    from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
+    from gerrit_workflow_tools.core.git.run import git
 
     git("update-ref", "refs/remotes/origin/main", "main", cwd=stack_repo)
     git("config", "ger.rebaseOntoRemote", "true", cwd=stack_repo)
@@ -633,7 +633,7 @@ def test_cli_rebase_no_forms_override_the_config(stack_repo: Path, monkeypatch):
 
 def test_enrich_todo_drop_merged_equivalent_pick_to_drop(stack_repo: Path, monkeypatch):
     """GREBASE_DROP_MERGED_EQUIVALENT turns pick into drop when merged-same."""
-    from gerrit_workflow_tools.rebase_enricher import _enrich_todo
+    from gerrit_workflow_tools.cli.rebase.enricher import _enrich_todo
 
     rows = stack_rows_mb_to_head(stack_repo)
     n = len(rows)
@@ -647,7 +647,7 @@ def test_enrich_todo_drop_merged_equivalent_pick_to_drop(stack_repo: Path, monke
 
 
 def test_enrich_todo_drop_merged_equivalent_skips_reword(stack_repo: Path, monkeypatch):
-    from gerrit_workflow_tools.rebase_enricher import _enrich_todo
+    from gerrit_workflow_tools.cli.rebase.enricher import _enrich_todo
 
     rows = stack_rows_mb_to_head(stack_repo)
     details = build_details_by_change_id(rows, per_index_overrides=[{"status": "MERGED"}])
@@ -660,8 +660,8 @@ def test_enrich_todo_drop_merged_equivalent_skips_reword(stack_repo: Path, monke
 
 
 def test_compute_merged_equivalent_sha_match(stack_repo: Path):
-    from gerrit_workflow_tools.core.code_facts import merged_equivalent, read_code_facts
     from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
+    from gerrit_workflow_tools.core.stack.code_facts import merged_equivalent, read_code_facts
     from tests.cli_gerrit_mocks import change_info_for_sha
 
     sha = git_out("rev-parse", "HEAD", cwd=stack_repo)
@@ -671,8 +671,8 @@ def test_compute_merged_equivalent_sha_match(stack_repo: Path):
 
 
 def test_commit_blocks_chain_for_submittability_merged():
-    from gerrit_workflow_tools.core.attention import commit_blocks_chain_for_submittability
-    from gerrit_workflow_tools.core.gerrit_change_status import LogCommit
+    from gerrit_workflow_tools.core.attention.reasons import commit_blocks_chain_for_submittability
+    from gerrit_workflow_tools.core.stack.change_status import LogCommit
 
     def lc(**kw: object) -> LogCommit:
         base: dict = {

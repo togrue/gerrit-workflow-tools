@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools import cli_bash_completion as bc
-from gerrit_workflow_tools.bash_completion_generator import _parser_builders, render_bash_completion_script
-from gerrit_workflow_tools.cli_ger import _COMMANDS, main as ger_main
+from gerrit_workflow_tools.cli.bash_completion_generator import _parser_builders, render_bash_completion_script
+from gerrit_workflow_tools.cli.commands import bash_completion as bc
+from gerrit_workflow_tools.cli.main import _COMMANDS, main as ger_main
 from tests.conftest import run_cli
 
 

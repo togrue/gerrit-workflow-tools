@@ -1,4 +1,4 @@
-"""Severity: how urgent attention reasons are, decided once in ``core.attention`` and served.
+"""Severity: how urgent attention reasons are, decided once in ``core.attention.reasons`` and served.
 
 VS Code once classified the reasons itself and missed the ones added after it: a commit whose
 only problem was an unsquashed fixup wore the green check. Now every reason has a severity in
@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from gerrit_workflow_tools.core.attention import REASON_SEVERITY, Attention, Severity, attention_severity
+from gerrit_workflow_tools.core.attention.reasons import REASON_SEVERITY, Attention, Severity, attention_severity
 from gerrit_workflow_tools.server.api import GerApi
 from tests.test_serve import _gerrit, _get
 
@@ -43,7 +43,7 @@ def test_the_most_urgent_reason_decides_and_an_unknown_one_is_a_warning() -> Non
 def test_the_extensions_fixtures_use_cores_table() -> None:
     served = json.loads((ROOT / "vscode" / "test" / "attention.json").read_text(encoding="utf-8"))
     assert served == {reason: severity.value for reason, severity in REASON_SEVERITY.items()}, (
-        "vscode/test/attention.json must be REASON_SEVERITY: regenerate it from core.attention"
+        "vscode/test/attention.json must be REASON_SEVERITY: regenerate it from core.attention.reasons"
     )
 
 

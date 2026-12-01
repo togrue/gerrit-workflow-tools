@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from gerrit_workflow_tools.push_input_line import (
+from gerrit_workflow_tools.cli.push._input_line import (
     Diagnostic,
     PushLineState,
     format_canonical,

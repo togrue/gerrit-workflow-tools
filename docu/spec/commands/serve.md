@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | **First slice** — the endpoints below; no push, vote or publish over HTTP. Gerrit's event stream is followed when it can be |
-| **Module** | `src/gerrit_workflow_tools/cli_serve.py`, `src/gerrit_workflow_tools/server/` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/serve.py`, `src/gerrit_workflow_tools/server/` |
 | **Requires** | A git worktree, `ger.webUrl`, credentials |
 | **Client** | The VS Code extension in [`vscode/`](../../../vscode/README.md) |
 
@@ -260,7 +260,7 @@ Everything the first screen needs, in one call.
   waiting on your review), `chain`, `number`, `subject`, `url` and a sentence in `text`. `null` when nothing wants you. Failed CI is the headline only on a chain
   with a commit of the **local stack**; another chain's failure leaves the headline to the next
   reason. A chain to review is a candidate only while its turn is yours (`your_turn`); it ranks
-  beside unresolved comments on an outgoing chain, the one that waited longer first. Those reasons rank the chains; on the outgoing chain that wins, `number` is the change the attention walk stops at first (`ger edit -n`: the oldest change with comments to answer, failed CI or a negative vote) and `reason` that change's most urgent one, so failed CI two changes up does not hide the comments below it (`walk_stop` in `core/inbox.py`). While a rebase is underway in the checkout, it is the headline, before anything in the
+  beside unresolved comments on an outgoing chain, the one that waited longer first. Those reasons rank the chains; on the outgoing chain that wins, `number` is the change the attention walk stops at first (`ger edit -n`: the oldest change with comments to answer, failed CI or a negative vote) and `reason` that change's most urgent one, so failed CI two changes up does not hide the comments below it (`walk_stop` in `core/review/inbox.py`). While a rebase is underway in the checkout, it is the headline, before anything in the
   inbox and also when the inbox could not be read: `section` `local`, `reason` `rebase`, `stop`
   as in [`GET /stack`](#get-stack)'s `rebase`, `severity` `error` for a conflict (else
   `warning`), `chain` `null`, and the commit it stopped at, as the stack shows it: `number`
@@ -313,7 +313,7 @@ For a view that draws the stack, each commit also says:
   commits above the newest merge can.
 - `fixup_of` — for an unsquashed `fixup!`/`squash!` commit, the id of the commit below it that it
   folds into: the nearest one with the subject it names, as `ger fix` writes it
-  (`core/stack.py`, `fixup_targets`); `null` for any other commit, and for a fixup whose original
+  (`core/stack/local_stack.py`, `fixup_targets`); `null` for any other commit, and for a fixup whose original
   is not below it.
 - `rebase` — while a rebase is underway (`rebase_in_progress`), the stack is the one `ger log`
   shows then: the commits on `HEAD` above the upstream, as they are now (a replayed or amended
@@ -525,7 +525,7 @@ here, an editor draws the threads in the working files, which may hold another v
 on (a comment on an earlier commit, seen at the tip; a commit changed since its push). So each open
 Gerrit chain there also carries `worktree`: where its lines are in the working file, mapped from the
 version the comment was written on (Gerrit's `commit_id`) as local comments are re-anchored
-([comment](comment.md#re-anchoring), `core/anchor_mapping.py`, `WorktreeMap`): `start_line`, `line`,
+([comment](comment.md#re-anchoring), `core/comments/anchor_mapping.py`, `WorktreeMap`): `start_line`, `line`,
 and `outdated` when those lines changed or are gone there (`line` is then the one just before where
 they were). It is `null` where that cannot be told: the version is not in this repository, the
 working file is gone or binary, a resolved chain, a local chain (whose own anchor is mapped onto the
@@ -621,7 +621,7 @@ to Gerrit, outside the trust window (the flag is yours and changes with every fi
 flag one file per request, so `paths` costs one Gerrit request per path; a path that is not a
 repository path is refused before any. The answer echoes `change`, `patch_set`, `reviewed` and
 `path`, or `paths` (each once, in order). `ger review --seen` is the same from the command line
-([review](review.md)); both go through `core/reviewed_files.py`.
+([review](review.md)); both go through `core/review/reviewed_files.py`.
 
 ### `GET /agent/runbook`
 

@@ -14,10 +14,10 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.core.attention import Attention, as_your_review
-from gerrit_workflow_tools.core.config import Settings
+from gerrit_workflow_tools.core.attention.reasons import Attention, as_your_review
+from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
-from gerrit_workflow_tools.core.inbox import TO_REVIEW, build_to_review_query
+from gerrit_workflow_tools.core.review.inbox import TO_REVIEW, build_to_review_query
 from gerrit_workflow_tools.server.api import GerApi
 from tests.change_store import ChangeStore
 from tests.test_inbox import SELF, _change

@@ -9,11 +9,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from gerrit_workflow_tools.cli_common import ExitCode
-from gerrit_workflow_tools.cli_push import main as push_main
-from gerrit_workflow_tools.core.git_run import git
-from gerrit_workflow_tools.core.stack import Commit, commits_in_range
-from gerrit_workflow_tools.push_input_line import parse as parse_push_options_line
+from gerrit_workflow_tools.cli.commands.push import main as push_main
+from gerrit_workflow_tools.cli.common import ExitCode
+from gerrit_workflow_tools.cli.push._input_line import parse as parse_push_options_line
+from gerrit_workflow_tools.core.git.run import git
+from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import at_older_patchsets, build_details_by_change_id, web_edit
 from tests.conftest import run_cli
@@ -41,7 +41,7 @@ def _run_push(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch, argv: list[str], store: ChangeStore
 ) -> tuple[int, str, str, str | None]:
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, out, err = run_cli(stack_repo, push_main, argv, monkeypatch, gerrit=store, catch_sys_exit=True)
     refspec = mock_run.call_args[0][0][-1] if mock_run.called else None
     return code, out, err, refspec
@@ -245,7 +245,7 @@ def test_drafts_on_an_outdated_change_are_named(stack_repo: Path, monkeypatch: p
 def _line_answers(monkeypatch: pytest.MonkeyPatch, answer: str | None) -> list[dict[str, object]]:
     """Make the confirmation the push options line; *answer* is what is typed, ``None`` takes the starting line."""
     monkeypatch.setattr(sys, "stdin", _Tty())
-    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.options_line_available", lambda: True)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.options_line_available", lambda: True)
     monkeypatch.setattr("builtins.input", lambda *_a: pytest.fail("drafts use the push options line too"))
     calls: list[dict[str, object]] = []
 
@@ -253,7 +253,7 @@ def _line_answers(monkeypatch: pytest.MonkeyPatch, answer: str | None) -> list[d
         calls.append(kw)
         return parse_push_options_line(str(kw["suffix"]) if answer is None else answer)
 
-    monkeypatch.setattr("gerrit_workflow_tools.push_confirm.prompt_reviewers_line", _prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line", _prompt)
     return calls
 
 
@@ -360,7 +360,7 @@ def _pushing_to(store: ChangeStore, keys: list[str], rows: list[Commit], monkeyp
         )
 
     mock_run = MagicMock(side_effect=_push)
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.run_git_push", mock_run)
+    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     return mock_run
 
 

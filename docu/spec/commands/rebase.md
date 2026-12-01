@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Implemented |
-| **Module** | `src/gerrit_workflow_tools/cli_rebase.py`, `rebase_enricher.py` |
+| **Module** | `src/gerrit_workflow_tools/cli/commands/rebase.py`, `cli/rebase/enricher.py` |
 | **Requires** | Gerrit enrichment: `ger.webUrl` + credentials |
 
 Start **`git rebase -i`** with Gerrit status annotations on each `pick` line (patchset, Verified, CR, comments, and the hints of the commit's `ger log` row: `render/status_fmt.hints_text`). A comment line `# ---- ready boundary: `ger push` sends the commits above ----` sits before the first commit `ger push` holds back, as in `ger log`, and one more right below the commands says what the tokens on them mean (`render/status_fmt.legend_line`, from the table `ger log --help` prints): `# p pushed · v/cr Verified/Code-Review vote (? none yet) · com unresolved comments`.
@@ -42,7 +42,7 @@ newest merge and the git command that replays merges, `git rebase -i --rebase-me
 `rerere` on, or a redone merge asks for its conflicts again. ger does not replay merges itself
 (#93). Without `REV`, the rebase starts from the stack's newest merge instead, with a note that
 it and the commits below it stay as they are: the commits above it can still be cleaned up. The check,
-`rewrite_refusal.merge_replay_refusal`, is in `rebase_run.run_interactive_rebase`, so every rebase
+`rewrite_refusal.merge_replay_refusal`, is in `cli.rebase.run.run_interactive_rebase`, so every rebase
 ger starts makes it.
 
 ### Change resolution
@@ -113,12 +113,12 @@ wants to write those sets `GIT_EDITOR`. `ger edit -n` goes on the same way. A st
 conflict ends with the shared next step, as below.
 
 A rebase that stops ends with ger's own lines, the same for every ger-started rebase
-(`rebase_run.print_stop`, words from `rebase_next_step.stop_next_step`): where it stopped
+(`cli.rebase.run.print_stop`, words from `rebase_next_step.stop_next_step`): where it stopped
 (`stopped at <sha> <subject>`, `(conflict)` after it on a conflict), and one `next:` step that names
 ger's way on, never raw git. Git's own advice is off for the invocation (`git -c advice.mergeConflict=false
 -c advice.resolveConflict=false -c advice.waitingForEditor=false -c advice.skippedCherryPicks=false`,
 never written to config; a git that does not know a key ignores it), and what no key turns off is
-left out of its stderr (`rebase_run._GitsWords`): `hint:` lines (an older git's conflict hints),
+left out of its stderr (`cli.rebase.run._GitsWords`): `hint:` lines (an older git's conflict hints),
 `Rebasing (n/m)`, `Stopped at …`, `Could not apply …`, the `You can amend the commit now … git rebase
 --continue` block of an `edit` stop and its likes for `exec`, and `Successfully rebased …`. Each
 remaining line of git's stderr (errors, warnings) is printed on its own line; what the merge says of a
@@ -185,7 +185,7 @@ Git's `Successfully rebased and updated refs/heads/…` is not shown. Every ger-
 rebase that finishes (`ger rebase [REV]`, `--autosquash`, `--continue`, `--skip`, `ger edit`,
 `ger reword`, `ger edit -n`) ends with ger's own, against the local stack before it (the stack at
 `HEAD` when ger started the rebase, or at the rebase's `orig-head` for `--continue` / `--skip`);
-`core/rewrite_outcome.py` tells it as data, `rebase_run.print_outcome` says it:
+`core/rewrite/outcome.py` tells it as data, `cli.rebase.run.print_outcome` says it:
 
 ```text
 dropped 6c07cc8 trig: add tan(); its change 2116 stays open on Gerrit

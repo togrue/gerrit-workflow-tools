@@ -7,7 +7,7 @@ from typing import Any
 
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.changes import missing_parent_shas
-from gerrit_workflow_tools.core.review_chain import (
+from gerrit_workflow_tools.core.review.chain import (
     ReviewChain,
     assemble_review_chains,
     format_age,
