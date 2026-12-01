@@ -89,7 +89,7 @@ def main(
     gerrit: GerritRest | None = None,
     ci_http: CiHttp | None = None,
 ) -> int:
-    """Print **CI findings** for each target's failed **CI links**; exit 11 if any link cannot be fetched."""
+    """Print **CI findings** for each target's failed **CI links**; exit non-zero if any link cannot be fetched."""
     return run_cli_command(lambda: _run(argv, gerrit=gerrit, ci_http=ci_http))
 
 

@@ -80,7 +80,7 @@ dense row and is accepted back by every command that takes a changeish (`change_
 | `cl:<n>` | alias for `change:<n>` | Short form for interactive use ("changelist"). Optional. |
 | `#<n>` | alias for `change:<n>` | How Gerrit's UI and many tools print a change. Quote it in a shell: an unquoted `#` starts a comment. |
 | `c<n>` (no colon) | `change:<n>` unless a commit has that name | How `ger` prints a change ([§1.1.1](#111-how-ger-prints-a-change-c120045)). |
-| `q:<query>` | Raw Gerrit search | Power/agent use. Must resolve to a single change unless the command is inherently multi-result: several matches exit `4` and list each as `cN (triplet, status)`, none exits `3` (`resolution.single_query_match`). |
+| `q:<query>` | Raw Gerrit search | Power/agent use. Must resolve to a single change unless the command is inherently multi-result: several matches exit non-zero and list each as `cN (triplet, status)`, none exits non-zero (`resolution.single_query_match`). |
 | `rev:<gitrev>` / `git:<gitrev>` | Force git interpretation | Escape hatch for the rare case where a ref name collides with a prefix or looks like a Change-Id. |
 
 Triplets, Change-Ids, `refs/changes/…`, and URLs are **self-identifying** and need
@@ -124,7 +124,7 @@ it as follows.
   has that name, the commit wins and a note says how to name the change instead: `note:
   'c120045' is commit 1a2b3c4 here; for the Gerrit change write change:120045`. When neither
   exists, every command says so the same way: `cannot resolve '120045': no commit by that name,
-  and Gerrit has no such change` (exit `3`). A revision range (`ger log A..B`) is git's alone
+  and Gerrit has no such change` (non-zero exit). A revision range (`ger log A..B`) is git's alone
   and keeps the hint `…; did you mean change:120045?`. An `I…` token
   that is not a valid Change-Id gets `…, and no Change-Id either (I plus 40 hex digits)`.
 - Where the argument can only ever be a Gerrit change — `ger checkout CHANGEISH`,
@@ -136,7 +136,7 @@ it as follows.
   Every command's help says which of the two its argument is, from one shared wording
   (`cli_args.changeish_help`).
 - **Not found reads the same everywhere**: `cannot resolve '<input>': <what is missing>`, with
-  exactly these endings, all from `core/changeish.py` (exit `3`):
+  exactly these endings, all from `core/changeish.py` (non-zero exit):
 
   | Ending | When |
   |--------|------|
@@ -260,7 +260,7 @@ All commands share the changeish grammar. Command-specific notes:
 | [`ger edit`](commands/edit.md) / `reword` | `REV` in stack | Changeish restricted to the local stack; resolves to one stack commit. Change numbers/triplets map to the stack commit sharing that Change-Id, else error — also for a **sibling** on another branch, with a note that the commit targets the push branch. |
 | [`ger rebase`](commands/rebase.md) | `REV` base | Changeish for the base commit; enrichment uses target-branch resolution. |
 | [`ger assign`](commands/assign.md) *(planned)* | `<targets>` | Accepts one or many changeishes (or the implicit stack). Mutations act on **resolved triplets**, so each target is unambiguous before any REST write. |
-| [`ger sha`](commands/sha-change-id.md) | `<change-id>` | Stays **local-git only**: Change-Id → local SHA. A duplicate **in local history** now exits `8` (`DUPLICATE_CHANGE_ID`), distinct from Gerrit-side ambiguity (`4`). |
+| [`ger sha`](commands/sha-change-id.md) | `<change-id>` | Stays **local-git only**: Change-Id → local SHA. A duplicate **in local history** exits non-zero with its own message, distinct from Gerrit-side ambiguity. |
 
 ### 4.1 Helper: `ger resolve`
 
@@ -351,22 +351,6 @@ pick, escalate instead of guessing.
 when it did not: not found, ambiguous, malformed, or Gerrit or git failing
 ([exit-codes.md](exit-codes.md)). The message says which, and an ambiguity lists the candidates
 (`alternatives` in `--json`). Scripts tell the cases apart by that, not by the exit value.
-
-------|---------|
-| `0` | Resolved to exactly one target, whatever attention it reports |
-| `1` | Did not go ahead: you declined a prompt |
-| `2` | Usage error — malformed changeish, unknown prefix |
-| `3` | Not found — the changeish resolved to nothing |
-| `4` | **Ambiguous** — multiple matches survived narrowing; `alternatives` lists them |
-| `5` | Gerrit API error (unreachable, auth, bad response) |
-| `6` | Required git configuration missing (`ger.webUrl`, credentials) |
-| `7` | A git command failed |
-
-`3` no longer covers Gerrit and git failures; those are `5` and `7`.
-
-`ger show`, `ger fix`, and `ger resolve` use exit code `4` for ambiguity.
-`ger sha` uses `3` for duplicate Change-Ids in **local** history (unrelated to
-Gerrit branch ambiguity).
 
 ---
 

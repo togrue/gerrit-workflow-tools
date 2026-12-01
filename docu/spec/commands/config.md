@@ -23,7 +23,7 @@ Shared `--color`, `--hyperlinks`, and `--debug-log` flags apply.
 
 `--migrate` moves every old key name (`gerrit.*`, `inbox.*`, `branch.<name>.gerrit*`) to its `ger.*` name in local and global config, prints one line per key (`gerrit.project -> ger.project (local)`, or `… removed; the new name was set already` when that wins) and `moved N keys`, and exits `0`; with none, `nothing to migrate: no old key names, no unscoped secret`. It also moves an unscoped `ger.token` or `ger.password` to the host `ger.webUrl` names (`ger.token -> ger.https://gerrit.example.com.token (global)`), at the scope it was set; where the host has its own at that scope, that one wins and the unscoped one is removed. Without `ger.webUrl` the secrets stay. It needs no terminal and opens no editor. It is the command the old-key warning names ([Renamed keys](../../Configuration.md#renamed-keys-gerrit-inbox-branchnamegerrit)).
 
-Non-interactive environments print an error and exit `2` (`USAGE`), as every command does that needs a terminal it does not have.
+Non-interactive environments print an error and exit non-zero, as every command does that needs a terminal it does not have.
 
 ---
 
@@ -55,7 +55,7 @@ Editor: `GIT_EDITOR` → `core.editor` → `VISUAL` → `EDITOR` → `vi`. GUI e
 
 Every write also removes the key's old name (`gerrit.*`, `inbox.*`, `branch.<name>.gerrit*`) at that scope, so a commented-out key does not come back under its old name. A key stored only under its old name shows its value and scope like any other.
 
-Empty file after the editor exits → abort (`REFUSED`). Parse errors → usage exit `2` with line numbers. Every catalog key must appear exactly once (active or commented).
+Empty file after the editor exits → abort, non-zero exit. Parse errors → a non-zero exit with line numbers. Every catalog key must appear exactly once (active or commented).
 
 Resolution lives in `resolve_config_form` (`core/config_form.py`); file format in `render_config_editor_text` / `parse_config_editor_text` (`core/config_editor_file.py`). Scope comes from `Settings.scope` (`git config --list --show-scope`).
 
