@@ -79,7 +79,7 @@ With `-v` / `--full`, each `ci_content` entry adds `body` and `body_omitted_line
 2. `CiContentService` fetches every link of every target in parallel through the matching **CI content provider** and the CI-content store ([caching](../ci-content.md#caching)).
 3. Print everything that was fetched, including the error of any link that was not.
 
-**Fetch failure is hard:** when any link cannot be fetched or parsed, the output still shows every result, then `ger ci` exits `11`. Each link that could not be read says why once, in words, under its build URL, with the log to open by hand: `error: could not reach ci.example.invalid: host not found; open http://ci.example.invalid/job/p/934/console` (`host not found`, `connection refused`, `timed out`, `TLS failed (…)`, `<host> answered HTTP 404 Not Found`). The last line on stderr only counts them: `ci error: the CI log could not be fetched (see above)`, `ci error: 2 of 3 CI logs could not be fetched (see above)`.
+**Fetch failure is hard:** when any link cannot be fetched or parsed, the output still shows every result, then `ger ci` exits non-zero. Each link that could not be read says why once, in words, under its build URL, with the log to open by hand: `error: could not reach ci.example.invalid: host not found; open http://ci.example.invalid/job/p/934/console` (`host not found`, `connection refused`, `timed out`, `TLS failed (…)`, `<host> answered HTTP 404 Not Found`). The last line on stderr only counts them: `ci error: the CI log could not be fetched (see above)`, `ci error: 2 of 3 CI logs could not be fetched (see above)`.
 
 `ger --refresh ci` bypasses the CI-content store as well as the Gerrit cache.
 

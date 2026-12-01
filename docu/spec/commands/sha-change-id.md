@@ -54,7 +54,7 @@ Print or validate Change-Ids.
 ger change-id [options] [REV_OR_RANGE]
 ```
 
-Default `REV_OR_RANGE`: `HEAD`. Change-Id argument is echoed unchanged. A range prints oldest first, like `ger log`. An empty range prints `(no commits in range)` on stderr and exits `0`. A commit with a missing, invalid or duplicate Change-Id is never dropped silently: the valid Change-Ids are printed, then every problem on stderr exactly as `--check` names it, and the exit code is that of the first.
+Default `REV_OR_RANGE`: `HEAD`. Change-Id argument is echoed unchanged. A range prints oldest first, like `ger log`. An empty range prints `(no commits in range)` on stderr and exits `0`. A commit with a missing, invalid or duplicate Change-Id is never dropped silently: the valid Change-Ids are printed, then every problem on stderr exactly as `--check` names it, and it exits non-zero.
 
 ### Options
 
@@ -65,7 +65,7 @@ Default `REV_OR_RANGE`: `HEAD`. Change-Id argument is echoed unchanged. A range 
 | `--fix` | Assign missing Change-Ids on last message line, replace malformed ones, and give the newer of two commits with the same Change-Id a new one (message-only rewrite via `commit-tree`); what `ger push` runs itself for missing ones |
 | `--color`, `--debug-log` | Standard helpers (`-v` is accepted, does nothing, and is not shown) |
 
-`--check` always covers the full current stack (`upstream_tip..HEAD`). A `REV_OR_RANGE` argument is a usage error in this mode. Formerly named `--check-duplicates`. It names every problem it finds, one `error: commit <sha>: …` line each, oldest commit first; the exit code is that of the first line. With none, it prints `N commits, all Change-Ids valid` on a terminal and nothing when piped.
+`--check` always covers the full current stack (`upstream_tip..HEAD`). A `REV_OR_RANGE` argument is a usage error in this mode. Formerly named `--check-duplicates`. It names every problem it finds, one `error: commit <sha>: …` line each, oldest commit first, and it exits non-zero. With none, it prints `N commits, all Change-Ids valid` on a terminal and nothing when piped.
 
 ## See also
 

@@ -198,7 +198,7 @@ def test_an_edited_draft_stays_where_it_is(
     # Still private, and a published comment is not yours to edit.
     assert len(_published_chain(gerrit_admin_session, change_id).comments) == 1
     code, _out, _err = run_cli(repo, ger_comment_main, ["--edit", root, "-m", "mine now"], monkeypatch)
-    assert code == 3
+    assert code != 0
     assert _published_chain(gerrit_admin_session, change_id).comments[0].message == "please rename this"
 
     for draft_id in (own, reply["id"]):

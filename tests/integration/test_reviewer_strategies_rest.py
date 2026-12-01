@@ -9,6 +9,7 @@ import pytest
 from gerrit_workflow_tools.cli_push import main as ger_push_main
 from gerrit_workflow_tools.core.git_run import git
 from tests.conftest import run_cli
+from tests.helpers import force_zero_change_trust_window
 from tests.integration.gerrit_http import GerritHttpSession, quote_change_id
 from tests.integration.integration_helpers import (
     add_change_reviewer,
@@ -19,6 +20,12 @@ from tests.integration.integration_helpers import (
     reviewer_slugs_on_change,
 )
 from tests.integration.repo_builder import build_linear_chain
+
+
+@pytest.fixture(autouse=True)
+def _no_trust_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests change reviewers and votes outside ger between two pushes, inside the trust window."""
+    force_zero_change_trust_window(monkeypatch)
 
 
 def _change_number(row: dict[str, object]) -> str:

@@ -136,7 +136,7 @@ CONTENT_PROVIDERS = [BuildsProvider()]
 - `cache_verdict` is `"none"` (do not reuse), `"findings"`, or `"body"`. Say `"none"` for
   anything still running or for a floating URL ("latest build"); **ger** decides how much of an
   allowed result it can afford to keep.
-- Raise on failure; **ger** records the message on that link (`ger ci` exits `11`,
+- Raise on failure; **ger** records the message on that link (`ger ci` exits non-zero,
   `ger show --ci` keeps going).
 
 Jenkins needs nothing: the built-in provider handles any `…/job/<name>/<n>/…` URL. Set

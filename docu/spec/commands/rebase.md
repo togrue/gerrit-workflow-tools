@@ -35,7 +35,7 @@ it does to `--onto-remote`.
 
 ### Merge commits
 
-A merge in the commits to replay (`<base>..HEAD`, every parent) refuses, exit `2` (`USAGE`), with
+A merge in the commits to replay (`<base>..HEAD`, every parent) refuses, exiting non-zero, with
 nothing changed: without `--rebase-merges` git would leave it out and replay what it brought in
 onto the first-parent line, flattening the history, and still succeed. The message names the
 newest merge and the git command that replays merges, `git rebase -i --rebase-merges <base>`, with
@@ -86,7 +86,7 @@ Without a terminal, the two ways ger runs a rebase set `GIT_EDITOR` differently:
 Without a rebase they refuse and say where the branch is (`no rebase is in progress, nothing to
 continue: feature is at 98a454b Cleanup after experiment`), naming a `git am` when one is underway
 instead. A finished `--abort` says the same of the branch it put back: `rebase aborted: feature is
-at 6c07cc8 trig: add tan(), as before the rebase`. Each refusal exits `2` and changes nothing:
+at 6c07cc8 trig: add tan(), as before the rebase`. Each refusal exits non-zero and changes nothing:
 
 - `--continue` refuses while the index holds unresolved conflicts, with the shared next step, and
   over unstaged changes to tracked files, which git would refuse with a misleading "You must edit

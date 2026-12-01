@@ -122,7 +122,7 @@ important one is shown: the most severe (`error`, then `warning`, then `pending`
 | `invalid Change-Id` | Commit message has a Change-Id footer whose value is not a valid Change-Id (`I` + 40 hex digits); JSON reason `invalid-change-id` |
 | `unsquashed fixup commit` | A `fixup!`/`squash!` commit with no Change-Id, the commit `ger push` stops at; squash it with `ger rebase --autosquash`. JSON reason `unsquashed-fixup` |
 | `not pushed` | Commit not on Gerrit yet |
-| `Gerrit state unknown` | Gerrit could not be asked; JSON reason `gerrit-unknown`. `ger log` exits `5` |
+| `Gerrit state unknown` | Gerrit could not be asked; JSON reason `gerrit-unknown`. `ger log` exits non-zero |
 | `build failed` | Verified −1 or named CI failure |
 | `N unresolved comments` | Open review threads where somebody else spoke last: your turn (`1 unresolved comment`). Threads whose last published comment is yours are counted apart: `1 of 2 comments to answer`, the other waits on the reviewer |
 | `N drafts to publish` | Open threads where somebody else spoke last and a draft of yours answers them (a reply, or Done): they wait on your push, which publishes the drafts (`ger push`, or `ger reply --publish`). Shown dim beside what is left to answer (`1 of 3 comments to answer, 2 drafts to publish`). JSON reason `drafts-to-publish`, severity `pending`; `ger edit` does not stop here. A commit held back only by them closes the log with `chain waits on your push: 1a2b3c4 has 2 drafts to publish` instead of `chain blocked by …` |
