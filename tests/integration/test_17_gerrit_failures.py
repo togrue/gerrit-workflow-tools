@@ -53,8 +53,12 @@ def broken_gerrit(
         changes = {token_key: "not-the-token"}
         message = f"Gerrit at {urlparse(ctx.http_base).netloc} rejected the credentials (HTTP 401)"
     else:
-        # The token is tied to its host (#111): the dead host needs one of its own to be asked at all.
-        changes = {"ger.webUrl": UNREACHABLE_WEB_URL, gerrit_host_key(UNREACHABLE_WEB_URL, "token"): "t"}
+        # Credentials are tied to their host (#111): the dead host needs its own to be asked at all.
+        changes = {
+            "ger.webUrl": UNREACHABLE_WEB_URL,
+            gerrit_host_key(UNREACHABLE_WEB_URL, "user"): "u",
+            gerrit_host_key(UNREACHABLE_WEB_URL, "token"): "t",
+        }
         message = f"Gerrit unreachable at {urlparse(UNREACHABLE_WEB_URL).netloc} (connection refused)"
     original = {"ger.webUrl": ctx.http_base, token_key: ctx.dev_password}
     for key, value in changes.items():

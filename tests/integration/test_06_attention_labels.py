@@ -12,6 +12,7 @@ import pytest
 from gerrit_workflow_tools.cli_log import main as ger_log_main
 from gerrit_workflow_tools.cli_push import main as ger_push_main
 from tests.conftest import run_cli
+from tests.helpers import force_zero_change_trust_window
 from tests.integration.gerrit_http import GerritHttpSession
 from tests.integration.gerrit_seed import post_review_labels
 from tests.integration.integration_helpers import (
@@ -244,6 +245,7 @@ def test_attention_labels_on_pushed_chain(
     gerrit_dev_session: GerritHttpSession,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    force_zero_change_trust_window(monkeypatch)  # the scenarios are set up over REST after the push
     ctx = gerrit_integration_context
     reviewer = ctx.admin_user
     topic = f"attn_{secrets.token_hex(4)}"
@@ -274,7 +276,7 @@ def test_attention_labels_on_pushed_chain(
     code_log, out_log, elog = run_cli(
         repo,
         ger_log_main,
-        ["--color", "never"],
+        ["--color", "never", "-v"],  # every hint on the row, not only the most important one
         monkeypatch,
     )
     assert code_log == 0, elog
@@ -294,9 +296,9 @@ def test_attention_labels_on_pushed_chain(
         assert row is not None, f"missing JSON row for {scenario.subject_tag!r}"
         reasons = set(row.get("attention_reasons") or [])
 
-        # The text note ends with "chain blocked" exactly when JSON lists chain-blocked
-        # (docu/Reading-ger-log.md); the scenario's own labels come before it.
-        expected_labels = scenario.expected_labels + (("chain blocked",) if "chain-blocked" in reasons else ())
+        # A blocked row does not repeat "chain blocked": the closing line names the blocker
+        # (docu/spec/commands/log.md, "Chain blocked"); JSON keeps chain-blocked in its reasons.
+        expected_labels = scenario.expected_labels
         labels = parse_trailing_attention_labels(out_log, scenario.subject_tag)
         assert labels is not None, f"missing log line for {scenario.subject_tag!r}:\n{out_log}"
         assert tuple(labels) == expected_labels, (
@@ -311,3 +313,8 @@ def test_attention_labels_on_pushed_chain(
         chain_index = next(i for i, c in enumerate(chain) if scenario.subject_tag in c.subject)
         if _chain_blocked_from_index(first_block, chain_index) and "abandoned" not in reasons:
             assert "chain-blocked" in reasons, f"{scenario.subject_tag}: expected chain-blocked in {reasons!r}"
+
+    assert first_block is not None
+    blocker = _json_commits(out_json)[first_block]
+    assert blocker.get("blocks_chain") is True, blocker
+    assert f"chain blocked by {str(blocker['sha'])[:7]}" in out_log, out_log

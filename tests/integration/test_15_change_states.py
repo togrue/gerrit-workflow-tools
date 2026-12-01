@@ -63,7 +63,7 @@ def test_push_ready_readies_the_reworked_and_the_unchanged_wip_change(
     repo, _branch, (base, top) = _pushed_stack(gerrit_integration_context, tmp_path, monkeypatch, "draft", "--wip")
     code, out, _err = run_ger(repo, ger_log_main, ["--color", "never"], monkeypatch)
     assert code == 0
-    assert "WIP 2" in out and "ger push --ready" in out
+    assert "2 WIP" in out and "ger push --ready" in out
 
     _amend_top(repo, "reworked\n")
     ger_push(repo, monkeypatch, "--ready")
@@ -166,6 +166,7 @@ def test_a_push_gerrit_rejects_exits_nonzero_with_gerrits_reason(
     number = change_detail(gerrit_admin_session, top)["_number"]
 
     # A new patchset for an abandoned change: ger warns before pushing, Gerrit refuses.
+    force_zero_change_trust_window(monkeypatch)  # abandoned outside ger, right after the push
     abandon_change(gerrit_admin_session, top)
     _amend_top(repo, "after abandon\n")
     code, _out, err = run_ger(repo, ger_push_main, ["--yes", "--no-rebase-check"], monkeypatch)
