@@ -596,7 +596,7 @@ commit that is the patchset it is compared with. A patchset is compared with an 
 with any patchset Gerrit has. Without `since`, the answer also carries the commit's `message`
 (the whole commit message), `message_text` (the message without its Change-Id footer, for an
 editor to show), `change_id` (that footer's Change-Id, `null` without a valid one; `message_text`
-is then the whole message) and `author`.
+is then the whole message) `author` (the author's name) and `author_email` (`null` without one).
 
 ### `GET /patchsets?rev=<changeish>`
 

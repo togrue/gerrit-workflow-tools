@@ -201,7 +201,8 @@ The commits above your upstream, newest first. One row per commit:
   uncommitted changes stay where they are, nothing can conflict. **Undo** is offered right after.
   What you typed survives a refresh and switching views until you apply or revert it. Someone
   else's change, or a patchset on Gerrit, cannot be reworded here: its message is plain text.
-- **From / To**: what is compared. *To* is the version you look at: your **local commit** (when
+- **From → To**: what is compared, on one row: *From* left, *To* right, each named in its
+  tooltip; patchsets are short there (*PS 3 · current*). *To* is the version you look at: your **local commit** (when
   the change is in your stack) or any patchset on Gerrit. *From* is what it is compared with:
   the **base commit** (what the change does) or any patchset older than *To*. Both lists run
   newest first and mark the current patchset and the one you reviewed. Picking *To* at or below

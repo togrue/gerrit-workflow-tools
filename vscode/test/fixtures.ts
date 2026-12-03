@@ -85,7 +85,8 @@ export function diff(extra: Partial<Diff> = {}): Diff {
     // As /diff serves it: the message without its Change-Id footer. A message given is served whole.
     message_text: extra.message ?? "Extract routing",
     change_id: extra.message === undefined ? "I1" : null,
-    author: "Me <me@example.com>",
+    author: "Me",
+    author_email: "me@example.com",
     local_commit: true,
     files: [
       { path: "src/route.py", status: "M", old_path: null, insertions: 12, deletions: 3 },

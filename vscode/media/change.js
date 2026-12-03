@@ -27,16 +27,22 @@
   // --- Commit message ---------------------------------------------------------------
 
   function buildEditor(key) {
-    const box = h("textarea", { class: "message", spellcheck: "false", "aria-label": "Commit message" });
+    const box = h("textarea", { class: "message", rows: "1", spellcheck: "false", "aria-label": "Commit message" });
     const apply = h("button", { class: "button", title: "Rewrite the commit with this message (Ctrl+Enter)" }, "Apply");
     const revert = h("button", { class: "button secondary", title: "Back to the commit's message" }, "Revert");
     const note = h("span", { class: "detail" });
     const bar = h("div", { class: "message-bar" }, apply, revert, note);
     const block = h("div", { class: "message-block" }, box, bar);
     const state = { key, base: "", block, box };
+    /** As tall as the message, wrapped lines counted: measured, as only the drawn box knows how its lines wrap. */
     const fit = () => {
-      box.rows = Math.max(3, Math.min(16, box.value.split("\n").length + 1));
+      if (!box.isConnected || !box.style) {
+        return;
+      }
+      box.style.height = "auto";
+      box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
     };
+    state.fit = fit;
     state.sync = () => {
       const changed = box.value !== state.base;
       if (changed && !box.readOnly) {
@@ -96,14 +102,14 @@
 
   /**
    * The message's place until it comes: the block drawn empty, as tall as a change's shortest
-   * message (subject, blank line, a trailer), its bar saying what the real one will. A longer
-   * message grows the box when it comes. One that will be plain text holds its place without a box.
+   * message (its subject: the Change-Id is not in the box), its bar saying what the real one will.
+   * A longer message grows the box when it comes. One that will be plain text holds its place without a box.
    */
   function messagePlace(readOnly, plain) {
     if (plain) {
       return h("div", { class: "message-block loading" }, h("div", { class: "message-text" }, "\u00a0"));
     }
-    const box = h("textarea", { class: "message", rows: "4", readonly: "", disabled: "", tabindex: "-1", "aria-hidden": "true" });
+    const box = h("textarea", { class: "message", rows: "1", readonly: "", disabled: "", tabindex: "-1", "aria-hidden": "true" });
     const bar = h("div", { class: "message-bar" }, h("span", { class: "detail" }, readOnly || ""));
     return h("div", { class: "message-block loading" }, box, bar);
   }
@@ -127,7 +133,7 @@
           }),
         )
       : null;
-    const summary = [h("span", { class: "detail" }, message.author), copy];
+    const summary = [h("span", { class: "detail", title: message.authorEmail || undefined }, message.author), copy];
     return section("message", "Commit message", summary, true, () => messageBlock(message), undefined, message.changeId ? `Change-Id: ${message.changeId}` : "");
   }
 
@@ -364,20 +370,18 @@
     return [head, isOpen ? link.warnings.map((finding) => findingRow(finding, "finding nested")) : []];
   }
 
-  /** One side's picker: a label and its select, as two cells of the compare grid. */
+  /** One side's picker: a select named by its tooltip and label for screen readers, not by words beside it. */
   function picker(label, choice, type) {
-    const id = `pick-${type}`;
-    const select = h(
+    return h(
       "select",
-      { id, disabled: choice.options.length < 2, onchange: (event) => post(type, { value: event.target.value }) },
+      { id: `pick-${type}`, title: label, "aria-label": label, disabled: choice.options.length < 2, onchange: (event) => post(type, { value: event.target.value }) },
       choice.options.map((option) => h("option", { value: option.value, disabled: option.disabled, selected: option.value === choice.selected }, option.label)),
     );
-    return [h("label", { class: "side", for: id }, label), select];
   }
 
   /**
-   * From and To, one above the other so each select has the width of the view, and beside them the
-   * toggle of the default mode: lit while From and To are the default's, dim once picked by hand.
+   * From → To on one row, and after them the toggle of the default mode: lit while From and To
+   * are the default's, dim once picked by hand.
    */
   function compareBlock(compare) {
     const mode = compare.mode;
@@ -393,7 +397,9 @@
       },
       icon(mode.icon),
     );
-    return h("div", { class: "compare" }, ...picker("From", compare.from, "from"), toggle, ...picker("To", compare.to, "to"));
+    const from = picker("From: what it is compared with", compare.from, "from");
+    const to = picker("To: the version you look at", compare.to, "to");
+    return h("div", { class: "compare" }, from, h("span", { class: "compare-arrow", "aria-hidden": "true" }, icon("arrow-right")), to, toggle);
   }
 
   /** An explanation: an icon and words that wrap under each other in a narrow view, never cut off. */
@@ -470,6 +476,10 @@
       parts.push(section("ci", "CI", summary, ci.state !== "closed", () => ciBody(ci), () => post("ci")));
     }
     root.replaceChildren(...parts);
+    // Measured once in the page: a box built or redrawn while out of it could not be.
+    if (editor && editor.fit) {
+      editor.fit();
+    }
     if (document.scrollingElement) {
       document.scrollingElement.scrollTop = scroll;
     }
@@ -493,6 +503,19 @@
       }
     }
   });
+
+  // A narrower or wider view wraps the message anew: the box follows.
+  if (typeof ResizeObserver !== "undefined") {
+    let width = 0;
+    new ResizeObserver(() => {
+      if (document.body.clientWidth !== width) {
+        width = document.body.clientWidth;
+        if (editor && editor.fit) {
+          editor.fit();
+        }
+      }
+    }).observe(document.body);
+  }
 
   document.body.setAttribute("data-vscode-context", JSON.stringify({ preventDefaultContextMenuItems: true }));
   listen(draw, (message) => {

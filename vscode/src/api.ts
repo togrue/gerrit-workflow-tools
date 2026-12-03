@@ -413,12 +413,13 @@ export interface Diff {
   /** Null only in a review delta with nothing to compare against. */
   base: string | null;
   subject?: string;
-  /** The whole commit message, and `Name <email>`; not in a review delta. */
+  /** The whole commit message, its author's name and e-mail; not in a review delta. */
   message?: string;
   /** `message` without its Change-Id footer, for the box; `change_id` is that footer's (null without a valid one). */
   message_text?: string;
   change_id?: string | null;
   author?: string;
+  author_email?: string | null;
   local_commit: boolean;
   files: FileChange[];
   /** Present in a review delta: patchset `patch_set` against `to_patch_set` (null: a local commit). */

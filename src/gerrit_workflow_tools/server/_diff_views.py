@@ -102,7 +102,8 @@ def commit_files(  # noqa: PLR0913
         "message": shown.meta.body,
         "message_text": message_text,
         "change_id": change_id,
-        "author": shown.meta.author_line,
+        "author": shown.meta.author_name,
+        "author_email": shown.meta.author_email,
         "local_commit": is_local,
         "files": [asdict(change) for change in shown.diff.files],
     }

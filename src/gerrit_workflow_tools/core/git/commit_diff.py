@@ -141,7 +141,7 @@ def show_commit_diff(cwd: Path | str | None, rev: str) -> ShownCommitDiff:
     commit, parents, author, email, date, message, rest = shown.stdout.split("\0", 6)
     base = parents.split(" ", 1)[0] or EMPTY_TREE
     files = _changed_files(rest.lstrip("\0\n").split("\0"))
-    meta = CommitMeta(author_line=f"{author} <{email}>" if email else author, date=date, body=message.rstrip("\n"))
+    meta = CommitMeta(author_name=author, author_email=email or None, date=date, body=message.rstrip("\n"))
     return ShownCommitDiff(CommitDiff(commit=commit, base=base, files=files), meta)
 
 

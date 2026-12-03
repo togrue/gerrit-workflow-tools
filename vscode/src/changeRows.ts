@@ -229,7 +229,8 @@ export interface ChangeVm {
    * shows it read-only under the message, and core puts it back on Apply (`keep_change_id`). `plain`: a message
    * that cannot be reworded here at all (someone's change, a patchset on Gerrit), drawn as text, not a box.
    */
-  message?: { key: string; text: string; changeId: string; author: string; readOnly: string; plain: boolean };
+  /** `author` is the name the head shows; `authorEmail` only its tooltip. */
+  message?: { key: string; text: string; changeId: string; author: string; authorEmail: string; readOnly: string; plain: boolean };
   /**
    * The From and To pickers, and the toggle of the default mode: `mode` is the default, `next` the
    * one a click makes it, `active` whether From and To are the default's (else picked by hand).
@@ -316,20 +317,20 @@ export function ownComment(chain: CommentChain): Comment | undefined {
 
 export const DISCARD: Record<string, string> = { note: "Delete Your Private Note…", "local-draft": "Delete Your Local Draft…", draft: "Delete Your Draft…" };
 
-/** `Patchset 3 (current, you reviewed it)`: a patchset as both pickers list it. */
+/** `PS 3 · current, you reviewed`: a patchset as both pickers list it, short enough for From and To to share a row. */
 function patchsetLabel(number: number, patchsets: Patchsets): string {
-  const marks = [number === patchsets.current ? "current" : "", number === patchsets.reviewed ? "you reviewed it" : ""].filter(Boolean);
-  return `Patchset ${number}${marks.length ? ` (${marks.join(", ")})` : ""}`;
+  const marks = [number === patchsets.current ? "current" : "", number === patchsets.reviewed ? "you reviewed" : ""].filter(Boolean);
+  return `PS ${number}${marks.length ? ` · ${marks.join(", ")}` : ""}`;
 }
 
 /** What each picker says while the patchsets are not known yet, for the sides that name one. */
 export const SIDE_WORDS = {
-  base: "Base commit",
-  current: "Gerrit's current patchset",
+  base: "Base",
+  current: "Current PS",
   /** Gerrit's current patchset by its number, as the commit's status names it: the list need not have come. */
-  currentNumbered: (number: number) => `Gerrit's patchset ${number} (current)`,
-  reviewed: "Patchset you last reviewed",
-  notReviewed: "Patchset you last reviewed (none)",
+  currentNumbered: (number: number) => `PS ${number} · current`,
+  reviewed: "PS you reviewed last",
+  notReviewed: "PS you reviewed last (none)",
 };
 
 /** Gerrit's current patchset before the list has come: by its number when the commit's status says it. */
@@ -347,7 +348,7 @@ function toPicker(state: ChangeState): { options: Option[]; selected: string } {
   const { shown, patchsets } = state;
   const options: Option[] = [];
   if (state.local) {
-    options.push({ value: "local", label: `Local commit ${shown.short_sha}` });
+    options.push({ value: "local", label: `Local ${shown.short_sha}` });
   }
   if (shown.pushed && patchsets) {
     options.push(...newestFirst(patchsets).map((number) => ({ value: String(number), label: patchsetLabel(number, patchsets) })));
@@ -573,6 +574,7 @@ export function changeVm(state: ChangeState): ChangeVm {
           text: state.base.message_text ?? state.base.message,
           changeId: state.base.change_id ?? "",
           author: state.base.author ?? "",
+          authorEmail: state.base.author_email ?? "",
           readOnly: state.readOnly,
           plain: isPlain(state.readOnly),
         }

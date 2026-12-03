@@ -269,13 +269,13 @@ test("without an upstream the stack offers one to track; while ger is not runnin
 
 test("the change view shows the message, the files with their line counts, and what is compared", () => {
   const vm = changeVm(state());
-  assert.deepEqual(vm.message, { key: shown().change_id, text: "Extract routing", changeId: "I1", author: "Me <me@example.com>", readOnly: "", plain: false });
+  assert.deepEqual(vm.message, { key: shown().change_id, text: "Extract routing", changeId: "I1", author: "Me", authorEmail: "me@example.com", readOnly: "", plain: false });
   assert.deepEqual(vm.files?.rows.map((row) => [row.name, row.dir, row.state, row.added, row.deleted]), [["route.py", "src", "modified", 12, 3], ["logo.png", "", "added", null, null]]);
   assert.deepEqual([vm.files?.added, vm.files?.deleted], [12, 3]);
   assert.deepEqual(changeLines(vm), [
     "Nothing to do — no votes",
     "Commit message — Extract routing  (editable)",
-    "Comparing — Base commit → Local commit extract · default: Against its base commit",
+    "Comparing — Base → Local extract · default: Against its base commit",
     "Files — 2 · +12 −3",
     "  route.py — src · modified +12 −3",
     "  logo.png — added binary",
@@ -326,7 +326,7 @@ test("stopped by a rebase on a conflict, the change view says what is left and h
   assert.deepEqual(changeLines(conflict).slice(0, 6), [
     "Conflict in src/d.txt — resolve it, then Continue — V-1  [Abort] [Skip]",
     "Commit message — Extract routing  (editable)",
-    "Comparing — Base commit → Local commit extract · default: Against its base commit",
+    "Comparing — Base → Local extract · default: Against its base commit",
     "Conflicts — 1 file",
     "  ⚠ src/d.txt — conflicted",
     "Files, as before the rebase — 2 · +12 −3",
@@ -365,12 +365,12 @@ test("the change view shows the votes as the Local stack's badges, the same ones
 
 test("To starts on the local commit and lists Gerrit's patchsets, newest first; From lists them and the base commit below", () => {
   const before = changeVm(state()).compare;
-  assert.deepEqual(before?.to, { options: [{ value: "local", label: "Local commit extract" }, { value: "current", label: "Gerrit's current patchset" }], selected: "local" });
+  assert.deepEqual(before?.to, { options: [{ value: "local", label: "Local extract" }, { value: "current", label: "Current PS" }], selected: "local" });
   assert.deepEqual(before?.from.options.map((option) => option.value), ["current", "reviewed", "base"], "the patchsets not known yet: the ones a mode names");
   assert.equal(before?.from.selected, "base");
   const after = changeVm(state({ patchsets })).compare;
-  assert.deepEqual(after?.to.options.map((option) => option.label), ["Local commit extract", "Patchset 3 (current)", "Patchset 2 (you reviewed it)", "Patchset 1"]);
-  assert.deepEqual(after?.from.options.map((option) => option.label), ["Patchset 3 (current)", "Patchset 2 (you reviewed it)", "Patchset 1", "Base commit"]);
+  assert.deepEqual(after?.to.options.map((option) => option.label), ["Local extract", "PS 3 · current", "PS 2 · you reviewed", "PS 1"]);
+  assert.deepEqual(after?.from.options.map((option) => option.label), ["PS 3 · current", "PS 2 · you reviewed", "PS 1", "Base"]);
   // Someone's change: no local commit to choose, Gerrit's current patchset is what is shown.
   assert.equal(changeVm(state({ local: false, version: "current", patchsets })).compare?.to.selected, "3");
   const unpushed = changeVm(state({ shown: shown({ pushed: false }) })).compare;
@@ -379,10 +379,10 @@ test("To starts on the local commit and lists Gerrit's patchsets, newest first; 
 
 test("before the patchset list has come, Gerrit's current patchset is named by its number when the commit's status says it", () => {
   const numbered = changeVm(state({ shown: shown({ current_patch_set: 15 }) })).compare;
-  assert.deepEqual(numbered?.to.options.at(-1), { value: "current", label: "Gerrit's patchset 15 (current)" });
-  assert.equal(numbered?.from.options[0].label, "Gerrit's patchset 15 (current)");
+  assert.deepEqual(numbered?.to.options.at(-1), { value: "current", label: "PS 15 · current" });
+  assert.equal(numbered?.from.options[0].label, "PS 15 · current");
   // An older ger serve does not say it: the words alone, as before.
-  assert.equal(changeVm(state()).compare?.to.options.at(-1)?.label, "Gerrit's current patchset");
+  assert.equal(changeVm(state()).compare?.to.options.at(-1)?.label, "Current PS");
 });
 
 test("From offers only patchsets older than To; the symbolic sides show as the patchsets they are", () => {
@@ -393,7 +393,7 @@ test("From offers only patchsets older than To; the symbolic sides show as the p
   const reviewed = changeVm(state({ patchsets, from: "reviewed", version: "current" })).compare;
   assert.deepEqual([reviewed?.from.selected, reviewed?.to.selected], ["2", "3"]);
   const never = changeVm(state({ patchsets: { ...patchsets, reviewed: null }, from: "reviewed", version: "current" })).compare?.from;
-  assert.deepEqual([never?.selected, never?.options.at(-2)], ["reviewed", { value: "reviewed", label: "Patchset you last reviewed (none)", disabled: true }]);
+  assert.deepEqual([never?.selected, never?.options.at(-2)], ["reviewed", { value: "reviewed", label: "PS you reviewed last (none)", disabled: true }]);
 });
 
 test("a mode is From and To for a change; one the change does not allow is its base comparison", () => {

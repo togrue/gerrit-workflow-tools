@@ -395,6 +395,12 @@ button.twist:hover {
   animation: codicon-spin 1.5s steps(30) infinite;
 }
 
+/* The commit message's box is as tall as the message (change.js fit): no scrollbar inside, no corner to drag. */
+.message-block .message {
+  overflow: hidden;
+  resize: none;
+}
+
 /* The message's place while it loads (change.js messagePlace): the real block's box, empty. */
 .message-block.loading .message {
   resize: none;
@@ -414,7 +420,6 @@ button.twist:hover {
   width: calc(100% - 24px);
   margin: 0 12px;
   padding: 4px 6px;
-  resize: vertical;
   border: 1px solid var(--vscode-input-border, transparent);
   border-radius: 2px;
   background: var(--vscode-input-background);
@@ -422,6 +427,7 @@ button.twist:hover {
   font-family: var(--vscode-editor-font-family);
   font-size: var(--vscode-editor-font-size);
   line-height: 1.4;
+  resize: vertical;
   /* Long lines wrap on screen only: the message keeps the line breaks you typed. */
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -498,28 +504,29 @@ button.twist:hover {
   text-decoration: underline;
 }
 
-/* From and To (change.js compareBlock): labels, the selects at full width, the mode toggle beside both. */
+/* From → To (change.js compareBlock): one row, the two selects sharing the width, the mode toggle after them. */
 .compare {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: 4px 8px;
-  padding: 4px 12px 8px;
-}
-
-.compare .side {
-  color: var(--vscode-descriptionForeground);
-  font-size: 0.9em;
+  gap: 4px;
+  padding: 2px 8px 6px 12px;
 }
 
 .compare select {
-  width: 100%;
+  flex: 1 1 0;
+  min-width: 0;
+  text-overflow: ellipsis;
 }
 
-/* The default mode: a toggle as VS Code draws one (the search box's Aa), spanning both rows. */
+.compare-arrow {
+  flex: none;
+  display: flex;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* The default mode: a toggle as VS Code draws one (the search box's Aa). */
 .mode-toggle {
-  grid-column: 3;
-  grid-row: 1 / span 2;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
