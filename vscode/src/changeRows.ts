@@ -75,7 +75,17 @@ export function fitSides(from: From, to: Version, patchsets: Patchsets | undefin
   return notOlder ? { from: "base", to } : { from, to };
 }
 
-export const NOT_FILES = ["/COMMIT_MSG", "/PATCHSET_LEVEL", "/MERGE_LIST"];
+/** Gerrit's name for the commit message as a file: comments on it carry it, `/file` serves its text. */
+export const COMMIT_MSG = "/COMMIT_MSG";
+
+export const NOT_FILES = [COMMIT_MSG, "/PATCHSET_LEVEL", "/MERGE_LIST"];
+
+/** What the commit message's row under Files says: its name, and its tooltip against the base or between versions. */
+export const MESSAGE_ROW = {
+  name: "Commit message",
+  added: "The commit message: all of it is new against the base commit.",
+  modified: "How the commit message changed from From to To.",
+};
 
 export type CiView =
   | { state: "closed" | "loading" }
@@ -244,7 +254,8 @@ export interface ChangeVm {
   hint?: { text: string; show: boolean };
   /** A rebase stopped here on a conflict: the files still conflicted, as Local stack lists them under its banner. */
   conflicts?: { summary: string; rows: StackInfo[] };
-  files?: { title: string; summary: string; added: number; deleted: number; note: string; tooltip: string; rows: FileRow[] };
+  /** `message`: the commit message as a row above the files, when it differs; not counted with them. */
+  files?: { title: string; summary: string; added: number; deleted: number; note: string; tooltip: string; rows: FileRow[]; message?: FileRow };
   /** The comment chains; absent once loaded with none. */
   comments?: { summary: string; open: boolean; threads: ThreadRow[] };
   /** `noLinks`: what to say when no build log was found; empty when that is not to be said. */
@@ -447,7 +458,19 @@ function files(state: ChangeState): NonNullable<ChangeVm["files"]> {
   });
   const sum = (pick: (row: FileRow) => number | null) => rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
   const [added, deleted] = [sum((row) => row.added), sum((row) => row.deleted)];
-  return { title, summary: note || plural(rows.length, "file"), added, deleted, note, tooltip, rows };
+  const change = diff?.message_change;
+  const message = change
+    ? {
+        path: COMMIT_MSG,
+        name: MESSAGE_ROW.name,
+        dir: "",
+        state: fileState(change.status),
+        added: change.insertions,
+        deleted: change.deletions,
+        tooltip: change.status === "A" ? MESSAGE_ROW.added : MESSAGE_ROW.modified,
+      }
+    : undefined;
+  return { title, summary: note || plural(rows.length, "file"), added, deleted, note, tooltip, rows, ...(message ? { message } : {}) };
 }
 
 function thread(chain: CommentChain): ThreadRow {
@@ -645,7 +668,7 @@ export function changeLines(vm: ChangeVm): string[] {
   }
   if (vm.files) {
     add(0, vm.files.title, vm.files.note || `${vm.files.rows.length} · +${vm.files.added} −${vm.files.deleted}`);
-    for (const file of vm.files.rows) {
+    for (const file of [...(vm.files.message ? [vm.files.message] : []), ...vm.files.rows]) {
       add(1, file.name, `${file.dir ? `${file.dir} · ` : ""}${file.state} ${file.added === null ? "binary" : `+${file.added} −${file.deleted}`}`);
     }
   }

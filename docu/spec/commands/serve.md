@@ -574,6 +574,10 @@ The files a change touched against its first parent: `commit`, `base`, `subject`
 that is not in the repository is fetched from `ger.remote` first. A whole commit id (40 hex digits)
 of a commit in the repository is answered from git alone, with `local_commit` true: Gerrit is not
 asked, so a viewer has your commit's message and files at once while Gerrit is slow or away.
+`message_change` is the commit message as a file of the comparison, under Gerrit's name for it:
+`{path: "/COMMIT_MSG", status, old_path: null, insertions, deletions}`. Against the base commit it
+is all added (`A`), as Gerrit shows it; in a review delta it is `M` with the lines that changed,
+and `null` when both sides have the same message. It is not one of `files`.
 
 With `since=reviewed` the answer is the **review delta** instead: the current patchset against
 the newest one you posted a vote or comment on. `since=<n>` compares with patchset `n`. The
@@ -609,7 +613,7 @@ with `number`, `commit` and `created`. Asks Gerrit, outside the trust window.
 ### `GET /file?rev=<commit>&path=<path>`
 
 `content` of a file at a commit id from `/diff`; `null` when the file is not there (added or
-deleted on that side). Not serialised: it runs beside the request being served (one `git show`,
+deleted on that side). `path=/COMMIT_MSG` is the commit's message, ending in a newline. Not serialised: it runs beside the request being served (one `git show`,
 no run is opened).
 
 ### `GET /reviewed?change=<number>&patchset=<n>`

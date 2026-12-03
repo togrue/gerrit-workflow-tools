@@ -14,7 +14,7 @@ from typing import Any
 from gerrit_workflow_tools.core.comments.anchor_mapping import WorktreeMap
 from gerrit_workflow_tools.core.comments.chain import CommentChain
 from gerrit_workflow_tools.core.gerrit.patchset import fetch_patchset, resolve_change, resolve_patchset
-from gerrit_workflow_tools.core.git.commit_diff import EMPTY_TREE, file_text, show_commit_diff
+from gerrit_workflow_tools.core.git.commit_diff import COMMIT_MSG, EMPTY_TREE, file_text, show_commit_diff
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 from gerrit_workflow_tools.core.review.delta import last_reviewed_patch_set, load_review_delta
 from gerrit_workflow_tools.core.review.reviewed_files import ReviewedPathError, mark_reviewed, reviewed_files
@@ -46,6 +46,7 @@ def _review_delta(ctx: Context, req: Request, rev: str) -> dict[str, Any]:
         "base": delta.base,
         "local_commit": delta.target_patch_set is None,
         "files": [asdict(change) for change in delta.files],
+        "message_change": asdict(delta.message) if delta.message else None,
         "since": {
             "patch_set": delta.reviewed_patch_set,
             "current_patch_set": delta.current_patch_set,
@@ -116,6 +117,7 @@ def commit_files(  # noqa: PLR0913
         "author_email": shown.meta.author_email,
         "local_commit": is_local,
         "files": [asdict(change) for change in shown.diff.files],
+        "message_change": asdict(message) if (message := shown.message_change) else None,
     }
 
 
@@ -140,14 +142,16 @@ def patchsets(ctx: Context, req: Request) -> dict[str, Any]:
 def file(cwd: Path, req: Request) -> dict[str, Any]:
     """Text of ``path`` at commit ``rev`` (an object id from ``/diff``); ``content`` is ``null`` when absent.
 
+    ``/COMMIT_MSG`` is the commit's message.
+
     Reads one immutable object, nothing else: it runs beside the request being served (a checkout
     that moves the working tree cannot change what a commit id names).
     """
     rev, path = req.one("rev") or "", req.one("path") or ""
     if not OBJECT_ID.fullmatch(rev):
         raise BadRequest("rev must be a commit id, as /diff returns it")
-    if not path or path.startswith(("-", "/")) or "\0" in path:
-        raise BadRequest("path is missing or not a repository path")
+    if not path or (path.startswith(("-", "/")) and path != COMMIT_MSG) or "\0" in path:
+        raise BadRequest("path is missing or not a repository path, nor /COMMIT_MSG")
     content = None if rev == EMPTY_TREE else file_text(cwd, rev, path)
     return {"rev": rev, "path": path, "content": content}
 

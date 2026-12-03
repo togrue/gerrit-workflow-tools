@@ -422,6 +422,8 @@ export interface Diff {
   author_email?: string | null;
   local_commit: boolean;
   files: FileChange[];
+  /** The commit message as a file (`/COMMIT_MSG`): all added against the base, changed lines between versions; null when the same. Absent from an older ger. */
+  message_change?: FileChange | null;
   /** Present in a review delta: patchset `patch_set` against `to_patch_set` (null: a local commit). */
   since?: { patch_set: number | null; current_patch_set: number; to_patch_set?: number | null; up_to_date: boolean; identical: boolean; rebased: boolean };
 }

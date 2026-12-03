@@ -283,6 +283,15 @@ test("the change view shows the message, the files with their line counts, and w
   assert.equal(vm.comments, undefined, "no comment chains: no Comments section");
 });
 
+test("the commit message is a row above the files, as Gerrit's /COMMIT_MSG, not counted with them", () => {
+  const change = { path: "/COMMIT_MSG", status: "M", old_path: null, insertions: 2, deletions: 1 };
+  const vm = changeVm(state({ base: diff({ message_change: change }) }));
+  assert.deepEqual([vm.files?.message?.name, vm.files?.message?.state, vm.files?.message?.added, vm.files?.message?.deleted], ["Commit message", "modified", 2, 1]);
+  assert.deepEqual([vm.files?.rows.length, vm.files?.added, vm.files?.deleted], [2, 12, 3], "the files alone");
+  assert.equal(changeLines(vm).find((line) => line.includes("Commit message —") && line.startsWith("  ")), "  Commit message — modified +2 −1");
+  assert.equal(changeVm(state({ base: diff({ message_change: null }) })).files?.message, undefined, "the same message: no row");
+});
+
 test("with the Gerrit state unknown, the Change view's head says so once: not also that the commit is not on Gerrit", () => {
   const vm = changeVm(state({ shown: shown({ pushed: false, patchset_status: "unknown", attention_reasons: ["gerrit-unknown"], severity: "pending" }) }));
   assert.deepEqual([vm.head?.text, vm.head?.detail], ["Gerrit state unknown", ""]);

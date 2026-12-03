@@ -170,6 +170,17 @@
     return h("span", { class: "counts" }, h("span", { class: "added" }, `+${added}`), h("span", { class: "deleted" }, `−${deleted}`));
   }
 
+  /** The commit message as a row above the files: a click opens how it changed. No comment button: Gerrit numbers its lines after header lines of its own. */
+  function messageRow(file) {
+    return item(
+      { class: "file", title: file.tooltip, onclick: () => post("messageDiff") },
+      icon("git-commit"),
+      h("span", { class: "label" }, file.name),
+      h("span", { class: "detail" }, file.state),
+      counts(file.added, file.deleted),
+    );
+  }
+
   function fileRow(file, index) {
     return item(
       { class: "file", title: file.tooltip, onclick: () => post("file", { index }) },
@@ -464,7 +475,7 @@
     if (vm.files) {
       const files = vm.files;
       const summary = [h("span", { class: "detail" }, files.summary), files.rows.length ? counts(files.added, files.deleted) : null];
-      parts.push(section("files", files.title, summary, true, () => h("div", { title: files.tooltip }, files.rows.map(fileRow))));
+      parts.push(section("files", files.title, summary, true, () => h("div", { title: files.tooltip }, files.message ? messageRow(files.message) : null, files.rows.map(fileRow))));
     }
     if (vm.comments) {
       const comments = vm.comments;

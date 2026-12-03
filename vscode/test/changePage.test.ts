@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import { ChangeVm, READ_ONLY, changeVm } from "../src/changeRows";
 import { FakeElement, fakePage } from "./fakePage";
-import { chain, comment, state } from "./fixtures";
+import { chain, comment, diff, state } from "./fixtures";
 
 /** The Change view's page, drawn for `view`: its root, what it posted, and how to send it a message. */
 const changePage = (view: ChangeVm) => fakePage("change", view);
@@ -89,6 +89,15 @@ test("your commit's message is a box without the Change-Id, under a Commit messa
   box.dispatch("input");
   button(root, "Apply").click();
   assert.deepEqual(posted.at(-1), { type: "message", text: "Extract the routing" }, "the extension puts the Change-Id back on");
+});
+
+test("the commit message's row under Files opens its diff", () => {
+  const change = { path: "/COMMIT_MSG", status: "A", old_path: null, insertions: 1, deletions: 0 };
+  const { root, posted } = changePage(changeVm(state({ base: diff({ message_change: change }) })));
+  const row = root.all(byClass("file"))[0];
+  assert.ok(row.textContent.startsWith("Commit message"), "first, above the files");
+  row.click();
+  assert.deepEqual(posted.at(-1), { type: "messageDiff" });
 });
 
 test("the Commit message section closes as Files does, and keeps what was typed", () => {

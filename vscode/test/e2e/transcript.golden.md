@@ -37,6 +37,7 @@ editor | (none)
 + change | Commit message — Extract command routing  (editable)
 + change | Comparing — Base → Local <sha> · default: Against its base commit
 + change | Files — 1 · +1 −0
++ change |   Commit message — added +3 −0
 + change |   b.txt — added +1 −0
 + change | Comments — 2 unresolved of 3
 + change |   Please rename this. — b.txt:1 · Alice Reviewer  [open]
@@ -294,6 +295,7 @@ notification (info): No review checkout is open here.
 - change | Commit message — Add retry to the uploader  (read-only)
 - change | Comparing — Base → PS 1 · current · default: Against its base commit
 - change | Files — 1 · +1 −0
+- change |   Commit message — added +3 −0
 - change |   uploader.txt — added +1 −0
 - change | Comments — 1 unresolved of 1
 - change |   Should it back off between retries? — uploader.txt:1 · Bob Architect  [open]
@@ -354,6 +356,7 @@ status bar message: $(terminal) Installing ger with uv in the ger terminal: Retr
 + change | Commit message — Add retry to the uploader  (read-only)
 + change | Comparing — Base → PS 1 · current · default: Against its base commit
 + change | Files — 1 · +1 −0
++ change |   Commit message — added +3 −0
 + change |   uploader.txt — added +1 −0
 + change | Comments — 1 unresolved of 1
 + change |   Should it back off between retries? — uploader.txt:1 · Bob Architect  [open]
@@ -396,6 +399,7 @@ status bar message: $(terminal) Installing ger with uv in the ger terminal: Retr
 + change | Gerrit vs. local — identical to patchset 1 — nothing to push
 - change | Comparing — Base → Local <sha> · default: Against its base commit
 - change | Files — 1 · +1 −0
+- change |   Commit message — added +3 −0
 - change |   b.txt — added +1 −0
 ```
 
@@ -409,6 +413,7 @@ status bar message: $(terminal) Installing ger with uv in the ger terminal: Retr
 + change | Commit message — Extract command routing  (read-only)
 + change | Comparing — Base → PS 1 · current · default: Against its base commit (picked by hand)
 + change | Files — 1 · +1 −0
++ change |   Commit message — added +3 −0
 + change |   b.txt — added +1 −0
 - change | Commit message — Extract command routing  (editable)
 - change | Comparing — PS 1 · current → Local <sha> · default: Against its base commit (picked by hand)
@@ -439,6 +444,7 @@ status bar message: $(terminal) Installing ger with uv in the ger terminal: Retr
 + change | Gerrit vs. local — identical to patchset 1 — nothing to push
 - change | Comparing — Base → Local <sha> · default: Against its base commit
 - change | Files — 1 · +1 −0
+- change |   Commit message — added +3 −0
 - change |   b.txt — added +1 −0
 ```
 
@@ -451,6 +457,7 @@ status bar message: $(terminal) Installing ger with uv in the ger terminal: Retr
 --- on screen:
 + change | Comparing — Base → Local <sha> · default: Gerrit vs. local (picked by hand)
 + change | Files — 1 · +1 −0
++ change |   Commit message — added +3 −0
 + change |   b.txt — added +1 −0
 - change | Comparing — PS 1 · current → Local <sha> · default: Gerrit vs. local
 - change | Gerrit vs. local — identical to patchset 1 — nothing to push
@@ -467,6 +474,7 @@ status bar message: $(terminal) Installing ger with uv in the ger terminal: Retr
 + change | Gerrit vs. local — identical to patchset 1 — nothing to push
 - change | Comparing — Base → Local <sha> · default: Gerrit vs. local (picked by hand)
 - change | Files — 1 · +1 −0
+- change |   Commit message — added +3 −0
 - change |   b.txt — added +1 −0
 ```
 
@@ -479,6 +487,7 @@ status bar message: $(terminal) Installing ger with uv in the ger terminal: Retr
 --- on screen:
 + change | Comparing — Base → Local <sha> · default: Against its base commit
 + change | Files — 1 · +1 −0
++ change |   Commit message — added +3 −0
 + change |   b.txt — added +1 −0
 - change | Comparing — PS 1 · current → Local <sha> · default: Gerrit vs. local
 - change | Gerrit vs. local — identical to patchset 1 — nothing to push
@@ -1195,12 +1204,12 @@ picker: Upstream for feature — "The local stack is the commits above it; ger p
 **Expect:** The report opens first, as an untitled JSON document to read: what the three views show, with names, paths, text and ids replaced. A notification says so, and that nothing has left the machine. Copy and Open GitHub Issue puts the report on the clipboard and opens a new issue that has only the versions in it and says to paste the report.
 
 ```
-untitled json document opens: 755 lines, starting
+untitled json document opens: 764 lines, starting
     {
       "about": "What the ger views showed, for a bug report. Names, paths, text and ids are replaced by made-up ones of the same shape; states, counts and the extension's own words are kept. No log, no settings, no folder names.",
 notification (info): This is the report, and all that would be shared: names, paths, text and ids in it are replaced. Nothing has left this machine.  [Copy and Open GitHub Issue] [Save to File…]
     → pressed "Copy and Open GitHub Issue"
-clipboard: 755 lines, starting "{"
+clipboard: 764 lines, starting "{"
 browser opens: https://github.com/togrue/gerrit-workflow-tools/issues/new?labels=vscode&body=<!-- What happened, and what did you expect%3F -->
 
 
@@ -1224,13 +1233,13 @@ status bar message: $(check) Report copied: paste it into the issue that opens i
 **Expect:** The report opens again to read; Save to File… asks where, suggesting ger-report.json, and the status bar says where it was saved. Nothing is copied and no browser opens.
 
 ```
-untitled json document opens: 755 lines, starting
+untitled json document opens: 764 lines, starting
     {
       "about": "What the ger views showed, for a bug report. Names, paths, text and ids are replaced by made-up ones of the same shape; states, counts and the extension's own words are kept. No log, no settings, no folder names.",
 notification (info): This is the report, and all that would be shared: names, paths, text and ids in it are replaced. Nothing has left this machine.  [Copy and Open GitHub Issue] [Save to File…]
     → pressed "Save to File…"
 save dialog: suggests ger-report.json
-    → saved 755 lines as ~/ger-report.json
+    → saved 764 lines as ~/ger-report.json
 status bar message: $(check) Report saved to ~/ger-report.json
 --- on screen:
 (no change)
@@ -1241,7 +1250,7 @@ status bar message: $(check) Report saved to ~/ger-report.json
 **Expect:** The user may have taken things out of the report before closing it, so nothing is copied, not the original either, and no browser opens; a notification says nothing was shared and to run Report Issue… again.
 
 ```
-untitled json document opens: 755 lines, starting
+untitled json document opens: 764 lines, starting
     {
       "about": "What the ger views showed, for a bug report. Names, paths, text and ids are replaced by made-up ones of the same shape; states, counts and the extension's own words are kept. No log, no settings, no folder names.",
     → closed without saving
@@ -1338,6 +1347,7 @@ notification (info): 2 unresolved comments on 101: Extract command routing  [Ope
 - change | Commit message — test! temporary experiment  (editable)
 - change | Comparing — Base → Local <sha> · default: Against its base commit
 - change | Files — 1 · +1 −0
+- change |   Commit message — added +3 −0
 - change |   c.txt — added +1 −0
 - change | CI
 - change |   Widget #55 — 1 finding
@@ -1373,6 +1383,7 @@ status bar message: $(check) Refreshed from Gerrit
 + change | Commit message — test! temporary experiment  (editable)
 + change | Comparing — Base → Local <sha> · default: Against its base commit
 + change | Files — 1 · +1 −0
++ change |   Commit message — added +3 −0
 + change |   c.txt — added +1 −0
 + change | CI
 + change |   Widget #55 — 1 finding
@@ -1455,6 +1466,7 @@ change | CI failed — V-1 CR+2
 change | Commit message — test! temporary experiment  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
+change |   Commit message — added +3 −0
 change |   c.txt — added +1 −0
 change | CI
 change |   Widget #55 — 1 finding
@@ -1476,8 +1488,8 @@ change | (the commit shown is HEAD)
 + change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 - change | CI failed — V-1 CR+2
 + change | Files — 1 · +2 −0
-+ change |   c.txt — added +2 −0
 - change | Files — 1 · +1 −0
++ change |   c.txt — added +2 −0
 - change |   c.txt — added +1 −0
 + change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 - change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6 · also fails on the parent
@@ -1500,6 +1512,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — test! temporary experiment  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
+change |   Commit message — added +3 −0
 change |   c.txt — added +2 −0
 change | CI
 change |   Widget #55 — 1 finding
@@ -1543,6 +1556,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — test! temporary experiment  (editable)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
+change |   Commit message — added +3 −0
 change |   c.txt — added +2 −0
 change | CI
 change |   Widget #55 — 1 finding
@@ -1589,6 +1603,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — test! temporary experiment  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
+change |   Commit message — added +3 −0
 change |   c.txt — added +2 −0
 change | CI
 change |   Widget #55 — 1 finding
@@ -1634,6 +1649,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — test! temporary experiment  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
+change |   Commit message — added +3 −0
 change |   c.txt — added +2 −0
 change | CI
 change |   Widget #55 — 1 finding
@@ -1668,6 +1684,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — test! temporary experiment  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
+change |   Commit message — added +3 −0
 change |   c.txt — added +2 −0
 change | CI
 change |   Widget #55 — 1 finding
@@ -1710,6 +1727,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — test! temporary experiment  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
+change |   Commit message — added +3 −0
 change |   c.txt — added +2 −0
 change | CI
 change |   Widget #55 — 1 finding
@@ -1753,6 +1771,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — test! temporary experiment  (editable)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
+change |   Commit message — added +3 −0
 change |   c.txt — added +2 −0
 change | CI
 change |   Widget #55 — 1 finding
@@ -1785,6 +1804,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — test! temporary experiment  (editable)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
+change |   Commit message — added +3 −0
 change |   c.txt — added +2 −0
 change | CI
 change |   Widget #55 — 1 finding
@@ -1850,6 +1870,7 @@ change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Conflicts — 1 file
 change |   ⚠ c.txt — conflicted
 change | Files, as before the rebase — 1 · +2 −0
+change |   Commit message — added +3 −0
 change |   c.txt — added +2 −0
 change | CI
 change |   Widget #55 — 1 finding
@@ -1888,6 +1909,7 @@ change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Conflicts — 1 file
 change |   ⚠ c.txt — conflicted
 change | Files, as before the rebase — 1 · +2 −0
+change |   Commit message — added +3 −0
 change |   c.txt — added +2 −0
 change | CI
 change |   Widget #55 — 1 finding
@@ -1953,6 +1975,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — test! temporary experiment  (editable)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
+change |   Commit message — added +3 −0
 change |   c.txt — added +2 −0
 change | CI
 change |   Widget #55 — 1 finding
@@ -1998,6 +2021,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — test! temporary experiment  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
+change |   Commit message — added +3 −0
 change |   c.txt — added +2 −0
 change | CI
 change |   Widget #55 — 1 finding
@@ -2017,8 +2041,10 @@ change | (the commit shown is only on the branch as it was before)
 - change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 - change | Commit message — test! temporary experiment  (read-only)
 + change | Files — 1 · +1 −0
++ change |   Commit message — added +1 −0
 + change |   e.txt — modified +1 −0
 - change | Files — 1 · +2 −0
+- change |   Commit message — added +3 −0
 - change |   c.txt — added +2 −0
 - change | CI
 - change |   Widget #55 — 1 finding
@@ -2042,6 +2068,7 @@ change | No Change-Id — not on Gerrit
 change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
+change |   Commit message — added +1 −0
 change |   e.txt — modified +1 −0
 change | (the commit shown is only on the branch as it was before)
 ```
@@ -2072,6 +2099,7 @@ change | No Change-Id — not on Gerrit
 change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
+change |   Commit message — added +1 −0
 change |   e.txt — modified +1 −0
 change | (the commit shown is only on the branch as it was before)
 diff tab | e.txt (<sha>) (ger-file on the right, active)
@@ -2089,12 +2117,14 @@ diff tab | e.txt (<sha>) (ger-file on the right, active)
 - change | No Change-Id — not on Gerrit
 - change | Commit message — Add e.txt  (read-only)
 + change | Files — 2 · +2 −0
++ change |   Commit message — added +3 −0
 + change |   a.txt — added +1 −0
 + change |   e.txt — added +1 −0
 + change | CI
 + change |   Widget #55 — 1 finding
 + change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
 - change | Files — 1 · +1 −0
+- change |   Commit message — added +1 −0
 - change |   e.txt — modified +1 −0
 --- shown now:
 status bar | $(warning) Rebase stopped at 102  $(bell-dot) 1
@@ -2115,6 +2145,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — Refactor parser init  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 2 · +2 −0
+change |   Commit message — added +3 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +1 −0
 change | CI
@@ -2150,6 +2181,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — Refactor parser init  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 2 · +2 −0
+change |   Commit message — added +3 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +1 −0
 change | CI
@@ -2185,6 +2217,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — Refactor parser init  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 2 · +2 −0
+change |   Commit message — added +3 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +1 −0
 change | CI
@@ -2227,6 +2260,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — Refactor parser init  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 2 · +2 −0
+change |   Commit message — added +3 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +1 −0
 change | CI
@@ -2278,6 +2312,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — Refactor parser init  (editable)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 2 · +3 −0
+change |   Commit message — added +3 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +2 −0
 change | CI
@@ -2312,6 +2347,7 @@ change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 change | Commit message — Refactor parser init  (editable)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 2 · +3 −0
+change |   Commit message — added +3 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +2 −0
 change | CI
@@ -2332,8 +2368,10 @@ change | (the commit shown is below HEAD)
 - change | Local changes not pushed, awaiting review — last pushed V-1 CR+2
 - change | Commit message — Refactor parser init  (editable)
 + change | Files — 1 · +1 −0
++ change |   Commit message — added +1 −0
 + change |   e.txt — modified +1 −0
 - change | Files — 2 · +3 −0
+- change |   Commit message — added +3 −0
 - change |   a.txt — added +1 −0
 - change |   e.txt — added +2 −0
 - change | CI
@@ -2358,6 +2396,7 @@ change | No Change-Id — not on Gerrit
 change | Commit message — Add e.txt  (editable)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
+change |   Commit message — added +1 −0
 change |   e.txt — modified +1 −0
 change | (the commit shown is HEAD)
 ```
@@ -2388,6 +2427,7 @@ change | No Change-Id — not on Gerrit
 change | Commit message — Add e.txt  (editable)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
+change |   Commit message — added +1 −0
 change |   e.txt — modified +1 −0
 change | (the commit shown is HEAD)
 diff tab | e.txt (<sha>) (file on the right, active)
@@ -2418,6 +2458,7 @@ change | No Change-Id — not on Gerrit
 change | Commit message — Add e.txt  (editable)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
+change |   Commit message — added +1 −0
 change |   e.txt — modified +1 −0
 change | (the commit shown is HEAD)
 diff tab | e.txt (<sha>) (file on the right, unsaved, active)
@@ -2475,6 +2516,7 @@ change | No Change-Id — not on Gerrit
 change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
+change |   Commit message — added +1 −0
 change |   e.txt — modified +1 −0
 change | (the commit shown is only on the branch as it was before)
 diff tab | e.txt (<sha>) — stale (file on the right, unsaved, active)
@@ -2513,6 +2555,7 @@ change | No Change-Id — not on Gerrit
 change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
+change |   Commit message — added +1 −0
 change |   e.txt — modified +1 −0
 change | (the commit shown is only on the branch as it was before)
 diff tab | e.txt (<sha>) — stale (file on the right, unsaved, active)
@@ -2543,6 +2586,7 @@ change | No Change-Id — not on Gerrit
 change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
+change |   Commit message — added +1 −0
 change |   e.txt — modified +1 −0
 change | (the commit shown is only on the branch as it was before)
 diff tab | e.txt (<sha>) — stale (file on the right, unsaved, active)
@@ -2576,6 +2620,7 @@ change | No Change-Id — not on Gerrit
 change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
+change |   Commit message — added +1 −0
 change |   e.txt — modified +1 −0
 change | (the commit shown is only on the branch as it was before)
 diff tab | e.txt (<sha>) — stale (file on the right, unsaved, active)
@@ -2606,6 +2651,7 @@ change | No Change-Id — not on Gerrit
 change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
+change |   Commit message — added +1 −0
 change |   e.txt — modified +1 −0
 change | (the commit shown is only on the branch as it was before)
 diff tab | e.txt (<sha>) — stale (file on the right, unsaved, active)
@@ -2637,6 +2683,7 @@ change | No Change-Id — not on Gerrit
 change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base → Local <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
+change |   Commit message — added +1 −0
 change |   e.txt — modified +1 −0
 change | (the commit shown is only on the branch as it was before)
 ```
@@ -2668,6 +2715,7 @@ status bar message: $(terminal) ger rebase --continue runs in the ger terminal: 
 - change | Commit message — Add e.txt  (read-only)
 - change | Comparing — Base → Local <sha> · default: Against its base commit
 - change | Files — 1 · +1 −0
+- change |   Commit message — added +1 −0
 - change |   e.txt — modified +1 −0
 --- shown now:
 status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1

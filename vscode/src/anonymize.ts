@@ -14,7 +14,7 @@
 
 import { randomInt } from "node:crypto";
 
-import { AHEAD_WORDS, DISCARD, LOADING, MODES, MODE_ICONS, SIDE_WORDS, NOTHING_SHOWN, NOT_FILES, NO_CI_LINK, OUTDATED_WORDS, READ_ONLY, STOPPED_WORDS, YOURS } from "./changeRows";
+import { AHEAD_WORDS, COMMIT_MSG, DISCARD, LOADING, MESSAGE_ROW, MODES, MODE_ICONS, SIDE_WORDS, NOTHING_SHOWN, NOT_FILES, NO_CI_LINK, OUTDATED_WORDS, READ_ONLY, STOPPED_WORDS, YOURS } from "./changeRows";
 import { Names, Random } from "./fakes";
 import { ATTENTION_ICONS, FILE_STATES, PROGRESS_ORDER, PROGRESS_WORDS, REASON_WORDS } from "./format";
 import { SECTION_TITLES, TREE_WORDS } from "./chainRows";
@@ -331,6 +331,16 @@ const CHANGE: Shape = {
       "What changed after the patchset you last voted or commented on.",
       "What changed from the version under From to the one under To.",
     ]),
+    /** The commit message's row: all ours but its counts. */
+    message: {
+      path: ours([COMMIT_MSG]),
+      name: ours([MESSAGE_ROW.name]),
+      dir: ours([""]),
+      state: ours(Object.values(FILE_STATES)),
+      added: KEEP,
+      deleted: KEEP,
+      tooltip: ours([MESSAGE_ROW.added, MESSAGE_ROW.modified]),
+    },
     rows: [
       {
         path: PATH,

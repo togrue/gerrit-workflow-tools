@@ -827,12 +827,49 @@ def test_diff_since_reviewed_is_the_current_patchset_against_the_one_you_voted_o
     # d.txt is new in the change, but only modified since your review.
     assert delta["files"] == [{"path": "d.txt", "status": "M", "old_path": None, "insertions": 1, "deletions": 0}]
     assert _get(api, "/file", rev=delta["base"], path="d.txt")["content"] == "file d.txt\n"
+    assert delta["message_change"] is None, "amended with the same message"
 
     # Once you have posted on patchset 2 there is nothing new; a change you never touched says so.
     store.set_messages(keys[3], [mine, theirs, {**mine, "_revision_number": 2}])
     assert _get(api, "/diff", rev="change:103", since="reviewed")["since"]["up_to_date"] is True
     never = _get(api, "/diff", rev="change:102", since="reviewed")
     assert (never["since"]["patch_set"], never["files"], never["base"]) == (None, [], None)
+
+
+def test_the_commit_message_is_a_file_of_each_comparison_as_on_gerrit(stack_repo: Path) -> None:
+    """``/COMMIT_MSG``: all added against the base commit, its changed lines between patchsets, and
+    ``/file`` serves its text on each side."""
+    store, keys, rows = _gerrit(stack_repo)
+    old_message = _get(GerApi(stack_repo, gerrit=store), "/file", rev=rows[3].sha, path="/COMMIT_MSG")["content"]
+    assert old_message == git_out("log", "-1", "--format=%B", rows[3].sha, cwd=stack_repo).rstrip("\n") + "\n"
+    base = _get(GerApi(stack_repo, gerrit=store), "/diff", rev=rows[3].sha)
+    assert base["message_change"] == {
+        "path": "/COMMIT_MSG",
+        "status": "A",
+        "old_path": None,
+        "insertions": len(old_message.splitlines()),
+        "deletions": 0,
+    }
+    # Patchset 2 rewords the subject and adds a line: one line replaced, one added.
+    subject, rest = old_message.split("\n", 1)
+    git("commit", "-q", "--amend", "-m", f"{subject}, reworded\n{rest}\nOne more line.", cwd=stack_repo)
+    amended = git_out("rev-parse", "HEAD", cwd=stack_repo)
+    git("update-ref", changes_ref(103, 1), rows[3].sha, cwd=stack_repo)
+    git("update-ref", changes_ref(103, 2), amended, cwd=stack_repo)
+    store.upload_patchset(keys[3], amended, 2)
+    delta = _get(GerApi(stack_repo, gerrit=store), "/diff", rev="change:103", since="1")
+    assert delta["message_change"] == {
+        "path": "/COMMIT_MSG",
+        "status": "M",
+        "old_path": None,
+        "insertions": 3,
+        "deletions": 1,
+    }
+    assert _get(GerApi(stack_repo, gerrit=store), "/file", rev=amended, path="/COMMIT_MSG")["content"].startswith(
+        f"{subject}, reworded\n"
+    )
+    with pytest.raises(BadRequest):
+        _get(GerApi(stack_repo, gerrit=store), "/file", rev=amended, path="/PATCHSET_LEVEL")
 
 
 def test_a_rebased_patchset_is_compared_only_in_the_files_the_change_touches(stack_repo: Path) -> None:

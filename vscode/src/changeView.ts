@@ -9,7 +9,7 @@ import * as vscode from "vscode";
 
 import { CommentChain, Diff, FileChange, GerClient, Patchsets, ShownCommit } from "./api";
 import { ChangeDetail, ciRevs, sameChange, stoppedHere } from "./changeLoad";
-import { ChangeVm, CiView, From, MODES, Mode, NOTHING_SHOWN, NOT_FILES, READ_ONLY, Sides, Version, changeHeading, changeLines, changeVm, fitSides, isYours, modeSides } from "./changeRows";
+import { COMMIT_MSG, ChangeVm, CiView, From, MODES, Mode, NOTHING_SHOWN, NOT_FILES, READ_ONLY, Sides, Version, changeHeading, changeLines, changeVm, fitSides, isYours, modeSides } from "./changeRows";
 import { fileUri, openDiff } from "./diffTabs";
 import { ChangeTarget, Model, describeError } from "./model";
 import { openConflict } from "./rebase";
@@ -22,6 +22,12 @@ import { Message, WebView } from "./webview";
 export interface ThreadArg {
   kind: "thread";
   chain: CommentChain;
+}
+
+/** What a diff tab's title says is compared: the two patchsets (or local), else the commit. */
+function diffRange(diff: Diff): string {
+  const to = diff.since?.to_patch_set ?? (diff.local_commit ? "local" : diff.since?.current_patch_set);
+  return diff.since ? `patchset ${diff.since.patch_set} ↔ ${to}` : diff.commit.slice(0, 8);
 }
 
 /** Where the default mode is remembered (`globalState`): it is yours, whatever the repository. */
@@ -412,6 +418,8 @@ export class ChangeView extends WebView<ChangeVm> {
         const file = diff?.files[message.index as number];
         return file ? this.openDiff(file, diff) : undefined;
       }
+      case "messageDiff":
+        return this.openMessageDiff();
       case "fileComment": {
         const file = diff?.files[message.index as number];
         return file ? vscode.commands.executeCommand("ger.comment.file", file.path) : undefined;
@@ -569,10 +577,22 @@ export class ChangeView extends WebView<ChangeVm> {
       await vscode.commands.executeCommand("vscode.open", right);
       return;
     }
-    const to = diff.since?.to_patch_set ?? (diff.local_commit ? "local" : diff.since?.current_patch_set);
-    const range = diff.since ? `patchset ${diff.since.patch_set} ↔ ${to}` : diff.commit.slice(0, 8);
-    const title = `${path.posix.basename(file.path)} (${range})`;
+    const title = `${path.posix.basename(file.path)} (${diffRange(diff)})`;
     await openDiff(left, right, title, markOf(diff, this.model.stack, editable));
+  }
+
+  /** How the commit message changed, as a file's diff opens; all of it new against the base, it opens alone, as an added file does. */
+  async openMessageDiff(diff: Diff | undefined = this.shownDiff()): Promise<void> {
+    const change = diff?.message_change;
+    if (!diff || !change || diff.base === null) {
+      return;
+    }
+    const right = fileUri(diff.commit, COMMIT_MSG);
+    if (change.status === "A") {
+      await vscode.commands.executeCommand("vscode.open", right);
+      return;
+    }
+    await openDiff(fileUri(diff.base, COMMIT_MSG), right, `Commit message (${diffRange(diff)})`, undefined);
   }
 
   /** The document a path of the shown change lives in: your file for your local commit, the commit's otherwise. */
