@@ -189,7 +189,7 @@ def test_a_host_that_does_not_answer_is_said_so_with_the_wait_and_not_asked_agai
     for _ in range(3):
         with pytest.raises(GerritUnavailableError) as caught:
             rest.query_changes("status:open")
-        assert str(caught.value) == "Gerrit at g.example:8081 does not answer (waited 0 s)"
+        assert str(caught.value) == "Gerrit unreachable at g.example:8081 (no answer in 0 s)"
         assert caught.value.reason == "no-answer"
     assert len(calls) == 1
     # The next run builds its own client, and asks again.

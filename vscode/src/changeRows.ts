@@ -558,8 +558,8 @@ export function changeVm(state: ChangeState): ChangeVm {
     head: {
       ...(unsure ? { icon: "loading" } : headIcon(commit)),
       text: words || (commit.submittable ? "Ready to submit" : unsure ? "Loading…" : "Nothing to do"),
-      // "Not pushed" says it already.
-      detail: commit.pushed ? commitVotes(commit) : commit.attention_reasons.includes("not-pushed") ? "" : "not on Gerrit",
+      // "Not pushed" says it already; with the Gerrit state unknown, whether it is on Gerrit is unknown too.
+      detail: commit.pushed ? commitVotes(commit) : commit.attention_reasons.includes("not-pushed") || commit.patchset_status === "unknown" ? "" : "not on Gerrit",
       why,
       badges: commit.pushed ? badges(commit).filter((badge): badge is Badge => badge !== null) : [],
       ...(stopped ? stoppedHead(stopped) : {}),

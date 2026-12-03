@@ -168,7 +168,7 @@ class HttpGerritRest:
         except (URLError, OSError) as e:
             waited = time.perf_counter() - t0
             words = (
-                f"Gerrit at {self.host} does not answer (waited {waited:.0f} s)"
+                f"Gerrit unreachable at {self.host} (no answer in {waited:.0f} s)"
                 if timed_out(e)
                 else f"Gerrit unreachable at {self.host} ({why_unreachable(e)})"
             )

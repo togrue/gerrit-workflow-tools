@@ -283,6 +283,11 @@ test("the change view shows the message, the files with their line counts, and w
   ]);
 });
 
+test("with the Gerrit state unknown, the Change view's head says so once: not also that the commit is not on Gerrit", () => {
+  const vm = changeVm(state({ shown: shown({ pushed: false, patchset_status: "unknown", attention_reasons: ["gerrit-unknown"], severity: "pending" }) }));
+  assert.deepEqual([vm.head?.text, vm.head?.detail], ["Gerrit state unknown", ""]);
+});
+
 test("the Change view says once how a commit stands against Gerrit: the head says it, the explanation is in its tooltip", () => {
   const lines = (extra: Parameters<typeof shown>[0]) => changeLines(changeVm(state({ shown: shown(extra) }))).filter((line) => !line.startsWith("  "));
   const ahead = lines({ patchset_status: "newer", code_change: "rebased", attention_reasons: ["ahead-of-gerrit"] });
