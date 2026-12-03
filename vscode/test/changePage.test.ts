@@ -74,25 +74,41 @@ test("stopped by a rebase on a conflict, the Change view's buttons run the rebas
   assert.deepEqual(posted.at(-1), { type: "conflict", path: "src/d.txt" }, "as the banner's row posts it: the extension opens the merge editor");
 });
 
-test("your commit's message is a box without the Change-Id, which shows read-only under it; Apply posts the text as typed", () => {
+test("your commit's message is a box without the Change-Id, under a Commit message section head that copies the Change-Id; Apply posts the text as typed", () => {
   const { root, posted } = changePage(changeVm(state()));
   const box = root.all((element) => element.tagName === "TEXTAREA" && element.className === "message")[0];
   assert.equal(box.value, "Extract routing", "a one-line subject is one line");
-  const changeId = root.all(byClass("change-id"))[0];
-  assert.deepEqual([changeId.textContent, changeId.hidden], ["Change-Id: I1", false]);
+  const head = root.all(byClass("section-head"))[0];
+  assert.equal(head.title, "Change-Id: I1", "the Change-Id is the head's tooltip");
+  assert.ok(head.textContent.startsWith("Commit message"), "a section as Files is");
+  const copy = head.all(byClass("codicon-copy"))[0];
+  assert.equal(copy.title, "Copy Change-Id I1");
+  copy.click();
+  assert.deepEqual(posted.at(-1), { type: "command", command: "ger.copyChangeId" });
   box.value = "Extract the routing";
   box.dispatch("input");
   button(root, "Apply").click();
   assert.deepEqual(posted.at(-1), { type: "message", text: "Extract the routing" }, "the extension puts the Change-Id back on");
 });
 
-test("a message that cannot be reworded is plain text: no box, no note saying so, its Change-Id still under it", () => {
+test("the Commit message section closes as Files does, and keeps what was typed", () => {
+  const { root } = changePage(changeVm(state()));
+  const textarea = () => root.all((element) => element.tagName === "TEXTAREA" && element.className === "message")[0];
+  textarea().value = "Extract the routing";
+  textarea().dispatch("input");
+  root.all(byClass("section-head"))[0].click();
+  assert.equal(textarea(), undefined, "closed: no box");
+  root.all(byClass("section-head"))[0].click();
+  assert.equal(textarea().value, "Extract the routing");
+});
+
+test("a message that cannot be reworded is plain text: no box, no note saying so, its Change-Id on the head", () => {
   for (const readOnly of [READ_ONLY.remote, READ_ONLY.patchset]) {
     const { root } = changePage(changeVm(state({ local: false, readOnly })));
     const block = root.all(byClass("message-block"))[0];
     assert.equal(block.all((element) => element.tagName === "TEXTAREA").length, 0, readOnly);
     assert.equal(block.all(byClass("message-text"))[0].textContent, "Extract routing");
-    assert.equal(block.all(byClass("change-id"))[0].textContent, "Change-Id: I1");
+    assert.equal(root.all(byClass("section-head"))[0].title, "Change-Id: I1");
     assert.ok(!block.textContent.includes(readOnly), "no note");
   }
 });

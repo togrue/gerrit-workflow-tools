@@ -876,7 +876,6 @@ browser opens: https://g.example/c/testproj/+/101
 - change | Drafts to publish with the push — V+1 CR+2 💬2
 - change | Commit message — Extract command routing  (editable)
 + change |   c.txt — added +1 −0
-+ change | Comments — none
 + change | CI
 + change |   Widget #55 — 1 finding
 + change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6 · introduced here
@@ -1196,12 +1195,12 @@ picker: Upstream for feature — "The local stack is the commits above it; ger p
 **Expect:** The report opens first, as an untitled JSON document to read: what the three views show, with names, paths, text and ids replaced. A notification says so, and that nothing has left the machine. Copy and Open GitHub Issue puts the report on the clipboard and opens a new issue that has only the versions in it and says to paste the report.
 
 ```
-untitled json document opens: 759 lines, starting
+untitled json document opens: 754 lines, starting
     {
       "about": "What the ger views showed, for a bug report. Names, paths, text and ids are replaced by made-up ones of the same shape; states, counts and the extension's own words are kept. No log, no settings, no folder names.",
 notification (info): This is the report, and all that would be shared: names, paths, text and ids in it are replaced. Nothing has left this machine.  [Copy and Open GitHub Issue] [Save to File…]
     → pressed "Copy and Open GitHub Issue"
-clipboard: 759 lines, starting "{"
+clipboard: 754 lines, starting "{"
 browser opens: https://github.com/togrue/gerrit-workflow-tools/issues/new?labels=vscode&body=<!-- What happened, and what did you expect%3F -->
 
 
@@ -1225,13 +1224,13 @@ status bar message: $(check) Report copied: paste it into the issue that opens i
 **Expect:** The report opens again to read; Save to File… asks where, suggesting ger-report.json, and the status bar says where it was saved. Nothing is copied and no browser opens.
 
 ```
-untitled json document opens: 759 lines, starting
+untitled json document opens: 754 lines, starting
     {
       "about": "What the ger views showed, for a bug report. Names, paths, text and ids are replaced by made-up ones of the same shape; states, counts and the extension's own words are kept. No log, no settings, no folder names.",
 notification (info): This is the report, and all that would be shared: names, paths, text and ids in it are replaced. Nothing has left this machine.  [Copy and Open GitHub Issue] [Save to File…]
     → pressed "Save to File…"
 save dialog: suggests ger-report.json
-    → saved 759 lines as ~/ger-report.json
+    → saved 754 lines as ~/ger-report.json
 status bar message: $(check) Report saved to ~/ger-report.json
 --- on screen:
 (no change)
@@ -1242,7 +1241,7 @@ status bar message: $(check) Report saved to ~/ger-report.json
 **Expect:** The user may have taken things out of the report before closing it, so nothing is copied, not the original either, and no browser opens; a notification says nothing was shared and to run Report Issue… again.
 
 ```
-untitled json document opens: 759 lines, starting
+untitled json document opens: 754 lines, starting
     {
       "about": "What the ger views showed, for a bug report. Names, paths, text and ids are replaced by made-up ones of the same shape; states, counts and the extension's own words are kept. No log, no settings, no folder names.",
     → closed without saving
@@ -1340,7 +1339,6 @@ notification (info): 2 unresolved comments on 101: Extract command routing  [Ope
 - change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 - change | Files — 1 · +1 −0
 - change |   c.txt — added +1 −0
-- change | Comments — none
 - change | CI
 - change |   Widget #55 — 1 finding
 - change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -1376,7 +1374,6 @@ status bar message: $(check) Refreshed from Gerrit
 + change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 + change | Files — 1 · +1 −0
 + change |   c.txt — added +1 −0
-+ change | Comments — none
 + change | CI
 + change |   Widget #55 — 1 finding
 + change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6 · also fails on the parent
@@ -1459,7 +1456,6 @@ change | Commit message — test! temporary experiment  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
 change |   c.txt — added +1 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6 · also fails on the parent
@@ -1505,7 +1501,6 @@ change | Commit message — test! temporary experiment  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -1549,7 +1544,6 @@ change | Commit message — test! temporary experiment  (editable)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -1596,7 +1590,6 @@ change | Commit message — test! temporary experiment  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -1642,7 +1635,6 @@ change | Commit message — test! temporary experiment  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -1677,7 +1669,6 @@ change | Commit message — test! temporary experiment  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -1720,7 +1711,6 @@ change | Commit message — test! temporary experiment  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -1764,7 +1754,6 @@ change | Commit message — test! temporary experiment  (editable)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -1797,7 +1786,6 @@ change | Commit message — test! temporary experiment  (editable)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -1863,7 +1851,6 @@ change | Conflicts — 1 file
 change |   ⚠ c.txt — conflicted
 change | Files, as before the rebase — 1 · +2 −0
 change |   c.txt — added +2 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -1902,7 +1889,6 @@ change | Conflicts — 1 file
 change |   ⚠ c.txt — conflicted
 change | Files, as before the rebase — 1 · +2 −0
 change |   c.txt — added +2 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -1968,7 +1954,6 @@ change | Commit message — test! temporary experiment  (editable)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -2014,7 +1999,6 @@ change | Commit message — test! temporary experiment  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +2 −0
 change |   c.txt — added +2 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -2059,7 +2043,6 @@ change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
 change |   e.txt — modified +1 −0
-change | Comments — none
 change | (the commit shown is only on the branch as it was before)
 ```
 
@@ -2090,7 +2073,6 @@ change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
 change |   e.txt — modified +1 −0
-change | Comments — none
 change | (the commit shown is only on the branch as it was before)
 diff tab | e.txt (<sha>) (ger-file on the right, active)
 ```
@@ -2109,11 +2091,11 @@ diff tab | e.txt (<sha>) (ger-file on the right, active)
 + change | Files — 2 · +2 −0
 + change |   a.txt — added +1 −0
 + change |   e.txt — added +1 −0
-- change | Files — 1 · +1 −0
-- change |   e.txt — modified +1 −0
 + change | CI
 + change |   Widget #55 — 1 finding
 + change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
+- change | Files — 1 · +1 −0
+- change |   e.txt — modified +1 −0
 --- shown now:
 status bar | $(warning) Rebase stopped at 102  $(bell-dot) 1
 stack header | feature (rebasing) → origin/main
@@ -2135,7 +2117,6 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 2 · +2 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +1 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -2171,7 +2152,6 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 2 · +2 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +1 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -2207,7 +2187,6 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 2 · +2 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +1 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -2250,7 +2229,6 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 2 · +2 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +1 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -2302,7 +2280,6 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 2 · +3 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +2 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -2337,7 +2314,6 @@ change | Comparing — Base commit → Local commit <sha> · default: Against it
 change | Files — 2 · +3 −0
 change |   a.txt — added +1 −0
 change |   e.txt — added +2 −0
-change | Comments — none
 change | CI
 change |   Widget #55 — 1 finding
 change |     tests/test_calc.py::test_divide: ZeroDivisionError: division by zero — pytest · demo/calc.py:6
@@ -2383,7 +2359,6 @@ change | Commit message — Add e.txt  (editable)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
 change |   e.txt — modified +1 −0
-change | Comments — none
 change | (the commit shown is HEAD)
 ```
 
@@ -2414,7 +2389,6 @@ change | Commit message — Add e.txt  (editable)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
 change |   e.txt — modified +1 −0
-change | Comments — none
 change | (the commit shown is HEAD)
 diff tab | e.txt (<sha>) (file on the right, active)
 ```
@@ -2445,7 +2419,6 @@ change | Commit message — Add e.txt  (editable)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
 change |   e.txt — modified +1 −0
-change | Comments — none
 change | (the commit shown is HEAD)
 diff tab | e.txt (<sha>) (file on the right, unsaved, active)
 ```
@@ -2503,7 +2476,6 @@ change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
 change |   e.txt — modified +1 −0
-change | Comments — none
 change | (the commit shown is only on the branch as it was before)
 diff tab | e.txt (<sha>) — stale (file on the right, unsaved, active)
 ```
@@ -2542,7 +2514,6 @@ change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
 change |   e.txt — modified +1 −0
-change | Comments — none
 change | (the commit shown is only on the branch as it was before)
 diff tab | e.txt (<sha>) — stale (file on the right, unsaved, active)
 ```
@@ -2573,7 +2544,6 @@ change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
 change |   e.txt — modified +1 −0
-change | Comments — none
 change | (the commit shown is only on the branch as it was before)
 diff tab | e.txt (<sha>) — stale (file on the right, unsaved, active)
 ```
@@ -2607,7 +2577,6 @@ change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
 change |   e.txt — modified +1 −0
-change | Comments — none
 change | (the commit shown is only on the branch as it was before)
 diff tab | e.txt (<sha>) — stale (file on the right, unsaved, active)
 ```
@@ -2638,7 +2607,6 @@ change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
 change |   e.txt — modified +1 −0
-change | Comments — none
 change | (the commit shown is only on the branch as it was before)
 diff tab | e.txt (<sha>) — stale (file on the right, unsaved, active)
 ```
@@ -2670,7 +2638,6 @@ change | Commit message — Add e.txt  (read-only)
 change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 change | Files — 1 · +1 −0
 change |   e.txt — modified +1 −0
-change | Comments — none
 change | (the commit shown is only on the branch as it was before)
 ```
 
@@ -2702,7 +2669,6 @@ status bar message: $(terminal) ger rebase --continue runs in the ger terminal: 
 - change | Comparing — Base commit → Local commit <sha> · default: Against its base commit
 - change | Files — 1 · +1 −0
 - change |   e.txt — modified +1 −0
-- change | Comments — none
 --- shown now:
 status bar | $(comment-unresolved) 2 unresolved comments on 101: Extract command routing  $(bell-dot) 1
 stack header | feature → origin/main

@@ -244,6 +244,7 @@ export interface ChangeVm {
   /** A rebase stopped here on a conflict: the files still conflicted, as Local stack lists them under its banner. */
   conflicts?: { summary: string; rows: StackInfo[] };
   files?: { title: string; summary: string; added: number; deleted: number; note: string; tooltip: string; rows: FileRow[] };
+  /** The comment chains; absent once loaded with none. */
   comments?: { summary: string; open: boolean; threads: ThreadRow[] };
   /** `noLinks`: what to say when no build log was found; empty when that is not to be said. */
   ci?: { summary: string; state: CiView["state"]; error: string; noLinks: string; links: CiLinkRow[] };
@@ -586,9 +587,12 @@ export function changeVm(state: ChangeState): ChangeVm {
         }
       : undefined,
     files: files(state),
+    // No comment chains: no section, as no CI is none.
     comments: loading?.commit
       ? { summary: LOADING, open: false, threads: [] }
-      : { summary: counts.filter(Boolean).join(" · ") || "none", open: open > 0 || yours > 0, threads: chains.map(thread) },
+      : chains.length
+        ? { summary: counts.filter(Boolean).join(" · "), open: open > 0 || yours > 0, threads: chains.map(thread) }
+        : undefined,
     ci: hasCi
       ? {
           // The head already says "CI failed": the section names the failing builds, or nothing.

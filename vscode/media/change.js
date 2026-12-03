@@ -1,6 +1,6 @@
-// "Change": the view model of src/changeRows.ts. The commit message is a text box (Apply writes
-// it to the commit; its Change-Id is a read-only line under it), or plain text where it cannot be
-// reworded. Two pickers choose the version and what it is compared with, and the files, comment
+// "Change": the view model of src/changeRows.ts. The commit message is a section like Files: a
+// text box (Apply writes it to the commit), or plain text where it cannot be reworded; its
+// Change-Id is not in it, but on the section's head, to copy. Two pickers choose the version and what it is compared with, and the files, comment
 // chains and CI findings are rows that open what they name.
 
 (function () {
@@ -31,11 +31,9 @@
     const apply = h("button", { class: "button", title: "Rewrite the commit with this message (Ctrl+Enter)" }, "Apply");
     const revert = h("button", { class: "button secondary", title: "Back to the commit's message" }, "Revert");
     const note = h("span", { class: "detail" });
-    const author = h("span", { class: "detail" });
     const bar = h("div", { class: "message-bar" }, apply, revert, note);
-    const changeId = h("div", { class: "change-id" });
-    const block = h("div", { class: "message-block" }, h("div", { class: "heading" }, h("span", { class: "label" }, "Commit message"), author), box, changeId, bar);
-    const state = { key, base: "", block, box, author, changeId };
+    const block = h("div", { class: "message-block" }, box, bar);
+    const state = { key, base: "", block, box };
     const fit = () => {
       box.rows = Math.max(3, Math.min(16, box.value.split("\n").length + 1));
     };
@@ -72,19 +70,10 @@
     return state;
   }
 
-  /** The Change-Id trailer, out of the box: always shown, selectable, never edited. Apply puts it back on. */
-  function changeIdLine(element, changeId) {
-    element.textContent = changeId ? `Change-Id: ${changeId}` : "";
-    element.hidden = !changeId;
-    return element;
-  }
-
   /** A message that cannot be reworded here: plain wrapped text, no box, no note saying so. */
   function plainBlock(message) {
     editor = null;
-    const heading = h("div", { class: "heading" }, h("span", { class: "label" }, "Commit message"), h("span", { class: "detail" }, message.author));
-    const text = h("div", { class: "message-text", "aria-label": "Commit message" }, message.text);
-    return h("div", { class: "message-block" }, heading, text, changeIdLine(h("div", { class: "change-id" }), message.changeId));
+    return h("div", { class: "message-block" }, h("div", { class: "message-text", "aria-label": "Commit message" }, message.text));
   }
 
   function messageBlock(message) {
@@ -101,8 +90,6 @@
     editor.base = message.text;
     editor.box.readOnly = Boolean(message.readOnly);
     editor.box.title = message.readOnly || "";
-    editor.author.textContent = message.author;
-    changeIdLine(editor.changeId, message.changeId);
     editor.sync();
     return editor.block;
   }
@@ -114,13 +101,34 @@
    */
   function messagePlace(readOnly, plain) {
     if (plain) {
-      const heading = h("div", { class: "heading" }, h("span", { class: "label" }, "Commit message"), h("span", { class: "detail" }, "loading…"));
-      return h("div", { class: "message-block loading" }, heading, h("div", { class: "message-text" }, "\u00a0"));
+      return h("div", { class: "message-block loading" }, h("div", { class: "message-text" }, "\u00a0"));
     }
     const box = h("textarea", { class: "message", rows: "4", readonly: "", disabled: "", tabindex: "-1", "aria-hidden": "true" });
     const bar = h("div", { class: "message-bar" }, h("span", { class: "detail" }, readOnly || ""));
-    const heading = h("div", { class: "heading" }, h("span", { class: "label" }, "Commit message"), h("span", { class: "detail" }, "loading…"));
-    return h("div", { class: "message-block loading" }, heading, box, bar);
+    return h("div", { class: "message-block loading" }, box, bar);
+  }
+
+  /**
+   * The commit message as a section, as Files and Comments are: its author on the head, and the
+   * Change-Id there too, as the head's tooltip and a button that copies it (`ger.copyChangeId`).
+   */
+  function messageSection(message) {
+    const copy = message.changeId
+      ? h(
+          "span",
+          { class: "actions" },
+          h("button", {
+            class: "codicon codicon-copy",
+            title: `Copy Change-Id ${message.changeId}`,
+            onclick: (event) => {
+              event.stopPropagation();
+              post("command", { command: "ger.copyChangeId" });
+            },
+          }),
+        )
+      : null;
+    const summary = [h("span", { class: "detail" }, message.author), copy];
+    return section("message", "Commit message", summary, true, () => messageBlock(message), undefined, message.changeId ? `Change-Id: ${message.changeId}` : "");
   }
 
   // --- Rows -------------------------------------------------------------------------
@@ -130,11 +138,12 @@
     return h("div", { ...attrs, class: `item ${attrs.class || ""}`, role: "button", tabindex: "0" }, ...children);
   }
 
-  function section(name, title, summary, open, body, onOpen) {
+  function section(name, title, summary, open, body, onOpen, tooltip) {
     const isOpen = toggled[name] ?? open;
     const header = item(
       {
         class: "section-head",
+        title: tooltip || undefined,
         "aria-expanded": isOpen ? "true" : "false",
         onclick: () => {
           toggled[name] = !isOpen;
@@ -428,9 +437,10 @@
       }
     }
     if (vm.message) {
-      parts.push(messageBlock(vm.message));
+      parts.push(messageSection(vm.message));
     } else if (vm.loading && vm.loading.message) {
-      parts.push(messagePlace(vm.loading.readOnly, vm.loading.plain));
+      const loading = vm.loading;
+      parts.push(section("message", "Commit message", h("span", { class: "detail" }, "loading…"), true, () => messagePlace(loading.readOnly, loading.plain)));
     }
     if (vm.compare) {
       parts.push(compareBlock(vm.compare));

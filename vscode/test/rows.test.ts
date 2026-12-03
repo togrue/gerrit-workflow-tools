@@ -279,8 +279,8 @@ test("the change view shows the message, the files with their line counts, and w
     "Files — 2 · +12 −3",
     "  route.py — src · modified +12 −3",
     "  logo.png — added binary",
-    "Comments — none",
   ]);
+  assert.equal(vm.comments, undefined, "no comment chains: no Comments section");
 });
 
 test("with the Gerrit state unknown, the Change view's head says so once: not also that the commit is not on Gerrit", () => {
