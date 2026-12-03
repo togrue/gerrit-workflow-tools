@@ -106,7 +106,7 @@ status bar message: $(check) Refreshed from Gerrit
 
 ## 6. Click "Add retry to the uploader" under To review
 
-**Expect:** The Change view shows change 900: what it needs from you, its files, its comments. Not yours to reword, its message is plain text, its Change-Id under it.
+**Expect:** The Change view shows change 900: what it needs from you, its files, its comments. Not yours to reword, its message is plain text, its Change-Id on the Commit message head.
 
 ```
 (nothing said or done outside the views)

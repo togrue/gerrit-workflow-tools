@@ -5,6 +5,7 @@ Spec: docu/spec/commands/serve.md.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
@@ -21,6 +22,10 @@ from gerrit_workflow_tools.core.show import resolve_show_targets
 from gerrit_workflow_tools.core.stack.change_id import split_change_id_footer
 from gerrit_workflow_tools.render.review_json import iso_utc
 from gerrit_workflow_tools.server._request import OBJECT_ID, BadRequest, Context, Request, safe_rev
+
+
+_FULL_ID = re.compile(r"[0-9a-f]{40}")
+"""A whole commit id: what a viewer sends for a commit it got from an answer; never a change number."""
 
 
 def _review_delta(ctx: Context, req: Request, rev: str) -> dict[str, Any]:
@@ -67,6 +72,10 @@ def diff(ctx: Context, req: Request) -> dict[str, Any]:
     wanted = req.number("patchset")
     if wanted is not None:
         return commit_files(ctx, rev, patchset=wanted)
+    if _FULL_ID.fullmatch(rev) and (sha := commit_sha_or_none(ctx.cwd, rev)) is not None:
+        # A commit here, named by its id: a git rev, as resolving would find, and nothing about it
+        # is Gerrit's. Its message and files show at once while Gerrit is away (Change view).
+        return commit_files(ctx, rev, sha=sha, is_local=True)
     branch = ctx.run.repo.working_branch
     [target] = resolve_show_targets(
         ctx.cwd, [rev], ctx.service.rest, settings=ctx.settings, branch=branch, changes=ctx.service.changes
@@ -98,7 +107,8 @@ def commit_files(  # noqa: PLR0913
     return {
         "commit": shown.diff.commit,
         "base": shown.diff.base,
-        "subject": subject,
+        # git's subject: the first paragraph on one line.
+        "subject": subject if subject is not None else " ".join(shown.meta.body.split("\n\n", 1)[0].split()),
         "message": shown.meta.body,
         "message_text": message_text,
         "change_id": change_id,

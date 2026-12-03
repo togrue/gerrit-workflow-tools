@@ -190,6 +190,16 @@ class _Refusing:
         raise AssertionError(f"Gerrit was asked ({name})")
 
 
+def test_diff_of_a_local_stack_commit_by_its_id_asks_gerrit_nothing(stack_repo: Path) -> None:
+    """Its message and files are git's: the Change view shows them at once with Gerrit away,
+    the same answer as when Gerrit helps resolve the commit (by a short id)."""
+    store, _keys, rows = _gerrit(stack_repo)
+    offline = _get(GerApi(stack_repo, gerrit=_Refusing()), "/diff", rev=rows[1].sha)
+    resolved = _get(GerApi(stack_repo, gerrit=store), "/diff", rev=rows[1].short_sha)
+    assert offline == resolved
+    assert offline["local_commit"] is True
+
+
 def test_ger_log_json_and_stack_keep_their_keys_and_agree(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Both answer from one stack overview: the keys each has today, and the same commits and boundary."""
     store, _keys, rows = _gerrit(stack_repo)

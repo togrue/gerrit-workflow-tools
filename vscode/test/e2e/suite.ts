@@ -235,7 +235,7 @@ export async function run(): Promise<void> {
     const theirs = await chainRow("Add retry to the uploader");
     await press(
       "Click \"Add retry to the uploader\" under To review",
-      "The Change view shows change 900: what it needs from you, its files, its comments. Not yours to reword, its message is plain text, its Change-Id under it.",
+      "The Change view shows change 900: what it needs from you, its files, its comments. Not yours to reword, its message is plain text, its Change-Id on the Commit message head.",
       async () => {
         await exec("ger.openChange", theirs)();
         assert.ok(await until(() => api.changeView.vm().message !== undefined), "the message comes");

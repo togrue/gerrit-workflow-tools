@@ -183,8 +183,10 @@ export class ChangeView extends WebView<ChangeVm> {
 
   /**
    * Ask for the commit, its files and the review delta at once, and draw each as it comes: ger
-   * serve answers them one after the other, and the commit (message, files, comments) is asked
-   * first. An answer for a change selected before (`token` no longer current) is dropped.
+   * serve answers them one after the other. Your commit's message and files are git's: they are
+   * asked first and alone (`/diff`), so they show at once while Gerrit is slow or away, and
+   * `/show` (overlay, comments) follows. Anything else comes with the commit, in one request.
+   * An answer for a change selected before (`token` no longer current) is dropped.
    */
   private async load(target: ChangeTarget, token: number, signal: AbortSignal): Promise<void> {
     await vscode.window.withProgress({ location: { viewId: "ger.change" } }, async () => {
@@ -194,17 +196,9 @@ export class ChangeView extends WebView<ChangeVm> {
       } catch (error) {
         return this.fail(token, error);
       }
-      // The commit against its parent comes with the commit: one request, and ger serve resolves it once.
-      const together = !this.patchsetDiff(target);
-      const commit = this.fetchCommit(client, target, together, signal).then(
-        ([shown, files]) => {
-          if (this.detail.arrive(token, "commit", shown) && (!together || this.detail.arrive(token, "base", files))) {
-            this.offerNewComment();
-            this.render();
-          }
-        },
-        (error: unknown) => this.fail(token, error),
-      );
+      // Your commit's files first, alone; else the commit against its parent comes with the commit: one request, and ger serve resolves it once.
+      const gitFirst = Boolean(target.local) && this.version === "local";
+      const together = !gitFirst && !this.patchsetDiff(target);
       const base = together
         ? undefined
         : this.baseDiff(client, target, token, signal)
@@ -215,6 +209,15 @@ export class ChangeView extends WebView<ChangeVm> {
                 this.render();
               }
             });
+      const commit = this.fetchCommit(client, target, together, signal).then(
+        ([shown, files]) => {
+          if (this.detail.arrive(token, "commit", shown) && (!together || this.detail.arrive(token, "base", files))) {
+            this.offerNewComment();
+            this.render();
+          }
+        },
+        (error: unknown) => this.fail(token, error),
+      );
       const delta = this.deltaDiff(client, target, signal)
         .catch(() => undefined)
         .then((diff) => this.detail.arrive(token, "delta", diff) && this.render());

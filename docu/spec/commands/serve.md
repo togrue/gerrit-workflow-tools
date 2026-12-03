@@ -571,7 +571,9 @@ build logs and its comments to the answer.
 
 The files a change touched against its first parent: `commit`, `base`, `subject`,
 `local_commit` and `files` (`path`, `status`, `old_path`, `insertions`, `deletions`). A change
-that is not in the repository is fetched from `ger.remote` first.
+that is not in the repository is fetched from `ger.remote` first. A whole commit id (40 hex digits)
+of a commit in the repository is answered from git alone, with `local_commit` true: Gerrit is not
+asked, so a viewer has your commit's message and files at once while Gerrit is slow or away.
 
 With `since=reviewed` the answer is the **review delta** instead: the current patchset against
 the newest one you posted a vote or comment on. `since=<n>` compares with patchset `n`. The
