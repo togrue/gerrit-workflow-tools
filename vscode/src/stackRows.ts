@@ -18,7 +18,7 @@ export const SYNC_WORDS: Record<Sync, string> = {
   diverged: "diverged: changed here, and Gerrit has a patchset from elsewhere",
   "not-pushed": "not on Gerrit",
   merged: "merged on Gerrit",
-  unknown: "Gerrit could not be asked",
+  unknown: "Gerrit state unknown",
 };
 
 /**

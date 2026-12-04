@@ -190,6 +190,16 @@ class _Refusing:
         raise AssertionError(f"Gerrit was asked ({name})")
 
 
+def test_diff_of_a_local_stack_commit_by_its_id_asks_gerrit_nothing(stack_repo: Path) -> None:
+    """Its message and files are git's: the Change view shows them at once with Gerrit away,
+    the same answer as when Gerrit helps resolve the commit (by a short id)."""
+    store, _keys, rows = _gerrit(stack_repo)
+    offline = _get(GerApi(stack_repo, gerrit=_Refusing()), "/diff", rev=rows[1].sha)
+    resolved = _get(GerApi(stack_repo, gerrit=store), "/diff", rev=rows[1].short_sha)
+    assert offline == resolved
+    assert offline["local_commit"] is True
+
+
 def test_ger_log_json_and_stack_keep_their_keys_and_agree(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Both answer from one stack overview: the keys each has today, and the same commits and boundary."""
     store, _keys, rows = _gerrit(stack_repo)
@@ -303,7 +313,9 @@ def test_refresh_rereads_the_local_stack_inside_the_trust_window(
     assert _cr(_get(api, "/stack", refresh="1"))[1] == -1
 
     _vote(2, -1)
-    monkeypatch.setattr("gerrit_workflow_tools.core.gerrit.service.HttpGerritRest.from_settings", lambda _s: store)
+    monkeypatch.setattr(
+        "gerrit_workflow_tools.core.gerrit.service.HttpGerritRest.from_settings", lambda _s, **_kw: store
+    )
     _code, out, _err = run_cli(stack_repo, ger_main, ["log", "--json"], monkeypatch)
     assert [c["code_review"] for c in json_stdout(out)["commits"]][:3] == [-2, -1, 2]
     monkeypatch.setenv("GER_CACHE_REFRESH", "")  # `ger --refresh` sets it for the process: restore it after
@@ -817,12 +829,43 @@ def test_diff_since_reviewed_is_the_current_patchset_against_the_one_you_voted_o
     # d.txt is new in the change, but only modified since your review.
     assert delta["files"] == [{"path": "d.txt", "status": "M", "old_path": None, "insertions": 1, "deletions": 0}]
     assert _get(api, "/file", rev=delta["base"], path="d.txt")["content"] == "file d.txt\n"
+    assert delta["message_change"] is None, "amended with the same message"
 
     # Once you have posted on patchset 2 there is nothing new; a change you never touched says so.
     store.set_messages(keys[3], [mine, theirs, {**mine, "_revision_number": 2}])
     assert _get(api, "/diff", rev="change:103", since="reviewed")["since"]["up_to_date"] is True
     never = _get(api, "/diff", rev="change:102", since="reviewed")
     assert (never["since"]["patch_set"], never["files"], never["base"]) == (None, [], None)
+
+
+def test_the_commit_message_is_a_file_of_each_comparison_as_on_gerrit(stack_repo: Path) -> None:
+    """``/COMMIT_MSG``: its changed lines between patchsets, not listed against the base commit
+    (all of it would be new), and ``/file`` serves its text on each side."""
+    store, keys, rows = _gerrit(stack_repo)
+    old_message = _get(GerApi(stack_repo, gerrit=store), "/file", rev=rows[3].sha, path="/COMMIT_MSG")["content"]
+    assert old_message == git_out("log", "-1", "--format=%B", rows[3].sha, cwd=stack_repo).rstrip("\n") + "\n"
+    base = _get(GerApi(stack_repo, gerrit=store), "/diff", rev=rows[3].sha)
+    assert "message_change" not in base
+    # Patchset 2 rewords the subject and adds a line: one line replaced, one added.
+    subject, rest = old_message.split("\n", 1)
+    git("commit", "-q", "--amend", "-m", f"{subject}, reworded\n{rest}\nOne more line.", cwd=stack_repo)
+    amended = git_out("rev-parse", "HEAD", cwd=stack_repo)
+    git("update-ref", changes_ref(103, 1), rows[3].sha, cwd=stack_repo)
+    git("update-ref", changes_ref(103, 2), amended, cwd=stack_repo)
+    store.upload_patchset(keys[3], amended, 2)
+    delta = _get(GerApi(stack_repo, gerrit=store), "/diff", rev="change:103", since="1")
+    assert delta["message_change"] == {
+        "path": "/COMMIT_MSG",
+        "status": "M",
+        "old_path": None,
+        "insertions": 3,
+        "deletions": 1,
+    }
+    assert _get(GerApi(stack_repo, gerrit=store), "/file", rev=amended, path="/COMMIT_MSG")["content"].startswith(
+        f"{subject}, reworded\n"
+    )
+    with pytest.raises(BadRequest):
+        _get(GerApi(stack_repo, gerrit=store), "/file", rev=amended, path="/PATCHSET_LEVEL")
 
 
 def test_a_rebased_patchset_is_compared_only_in_the_files_the_change_touches(stack_repo: Path) -> None:
@@ -1256,7 +1299,7 @@ def _http(
 def test_http_answers_only_with_the_token_on_a_loopback_host(served: GerHttpServer) -> None:
     status, body = _http(served, f"{V1}/health")
     assert status == 200
-    assert (body["name"], body["api"], body["branch"], body["host"]) == ("ger", "1.12.0", "feature", "g.example")
+    assert (body["name"], body["api"], body["branch"], body["host"]) == ("ger", "1.13.0", "feature", "g.example")
     assert _http(served, f"{V1}/health", token=None)[0] == 401
     assert _http(served, f"{V1}/health", token="wrong")[0] == 401
     # A page that rebinds its own name to 127.0.0.1 still sends its name as Host.

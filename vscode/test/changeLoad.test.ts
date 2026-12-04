@@ -88,7 +88,7 @@ test("a click draws the Change view at once from the Local stack row: what it ne
   assert.deepEqual(changeLines(vm), [
     "Unresolved comments — V+1 CR+2 💬1",
     "Commit message — loading…",
-    "Comparing — Base commit → Local commit extract · default: Against its base commit",
+    "Comparing — Base → Local extract · default: Against its base commit",
     "Files — loading…",
     "Comments — loading…",
   ]);

@@ -1,6 +1,7 @@
 // Gerrit's event stream, as `ger serve` follows it: while it can bring news, long-poll the
-// activity sequence and refresh (debounced) when it moves. When the service has no stream,
-// this asks once and stops; the poller then does what it always did.
+// activity sequence and refresh (debounced) when it moves. So too while Gerrit is away: the
+// service moves it when Gerrit answers again. Otherwise this asks once and stops until the
+// model changes; the poller then does what it always did.
 
 import * as vscode from "vscode";
 
@@ -21,8 +22,6 @@ export class EventFollower implements vscode.Disposable {
   readonly onDidChange = this.changed.event;
   private readonly subscription: vscode.Disposable;
   private following: GerClient | undefined;
-  /** The client whose service said it has no stream: not asked again. */
-  private settled: GerClient | undefined;
   private debounce: ReturnType<typeof setTimeout> | undefined;
   private readonly abort = new AbortController();
   private disposed = false;
@@ -49,7 +48,7 @@ export class EventFollower implements vscode.Disposable {
     let client: GerClient | undefined;
     try {
       client = await this.model.client();
-      if (client === this.settled || this.following) {
+      if (this.following) {
         return;
       }
       this.following = client;
@@ -61,8 +60,7 @@ export class EventFollower implements vscode.Disposable {
           this.schedule();
         }
         since = answer.activity;
-        if (!eventsMayCome(answer.events)) {
-          this.settled = client;
+        if (!eventsMayCome(answer.events) && !answer.gerrit_away) {
           return;
         }
       }

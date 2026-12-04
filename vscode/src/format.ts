@@ -31,17 +31,20 @@ const WORDS: Record<string, string> = {
 const SEVERITY_ICONS: Record<Severity, string> = { error: "error", warning: "warning", pending: "clock", ok: "pass" };
 
 /** Every icon `attentionIcon` can give. */
-export const ATTENTION_ICONS: readonly string[] = [...Object.values(SEVERITY_ICONS), "comment-unresolved", "eye"];
+export const ATTENTION_ICONS: readonly string[] = [...Object.values(SEVERITY_ICONS), "comment-unresolved", "eye", "question"];
 
 /**
  * The codicon for a change with these attention reasons, and how urgent it is. An eye means it
  * waits on your review, as under To review. The comment icon means unresolved comments, which the
- * Change view lists; a negative vote or a newer patchset on Gerrit is a warning without one.
+ * Change view lists; a negative vote or a newer patchset on Gerrit is a warning without one. With
+ * the Gerrit state unknown, a question mark, as Local stack marks the commit: nothing waits, the
+ * state is not known (a clock would say it waits).
  */
 export function attentionIcon({ attention_reasons: reasons, severity: level }: Readonly<Attended>): { icon: string; severity: Severity } {
   const comments = level === "warning" && reasons.includes("unresolved-comments");
   const yours = level === "pending" && reasons.includes("waiting-on-you");
-  return { icon: comments ? "comment-unresolved" : yours ? "eye" : SEVERITY_ICONS[level], severity: level };
+  const unknown = level === "pending" && reasons.includes("gerrit-unknown");
+  return { icon: comments ? "comment-unresolved" : yours ? "eye" : unknown ? "question" : SEVERITY_ICONS[level], severity: level };
 }
 
 /**

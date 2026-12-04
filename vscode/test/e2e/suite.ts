@@ -235,7 +235,7 @@ export async function run(): Promise<void> {
     const theirs = await chainRow("Add retry to the uploader");
     await press(
       "Click \"Add retry to the uploader\" under To review",
-      "The Change view shows change 900: what it needs from you, its files, its comments. Not yours to reword, its message is plain text, its Change-Id under it.",
+      "The Change view shows change 900: what it needs from you, its files, its comments. Not yours to reword, its message is plain text, its Change-Id on the Commit message head.",
       async () => {
         await exec("ger.openChange", theirs)();
         assert.ok(await until(() => api.changeView.vm().message !== undefined), "the message comes");
@@ -322,22 +322,22 @@ export async function run(): Promise<void> {
       exec("ger.openChange", await stackRow("Extract command routing")),
     );
     await press(
-      "Change › From › Patchset 1 (current)",
+      "Change › From › PS 1 · current",
       "From Gerrit's current patchset to your commit: the files list becomes what your commit changes compared with it — nothing, as the commit is the pushed one. The mode toggle goes dim: picked by hand.",
       () => api.changeView.choose("1", "local"),
     );
     await press(
-      "Change › To › Patchset 1 (current)",
+      "Change › To › PS 1 · current",
       "To at From's patchset: From goes back to the base commit. The view shows patchset 1 as Gerrit has it, against its base; its message is read-only.",
       () => api.changeView.choose("1", "1"),
     );
-    await press("Change › To › Local commit", "Back on your commit: the message is editable again.", () => api.changeView.choose("base", "local"));
+    await press("Change › To › Local", "Back on your commit: the message is editable again.", () => api.changeView.choose("base", "local"));
     await press(
       "Change › default mode toggle (to Gerrit vs. local)",
       "The default becomes Gerrit vs. local and the change shown follows it: Gerrit's current patchset against your commit, the toggle lit.",
       () => api.changeView.setMode("gerrit"),
     );
-    await press("Change › From › Base commit", "Picked by hand: the change's files against its base, the default still Gerrit vs. local.", () => api.changeView.choose("base", "local"));
+    await press("Change › From › Base", "Picked by hand: the change's files against its base, the default still Gerrit vs. local.", () => api.changeView.choose("base", "local"));
     await press(
       "Click \"Extract command routing\" in Local stack again",
       "Opened anew, the pick by hand is gone: the change starts on the remembered default, Gerrit vs. local.",

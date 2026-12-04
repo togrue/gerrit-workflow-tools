@@ -429,9 +429,9 @@ INTERFACE_BASELINE: dict[str, int] = {
     "core/comments": 39,
     "core/config": 19,
     "core/extensions": 6,
-    "core/gerrit": 67,
+    "core/gerrit": 68,  # Reachability: ger serve remembers a Gerrit away (owner decision 2026-12-04)
     "core/gerrit/cache": 6,
-    "core/git": 53,
+    "core/git": 54,  # COMMIT_MSG: owned here, shared with core/comments (owner decision 2026-12-03)
     "core/push": 29,
     "core/review": 59,
     "core/reviewers": 26,

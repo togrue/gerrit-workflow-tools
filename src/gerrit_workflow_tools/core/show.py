@@ -96,7 +96,7 @@ def gerrit_commit_meta(change: ChangeView) -> CommitMeta | None:
         return None
     name, email, date = revision.author or ("", None, None)
     when = date.isoformat() if date else ""
-    return CommitMeta(author_line=f"{name} <{email}>" if email else name, date=when, body=revision.message.rstrip("\n"))
+    return CommitMeta(author_name=name, author_email=email or None, date=when, body=revision.message.rstrip("\n"))
 
 
 def _row_from_local_commit(cwd: Path | str, sha: str) -> Commit:

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from gerrit_workflow_tools.core.config.settings import Settings
+from gerrit_workflow_tools.core.gerrit.http_rest import Reachability
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.gerrit.stack_context import StackContext
@@ -35,15 +36,17 @@ class RunContext:
         settings: Settings | None = None,
         gerrit: GerritRest | None = None,
         refresh: bool = False,
+        reachability: Reachability | None = None,
     ) -> RunContext:
         """A run in *cwd*. Its service asks *gerrit* when given, else the configured host on first use.
 
         *settings* defaults to a snapshot read from *cwd*. *refresh* is ``ger --refresh``: the
-        service asks Gerrit again rather than trusting what it cached.
+        service asks Gerrit again rather than trusting what it cached. *reachability* is ``ger
+        serve``'s, kept across requests: a Gerrit away fails a request at once.
         """
         path = Path(cwd)
         repo = Repository(path, settings if settings is not None else Settings.from_cwd(path))
-        return cls(repo, GerritService(gerrit, repo=repo, refresh=refresh))
+        return cls(repo, GerritService(gerrit, repo=repo, refresh=refresh, reachability=reachability))
 
     @property
     def cwd(self) -> Path:
