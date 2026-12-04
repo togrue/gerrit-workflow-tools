@@ -32,6 +32,8 @@ export interface EventsStatus {
 export interface Activity {
   activity: number;
   events: EventsStatus;
+  /** Gerrit did not answer, and the service tries it in the background: `activity` moves when it answers. Absent from an older ger. */
+  gerrit_away?: boolean;
 }
 
 /** How urgent a change's attention reasons are, as core says (`core/attention/reasons.py`, `REASON_SEVERITY`). */

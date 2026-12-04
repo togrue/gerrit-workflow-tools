@@ -204,7 +204,7 @@ a client words its own advice while `message` stays ger's.
 
 ## API version
 
-`/health` reports the contract's version as `api`, `MAJOR.MINOR.PATCH` (`1.12.0`); the URL
+`/health` reports the contract's version as `api`, `MAJOR.MINOR.PATCH` (`1.13.0`); the URL
 prefix carries only the major (`/api/v1`). It moves on its own, not with ger's package version:
 
 | Bump | When |
@@ -239,13 +239,15 @@ key names it still answers from, [config](config.md)) and `argv`, the ger comman
 
 ### `GET /activity`
 
-`activity` and `events`, as in `/health`. With `since=N` (the `activity` a client last saw)
+`activity` and `events`, as in `/health`, and `gerrit_away`: whether Gerrit did not answer and
+the service is still trying it in the background (see [`GET /stack`](#get-stack)). With `since=N` (the `activity` a client last saw)
 and `wait=S` it answers as soon as `activity` differs from `N`, or after `S` seconds (whole
 seconds, at most 30), or when the service stops. Without `since` it answers at once.
 
 It is the one request that waits, so it is not serialised: it runs beside the request being
 served and touches neither git nor Gerrit. A client long-polls it while `events.state` is
-`live`, `connecting` or `retrying`, and refreshes when `activity` moves.
+`live`, `connecting` or `retrying`, or while `gerrit_away`, and refreshes when `activity` moves:
+the service bumps it when Gerrit answers again.
 
 ### `GET /overview`
 
@@ -294,8 +296,11 @@ local commit changes; only on the branch checked out, where the push does that) 
 and `not_on_gerrit`. `pipelines=1` adds `ci_pipelines`. When Gerrit could not be asked at all,
 the commits still come back with `patchset_status: "unknown"`, and `gerrit_unavailable` is the
 `{code, message}` saying why: its `reason` is `credentials` (HTTP 401), `unreachable` or
-`no-answer` (connecting waits at most 10 s, each read 60 s; the message says how long it waited),
-and the rest of that request does not ask Gerrit again. `local=1` does not ask Gerrit at all and
+`no-answer` (connecting waits at most 10 s, each read 60 s; the message says how long it waited).
+A Gerrit that is `unreachable` or gives `no-answer` stays away for the requests that follow, which
+fail on it at once instead of each waiting again: the service asks Gerrit in the background, after
+1, 2, 4, 8 and 16 s and then every 30 s, and once it answers bumps the activity sequence, so a
+client looks again. `refresh=1` asks Gerrit at once, whatever was remembered. `local=1` does not ask Gerrit at all and
 answers with `local_only: true`: what git alone knows, every Gerrit state `unknown`, for a client
 to draw at once while the full answer is on its way. `next` is `ger log --json`'s: the stack's next steps, as
 [log.md](log.md#json-fields) describes them.

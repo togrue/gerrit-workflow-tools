@@ -63,7 +63,7 @@ from gerrit_workflow_tools.server._diff_views import add_worktree_places, commit
 from gerrit_workflow_tools.server._request import BadRequest, Context, Request, safe_rev
 
 
-API_VERSION = "1.12.0"
+API_VERSION = "1.13.0"
 """The serve contract's version, ``MAJOR.MINOR.PATCH`` (bump rules: ``docu/spec/commands/serve.md``)."""
 _T = TypeVar("_T")
 _NOT_ON_GERRIT = frozenset({Attention.NOT_PUSHED, Attention.AHEAD_OF_GERRIT, Attention.DIVERGED})

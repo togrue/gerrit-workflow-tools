@@ -7,7 +7,10 @@ seam, report the same one line, and show local state as unknown rather than "not
 
 from __future__ import annotations
 
+import io
+import threading
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -21,9 +24,10 @@ from gerrit_workflow_tools.cli.commands.show import main as show_main
 from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.gerrit import http_rest
 from gerrit_workflow_tools.core.gerrit.credentials import GerritAuth
-from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
+from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest, Reachability
 from gerrit_workflow_tools.core.gerrit.rest import GerritUnavailableError
 from gerrit_workflow_tools.core.git.run import git
+from gerrit_workflow_tools.server.api import PREFIX, GerApi
 from tests.conftest import json_stdout, run_cli
 
 
@@ -213,3 +217,100 @@ def test_connecting_waits_at_most_the_connect_timeout(monkeypatch: pytest.Monkey
     with pytest.raises(TimeoutError):
         http_connect.connect(("silent.example", 8081), 120, resolve=resolve)
     assert limits == [http_connect.CONNECT_TIMEOUT]
+
+
+class _Gerrit:
+    """``urlopen`` for a Gerrit that is away until :attr:`back` is set, then answers ``[]``."""
+
+    def __init__(self) -> None:
+        self.back = threading.Event()
+        self.asked: list[str] = []
+
+    def __call__(self, request: Any, **_kwargs: object) -> Any:
+        self.asked.append(request.full_url)
+        if not self.back.is_set():
+            raise URLError(ConnectionRefusedError("refused"))
+        return _Answer()
+
+
+class _Answer(io.BytesIO):
+    status = 200
+
+    def __init__(self) -> None:
+        super().__init__(b")]}'\n[]")
+
+
+def test_a_gerrit_away_fails_other_clients_at_once_until_the_background_try_finds_it_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``ger serve``'s :class:`Reachability` outlives a run: the next request's client does not wait
+    for a Gerrit that was away; tries in the background find it back and say so."""
+    gerrit, came_back = _Gerrit(), threading.Event()
+    monkeypatch.setattr(http_rest, "urlopen", gerrit)
+    reachability = Reachability(on_back=came_back.set, delays=(0.01, 0.02))
+    client = partial(HttpGerritRest, "https://g.example:8081", auth=GerritAuth("u", "s"), reachability=reachability)
+    with pytest.raises(GerritUnavailableError):
+        client().query_changes("status:open")
+    with pytest.raises(GerritUnavailableError, match="connection refused"):
+        client().query_changes("status:open")
+    assert gerrit.asked[0].endswith("/a/changes/?q=status%3Aopen&n=25")
+    assert all(url.endswith("/a/config/server/version") for url in gerrit.asked[1:]), "only the background asked again"
+    gerrit.back.set()
+    assert came_back.wait(5)
+    assert client().query_changes("status:open") == []
+    reachability.close()
+
+
+def test_forgetting_a_gerrit_away_lets_the_next_request_ask_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``refresh=1``: the request asks Gerrit itself, whatever was remembered."""
+    gerrit = _Gerrit()
+    monkeypatch.setattr(http_rest, "urlopen", gerrit)
+    reachability = Reachability()
+    client = partial(HttpGerritRest, "https://g.example:8081", auth=GerritAuth("u", "s"), reachability=reachability)
+    with pytest.raises(GerritUnavailableError):
+        client().query_changes("status:open")
+    gerrit.back.set()
+    with pytest.raises(GerritUnavailableError):
+        client().query_changes("status:open")
+    assert len(gerrit.asked) == 1, "no background tries without on_back"
+    reachability.forget()
+    assert client().query_changes("status:open") == []
+
+
+def test_ger_serve_remembers_a_gerrit_away_across_requests_and_says_when_it_is_back(
+    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first request waits for Gerrit; the next ones answer from git at once, until the
+    background try finds Gerrit back and clients are told to look again (``/activity``)."""
+    _configure(stack_repo)
+    git("config", "ger.https://g.example.user", "u", cwd=stack_repo)
+    git("config", "ger.https://g.example.token", "s", cwd=stack_repo)
+    gerrit = _Gerrit()
+    monkeypatch.setattr(http_rest, "urlopen", gerrit)
+    monkeypatch.setattr(http_rest, "PROBE_DELAYS", (0.05,))
+    api = GerApi(stack_repo)
+    stack = f"{PREFIX}/stack"
+    first = api.handle("GET", stack)
+    assert first["gerrit_unavailable"]["reason"] == "unreachable"
+    asked = len(_requests(gerrit))
+    assert api.handle("GET", stack)["gerrit_unavailable"] == first["gerrit_unavailable"]
+    assert len(_requests(gerrit)) == asked, "the second request did not ask Gerrit"
+
+    def activity(query: dict[str, list[str]] | None = None) -> dict[str, Any]:
+        answer = api.handle_unlocked("GET", f"{PREFIX}/activity", query)
+        assert answer is not None
+        return answer
+
+    seen = activity()
+    assert seen["gerrit_away"] is True, "a client keeps listening"
+    gerrit.back.set()
+    back = activity({"since": [str(seen["activity"])], "wait": ["5"]})
+    assert (back["activity"] != seen["activity"], back["gerrit_away"]) == (True, False), "and is told to look again"
+    api.handle("GET", stack)
+    assert len(_requests(gerrit)) > asked, "and the next request asks Gerrit"
+    api.reachability.close()
+
+
+def _requests(gerrit: _Gerrit) -> list[str]:
+    """What requests asked, without the background tries."""
+    return [url for url in gerrit.asked if not url.endswith("/config/server/version")]
