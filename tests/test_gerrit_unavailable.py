@@ -7,6 +7,7 @@ seam, report the same one line, and show local state as unknown rather than "not
 
 from __future__ import annotations
 
+import http.client
 import io
 import threading
 from collections.abc import Callable
@@ -258,6 +259,32 @@ def test_a_gerrit_away_fails_other_clients_at_once_until_the_background_try_find
     gerrit.back.set()
     assert came_back.wait(5)
     assert client().query_changes("status:open") == []
+    reachability.close()
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")  # the probe broken on purpose
+def test_a_background_try_cut_off_midway_counts_as_an_answer_and_a_failing_one_keeps_trying(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A probe whose answer is cut off (``IncompleteRead``) heard Gerrit; one that fails unexpectedly
+    is followed by another, so the host is never left away with nobody asking."""
+    tries: list[str] = []
+    came_back = threading.Event()
+
+    def _gerrit(request: Any, **_kwargs: object) -> Any:
+        tries.append(request.full_url)
+        if len(tries) == 1:
+            raise URLError(ConnectionRefusedError("refused"))
+        if len(tries) == 2:
+            raise RuntimeError("the probe broke")
+        raise http.client.IncompleteRead(b"")
+
+    monkeypatch.setattr(http_rest, "urlopen", _gerrit)
+    reachability = Reachability(on_back=came_back.set, delays=(0.01,))
+    with pytest.raises(GerritUnavailableError):
+        HttpGerritRest("https://g.example", auth=GerritAuth("u", "s"), reachability=reachability).get_account("self")
+    assert came_back.wait(5)
+    assert reachability.away("https://g.example") is None
     reachability.close()
 
 

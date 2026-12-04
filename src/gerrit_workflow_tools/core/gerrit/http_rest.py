@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import itertools
 import json
 import logging
@@ -76,7 +77,7 @@ class Reachability:
             if not self._delays or web_base in self._watched or self._closed.is_set():
                 return
             self._watched.add(web_base)
-        threading.Thread(target=self._watch, args=(web_base, auth), name="ger-gerrit-probe", daemon=True).start()
+        self._start(web_base, auth)
 
     def answered(self, web_base: str) -> None:
         """*web_base* answered: it is no longer away, and *on_back* runs when it was."""
@@ -94,19 +95,26 @@ class Reachability:
         """Stop asking in the background."""
         self._closed.set()
 
+    def _start(self, web_base: str, auth: GerritAuth | None) -> None:
+        threading.Thread(target=self._watch, args=(web_base, auth), name="ger-gerrit-probe", daemon=True).start()
+
     def _watch(self, web_base: str, auth: GerritAuth | None) -> None:
-        for delay in itertools.chain(self._delays, itertools.repeat(self._delays[-1])):
-            if self._closed.wait(delay):
-                return
-            with self._lock:
-                if web_base not in self._away:  # forgotten, or a request got an answer meanwhile
-                    self._watched.discard(web_base)
+        """Ask *web_base* until it answers. However this ends, a host still away gets a new watcher:
+        :meth:`failed` starts none while this one is on record, so none may end and leave it away."""
+        try:
+            for delay in itertools.chain(self._delays, itertools.repeat(self._delays[-1])):
+                if self._closed.wait(delay) or self.away(web_base) is None:  # stopped, forgotten, or answered
                     return
-            if _answers(web_base, auth):
-                with self._lock:
+                if _answers(web_base, auth):
+                    self.answered(web_base)
+                    return
+        finally:
+            with self._lock:
+                again = web_base in self._away and not self._closed.is_set()
+                if not again:
                     self._watched.discard(web_base)
-                self.answered(web_base)
-                return
+            if again:
+                self._start(web_base, auth)
 
 
 def _answers(web_base: str, auth: GerritAuth | None) -> bool:
@@ -115,7 +123,7 @@ def _answers(web_base: str, auth: GerritAuth | None) -> bool:
         HttpGerritRest(web_base, auth=auth).get_json("config/server/version")
     except GerritUnavailableError as error:
         return error.reason not in ("unreachable", "no-answer")
-    except GerritApiError:
+    except (GerritApiError, http.client.HTTPException):  # it answered, if badly: a cut-off body too
         return True
     return True
 
