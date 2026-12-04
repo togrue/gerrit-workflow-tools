@@ -122,6 +122,6 @@ def load_review_delta(  # noqa: PLR0913
             fetch_patchset(cwd, remote, patchset)
     rebased, files = patchset_delta_files(cwd, old.commit, commit)
     message = FileChange.commit_message(
-        file_text(cwd, old.commit, COMMIT_MSG), file_text(cwd, commit, COMMIT_MSG) or ""
+        file_text(cwd, old.commit, COMMIT_MSG) or "", file_text(cwd, commit, COMMIT_MSG) or ""
     )
     return replace(known, reviewed_patch_set=reviewed, base=old.commit, rebased=rebased, files=files, message=message)

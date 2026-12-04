@@ -581,18 +581,12 @@ export class ChangeView extends WebView<ChangeVm> {
     await openDiff(left, right, title, markOf(diff, this.model.stack, editable));
   }
 
-  /** How the commit message changed, as a file's diff opens; all of it new against the base, it opens alone, as an added file does. */
+  /** How the commit message changed between the two versions compared, as a file's diff opens. */
   async openMessageDiff(diff: Diff | undefined = this.shownDiff()): Promise<void> {
-    const change = diff?.message_change;
-    if (!diff || !change || diff.base === null) {
+    if (!diff?.message_change || diff.base === null) {
       return;
     }
-    const right = fileUri(diff.commit, COMMIT_MSG);
-    if (change.status === "A") {
-      await vscode.commands.executeCommand("vscode.open", right);
-      return;
-    }
-    await openDiff(fileUri(diff.base, COMMIT_MSG), right, `Commit message (${diffRange(diff)})`, undefined);
+    await openDiff(fileUri(diff.base, COMMIT_MSG), fileUri(diff.commit, COMMIT_MSG), `Commit message (${diffRange(diff)})`, undefined);
   }
 
   /** The document a path of the shown change lives in: your file for your local commit, the commit's otherwise. */

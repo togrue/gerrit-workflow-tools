@@ -837,19 +837,13 @@ def test_diff_since_reviewed_is_the_current_patchset_against_the_one_you_voted_o
 
 
 def test_the_commit_message_is_a_file_of_each_comparison_as_on_gerrit(stack_repo: Path) -> None:
-    """``/COMMIT_MSG``: all added against the base commit, its changed lines between patchsets, and
-    ``/file`` serves its text on each side."""
+    """``/COMMIT_MSG``: its changed lines between patchsets, not listed against the base commit
+    (all of it would be new), and ``/file`` serves its text on each side."""
     store, keys, rows = _gerrit(stack_repo)
     old_message = _get(GerApi(stack_repo, gerrit=store), "/file", rev=rows[3].sha, path="/COMMIT_MSG")["content"]
     assert old_message == git_out("log", "-1", "--format=%B", rows[3].sha, cwd=stack_repo).rstrip("\n") + "\n"
     base = _get(GerApi(stack_repo, gerrit=store), "/diff", rev=rows[3].sha)
-    assert base["message_change"] == {
-        "path": "/COMMIT_MSG",
-        "status": "A",
-        "old_path": None,
-        "insertions": len(old_message.splitlines()),
-        "deletions": 0,
-    }
+    assert "message_change" not in base
     # Patchset 2 rewords the subject and adds a line: one line replaced, one added.
     subject, rest = old_message.split("\n", 1)
     git("commit", "-q", "--amend", "-m", f"{subject}, reworded\n{rest}\nOne more line.", cwd=stack_repo)

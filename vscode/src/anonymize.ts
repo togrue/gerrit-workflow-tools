@@ -339,7 +339,7 @@ const CHANGE: Shape = {
       state: ours(Object.values(FILE_STATES)),
       added: KEEP,
       deleted: KEEP,
-      tooltip: ours([MESSAGE_ROW.added, MESSAGE_ROW.modified]),
+      tooltip: ours([MESSAGE_ROW.modified]),
     },
     rows: [
       {

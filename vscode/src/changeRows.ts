@@ -83,7 +83,6 @@ export const NOT_FILES = [COMMIT_MSG, "/PATCHSET_LEVEL", "/MERGE_LIST"];
 /** What the commit message's row under Files says: its name, and its tooltip against the base or between versions. */
 export const MESSAGE_ROW = {
   name: "Commit message",
-  added: "The commit message: all of it is new against the base commit.",
   modified: "How the commit message changed from From to To.",
 };
 
@@ -467,7 +466,7 @@ function files(state: ChangeState): NonNullable<ChangeVm["files"]> {
         state: fileState(change.status),
         added: change.insertions,
         deleted: change.deletions,
-        tooltip: change.status === "A" ? MESSAGE_ROW.added : MESSAGE_ROW.modified,
+        tooltip: MESSAGE_ROW.modified,
       }
     : undefined;
   return { title, summary: note || plural(rows.length, "file"), added, deleted, note, tooltip, rows, ...(message ? { message } : {}) };

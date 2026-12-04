@@ -199,8 +199,7 @@ const theChange = (extra: Partial<ShownCommit> = {}): ShownCommit => shown({ ...
 /** As /diff serves it: the box's text without the Change-Id footer, which comes beside it. */
 const [MESSAGE_TEXT, CHANGE_ID] = [MESSAGE.slice(0, MESSAGE.lastIndexOf("\n")), MESSAGE.slice(MESSAGE.lastIndexOf(" ") + 1)];
 const itsDiff = (extra: Parameters<typeof diff>[0] = {}) =>
-  diff({ message: MESSAGE, message_text: MESSAGE_TEXT, change_id: CHANGE_ID, author: "Dana Dietrich", author_email: "dana@example.org", files: FILES,
-    message_change: { path: "/COMMIT_MSG", status: "A", old_path: null, insertions: MESSAGE.split("\n").length, deletions: 0 }, ...extra });
+  diff({ message: MESSAGE, message_text: MESSAGE_TEXT, change_id: CHANGE_ID, author: "Dana Dietrich", author_email: "dana@example.org", files: FILES, ...extra });
 const FIVE = { ...patchsets, number: 48211, current: 5, reviewed: 2, patchsets: [1, 2, 3, 4, 5].map((number) => ({ number, commit: String(number).repeat(40), created: null })) };
 
 /** The Change view of a commit of your stack with everything arrived, unless `extra` says otherwise. */
@@ -285,7 +284,7 @@ function changeScenarios(): Scenario[] {
       change: change({ shown: theChange({ patchset_status: "newer", code_change: "changed", last_pushed_votes: { verified: 1, code_review: 2 }, attention_reasons: ["ahead-of-gerrit"] }), from: "current", mode: "gerrit", delta: itsDiff({ files: FILES.slice(3, 6), since: { ...since, patch_set: 5 } }) }),
     }),
     scenario("Change: two patchsets picked by hand", {
-      change: change({ from: 3, version: 5, readOnly: "This is a patchset on Gerrit: choose the local commit to edit its message.", delta: itsDiff({ files: FILES.slice(2, 5), since: { ...since, patch_set: 3, to_patch_set: 5 } }) }),
+      change: change({ from: 3, version: 5, readOnly: "This is a patchset on Gerrit: choose the local commit to edit its message.", delta: itsDiff({ files: FILES.slice(2, 5), message_change: { path: "/COMMIT_MSG", status: "M", old_path: null, insertions: 2, deletions: 1 }, since: { ...since, patch_set: 3, to_patch_set: 5 } }) }),
     }),
     scenario("Change: your commit since your last review, the default mode", {
       change: change({ from: "reviewed", version: "current", mode: "reviewed", readOnly: "This is a patchset on Gerrit: choose the local commit to edit its message.", delta: itsDiff({ files: FILES.slice(4, 6), since: { ...since, to_patch_set: 5 } }) }),

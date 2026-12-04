@@ -45,20 +45,18 @@ class FileChange:
     """Line counts; both ``None`` for a binary file."""
 
     @classmethod
-    def commit_message(cls, old: str | None, new: str) -> FileChange | None:
-        """The commit message as a file of a comparison, from *old* to *new*; ``None`` when unchanged.
-
-        *old* ``None``: compared with the base commit, which has no message of the change, so all
-        of *new* is added, as Gerrit shows it.
-        """
+    def commit_message(cls, old: str, new: str) -> FileChange | None:
+        """The commit message as a file of a comparison of two versions of a change, from *old* to
+        *new*; ``None`` when unchanged. Against the base commit it is not listed: all of it would be
+        added, and a change always has one."""
         if old == new:
             return None
-        before, after = (old or "").splitlines(), new.splitlines()
+        before, after = old.splitlines(), new.splitlines()
         insertions = deletions = 0
         for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes():
             deletions += i2 - i1 if tag in ("replace", "delete") else 0
             insertions += j2 - j1 if tag in ("replace", "insert") else 0
-        return cls(COMMIT_MSG, "A" if old is None else "M", insertions=insertions, deletions=deletions)
+        return cls(COMMIT_MSG, "M", insertions=insertions, deletions=deletions)
 
 
 @dataclass(frozen=True)
@@ -130,11 +128,6 @@ class ShownCommitDiff:
 
     diff: CommitDiff
     meta: CommitMeta
-
-    @property
-    def message_change(self) -> FileChange | None:
-        """The commit message against the base commit: all of it added."""
-        return FileChange.commit_message(None, self.meta.body)
 
 
 # Commit id, parents, author name, email and date, message: NUL-separated, as the -z diff after them.

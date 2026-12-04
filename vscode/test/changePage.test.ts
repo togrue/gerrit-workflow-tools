@@ -92,7 +92,7 @@ test("your commit's message is a box without the Change-Id, under a Commit messa
 });
 
 test("the commit message's row under Files opens its diff", () => {
-  const change = { path: "/COMMIT_MSG", status: "A", old_path: null, insertions: 1, deletions: 0 };
+  const change = { path: "/COMMIT_MSG", status: "M", old_path: null, insertions: 1, deletions: 1 };
   const { root, posted } = changePage(changeVm(state({ base: diff({ message_change: change }) })));
   const row = root.all(byClass("file"))[0];
   assert.ok(row.textContent.startsWith("Commit message"), "first, above the files");
@@ -100,15 +100,13 @@ test("the commit message's row under Files opens its diff", () => {
   assert.deepEqual(posted.at(-1), { type: "messageDiff" });
 });
 
-test("the Commit message section closes as Files does, and keeps what was typed", () => {
+test("the Commit message section never closes: its head has no chevron and a click leaves the box", () => {
   const { root } = changePage(changeVm(state()));
   const textarea = () => root.all((element) => element.tagName === "TEXTAREA" && element.className === "message")[0];
-  textarea().value = "Extract the routing";
-  textarea().dispatch("input");
-  root.all(byClass("section-head"))[0].click();
-  assert.equal(textarea(), undefined, "closed: no box");
-  root.all(byClass("section-head"))[0].click();
-  assert.equal(textarea().value, "Extract the routing");
+  const head = root.all(byClass("section-head"))[0];
+  assert.equal(head.all(byClass("codicon-chevron-down")).length, 0);
+  head.click();
+  assert.ok(textarea(), "still open");
 });
 
 test("a message that cannot be reworded is plain text: no box, no note saying so, its Change-Id on the head", () => {

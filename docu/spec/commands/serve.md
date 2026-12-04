@@ -574,15 +574,16 @@ The files a change touched against its first parent: `commit`, `base`, `subject`
 that is not in the repository is fetched from `ger.remote` first. A whole commit id (40 hex digits)
 of a commit in the repository is answered from git alone, with `local_commit` true: Gerrit is not
 asked, so a viewer has your commit's message and files at once while Gerrit is slow or away.
-`message_change` is the commit message as a file of the comparison, under Gerrit's name for it:
-`{path: "/COMMIT_MSG", status, old_path: null, insertions, deletions}`. Against the base commit it
-is all added (`A`), as Gerrit shows it; in a review delta it is `M` with the lines that changed,
-and `null` when both sides have the same message. It is not one of `files`.
+
 
 With `since=reviewed` the answer is the **review delta** instead: the current patchset against
 the newest one you posted a vote or comment on. `since=<n>` compares with patchset `n`. The
 shape is the same — `base` is the reviewed patchset's commit, so `/file` serves both sides —
-plus `since`: `patch_set`, `current_patch_set`, `up_to_date`, `identical` and `rebased`. `patch_set` is
+plus `message_change` and `since`. `message_change` is the commit message as a file of the
+comparison, under Gerrit's name for it: `{path: "/COMMIT_MSG", status: "M", old_path: null,
+insertions, deletions}` with the lines that changed, `null` when both sides have the same message.
+It is not one of `files`; against the base commit it is not given, as all of it would be new.
+`since`: `patch_set`, `current_patch_set`, `up_to_date`, `identical` and `rebased`. `patch_set` is
 `null` (and `files` empty) when you have not reviewed the change. When the patchsets sit on
 different parents, `rebased` is true and `files` holds only files the change touches; inside
 those, edits that came in from underneath still show.

@@ -44,7 +44,8 @@ body {
 .info,
 .item,
 .head,
-.reply {
+.reply,
+.section-head.fixed {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -118,7 +119,9 @@ body {
 .row:hover .actions,
 .row.focused .actions,
 .item:hover .actions,
-.item:focus-within .actions {
+.item:focus-within .actions,
+.section-head.fixed:hover .actions,
+.section-head.fixed:focus-within .actions {
   display: flex;
 }
 
@@ -616,7 +619,8 @@ select:focus {
   outline-offset: -1px;
 }
 
-.section-head {
+.section-head,
+.section-head.fixed {
   padding-left: 4px;
   border-top: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-widget-border, transparent));
 }

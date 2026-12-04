@@ -115,8 +115,9 @@
   }
 
   /**
-   * The commit message as a section, as Files and Comments are: its author on the head, and the
-   * Change-Id there too, as the head's tooltip and a button that copies it (`ger.copyChangeId`).
+   * The commit message, always open: a head as Files and Comments have, but nothing to close. Its
+   * author is on the head, and the Change-Id too, as the head's tooltip and a button that copies it
+   * (`ger.copyChangeId`).
    */
   function messageSection(message) {
     const copy = message.changeId
@@ -134,7 +135,13 @@
         )
       : null;
     const summary = [h("span", { class: "detail", title: message.authorEmail || undefined }, message.author), copy];
-    return section("message", "Commit message", summary, true, () => messageBlock(message), undefined, message.changeId ? `Change-Id: ${message.changeId}` : "");
+    return openSection("Commit message", summary, messageBlock(message), message.changeId ? `Change-Id: ${message.changeId}` : "");
+  }
+
+  /** A section that never closes: its head says what it is, the commit icon where a chevron would be. */
+  function openSection(title, summary, body, tooltip) {
+    const header = h("div", { class: "section-head fixed", title: tooltip || undefined }, icon("git-commit"), h("span", { class: "label" }, title), summary);
+    return h("div", { class: "section" }, header, body);
   }
 
   // --- Rows -------------------------------------------------------------------------
@@ -457,7 +464,7 @@
       parts.push(messageSection(vm.message));
     } else if (vm.loading && vm.loading.message) {
       const loading = vm.loading;
-      parts.push(section("message", "Commit message", h("span", { class: "detail" }, "loading…"), true, () => messagePlace(loading.readOnly, loading.plain)));
+      parts.push(openSection("Commit message", h("span", { class: "detail" }, "loading…"), messagePlace(loading.readOnly, loading.plain)));
     }
     if (vm.compare) {
       parts.push(compareBlock(vm.compare));

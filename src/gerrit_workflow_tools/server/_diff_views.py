@@ -117,7 +117,6 @@ def commit_files(  # noqa: PLR0913
         "author_email": shown.meta.author_email,
         "local_commit": is_local,
         "files": [asdict(change) for change in shown.diff.files],
-        "message_change": asdict(message) if (message := shown.message_change) else None,
     }
 
 
