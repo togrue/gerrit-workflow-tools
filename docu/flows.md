@@ -1,9 +1,8 @@
 # Workflows
 
 The three workflows `ger` exists for, step by step: the command that does each step, the
-VS Code command that does it, and the tests that cover it. A **gap** is a step nothing does
-yet. This is where to look first when you ask "can I do X?", and the place a new feature
-adds its row.
+VS Code command that does it, and the tests that cover it. This is where to look first when
+you ask "can I do X?", and the place a new feature adds its row.
 
 **The rule:** anything the extension can do, the CLI can do too. The CLI may do more. Agents
 mostly use the CLI, so a feature that exists only in the extension does not exist for them.
@@ -11,7 +10,8 @@ mostly use the CLI, so a feature that exists only in the extension does not exis
 CLI equivalent, and `tests/test_parity.py` keeps that table in step with
 `vscode/package.json` and the registered commands.
 
-Status words: **ships**, **partial** (see the linked spec), **gap** (nothing does it yet).
+Status words: **ships**, **partial** (what is missing is said), **gap in the CLI** (only the
+extension does it).
 
 ## Seeing state
 
@@ -19,9 +19,9 @@ Status words: **ships**, **partial** (see the linked spec), **gap** (nothing doe
 |------|-----|-----------|-------|--------|
 | Your local stack against Gerrit: votes, comments, CI, what needs attention | `ger log` | *Local stack* view | `tests/test_log.py`, `tests/test_annotated_stack.py` | ships |
 | Chains waiting on your review | `ger inbox` | *Review chains* view, *To review* | `tests/test_inbox.py` | ships |
-| Your own open chains across all branches | — | — | — | **gap**: `ger log` covers the working branch only; inbox's *waiting on others* section is [planned](spec/commands/inbox.md#sections) |
+| Your own open chains, on every branch of the project | `ger inbox --outgoing` | *Review chains* view, *Outgoing* | `tests/test_inbox.py` | ships |
 | Why CI failed: findings from the CI logs | `ger ci`, `ger ci --stack`, `ger show --ci` | *CI* group in the *Change* view | `tests/test_ci.py`, `tests/test_ci_findings.py` | ships |
-| What is new since you last looked | — | *Mark All Activity as Seen* (kept in VS Code only) | — | **gap**: the [inbox watermark](spec/commands/inbox.md#inbox-watermark) is planned |
+| What is new since you last looked | — | the activity dot and bell, *Mark All Activity as Seen* (kept in VS Code only) | — | **gap in the CLI** |
 
 ## Review flow: someone else's chain
 
@@ -36,9 +36,9 @@ Status words: **ships**, **partial** (see the linked spec), **gap** (nothing doe
 | Read a reviewer's suggested edit (Gerrit fix suggestion or ```` ```suggestion ```` block) | `ger show` (`suggested_edits` in `--json`) | in the comment, editor thread and *Change* view | `tests/test_suggested_edits.py`, `tests/test_serve.py` | partial: shown, not applied |
 | Comment on a line or range | `ger comment PATH:LINE -m MSG` | "+" in the editor gutter, *Save Draft* | `tests/test_comment.py` | ships |
 | Reply to a chain | `ger reply CHAIN -m MSG`, `--done` | *Reply as Draft…*, *Reply Done and Resolve as Draft* | `tests/test_reply.py` | ships |
-| Send comments and vote | `ger review --vote +1 -m MSG`; the whole chain: `ger review --vote +1 --chain`; drafts without a vote: `ger reply --publish CHANGEISH` | runs in the terminal (`GET /vote`, `POST /vote` serve it) | `tests/test_review.py`, `tests/test_serve_vote.py` | ships |
+| Send comments and vote | `ger review --vote +1 -m MSG`; the whole chain: `ger review --vote +1 --chain`; drafts without a vote: `ger reply --publish CHANGEISH` | — (`ger serve` serves it as `GET /vote` and `POST /vote`; the extension has no vote command) | `tests/test_review.py`, `tests/test_serve_vote.py` | ships |
 | Leave the review | `ger review --done` | *Leave Review Checkout* | `tests/test_review.py` | ships |
-| An agent reviews: at most Code-Review+1, and says what it would really give | `GER_NO_PUBLISH=1` stops publishing altogether | — | — | **gap**: no agent vote policy in core |
+| Keep an agent from publishing | `GER_NO_PUBLISH=1`: `ger push --publish-comments`, `ger reply --publish` and `ger review --vote` refuse | the agent's terminal sets it | `tests/test_push_drafts.py`, `tests/test_reply.py`, `tests/test_review.py` | ships |
 
 ## Rework flow: your own chain
 
@@ -51,7 +51,6 @@ Status words: **ships**, **partial** (see the linked spec), **gap** (nothing doe
 | Rebase onto an upstream that moved on, its conflict previewed | `ger log` (the `next:` line), `ger rebase origin/main` | the *origin/main has N new commits* row, *Rebase onto origin/main* | `tests/test_upstream_moved.py`, `tests/test_serve.py` | ships |
 | Go on with a stopped rebase | `ger rebase --continue`, `ger rebase --abort`, `ger rebase --skip` | *Continue*, *Abort*, *Skip* on the *Local stack* banner, the conflicted files under it | `tests/test_rebase_go_on.py` | ships |
 | See the CI failures of this commit | `ger ci REV`, `ger show --ci REV` | *CI* group in the *Change* view | `tests/test_ci.py` | ships |
-| Diff the local commit against the patchset CI checked | — | — | — | **gap** |
 | Step to the next issue, comments and CI findings alike | `ger show -n` (next commit with attention) | *Next Unresolved Comment* (comments only) | `tests/test_attention_cursor.py` | partial: no single walk over comments and findings |
 | Reply to comments | `ger reply CHAIN -m MSG` | *Reply as Draft…*, editor threads | `tests/test_reply.py` | ships |
 | Add a private comment | `ger comment --note`, `ger comment --local` | *Save Private Note*, *Save Local Draft* | `tests/test_comment.py`, `tests/test_local_comments.py` | ships |
@@ -59,28 +58,28 @@ Status words: **ships**, **partial** (see the linked spec), **gap** (nothing doe
 | Edit a comment you have not published | `ger comment --edit ID -m MSG` | *Edit Comment* in its editor thread, *Edit…* in the *Change* view | `tests/test_comment.py`, `tests/test_serve.py` | ships |
 | Remove a comment you have not published | `ger comment --discard`, `ger reply CHAIN --discard` | *Delete Comment…* in its editor thread, the trash in the *Change* view, *Discard* in the comment box | `tests/test_comment.py`, `tests/test_serve.py` | ships |
 | Fold a fix into a stack commit | `ger fix CHANGEISH` | — | `tests/test_fix.py` | ships |
-| Reorder, squash, drop | `ger rebase` (interactive), `ger edit --drop REV` | move, drag and drop, *Squash*, *Drop*, with a conflict preview and *Undo* | `tests/test_serve.py` | partial: no non-interactive CLI, no CLI preview or undo ([roadmap](plans/commit-chain-roadmap.md)) |
+| Reword a commit message | `ger reword REV` | the *Commit message* box in the *Change* view, *Apply*, with *Undo* | `tests/test_reword.py`, `tests/test_serve_stack_edit.py` | ships |
+| Reorder, squash, drop | `ger rebase` (interactive), `ger edit --drop REV` | drag and drop, *Squash*, *Drop*, with a conflict preview and *Undo* | `tests/test_serve.py` | partial: no non-interactive reorder or squash, no CLI preview or undo (a drop says how to get the commit back; [future](future/stack/README.md)) |
 | Push | `ger push` | *Push to Gerrit…* (runs in the terminal) | `tests/test_push.py` | ships |
-| Hand the stack to an agent | — | *Fix Stack with Agent…* (`GET /agent/runbook`) | `tests/test_serve.py` | **gap** in the CLI |
-| Keep a comment chain for yourself, away from the agent | — | *Keep for Me*, *Let the Agent Handle It* | `tests/test_serve.py` | **gap** in the CLI |
+| Hand the stack to an agent | — | *Fix Stack with Agent…* (`GET /agent/runbook`) | `tests/test_serve.py` | **gap in the CLI** |
+| Keep a comment chain for yourself, away from the agent | — | *Keep for Me*, *Let the Agent Handle It* | `tests/test_serve.py` | **gap in the CLI** |
 
 ## Local review flow
 
-The rework flow with the comments kept private: an agent walks the stack and writes notes,
-a human adds notes, an agent fixes them.
+The rework flow with the comments kept private: notes and local drafts on stack commits, in
+the local comment store. The agent runbook does not hand them out: it lists Gerrit's comment
+chains only.
 
 | Step | CLI | Extension | Tests | Status |
 |------|-----|-----------|-------|--------|
 | Write private notes on stack commits | `ger comment --note` | *Save Private Note* | `tests/test_local_comments.py` | ships |
 | Notes follow their lines through rebases | re-anchoring in `ger show` | same | `tests/test_anchor_mapping.py` | ships |
-| Notes follow their commit through a squash or reorder | — | — | — | **gap**: [orphans](spec/commands/comment.md#later-slices) are planned |
-| Turn a local draft into a Gerrit draft | — | — | — | **gap**: [uploading](spec/commands/comment.md#later-slices) is planned |
 
 ## Extension command parity
 
 Every command in `vscode/package.json`, with how to do the same from the command line.
 *UI only* is for what has no meaning outside an editor (moving the cursor, opening a view).
-A **gap** names the work that would close it.
+A **gap** has no CLI equivalent; the note says what the extension uses instead.
 
 | Extension command | CLI | Note |
 |-------------------|-----|------|
@@ -88,7 +87,7 @@ A **gap** names the work that would close it.
 | `ger.showLog` | UI only | the service's output channel |
 | `ger.reportIssue` | UI only | an anonymized report of what the views show, shown first, then copied for a GitHub issue or saved |
 | `ger.openHeadline` | `ger inbox`, `ger show --first-attention` | |
-| `ger.markSeen` | **gap** | inbox watermark |
+| `ger.markSeen` | **gap** | what you have seen is kept in VS Code only |
 | `ger.openChange` | `ger show CHANGEISH` | |
 | `ger.openInGerrit` | `ger show CHANGEISH` | prints the Gerrit URL |
 | `ger.review` | `ger review CHANGEISH` | |

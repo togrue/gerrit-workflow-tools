@@ -24,7 +24,7 @@ fails on it. That gives two measures:
 Some overlap is right: a test that pins agreement *between* commands (see AGENTS.md) kills the
 same mutants as the per-module tests, and also the wiring mutants they cannot see.
 
-## Four tiers
+## Tiers
 
 A full kill matrix is expensive: every covering test against every mutant. The tiers spend
 mutation only where cheap coverage cannot decide.
@@ -33,8 +33,9 @@ mutation only where cheap coverage cannot decide.
 |------|------|------|-------|
 | 1 | Ownership rule: a module's behaviour is asserted in its owner's test file; other tests check wiring | none | convention; the owner mapping exists only as a heuristic (below) |
 | 2 | Per-test branch coverage: overlap hotspots, tests whose coverage lies within another single test's | one suite run with coverage | `overlap.py` |
-| 3 | Mutation of the lines changed against `main`, first kill only | minutes | not built |
 | 4 | Kill matrix for the tier 2 candidates, ownership-aware | hours, on Linux | `mutrun.py`, `mutsup.py`, `verdicts.py` |
+
+Tier 3 is not built; the numbering leaves its place.
 
 Tier 2 can rule a test *in* (it covers a branch no other test reaches, so it is needed) but not
 *out*: two tests running the same branches may check different things. Tier 4 decides the rest.
@@ -46,10 +47,11 @@ test file owns the module of its name, the command of that name and modules spli
 (`test_push.py` owns `core/push/plan.py`, `cli/commands/push.py` and `core/push/checks.py`; `test_gerrit_cache.py`
 owns `core/gerrit/cache/rows.py`). A module with no such name is owned by the test files that
 import it directly. It is a heuristic, and `OWNER_OVERRIDES` in `verdicts.py` replaces its guess
-where the names mislead: `test_ci_findings_tools.py` also owns the `ci_findings_*` modules,
+where the names mislead: `test_ci_findings.py` and `test_ci_findings_tools.py` own `core/ci/findings.py` and the `core/ci/_findings_*` modules,
 `config/editor_file.py` belongs with `test_config_form.py`, and `cli/push/options_history.py` is unit
 tested in `test_push_input_prompt.py`. Before the overrides these made some MISPLACED verdicts in
-both runs. A full explicit mapping would make tier 1 checkable and the verdicts exact.
+both runs. Without an explicit mapping, tier 1 is not checked and the verdicts are only as
+good as the heuristic.
 
 A mutant counts as guarded only when an owner test kills it. A bystander that kills it as a side
 effect is not a reason to keep a test, and not a reason to delete the owner's test either.
@@ -144,8 +146,8 @@ in `test_log.py`.
 case of a test that pins agreement between commands. NO_KILLS: 1 strengthened (`apply_ci_strategy`'s
 result is pinned) and 1 merged into the parametrisation of the test it repeated. 14 left as they
 are: they reach only methods, and each fails on a mutant applied by hand. 8 left because no
-operator reaches what they pin (the Change-Id regex, a line that is not JSON). The next tier 4 run,
-the first that compiles methods, re-checks the 14. The `test_gerrit_unavailable.py` MISPLACED
+operator reaches what they pin (the Change-Id regex, a line that is not JSON). No recorded run has
+mutated methods yet, so the 14 are not re-checked. The `test_gerrit_unavailable.py` MISPLACED
 verdict will recur: the test is kept on purpose, as above.
 
 ## Before removing a test
@@ -174,3 +176,7 @@ Lessons from the first run, all handled in the scripts now:
   recorded as crashed and skipped.
 - Baselines (each test unmutated) are taken before the first mutant: state left behind by a
   mutant made healthy tests look broken when baselines were taken lazily.
+
+## See also
+
+- [future/testing/](future/testing/README.md): explicit ownership, a changed-lines mutation tier

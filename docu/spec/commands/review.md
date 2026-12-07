@@ -31,11 +31,11 @@ ger review --done           -> back to how things were
 ```
 ger review CHANGEISH [--patchset N | --bottom] [--stage | --no-stage] [--in-worktree | --in-place] [--force] [--json | --ai]
 ger review (--next | --prev) [--stage | --no-stage] [--force] [--json | --ai]
-ger review (--stage | --unstage) [--json | --ai]
+ger review (--stage | --unstage | --no-stage) [--json | --ai]
 ger review --status [--json | --ai]
 ger review (--seen PATH ... | --seen --all | --unseen PATH ...) [--json | --ai]
 ger review --vote [LABEL]+N ... [--chain | --change CHANGEISH ...] [-m MSG | -F FILE] [--dry-run] [-y] [--json | --ai]
-ger review --done [--force] [--json | --ai]
+ger review --done [--json | --ai]
 ```
 
 `CHANGEISH` takes the full changeish grammar ([change-and-commit-identifiers.md](../change-and-commit-identifiers.md)): a Gerrit URL, a triplet, `change:N`, `cN`, `#N`. A bare number is a change number here, not a git revision. A URL that names a patchset picks that patchset; so does `--patchset`. Otherwise the current patchset.
@@ -61,7 +61,7 @@ Two **review checkout** modes, set by `ger.reviewCheckout`:
 
 The change is fetched from `ger.remote` by its `refs/changes/…` ref and checked out on a branch named **`change-<number>`**. The branch's upstream is set to the change's target branch on `ger.remote` when that remote-tracking ref exists. That makes the review chain below the change the **local stack** there: `ger log` and `ger show --stack` work as they do on your own branches.
 
-They do while the change is staged too. HEAD is then detached at the change's parent, and the review's `change-<number>` branch is the **working branch** (`Worktree.working_branch`, from the review state): `ger log`, `ger show`, `ger show --stack`, `ger ci` and `ger reply` see the chain up to and including the change under review, and `ger show` with no REV shows the change itself (`Repository.head`: what HEAD stands for). Once HEAD is moved off the parent, a detached HEAD is again just that (`HEAD is detached and no local branch points at it …`). What would rewrite or push that branch refuses instead, with a non-zero exit and one message: `ger fix`, `ger edit`, `ger reword`, `ger rebase` and `ger push` (without `--branch`) say `a staged review of c102 is underway here: `ger review --unstage` to work on it, or `ger review --done`` (`review_checkout.staged_review_refusal`). Unstaged, the change is checked out on its branch, and working on it is what you asked for.
+They do while the change is staged too. HEAD is then detached at the change's parent, and the review's `change-<number>` branch is the **working branch** (`Worktree.working_branch`, from the review state): `ger log`, `ger show`, `ger show --stack`, `ger ci` and `ger reply` see the chain up to and including the change under review, and `ger show` with no REV shows the change itself (`Repository.head`: what HEAD stands for). Once HEAD is moved off the parent, a detached HEAD is again just that (`HEAD is detached and no local branch points at it …`). What would rewrite or push that branch refuses instead, with a non-zero exit and one message: `ger fix`, `ger edit`, `ger reword`, `ger rebase` and `ger push` (without `--branch`) say `a staged review of c102 is underway here: `ger review --unstage` to work on it, or `ger review --done`` (`core/review/checkout.staged_review_refusal`). Unstaged, the change is checked out on its branch, and working on it is what you asked for.
 
 A `change-<number>` branch that already exists is moved to the fetched patchset, unless it has commits the patchset does not have (you started reworking it). Then `ger review` exits non-zero and names them; `--force` moves the branch anyway, and the old tip is printed.
 
@@ -84,7 +84,7 @@ git reset --soft <patchset>^        HEAD at its parent; the index still holds th
 
 The working tree is exactly the change, and every git tool shows the commit's diff as **staged changes**: the IDE's gutter markers, its "changes" view, `git diff --cached`. HEAD is detached at the parent, and the `change-<number>` branch stays on the change itself.
 
-`--unstage` moves HEAD back to the change (`git reset --soft <patchset>`) and switches to the `change-<number>` branch. Staging a root commit (no parent) exits non-zero. A merge commit stages against its first parent.
+`--unstage` (also spelled `--no-stage`) moves HEAD back to the change (`git reset --soft <patchset>`) and switches to the `change-<number>` branch. Staging a root commit (no parent) exits non-zero. A merge commit stages against its first parent.
 
 Edits you make while staged show as **unstaged** changes, on top of the staged review. That is the rework view: staged is what the author wrote, unstaged is what you changed.
 
@@ -120,7 +120,7 @@ You vote on the patchset you reviewed. When Gerrit's current patchset of the cha
 
 With **GER_NO_PUBLISH=1** set, `--vote` exits non-zero without contacting Gerrit, the same guard as `ger reply --publish`.
 
-Local drafts are not sent by `--vote`. Uploading them is a later slice of [`ger comment`](comment.md#later-slices).
+Local drafts and notes ([`ger comment`](comment.md)) are not sent by `--vote`: ger does not upload local drafts.
 
 ---
 
@@ -185,4 +185,4 @@ When you have reviewed an older patchset of the change (posted a vote, comment o
 
 ## Exit codes
 
-Declining the vote prompt says `cancelled` and exits `0`. `0` when the command completed, non-zero when something went wrong ([exit-codes.md](../exit-codes.md)); the non-zero value is not part of the contract.
+Declining the vote prompt says `cancelled` and exits `0`. Otherwise `0` when the command completed, non-zero when something went wrong ([exit-codes.md](../exit-codes.md)); the non-zero value is not part of the contract.

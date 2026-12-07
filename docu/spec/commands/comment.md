@@ -2,7 +2,7 @@
 
 | | |
 |--|--|
-| **Status** | **Partial**: Gerrit drafts, notes, local drafts, `--edit`, `--discard` and re-anchoring ship. [Later slices](#later-slices) (uploading, orphans, `ger log`) are planned |
+| **Status** | **Implemented**: Gerrit drafts, notes, local drafts, `--edit`, `--discard` and re-anchoring |
 | **Module** | `cli/commands/comment.py`; the LOCATION grammar in `core/comments/anchor.py`; which patchset in `core/comments/target.py`; writing in `core/comments/write.py`; Gerrit drafts on `CommentApi` in `core/gerrit/comments.py`; the local comment store in `core/comments/local_store.py`; chain assembly in `core/comments/chains.py`; re-anchoring in `core/comments/anchor_mapping.py` |
 | **Requires** | A git repository. `ger.webUrl` and credentials, except for `--note`, `--local`, and `--edit` and `--discard` of a local comment, which work without Gerrit configured |
 
@@ -13,7 +13,7 @@ A comment has one of four **comment states**:
 | State | Lives in | Seen by | Reaches Gerrit |
 |-------|----------|---------|----------------|
 | **note** | the local comment store | only you | never |
-| **local draft** | the local comment store | only you | when uploaded (planned, see [Later slices](#later-slices)) |
+| **local draft** | the local comment store | only you | no: ger does not upload local drafts |
 | **draft** | Gerrit (All-Users) | only you | already there; private until published |
 | **published** | Gerrit | everyone | — |
 
@@ -24,14 +24,14 @@ A comment has one of four **comment states**:
 ## Usage
 
 ```
-ger comment [LOCATION] (-m MSG ... | -F FILE) [--change CHANGEISH] [--resolved] [--note | --local] [--json | --ai]
+ger comment [LOCATION] (-m MSG ... | -F FILE) [--change CHANGEISH] [--branch NAME] [--resolved] [--note | --local] [--json | --ai]
 ger comment --edit ID (-m MSG ... | -F FILE) [--change CHANGEISH] [--resolved] [--json | --ai]
 ger comment --discard ID [--change CHANGEISH] [--json | --ai]
 ```
 
 ### Which change
 
-`--change` takes the full changeish grammar ([change-and-commit-identifiers.md](../change-and-commit-identifiers.md)). Without it the comment goes on the change being reviewed in this worktree ([`ger review`](review.md)), else on `HEAD`'s commit. One exception, since `ger review` acts on the review worktree from anywhere: from another worktree, a `LOCATION` whose file `HEAD`'s commit does not have but the change under review in the review worktree does goes on that change, and the output says so first: `comment on c2082 (under review in ../repo-review)` (`under_review_in` in `--json`; `core/comment_target.reviewed_elsewhere_target`). A file both have stays on `HEAD`. A commit without a valid Change-Id exits non-zero.
+`--change` takes the full changeish grammar ([change-and-commit-identifiers.md](../change-and-commit-identifiers.md)). Without it the comment goes on the change being reviewed in this worktree ([`ger review`](review.md)), else on `HEAD`'s commit. `--branch NAME` names the local branch whose stack the change is resolved in (default: the working branch). One exception, since `ger review` acts on the review worktree from anywhere: from another worktree, a `LOCATION` whose file `HEAD`'s commit does not have but the change under review in the review worktree does goes on that change, and the output says so first: `comment on c2082 (under review in ../repo-review)` (`under_review_in` in `--json`; `core/comments/target.reviewed_elsewhere_target`). A file both have stays on `HEAD`. A commit without a valid Change-Id exits non-zero.
 
 ### LOCATION
 
@@ -62,7 +62,7 @@ When the commit is available locally, the location is checked against it: a path
 | `--note` | Write a **note**: local and private, never uploaded |
 | `--local` | Write a **local draft** even though the commit is on Gerrit |
 
-An empty message exits non-zero. `--note` and `--local` exclude each other.
+An empty message exits non-zero, and so does giving both `-m` and `-F`. `--note` and `--local` exclude each other.
 
 ### Where it goes
 
@@ -75,13 +75,13 @@ A change named by `--change` that has no local commit gets a Gerrit draft on its
 
 ### Editing
 
-`--edit ID` gives one of your comments a new message: a note or local draft in the local store, else your Gerrit draft with that id on the target change, whether it starts a chain or answers one. The comment stays where it is and as open as it was; `--resolved` resolves it. A published comment is not yours to edit: it, and an unknown id, exiting non-zero.
+`--edit ID` gives one of your comments a new message: a note or local draft in the local store, else your Gerrit draft with that id on the target change, whether it starts a chain or answers one. The comment stays where it is and as open as it was; `--resolved` resolves it. A published comment is not yours to edit: it, and an unknown id, exit non-zero.
 
 ### Discarding
 
 `--discard ID` deletes one of your comments by id: a note or local draft from the local store, else your Gerrit draft with that id on the target change. Its text is printed, so nothing is lost silently. An unknown id exits non-zero.
 
-For `--edit` and `--discard`, `ID` may also be the comment's Gerrit URL, as `ger comment` and `ger reply` print it: the URL names the change too, so no `--change` is needed (giving both exits non-zero). It is read as `ger reply` reads a `CHAIN` (`comment_chains.parse_chain_ref`).
+For `--edit` and `--discard`, `ID` may also be the comment's Gerrit URL, as `ger comment` and `ger reply` print it: the URL names the change too, so no `--change` is needed (giving both exits non-zero). It is read as `ger reply` reads a `CHAIN` (`core/comments/chains.parse_chain_ref`).
 
 ---
 
@@ -116,9 +116,9 @@ When a local comment is shown on a commit whose file is not the anchored blob, g
 
 ---
 
-## Changes to `ger show`
+## Local comments in `ger show`
 
-Local comments join the commit's chains. They show for commits Gerrit does not have, too, which until now showed no chains at all.
+Local comments join the commit's chains. They show for commits Gerrit does not have, too.
 
 - **Human:** each local comment is a chain of its own, headed `note (private)` or `local draft (not on Gerrit)`, after the Gerrit chains at the same location, at the line [re-anchoring](#re-anchoring) maps it to. A comment that moved to another line adds `(moved from L)` to the heading, `L` being where it was written (`old/path:L` after a rename). An outdated one adds `(outdated: lines changed since)` and shows the anchored text as context lines, numbered as they were.
 - **Markdown / `--ai`:** the same, headed `**Note (private)**` or `**Local draft (not on Gerrit)**`, with the same heading suffix and context block.
@@ -171,12 +171,6 @@ note on src/app.py (commit 1a2b3c4) id 0b6e2d7f8c9a4b13
 
 `0` when the command completed, non-zero when something went wrong ([exit-codes.md](../exit-codes.md)); the non-zero value is not part of the contract.
 
----
+## See also
 
-## Later slices
-
-Specified here so the store's shape is fixed now. Not implemented yet.
-
-1. **Uploading local drafts.** `ger push` maps each local draft onto the commit it pushes and creates it as a Gerrit draft on the new patchset, recording the Gerrit draft id so a second push updates instead of duplicating. Whether it is then published follows the [`ger reply`](reply.md#publishing-with-ger-push) rules, `GER_NO_PUBLISH` included. `ger comment --upload` does the same without a push. A note is never uploaded; `ger comment --promote ID` turns it into a local draft.
-2. **Orphans.** A triplet in the store that is neither in the local stack nor on Gerrit is **orphaned**, usually after a squash. `ger log` counts them. ger offers to move them to the stack commit whose files contain the anchored text; `ger fix` and squashes made by `ger rebase` move them directly. Only `ger comment --gc` deletes, and it prints what it removes.
-3. **`ger log`** shows a count of local drafts per commit next to the comment token.
+- [future/review/](../../future/review/README.md): uploading local drafts, orphaned comments

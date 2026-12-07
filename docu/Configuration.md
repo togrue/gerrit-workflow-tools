@@ -18,16 +18,17 @@ Git config drives defaults for Gerrit workflow tools. Values are read from repo 
 | `ger.user` | Username for every host without a `ger.<url>.user`. |
 | `ger.token` / `ger.password` | **Deprecated.** An unscoped secret, sent to whatever host `ger.webUrl` names. Still read when no `ger.<url>.token` / `….password` matches, with one warning naming the command that ties it to the host (`ger config --migrate`; at system scope, the `git config` commands). `ger config --migrate` and `ger setup` move it. |
 | `ger.stopPattern` | Regex matched against **commit subject** (first line only in practice). The first matching commit starts the non-pushable tail unless `ger push --all` applies. If unset, built-in default: `^(?:dropme!|todo\b|test!|wip\b)` (case-insensitive). Override with `git config ger.stopPattern '…'`. |
-| `ger.warningPattern` | Regex matched against commit subject for warning highlighting in `ger log`, `ger push`, `ger show`, and `ger inbox` when color output is enabled. If unset, built-in default: `(?:^[^\s]+$|(?i:\b(?:wip|todo)\b))`. Stop-pattern highlighting takes precedence when both match the same text span. Override with `git config ger.warningPattern '…'`. |
+| `ger.warningPattern` | Regex matched against commit subject for warning highlighting in `ger log`, `ger push`, `ger show`, and `ger inbox` when color output is enabled. If unset, built-in default: `(?:^[^\s]+$|(?i:\b(?:wip|todo)\b))`. A commit `ger push` holds back is shown all red instead. Override with `git config ger.warningPattern '…'`. |
 | `ger.wrapWidth` | Max visible width for `ger show` commit-message lines and comment-box text (default `120`). Comment bodies and context lines break on spaces and tabs; a token with no space is sliced. An over-long path header keeps its tail (the filename). The chain URL is not wrapped. Unset, blank, or a value below 1 uses 120. |
 | `ger.project` | **Gerrit project name** for change resolution and REST calls (e.g. `mygroup/myrepo`). When unset, parsed from the `ger.remote` URL. Set this when the remote URL does not encode the project path Gerrit expects, or when you use a mirror/fork whose URL differs from the server project name. Required input for building **triplets** (`project~branch~Change-Id`) used by `ger log`, `ger show`, `ger push`, `ger fix`, and `ger resolve`. |
+| `ger.recentUpstreamAbbrev` | Written by ger, in the global config, one value per line (`--add`): the last 20 upstreams ger set on a branch. Offered in the prompt for a missing upstream. |
 | `ger.scriptsDir` | Project-local root for extension registries (default: `.ger`). Relative paths resolve from the repository toplevel; absolute paths are allowed. Domain scripts live at `<scriptsDir>/<domain>/registry.py` (e.g. `ci`, `ready`, `attention`, `reviewers`). When present, a local registry **replaces** the global cache-dir copy for that domain. Setting it in the repository's own config (`git config ger.scriptsDir .ger`) also **trusts** the registries there; see [Trusting project registries](#trusting-project-registries). |
 
 ---
 
 ## Attention cursor
 
-Walk state for iterative edit-attention rework (`ger edit`, and read-only queries on `ger show` / `ger sha`). Identity is a **Change-Id**, not a SHA. It is not git config: ger alone writes it, to `.git/ger/attention-cursor.json` (each branch's cursor and when it was last touched, plus the last stop on any branch, for **lazy adopt** when a new branch has no cursor but that Change-Id is in its stack, e.g. after a Gerrit download). History is append-only next to it in `.git/ger/attention-history.jsonl`. Both live in the git dir all worktrees share. Inspect with `ger edit --cursor` / `--cursor-history`; move with `--set-cursor`.
+Walk state for iterative edit-attention rework (`ger edit`, and read-only queries on `ger show` / `ger sha`). Identity is a **Change-Id**, not a SHA. It is not git config: ger alone writes it, to `.git/ger/attention-cursor.json` (each branch's cursor and when it was last touched, plus the last stop on any branch, for **lazy adopt** when a new branch has no cursor but that Change-Id is in its stack, e.g. after a Gerrit download). History sits next to it in `.git/ger/attention-history.jsonl`, the latest 200 events. Both live in the git dir all worktrees share. Inspect with `ger edit --cursor` / `--cursor-history`; move with `--set-cursor`.
 
 Keys left over from before (`branch.<name>.gerAttentionCursor[At]`, `ger.lastAttentionChangeId[At]`) are no longer read and can be removed with `git config --unset`.
 
@@ -57,7 +58,7 @@ A bare Change-Id may match several Gerrit changes (e.g. the same patch pushed to
 | Key | Effect |
 |-----|--------|
 | `ger.logShowUrl` | When `true`, include Gerrit URLs in text output even without OSC 8 hyperlinks (same as `--url` / `--show-url`). Compact `Open in gerrit` links are shown by default when hyperlinks are on. |
-| `ger.logShowChangeId` | Default on: append Change-Id on each text line (`--show-change-id`). |
+| `ger.logShowChangeId` | When `true`, show the full Change-Id on an indented line below each commit (same as `--show-change-id`; `-vv` does too). Default off. |
 
 ---
 
@@ -69,7 +70,7 @@ A bare Change-Id may match several Gerrit changes (e.g. the same patch pushed to
 | `ger.pushPublishDrafts` | Default on: when you have drafts on the changes a push updates, the push options line starts with `publish-drafts`, so Enter pushes and publishes them. Set `false` to start it without, so Enter keeps them as drafts; typing `publish-drafts` still publishes. |
 | `ger.pushChainReviewers` | Default on: when a push creates a change in a chain whose other changes have reviewers, and names no reviewers itself, the new change gets the people who review the rest of the chain (not CCs, not bots: an account Gerrit tags `SERVICE_USER`, or one whose only votes there are on the CI label, `ger.inboxVerifiedLabel`). Added over REST right after the push; the preview names them under the new change, and the push options line starts with `chain-reviewers`, which drops them when deleted. Set `false` (or `ger push --no-chain-reviewers`) to start without them; the preview then says `new change: no reviewers`. |
 | `ger.lastPushedBranch` | Default on: after a **successful** `ger push`, create or move the local branch `lastPush/<current-branch-name>` to the commit that was pushed (the same tip as in the refspec). Set `false` to skip. |
-| `ger.pushRemotePolicy` | Before push: fetch/check that `HEAD` is linear on the remote Gerrit target tip. Disable per-invocation with `ger push --no-rebase-check`. |
+| `ger.pushRemotePolicy` | Whether `ger push` fetches `ger.remote` and checks that `HEAD` is linear on the Gerrit target tip: `ignore-not-rebased` (the default, also for an unknown value: no fetch, no check), `warn-not-rebased` (warn and push) or `error-not-rebased` (refuse). `ger push --no-rebase-check` skips the check for one run. |
 
 ---
 
@@ -110,7 +111,7 @@ Host-scoped (no clone required); inside a clone it is narrowed to that clone's p
 
 | Key | Effect |
 |-----|--------|
-| `ger.showAfterEdit` | Default `true`: `ger edit --next` and `ger edit --first-attention-commit` run `ger show` on the commit they stopped at, after that rebase exits 0. `false`: they only move. `ger edit REV` and `ger reword` never show. Show's attention exit does not replace a successful rebase; other show failures are returned as-is. |
+| `ger.showAfterEdit` | Default `true`: `ger edit --next` and `ger edit --first-attention-commit` run `ger show` on the commit they stopped at, after that rebase exits 0. `false`: they only move. `ger edit REV` and `ger reword` never show. When that `ger show` fails (other than refusing), its exit code is returned instead of the rebase's 0. |
 | `ger.attentionCursorTtl` | Max age of a usable attention cursor (default `14d`). See [Attention cursor](#attention-cursor). |
 
 `ger config` shows these keys, and the rest of this page, in one screen. See [spec/commands/config.md](spec/commands/config.md).
@@ -199,7 +200,7 @@ it wins and the old one is only removed. It needs no terminal. A `git -c` old ke
 nothing on disk to move, so the line says `rename git -c inbox.limit -> ger.inboxLimit`.
 `ger setup` and `ger config` write only new keys and remove the old name at the scope they
 write. The one table lives in `core/config/keys.py` (`LEGACY_KEYS`; `current_key` reads it
-backwards, `config_write.migrate_legacy_keys` moves).
+backwards, `migrate_legacy_keys` in `core/config/write.py` moves).
 
 ---
 
@@ -216,12 +217,13 @@ Every command that colours takes `--color WHEN` (`always` | `auto` | `never`, de
     remote = origin
     webUrl = https://gerrit.example.com
     user = me
-    token = secret
     stopPattern = ^(?:dropme!|WIP:|hold:)
     warningPattern = (?i:\\bwip\\b)
     logShowUrl = true
     pushShowAttributes = true
     lastPushedBranch = true
+[ger "https://gerrit.example.com"]
+    token = secret
 ```
 
 ```bash
@@ -248,7 +250,7 @@ The project-local tier runs only when trusted; an untrusted one is skipped, as i
 
 Per tier: if `registry.py` exists but fails to import, the command **fails** (no silent fallback). If the file loads but has no entry for `ger.project`, the next tier is tried. If a callable **raises at runtime**, the next tier is tried, then built-in.
 
-Red subject highlighting in `ger log`, `ger push`, and `ger show` uses the same ready-boundary rules as push (not a separate stop-pattern regex). `ger.warningPattern` still controls yellow warning highlights.
+Red subject highlighting uses the same ready-boundary rules as push, a `ready/` registry included (not a separate stop-pattern regex). `ger.warningPattern` still controls yellow warning highlights.
 
 `ger cache info` prints the global scripts root (`~/.config/ger/<host>/`) next to the SQLite cache path.
 

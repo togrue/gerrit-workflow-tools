@@ -42,14 +42,14 @@ newest merge and the git command that replays merges, `git rebase -i --rebase-me
 `rerere` on, or a redone merge asks for its conflicts again. ger does not replay merges itself
 (#93). Without `REV`, the rebase starts from the stack's newest merge instead, with a note that
 it and the commits below it stay as they are: the commits above it can still be cleaned up. The check,
-`rewrite_refusal.merge_replay_refusal`, is in `cli.rebase.run.run_interactive_rebase`, so every rebase
+`merge_replay_refusal` in `core/rewrite/refusal.py`, is in `cli.rebase.run.run_interactive_rebase`, so every rebase
 ger starts makes it.
 
 ### Change resolution
 
 `REV` is resolved by `resolve_stack_changeish`, the same path as [`ger fix`](fix.md) and
-[`ger edit`](edit.md), so `change:<n>`, `refs/changes/…` refs, URLs and `q:` queries now work
-here too — they previously failed with "cannot resolve without a Gerrit client".
+[`ger edit`](edit.md), so `change:<n>`, `refs/changes/…` refs, URLs and `q:` queries work
+here too.
 
 One difference, deliberate: `ger rebase` does **not** require its target to be in the local
 stack. `REV` is the commit to rebase *from*, which normally sits below the stack, whereas
@@ -68,7 +68,7 @@ stack. `REV` is the commit to rebase *from*, which normally sits below the stack
 | `--continue` | Go on with the rebase underway: `git rebase --continue`. Refused while paths are still unmerged, with the shared next step, over unstaged changes to tracked files, and where nothing is left to apply |
 | `--abort` | Stop the rebase underway: `git rebase --abort`, the branch back where it was |
 | `--skip` | Leave out the commit the rebase stopped on with a conflict: `git rebase --skip`. Refused at any other stop, and where it would keep a commit made by hand and throw away work |
-| `--debug-log` | Standard helpers (`-v` is accepted, does nothing, and is not shown) |
+| `--debug-log`, `--refresh` | Standard helpers (`-v` is accepted, does nothing, and is not shown) |
 
 Editor: enricher delegates to `GREBASE_EDITOR` / `GIT_EDITOR` / `core.editor` / `VISUAL` / `EDITOR`, first set wins. `GREBASE_EDITOR` edits only the todo (git's own editor, e.g. for a `squash` message, still comes from `GIT_EDITOR` onwards). Without a terminal (stdin not a TTY: scripts, agents) ger sets `GIT_EDITOR=true`, so unless `GREBASE_EDITOR` is set no editor opens: the todo runs as annotated, so `--autosquash` and `--drop-merged-equivalent` run unattended. A script that wants to edit the todo sets `GREBASE_EDITOR`.
 
@@ -138,7 +138,7 @@ language passes through unfiltered.
 **A resolution git rerere reused is said to be rerere's.** With `rerere.enabled`, git puts a
 resolution it recorded at an earlier conflict back in by itself, staged or not, and nobody has looked
 at it: it may be an old, wrong one. A path is rerere's when the stop's merge conflicts in it line by
-line (`reorder_preview.text_conflicts`, one `git merge-tree`) and rerere no longer lists it in
+line (`text_conflicts` in `core/rewrite/preview.py`, one `git merge-tree`) and rerere no longer lists it in
 `MERGE_RR`, which keeps a path you resolve until the commit (`RebaseProgress.reused`). The stop line
 reads `stopped at … (conflict, resolved by git rerere)` when none is left unmerged, `ger log`'s note
 ends `git reused a recorded resolution for README.md (rerere): check it before `ger rebase

@@ -26,16 +26,16 @@ Use `ger bash-completion --uninstall` to remove the marked block from the same f
 2. Source the completion script from `~/.bashrc` (or another shell startup file):
 
 ```bash
-source /path/to/workflow-optimization/contrib/completion/ger.bash
+source /path/to/gerrit-workflow-tools/contrib/completion/ger.bash
 ```
 
-After `pip install`, the same file is also available under the installed package:
+An installed `ger` (uv, pipx or pip) carries the same file inside the package:
 
 ```
 site-packages/gerrit_workflow_tools/completion/ger.bash
 ```
 
-Example using `python -c` to locate it:
+Example using `python -c` to locate it (the Python `ger` is installed into: for uv or pipx, the tool's own environment):
 
 ```bash
 _pysite="$(python -c 'import gerrit_workflow_tools, pathlib; print(pathlib.Path(gerrit_workflow_tools.__file__).parent)')"

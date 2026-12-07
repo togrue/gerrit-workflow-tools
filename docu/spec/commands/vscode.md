@@ -38,7 +38,7 @@ All exit non-zero ([exit codes](../exit-codes.md)):
 
 | Situation | Message says |
 |-----------|--------------|
-| No editor command on `PATH`, or `--editor` names none | which names were tried, and where the bundled `.vsix` is, for *Extensions: Install from VSIX…* |
+| No editor command on `PATH`, or `--editor` names none | which names were tried (or that the `--editor` one was not found), and, when this ger carries a bundled `.vsix`, where it is, for *Extensions: Install from VSIX…* |
 | Building from a checkout, and no `npm` on `PATH` | that npm is needed, and which checkout it would build |
 | Neither a bundled extension nor a checkout (installed from a git URL, say) | the releases page, and how to install ger from a clone instead |
 

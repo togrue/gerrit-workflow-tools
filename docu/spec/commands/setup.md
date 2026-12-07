@@ -28,6 +28,8 @@ ger setup [--local] [--credentials] [--url URL --user USER --token-file FILE] [-
 | `--allow-insecure-http` | Accept an `http://` URL: sets `ger.allowInsecureHttp true` at the same scope |
 | `--no-check` | Save without asking Gerrit whether the credentials work (Gerrit not reachable from here yet) |
 
+It runs outside a git repository too (global config; `--local` needs one).
+
 ## In a terminal
 
 Prompts, each with a short description; a value saved before is the default, and leaving the token
@@ -47,7 +49,7 @@ stops with nothing saved and a non-zero exit.
   offered. An https URL on a port that speaks plain http says so: `Gerrit unreachable at
   lenovo-pc:8081 (it does not speak https on that port: an http:// server?)`.
 - **The credentials are checked** with one `GET /accounts/self` through the service of a run opened on
-  the values as they would be saved (`gerrit_setup.run_with`, `signed_in`), before anything is
+  the values as they would be saved (`run_with`, `signed_in` in `core/gerrit/setup.py`), before anything is
   written. Accepted: `Signed in as Alice Reviewer <alice@example.com> on https://gerrit.example.com`.
   Refused (HTTP 401/403): `Gerrit at lenovo-pc:8081 did not accept user pg-you with that token;
   nothing was saved`, and the user and token are asked again (Enter keeps the user shown): the URL

@@ -79,7 +79,7 @@ _Avoid_: warning, disambiguation message
 ### The Gerrit side
 
 **Gerrit overlay**:
-The step that takes local commit rows and returns them enriched with Gerrit state — patchset status, votes, unresolved comments, CI checks, reviewers. Shared by `ger log`, `ger show` and the rebase enricher.
+The step that takes local commit rows and returns them enriched with Gerrit state — patchset status, votes, unresolved comments, CI checks, reviewers. Shared by `ger log`, `ger show`, `ger ci`, `ger reply`, the rebase enricher and `ger serve`.
 _Avoid_: enrichment, sync, fetch
 
 **Patchset status**:
@@ -127,7 +127,7 @@ One Gerrit query plus the **review chains** assembled from it. Two exist: **to r
 _Avoid_: inbox tab, queue (unqualified), incoming (for *to review*)
 
 **Headline**:
-The one change across all **inbox sections** that most wants you: failed CI on an outgoing chain; then unresolved comments on an outgoing chain or the *to review* chain whose **turn** is yours with the largest **unreviewed age**, whichever has waited longer; then a negative vote. That ranks the chains; on the outgoing chain it picks, the headline is the change the attention walk stops at first (the oldest needing an edit, the chain's blocker in `ger log`), for its own most urgent reason. While a rebase is underway in the checkout, the rebase leads instead: where it stopped, on the **rebasing stack**. What an editor's status bar shows.
+The one change across all **inbox sections** that most wants you: failed CI on an outgoing chain (only on the chain you work on, when that is known); then unresolved comments on an outgoing chain or the *to review* chain whose **turn** is yours with the largest **unreviewed age**, whichever has waited longer; then a negative vote. That ranks the chains; on the outgoing chain it picks, the headline is the change the attention walk stops at first (the oldest needing an edit, the chain's blocker in `ger log`), for its own most urgent reason. While a rebase is underway in the checkout, the rebase leads instead: where it stopped, on the **rebasing stack**. What an editor's status bar shows.
 _Avoid_: top issue, main alert, status (unqualified)
 
 **Reviewer strategy**:
@@ -171,7 +171,7 @@ One normalized, fingerprintable failure or diagnostic extracted from **CI conten
 _Avoid_: error (unqualified), log line, failure (the Checks name alone)
 
 **Introduced findings**:
-**CI findings** on a change that are not present on its parent’s findings, compared by fingerprint along a chain. Unknown — not empty — where the parent's findings cannot be had. Served by `ger serve`; not yet part of `ger ci` / `ger show` or of edit-attention stops.
+**CI findings** on a change that are not present on its parent’s findings, compared by fingerprint along a chain. Unknown — not empty — where the parent's findings cannot be had. Served by `ger serve`, on each commit of a stack or chain (`GET /show`) and in the **agent runbook**; `ger ci`, `ger show` and the edit-attention stops do not compute them.
 _Avoid_: new errors, delta failures, regression set
 
 ### Reviewing and comments
@@ -249,7 +249,7 @@ How long a cached ChangeInfo is served without re-checking Gerrit. It starts whe
 _Avoid_: TTL, cache timeout, offline mode
 
 **Event stream**:
-Gerrit's `stream-events` feed, read over ssh (`core/gerrit/event_stream.py`). Optional: without ssh, a key Gerrit accepts or the *Stream Events* capability, `ger` polls exactly as before. An event only narrows the **trust window** — the cached rows of the change it names are dropped — and never puts data into the cache (ADR-0012).
+Gerrit's `stream-events` feed, read over ssh (`core/gerrit/event_stream.py`, the ssh side in `core/gerrit/event_source.py`). Optional: without ssh, a key Gerrit accepts or the *Stream Events* capability, `ger` polls exactly as before. An event only narrows the **trust window** — the cached rows of the change it names are dropped — and never puts data into the cache (ADR-0012).
 _Avoid_: notifications, webhooks, push updates, live mode
 
 **Activity sequence**:

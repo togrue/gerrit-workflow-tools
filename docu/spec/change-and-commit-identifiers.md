@@ -1,14 +1,13 @@
-# Expected behavior: identifying changes & commits
+# Identifying changes & commits
 
 |  |  |
 |--|--|
 | **Status** | **Implemented** |
 | **Audience** | Users, contributors, and AI agents driving `ger` |
 
-This document describes how `ger` **should** behave when the user (or an agent)
+This document describes how `ger` behaves when the user (or an agent)
 points a command at "a change" or "a commit". It is written from the user's
-point of view first; implementation notes are secondary. Remaining gaps (e.g.
-[`ger assign`](commands/assign.md)) are called out explicitly.
+point of view first; implementation notes are secondary.
 
 The guiding goals:
 
@@ -43,7 +42,7 @@ Not every input yields both. `HEAD~2` is a local commit that may or may not be o
 Gerrit; `change:120045` is a Gerrit change that may or may not be checked out
 locally. Commands use whichever side they need and report clearly when the other
 side is missing (e.g. `ger show change:120045` prints the server view even with
-no local commit, exactly as it does today for a Change-Id-only argument).
+no local commit, as it does for a Change-Id-only argument).
 
 ### 1.1 Identifier kinds
 
@@ -72,27 +71,25 @@ and sibling notes, `ger resolve`, the candidates of an ambiguity error. It is sh
 dense row and is accepted back by every command that takes a changeish (`change_label` in
 `core/stack/changeish.py` writes it). `--json` keeps the plain number.
 
-### 1.2 Prefix scheme (recommended)
+### 1.2 Prefix scheme
 
 | Prefix | Meaning | Notes |
 |--------|---------|-------|
 | `change:<n>` | Gerrit change number | Canonical. Mirrors Gerrit's own query language, so it reads naturally and is familiar to AI models trained on Gerrit docs. |
-| `cl:<n>` | alias for `change:<n>` | Short form for interactive use ("changelist"). Optional. |
+| `cl:<n>` | alias for `change:<n>` | Short form for interactive use ("changelist"). |
 | `#<n>` | alias for `change:<n>` | How Gerrit's UI and many tools print a change. Quote it in a shell: an unquoted `#` starts a comment. |
 | `c<n>` (no colon) | `change:<n>` unless a commit has that name | How `ger` prints a change ([§1.1.1](#111-how-ger-prints-a-change-c120045)). |
 | `q:<query>` | Raw Gerrit search | Power/agent use. Must resolve to a single change unless the command is inherently multi-result: several matches exit non-zero and list each as `cN (triplet, status)`, none exits non-zero (`resolution.single_query_match`). |
 | `rev:<gitrev>` / `git:<gitrev>` | Force git interpretation | Escape hatch for the rare case where a ref name collides with a prefix or looks like a Change-Id. |
 
 Triplets, Change-Ids, `refs/changes/…`, and URLs are **self-identifying** and need
-no prefix — their shape is unambiguous.
+no prefix — their shape is unambiguous. Prefixes are matched case-insensitively
+and win over shape (`core/stack/changeish.parse`), so `rev:120045` is a git revision and
+`change:120045` a change number.
 
-> **Design note — the one open decision.** The `:` sigil (`change:`, `q:`) is
-> chosen because it is shell-safe (no quoting needed in bash/zsh/PowerShell),
-> matches Gerrit's query grammar, and is unambiguous against git revs (git refs
-> can't contain `:` in a bare token here). Alternatives considered: `#120045`
-> (needs shell quoting), `!120045` (bash history expansion), `@120045` (reads as
-> a git reflog-ish token). If a different sigil is preferred, only this table and
-> the parser change; the rest of the behavior is unaffected.
+Why `:`: it needs no quoting in bash, zsh or PowerShell, matches Gerrit's query grammar,
+and cannot be part of a bare git rev here. `#120045` is accepted too, but needs shell
+quoting; `!120045` would trigger bash history expansion, and `@120045` reads like a reflog token.
 
 ---
 
@@ -103,11 +100,12 @@ it as follows.
 
 ### 2.1 Classify
 
-1. Has an explicit prefix (`change:`, `cl:`, `q:`, `rev:`, `git:`) → that kind, no
+1. Has an explicit prefix (`rev:`, `git:`, `change:`, `cl:`, `#`, `q:`) → that kind, no
    guessing.
 2. Starts with a URL scheme (`http://`, `https://`) or is a `refs/changes/…` ref →
    parse out the change number / patch set.
-3. Contains `~` → **triplet**.
+3. Is `project~branch~Change-Id` with all three parts present and a valid Change-Id →
+   **triplet**. Anything else with a `~` reads on, and ends as a git revision (`HEAD~2`).
 4. Matches `^[iI][0-9a-fA-F]{40}$` → **Change-Id**.
 5. Matches `^[iI][0-9a-fA-F]{4,39}$` → **Change-Id prefix**: the one **local stack** commit whose
    Change-Id starts with it (either case), which then resolves as that commit's git rev would. Two
@@ -131,8 +129,9 @@ it as follows.
   `ger review CHANGEISH` and every `--change` option (`ger comment`, `ger reply`,
   `ger review --vote`) — a bare integer **is** the change number: nobody checks out or
   reviews a commit by an all-digit SHA, and neither is `c<n>`: git is not asked. One
-  rule decides it, `changeish.as_change_only`: `gerrit_patchset.resolve_change` applies it to
-  the positionals, `cli.args.add_change_option` to every `--change`.
+  rule decides it, `changeish.as_change_only`: `core/gerrit/patchset.resolve_change` applies it to
+  the positionals, `cli.args.add_change_option` to every `--change`, and `ger reply --publish`
+  to the changes it names.
   Every command's help says which of the two its argument is, from one shared wording
   (`cli.args.changeish_help`).
 - **Not found reads the same everywhere**: `cannot resolve '<input>': <what is missing>`, with
@@ -168,8 +167,10 @@ Resolved by `resolve_stack_context()` in `core/gerrit/stack_context.py`
 [Configuration.md](../Configuration.md#change-identity-triplet-resolution).
 
 When the stack context cannot be resolved (no project, or no target branch), a
-command that *needs* it fails with the same actionable error as `ger push`
-("set upstream …" / "configure `ger.project`") — never a silent wrong pick.
+command that *needs* it fails with an actionable error ("set `ger.project` …" /
+"Set upstream to a branch on `origin` …, or configure `branch.<name>.gerTarget`") — never a
+silent wrong pick. A branch with no upstream at all is asked for one on a terminal
+([SPEC § A missing upstream](../SPEC.md#a-missing-upstream)).
 
 ---
 
@@ -178,12 +179,12 @@ command that *needs* it fails with the same actionable error as `ger push`
 **Problem:** the same `Change-Id: I…` footer can appear on changes targeting
 different branches (e.g. a change cherry-picked from `main` to a release branch).
 A bare `Change-Id` therefore is **not** a unique Gerrit key. The shared resolver
-in `core/gerrit/stack_context.py` selects among matches using stack context.
+(`core/gerrit/narrowing.py`) selects among matches using the stack context.
 Stack overlay **batch-fetches** by Change-Id (optionally project-scoped) and keys
 the disk cache by triplet / `ChangeInfo.id`, never collapsing multiple matches
 silently.
 
-### 3.1 Expected behavior
+### 3.1 Behavior
 
 When a bare Change-Id (typed directly, or read from a local commit's footer)
 matches **more than one** open Gerrit change:
@@ -211,7 +212,7 @@ matches **more than one** open Gerrit change:
    candidates** (each with its number and triplet) so the next invocation can be
    exact. This is a resolution error (a non-zero exit), not a silent pick:
 
-   > `error: ambiguous Change-Id: matches changes on other branches (not 'main'): c120045 (proj~release-2.1~I8f3c…, NEW), c119870 (proj~release-2.0~I8f3c…, NEW). Name one by its number or triplet`
+   > `error: ambiguous Change-Id: 2 open changes on branch 'main': c120045 (proj~main~I8f3c…, NEW), c120051 (proj~main~I8f3c…, NEW). Name one by its number or triplet`
 4. **None on the target branch?** If the Change-Id matches only changes on *other*
    branches:
    - **Read-only overlay** commands (`ger log`, `ger show HEAD`) treat the local
@@ -220,7 +221,10 @@ matches **more than one** open Gerrit change:
      elsewhere.
    - **Explicitly targeted** commands (`ger show I…`) report the change(s) found on
      other branches transparently, and if there is exactly one, use it while noting
-     the branch mismatch. If several, list them.
+     the branch mismatch (`selected_reason: "branch-mismatch"`). If several, they
+     fail and list them:
+
+     > `error: ambiguous Change-Id: matches changes on other branches (not 'main'): c120045 (proj~release-2.1~I8f3c…, NEW), c119870 (proj~release-2.0~I8f3c…, NEW). Name one by its number or triplet`
 
 ### 3.2 Principles
 
@@ -247,19 +251,19 @@ matches **more than one** open Gerrit change:
 
 ---
 
-## 4. Per-command expectations
+## 4. Per-command behavior
 
 All commands share the changeish grammar. Command-specific notes:
 
-| Command | Target arg today | Expected changeish behavior |
+| Command | Target arg | Changeish behavior |
 |---------|------------------|-----------------------------|
-| [`ger log`](commands/log.md) | `REV_RANGE` | Enrich each local commit against the change **on the target branch** (triplet-resolved). A duplicate Change-Id on another branch is ignored for status; may surface as a note. |
+| [`ger log`](commands/log.md) | `REV_RANGE` | Enrich each local commit against the change **on the target branch** (triplet-resolved). A duplicate Change-Id on another branch is ignored for status and surfaces as a resolution note (`resolution_note` per commit in `--json`). |
 | [`ger show`](commands/show.md) | `REV` | Full changeish. Resolves local commit + one Gerrit change; applies §3 when the arg is a bare Change-Id. `--json` includes the `resolution` block ([§5](#5-machine-readable-resolution-for-automation)). |
 | [`ger push`](commands/push.md) | `REV` (until-boundary) | Pushes to `refs/for/<target>`; the target branch is authoritative, so pushed changes are inherently target-scoped. Local Change-Id validation from `ger change-id --check` remains a **local-git** check. |
 | [`ger fix`](commands/fix.md) | `REF_OR_CHANGE` | Full changeish → the stack commit carrying that change's Change-Id, never fetched ([ADR-0003](../adr/0003-ger-fix-targets-the-local-stack.md)); as `ger edit` for a **sibling** on another branch. |
 | [`ger edit`](commands/edit.md) / `reword` | `REV` in stack | Changeish restricted to the local stack; resolves to one stack commit. Change numbers/triplets map to the stack commit sharing that Change-Id, else error — also for a **sibling** on another branch, with a note that the commit targets the push branch. |
 | [`ger rebase`](commands/rebase.md) | `REV` base | Changeish for the base commit; enrichment uses target-branch resolution. |
-| [`ger assign`](commands/assign.md) *(planned)* | `<targets>` | Accepts one or many changeishes (or the implicit stack). Mutations act on **resolved triplets**, so each target is unambiguous before any REST write. |
+| [`ger reply`](commands/reply.md) | `CHAIN`, `--change` | `--change` takes a full changeish and scopes the chain lookup to that change; without it a chain is looked up across every change of the local stack. |
 | [`ger sha`](commands/sha-change-id.md) | `<change-id>` | Stays **local-git only**: Change-Id → local SHA. A duplicate **in local history** exits non-zero with its own message, distinct from Gerrit-side ambiguity. |
 
 ### 4.1 Helper: `ger resolve`
@@ -281,8 +285,10 @@ nothing else.
 
 ## 5. Machine-readable resolution (for automation)
 
-Every command that resolves a changeish exposes, under `--json`, a `resolution`
-object so an agent never has to scrape human text:
+`ger show`, `ger fix` and `ger resolve` expose, under `--json`, a `resolution`
+object so an agent never has to scrape human text. `ger log --json` carries the
+`stack` object and a per-commit `resolution_note` instead; `ger push` and `ger edit`
+emit no `resolution` block.
 
 ```json
 {
@@ -308,9 +314,11 @@ object so an agent never has to scrape human text:
 
 - `kind` — one of `git-rev`, `change-id`, `change-id-prefix`, `triplet`, `change-number`,
   `change-ref`, `url`, `query`.
-- `selected_reason` — `unique`, `target-branch`, `prefer-open`, or `explicit`.
-- `ambiguous` — `true` whenever more than one Gerrit change matched the input,
-  even if one was ultimately selected. Agents can gate on this.
+- `selected_reason` — `unique`, `target-branch`, `prefer-open`, or `branch-mismatch` (an explicitly
+  named Change-Id whose one change is on another branch than the push branch).
+- `ambiguous` — `true` whenever the pick was not `unique`: more than one Gerrit change matched
+  the input (even if one was ultimately selected), or the one match is a `branch-mismatch`.
+  Agents can gate on this.
 - `alternatives` — every other match, fully qualified, so the agent can re-issue
   an exact request.
 - `local_sha` — present when the changeish maps to a commit in the working repo: the commit a
@@ -363,16 +371,6 @@ Read before "simplifying" the resolution rules.
 | Ambiguity is always an error. | **Prefer the target-branch change, transparently**, and error only when still ambiguous after narrowing. Nothing is ever collapsed *silently*. |
 | No disambiguation beyond exact input. | Still no *SHA* heuristics, but **branch-aware** narrowing (target branch, prefer-open) is in scope — it is the main usability win. |
 | Resolve a bare Change-Id globally. | A bare Change-Id is a search term scoped by the **stack context**; the result is reported, never hidden. |
-
----
-
-## 8. Remaining gaps
-
-| Area | Status |
-|------|--------|
-| [`ger assign`](commands/assign.md) | Planned — not in `cli/main.py` yet |
-| [`ger reply`](commands/reply.md) | Partial — `--change` takes a full changeish; a bare comment id is looked up across the local stack |
-| Full `resolution` JSON block on every resolving command | Implemented on `ger show`, `ger fix`, and `ger resolve`; `ger log` emits `stack` + per-commit `resolution_note`; `ger push` / `ger edit` do not emit the §5 block |
 
 ---
 

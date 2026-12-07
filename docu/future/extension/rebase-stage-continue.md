@@ -1,0 +1,41 @@
+# Stage and Continue during a rebase; the message at an edit stop
+
+| | |
+|--|--|
+| **Status** | Partial, see each section. Done: Continue / Abort / Skip on the *Local stack* banner and in the Change view, saving editor-only edits first when asked (`vscode/src/rebase.ts`, `vscode/src/staleDiffs.ts`); the commit you stand on diffs against the real file (43) |
+| **Today** | [vscode/README.md](../../../vscode/README.md) (*Local stack*, during a rebase), [spec/commands/rebase.md](../../spec/commands/rebase.md) |
+
+Issues 132 and 131.
+
+## Stage, then Continue (132)
+
+Today the files are staged in a terminal (`git add`) before Continue; `ger rebase --continue`
+refuses over unstaged changes and says which (`unstaged_refusal` in
+`core/rewrite/rebase_next_step.py`). Core already tells what an edit stop holds that Continue
+amends in from what it would not, a submodule's state left out (`stop_changes` in
+`core/rewrite/rebase_state.py`).
+
+- **Continue amends what changed since the stop.** Stage, by default, only what changed since
+  the rebase stopped at the commit, by explicit paths.
+- **Never `git add -u`:** it stages the gitlinks of submodules whose work tree was not updated to
+  the commit at the stop, which silently reverts the commit's submodule bump. A rebase does not
+  update submodules, so the work tree looks changed even where nobody touched them.
+- **Before Continue, an overview** of the files and how many lines each changed, with a way to
+  cancel. Not a detour through VS Code's Source Control view: switching panels at every stop is
+  the context switch this removes.
+- **The rebase buttons stay in view**, pinned above the list, when the stack is longer than the
+  view.
+
+Needs from core: the changes since the stop, and staging by path, served.
+
+## The commit message at an edit stop (131)
+
+The Change view rewords a commit of the local stack with no rebase (`POST /stack/reword`,
+`core/rewrite/reword.py`), but refuses while a rebase is underway. At an edit stop the message
+should be editable too, amended together with the code when the rebase continues.
+
+A configurable line-length limit (subject and body may differ), shown as a ruler and a warning
+on lines that are too long. Possibly a formatter that rewraps the body to it, keeping the
+subject, footers such as `Change-Id:` and code blocks intact.
+
+Needs from core: a reword at an edit stop (the message amended with the code on Continue).

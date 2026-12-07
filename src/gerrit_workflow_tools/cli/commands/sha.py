@@ -3,6 +3,7 @@
 
 USAGE
     ger sha [--range REV_RANGE] [--all] [--short | --subject] [--json | --ai] CHANGE_ID
+    ger sha --first-attention | -n/--next-attention [CHANGEISH]
 
 DESCRIPTION
     Searches commits in the selected revision range for a commit message footer
@@ -17,7 +18,6 @@ OPTIONS
         Git revision range to search, e.g.
             origin/main..HEAD
             main@{upstream}..HEAD
-            HEAD@{gerrit-branch}..HEAD
 
     --all
         Search all commits reachable from any ref in the repository.
@@ -37,11 +37,13 @@ OPTIONS
 DEFAULT RANGE
     If --range is omitted, ger sha searches the local stack: upstream..HEAD of the
     working branch, first parents only (core.stack.local_stack.get_stack_snapshot, as ger log).
+    A branch without an upstream asks for one on a terminal.
 
 EXIT STATUS
-    The codes every ger command shares (cli_common.ExitCode, docu/spec/exit-codes.md):
-    0 one match, 2 (USAGE) an invalid Change-Id, 3 (NOT_FOUND) no matching commit,
-    8 (DUPLICATE_CHANGE_ID) several matching commits (all printed under --all).
+    The codes every ger command shares (cli.common.ExitCode, docu/spec/exit-codes.md):
+    0 one match, 1 (REFUSED) the upstream prompt declined, 2 (USAGE) an invalid Change-Id,
+    3 (NOT_FOUND) no matching commit, 8 (DUPLICATE_CHANGE_ID) several matching commits
+    (all printed under --all), 10 (NO_EDIT_ATTENTION) no commit needs edit attention.
 """
 
 from __future__ import annotations

@@ -30,7 +30,8 @@ labelled `rules-review`; with none, the last 50 commits.
 
 ## Output
 
-One GitHub issue labelled `rules-review`, titled with the date and the commit range. One
+One GitHub issue labelled `rules-review` (the repository has no such label yet: the first review
+creates it), titled with the date and the commit range. One
 section per finding: the files, what rule it breaks, and the smallest fix. No findings is a
 result too: say so in the issue and close it. Do not fix anything in the review itself; the
 fixes are ordinary changes.

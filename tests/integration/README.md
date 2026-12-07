@@ -26,12 +26,13 @@ Unit tests (`pytest` with default config) **ignore** this directory; run integra
 | `test_16_rewrite_and_repush.py` | `ger push REV`, then the rest, then nothing to push; `ger fix` / `ger reword` / `ger edit` round trip renews only the touched change and those above, Change-Ids kept; a chain reworked with `ger rebase` / `ger edit` (reordered, squashed with `fixup` or `squash`, split, amended at its lowest commit) and pushed again: a new patchset exactly where a commit changed, Gerrit's relation chain in the local order with no member *NOT CURRENT*, `ger log --json` linked to each change; a squashed-away change stays open, `ger push` does not mention it, and Gerrit still lists it in lower members' relation chains; which Change-Id survives a `squash`; a partial push after amending the lowest commit leaves the chain *NOT CURRENT* (commits above `newer` in `ger log`) until the rest is pushed |
 | `test_17_gerrit_failures.py` | Wrong token (HTTP 401) and an unreachable host for `ger log`, `ger show`, `ger edit -n`, `ger push --dry-run`: one line, non-zero exit (push preview: one warning, exit 0), local state shown |
 | `test_18_serve.py` | `ger serve` `/stack` and `/overview` agree with `ger log --json`; the outgoing chain comes from Gerrit's relation data |
+| `test_19_event_stream.py` | Gerrit's event stream over real ssh (above) |
 | `test_20_suggested_edits.py` | A comment with a ```` ```suggestion ```` block (the stored CommentInfo shape too), and one with `fix_suggestions` (needs the container's experiment flag), posted over REST, in `ger show --json` and human output |
 | `test_reviewer_strategies_rest.py` | `push` / `lazy` / `overwrite` reviewer strategies |
 
 ### Writing a test here
 
-Build on `integration_helpers.py` (`prepare_topic_repo`, `push_sibling_changes`, `ger_push`, `ger_json`, `log_commits_by_change_id`, `current_patchset`, `assert_gerrit_agrees` and `related_changes` for a pushed chain, REST actions such as `submit_change`, `publish_web_edit`, `rebase_change_on_gerrit`), `repo_builder.py` and `gerrit_seed.py` rather than copying setup. Every clone gets its own `ger.webUrl`, user and token from the fixtures; never rely on global git configuration. A module-scoped fixture that runs `ger` must set its own `XDG_CACHE_HOME` (the per-test one does not exist yet), as `test_14_cross_branch_siblings.py` and `test_17_gerrit_failures.py` do. After changing state on Gerrit over REST, call `force_zero_change_trust_window(monkeypatch)` so `ger` does not answer from its cache.
+Build on `integration_helpers.py` (`prepare_topic_repo`, `push_sibling_changes`, `ger_push`, `ger_json`, `log_commits_by_change_id`, `current_patchset`, `assert_gerrit_agrees` and `related_changes` for a pushed chain, REST actions such as `submit_change`, `publish_web_edit`, `rebase_change_on_gerrit`), `repo_builder.py` and `gerrit_seed.py` rather than copying setup. Every clone gets its own `ger.webUrl`, user and token from the fixtures; never rely on global git configuration. A module-scoped fixture that runs `ger` must set its own `XDG_CACHE_HOME` (the per-test one does not exist yet), as `test_14_cross_branch_siblings.py` and `test_17_gerrit_failures.py` do. After changing state on Gerrit over REST, call `force_zero_change_trust_window(monkeypatch)` (from `tests/helpers.py`) so `ger` does not answer from its cache.
 
 ## Prerequisites
 
@@ -77,13 +78,12 @@ Resolve `lenovo-pc` (DNS or `hosts`). From the pytest machine: `docker -H ssh://
 
 ```bash
 uv sync --group integration
-uv run --group integration python scripts/run_integration.py
-# or:
 uv run --group integration pytest tests/integration -q
+# or: scripts/run_integration_tests.sh (the same, without -q)
 # Minimal smoke only (Docker up + HTTP /config/server/version; no project seeding):
 uv run --group integration pytest tests/integration/test_00_smoke_http.py -q
-# with keep:
-uv run --group integration python scripts/run_integration.py --keep
+# keep the container for the next run:
+GERRIT_IT_KEEP_CONTAINER=1 uv run --group integration pytest tests/integration -q
 ```
 
 Remote Docker host with local port forward (example):

@@ -2,12 +2,12 @@
 
 | | |
 |--|--|
-| **Status** | Implemented: [`ger ci`](commands/ci.md) and opt-in [`ger show --ci`](commands/show.md#ci-content). **Introduced findings** remain a follow-up. |
-| **Vocabulary** | [CONTEXT.md](../CONTEXT.md): **CI content provider**, **CI content**, **CI finding**, **introduced findings** (follow-up) |
+| **Status** | Implemented: [`ger ci`](commands/ci.md) and opt-in [`ger show --ci`](commands/show.md#ci-content). **Introduced findings** are computed only by `ger serve` (`GET /show` with `ci=1` and `stack=1` or `chain=1`: `ci_introduced` per commit) and the agent runbook (`GET /agent/runbook`), not by `ger ci` or `ger show`. |
+| **Vocabulary** | [CONTEXT.md](../CONTEXT.md): **CI content provider**, **CI content**, **CI finding**, **introduced findings** |
 | **Depends on** | Existing **CI links** / **CI strategy** ([gerrit-ci-strategies.md](../gerrit-ci-strategies.md)) |
 | **Modules** | `core/ci/content.py` (shapes, provider seam) · `core/ci/service.py` (fetch, credentials, policy) · `core/ci/store.py` · `core/ci/findings.py` and its finder modules · `core/ci/_log.py` · `core/ci/_paths.py` · `core/ci/_jenkins.py` · `core/ci/http.py` · `render/ci_content.py` |
 
-Goal: give a clear view of local + Gerrit state that includes *why* CI failed, so a human or agent can fix without hunting consoles. Expensive fetches stay off the default **Gerrit overlay** / `ger log` path.
+Purpose: a view of local + Gerrit state that includes *why* CI failed, so a human or agent can fix without hunting consoles. Expensive fetches stay off the default **Gerrit overlay** / `ger log` path.
 
 ---
 
@@ -36,9 +36,9 @@ Do not merge the layers: auth and console URL shape are host properties; link di
 
 **Not in the overlay.** Annotated stack / `ger log` keep names and links only. Content is a deliberate second hop.
 
-**Built-in Jenkins.** A built-in provider implements the seam for Jenkins consoles. It is a replaceable adapter (fetch + ordered finders), not a concept in the domain model and not entangled with core types beyond **CI content** / **CI finding**. Custom providers may live under the existing `.ger/ci/` registry domain as an additional callable beside link extraction.
+**Built-in Jenkins.** A built-in provider implements the seam for Jenkins consoles. It is a replaceable adapter (fetch + ordered finders), not a concept in the domain model and not entangled with core types beyond **CI content** / **CI finding**. Custom providers live in the same `.ger/ci/registry.py` as custom link extraction.
 
-**Provider contract** (`CiContentProvider`): an object with `id`, `matches(url) -> bool`, `cache_key(url) -> str` and `fetch(link, ctx) -> CiFetched`. `ctx` carries the HTTP seam (`ctx.http.get_text(url, headers=…)`) and the host's credential. Export them as `CONTENT_PROVIDERS = [...]` from `.ger/ci/registry.py` (local tier, then global); they are tried in order before the built-in Jenkins provider. Every tier's list is used, since providers match by URL, not by `ger.project`. A provider that raises becomes an error on that link's provenance. Template: [gerrit-ci-strategies.md § CI content providers](../gerrit-ci-strategies.md#ci-content-providers). Copyable example: [`example/hooks/ci/`](../../example/hooks/ci/).
+**Provider contract** (`CiContentProvider`): an object with `id`, `matches(url) -> bool`, `cache_key(url) -> str` and `fetch(link, ctx) -> CiFetched`. Only `matches` and `fetch` are required: an entry without them is skipped with a warning; without `id` the class name is used, without `cache_key` the URL. `ctx` carries the HTTP seam (`ctx.http.get_text(url, headers=…)`) and the host's credential. Export them as `CONTENT_PROVIDERS = [...]` from `.ger/ci/registry.py` (local tier, then global); they are tried in order before the built-in Jenkins provider. Every tier's list is used, since providers match by URL, not by `ger.project`. A provider that raises becomes an error on that link's provenance. Template: [gerrit-ci-strategies.md § CI content providers](../gerrit-ci-strategies.md#ci-content-providers). Copyable example: [`example/hooks/ci/`](../../example/hooks/ci/).
 
 The built-in Jenkins provider claims any `…/job/<name>[/job/<name>…]/<build>/…` URL, reads `api/json` (running? display name) and `consoleText`, both at once.
 
@@ -105,7 +105,7 @@ npm, Maven, Gradle, sbt, Ninja and Make mostly *wrap* another tool: the finding 
 
 **Line prefixes.** What a CI system puts in front of a tool's output is removed once, before any finder runs: ANSI escapes, Jenkins timestamper prefixes, the `[branch]` tag of a parallel pipeline stage, Docker BuildKit's `#12 3.4` step prefix. Maven and sbt lines are also found behind any text a wrapper put before their level tag. A build tool's own level tag (Maven's `[ERROR]`, sbt's `[error]`) stays, because it is the only severity those lines carry.
 
-`find_ci_findings(text)` is public so custom providers can reuse the finders. `fingerprint` hashes tool, kind, path and message (no line numbers, no severity): the key **introduced findings** compare on.
+`find_ci_findings(text)` is public so custom providers can reuse the finders. `fingerprint` hashes tool, kind, path and message (no line numbers, no severity): the key **introduced findings** compare on (`introduced_fingerprints` in `core/ci/content.py`).
 
 ### Severity
 
@@ -141,7 +141,7 @@ Fetched logs can be megabytes; the Gerrit ChangeInfo cache is the wrong store.
 1. The provider returns a **cache verdict** on the result: `none` | `findings` | `body`, plus a stable cache key (usually the final URL).
 2. **Core** enforces policy: separate CI-content store, size budget / LRU, max body size to retain.
 3. Typical finished Jenkins `…/job/…/<n>/console`: immutable → cache **findings**; cache **body** only when the verdict allows it *and* the body is under the size cap.
-4. In-progress or floating "latest build" URLs → `none` (or findings-only if the provider can defend it).
+4. In-progress or floating "latest build" URLs, a build whose state could not be read, or a truncated log → `none` (built-in Jenkins: `body` only for a numbered build that has finished, with the whole log).
 
 Provider decides *whether the response is safe to reuse*; core decides *whether we can afford to keep it*.
 
@@ -154,8 +154,6 @@ As built: one JSON file per entry under `~/.cache/ger/<host>/ci_content/`, keyed
 Host-map style, not a single global Jenkins token key:
 
 - `ger.ciCredential.<host>` = secret used by providers that match that host
-
-(Migration from an ad-hoc `gerrit.jenkinstoken` in a personal git config is a setup detail, not a public key name.)
 
 The host is the link URL's hostname, lowercase and without port: `git config ger.ciCredential.ci.example.org bot:apitoken`. `user:token` is sent as HTTP Basic (Jenkins API tokens), anything else as a Bearer token. The secret goes to that server only: a redirect to another scheme, host or port is followed without it.
 
@@ -175,10 +173,10 @@ ger ci [options] [CHANGEISH…]
 | Full log | `--full` (or `-v` for a capped tail + findings; `--full` streams the entire body for agent search) |
 | Machine / AI | `--json` is the contract; human and `--ai` markdown are projections |
 | Multiple links | Fetch all; group by label |
-| Fetch failure | **Hard** — non-zero if any selected link cannot be fetched/parsed when content was required |
+| Fetch failure | **Hard** — non-zero if any link cannot be fetched or parsed, after printing every result |
 | Targets | Changeish list or ranges, `--stack`; default `HEAD` (same resolution as `ger show`) |
 
-`--full` may stream past a body cache miss; it must not force megabyte bodies into `ger show`.
+`--full` and `-v` refetch a log whose body the store did not keep. `ger show` never carries a body.
 
 ---
 
@@ -200,18 +198,17 @@ ger ci [options] [CHANGEISH…]
 
 - **JSON findings** are the stable contract for agents (`ger ci --json`; `ger show --json` when CI content is on).
 - Markdown / human text: change identity → findings grouped by label → optional short excerpt only where a command already includes body.
-- Agents that need to grep the raw log use `ger ci --full` (stdout; a `-o path` may follow), not `ger show`.
+- Agents that need to grep the raw log use `ger ci --full` (stdout), not `ger show`.
 
 ---
 
-## Out of scope (this slice)
+## Not covered
 
 | Item | Notes |
 |------|-------|
 | Default overlay / `ger log` fetching | Too expensive |
-| **Introduced findings** | Documented follow-up: compare findings to the parent change for richer edit-attention stops |
-| Attention / `ger edit` stop changes | Still Verified / Checks-based until introduced findings exist |
-| Project-keyed provider matching | Host/pattern for v1; revisit if the same host needs different *fetch* behaviour per project (parse diversity is handled by finders, not by project keys) |
+| Attention / `ger edit` stops | Verified / Checks-based; CI content and introduced findings do not change them |
+| Project-keyed provider matching | Providers match by URL host/pattern only (parse diversity is handled by finders, not by project keys) |
 
 ---
 
@@ -222,7 +219,7 @@ ger ci [options] [CHANGEISH…]
 3. `ger show` attaches findings only
 4. `ger ci`: findings by default; body on `-v` / `--full`
 5. One result: provenance + findings + optional body
-6. Match providers by URL host/pattern (v1)
+6. Match providers by URL host/pattern
 7. Extend `.ger/ci/`; built-in Jenkins behind the seam
 8. Multiple links: fetch all, group by label
 9. Findings uncapped in practice; body capped; `--full` escape hatch
@@ -231,7 +228,7 @@ ger ci [options] [CHANGEISH…]
 12. Provider cache verdict; core size budget / separate store
 13. Ordered finders inside the built-in provider
 14. JSON findings as the AI contract
-15. Only `ger ci` + `ger show` for now; introduced findings as follow-up
+15. CLI entry points are `ger ci` and `ger show`
 
 ---
 
@@ -240,6 +237,7 @@ ger ci [options] [CHANGEISH…]
 - [gerrit-ci-strategies.md](../gerrit-ci-strategies.md) — **CI links** today
 - [`example/hooks/ci/`](../../example/hooks/ci/) — copyable custom strategy + content provider
 - [spec/commands/show.md](commands/show.md) — current `ger show`
-- [SPEC.md](../SPEC.md) — command registry / planned commands
+- [SPEC.md](../SPEC.md) — command registry
 - [commands/ci.md](commands/ci.md) — `ger ci` options, output, exit codes
 - [tests/ci-bench/README.md](../../tests/ci-bench/README.md) — Jenkins bench for the built-in provider
+- [future/ci/](../future/ci/README.md): introduced findings in the CLI and in attention

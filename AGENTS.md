@@ -141,7 +141,9 @@ Copies drift silently when each is only tested against itself.
 
 Docs change in the same commit as the code they describe. When you rename or delete a
 symbol, search `docu/` (its `CONTEXT.md` included) and this file for it. When code and spec disagree,
-one of them is wrong: fix it. Record a decision that would otherwise be re-litigated as
+one of them is wrong: fix it. Docs outside `docu/future/` describe only what the code does
+today; a plan or idea goes into [docu/future/](docu/future/README.md) as a topic file in its
+category, and the topic file is deleted when it ships. Record a decision that would otherwise be re-litigated as
 an ADR.
 
 ## Where the answers are
@@ -152,6 +154,7 @@ an ADR.
 | Which module owns this concept? | [architecture.md § Module catalog](docu/architecture.md#module-catalog) |
 | What is still duplicated? | [architecture.md § Consolidation backlog](docu/architecture.md#consolidation-backlog) |
 | How should this command behave? | [docu/SPEC.md](docu/SPEC.md), [docu/spec/commands/](docu/spec/commands/) |
+| Where should this go next? Is it planned? | [docu/future/](docu/future/README.md). Ideas only, not current behaviour |
 | Why is it done this odd way? | [docu/adr/](docu/adr/). Read before "simplifying" |
 | What does Gerrit's API return? | [Gerrit REST API](https://gerrit-review.googlesource.com/Documentation/rest-api.html) |
 | Which git config keys exist? | [docu/Configuration.md](docu/Configuration.md) |

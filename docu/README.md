@@ -38,6 +38,7 @@ Then read **[Reading-ger-log.md](Reading-ger-log.md)** to interpret daily `ger l
 | [spec/commands/](spec/commands/) | One spec per shipped `ger` command |
 | [spec/commands/serve.md](spec/commands/serve.md) | `ger serve`: the local HTTP service behind the VS Code extension in `vscode/` |
 | [spec/ci-content.md](spec/ci-content.md) | Design: **CI content** behind **CI links** (`ger ci`, opt-in `ger show --ci`) |
+| [future/](future/README.md) | **Not built yet**: agreed designs, ideas and open questions. Everything else here describes the code as it is |
 | [gerrit-ci-strategies.md](gerrit-ci-strategies.md) | Custom **CI strategies** / **CI content providers**; copyable samples in [`example/hooks/`](../example/hooks/) |
 
 When docs and code disagree, fix the code or update the spec — see [SPEC.md](SPEC.md).
