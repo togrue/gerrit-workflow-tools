@@ -14,7 +14,7 @@
 
 import { randomInt } from "node:crypto";
 
-import { AHEAD_WORDS, DISCARD, LOADING, MODES, MODE_ICONS, SIDE_WORDS, NOTHING_SHOWN, NOT_FILES, NO_CI_LINK, OUTDATED_WORDS, READ_ONLY, STOPPED_WORDS, YOURS } from "./changeRows";
+import { AHEAD_WORDS, COMMIT_MSG, DISCARD, LOADING, MESSAGE_ROW, MODES, MODE_ICONS, SIDE_WORDS, NOTHING_SHOWN, NOT_FILES, NO_CI_LINK, OUTDATED_WORDS, READ_ONLY, STOPPED_WORDS, YOURS } from "./changeRows";
 import { Names, Random } from "./fakes";
 import { ATTENTION_ICONS, FILE_STATES, PROGRESS_ORDER, PROGRESS_WORDS, REASON_WORDS } from "./format";
 import { SECTION_TITLES, TREE_WORDS } from "./chainRows";
@@ -237,8 +237,8 @@ const STACK: Shape = {
   movable: KEEP,
 };
 
-/** `Local commit 1a2b3c4`, `Patchset 3 (current)`, `Base commit`: a side From or To names. A patchset's number says how many there were, as a count does. */
-const SIDE_LABEL = around(/Local commit ([0-9a-f]+)/, (names, sha) => `Local commit ${names.hex(sha)}`, ours([new RegExp(`Patchset ${PATCHSET}( \\((current|you reviewed it|current, you reviewed it)\\))?`), ...Object.values(SIDE_WORDS).filter((words) => typeof words === "string"), new RegExp(`Gerrit's patchset ${PATCHSET} \\(current\\)`)]));
+/** `Local 1a2b3c4`, `PS 3 · current`, `Base`: a side From or To names. A patchset's number says how many there were, as a count does. */
+const SIDE_LABEL = around(/Local ([0-9a-f]+)/, (names, sha) => `Local ${names.hex(sha)}`, ours([new RegExp(`PS ${PATCHSET}( · (current|you reviewed|current, you reviewed))?`), ...Object.values(SIDE_WORDS).filter((words) => typeof words === "string")]));
 const SIDE = ours([new RegExp(`base|local|current|reviewed|${PATCHSET}`)]);
 const PICKER: Shape = { options: [{ value: SIDE, label: SIDE_LABEL, disabled: KEEP }], selected: SIDE };
 const MODE = ours(Object.keys(MODES));
@@ -284,7 +284,7 @@ const CHANGE: Shape = {
     actions: ACTIONS,
   },
   conflicts: { summary: ours([new RegExp(`${COUNT} files?`)]), rows: [CONFLICT_ROW] },
-  message: { key: KEY, text: TEXT, changeId: FOOTER_CHANGE_ID, author: PERSON, readOnly: READ_ONLY_WORDS, plain: KEEP },
+  message: { key: KEY, text: TEXT, changeId: FOOTER_CHANGE_ID, author: PERSON, authorEmail: PERSON, readOnly: READ_ONLY_WORDS, plain: KEEP },
   compare: {
     from: PICKER,
     to: PICKER,
@@ -331,6 +331,16 @@ const CHANGE: Shape = {
       "What changed after the patchset you last voted or commented on.",
       "What changed from the version under From to the one under To.",
     ]),
+    /** The commit message's row: all ours but its counts. */
+    message: {
+      path: ours([COMMIT_MSG]),
+      name: ours([MESSAGE_ROW.name]),
+      dir: ours([""]),
+      state: ours(Object.values(FILE_STATES)),
+      added: KEEP,
+      deleted: KEEP,
+      tooltip: ours([MESSAGE_ROW.modified]),
+    },
     rows: [
       {
         path: PATH,

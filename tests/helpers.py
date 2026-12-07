@@ -47,8 +47,8 @@ def force_zero_change_trust_window(monkeypatch: pytest.MonkeyPatch) -> None:
     orig_init = GerritService.__init__
 
     def _init(self: Any, *args: Any, **kwargs: Any) -> None:
-        kwargs["trust_window_seconds"] = 0
         orig_init(self, *args, **kwargs)
+        self.trust_window_seconds = 0
 
     monkeypatch.setattr(GerritService, "__init__", _init)
 

@@ -9,7 +9,7 @@ import * as vscode from "vscode";
 
 import { CommentChain, Diff, FileChange, GerClient, Patchsets, ShownCommit } from "./api";
 import { ChangeDetail, ciRevs, sameChange, stoppedHere } from "./changeLoad";
-import { ChangeVm, CiView, From, MODES, Mode, NOTHING_SHOWN, NOT_FILES, READ_ONLY, Sides, Version, changeHeading, changeLines, changeVm, fitSides, isYours, modeSides } from "./changeRows";
+import { COMMIT_MSG, ChangeVm, CiView, From, MODES, Mode, NOTHING_SHOWN, NOT_FILES, READ_ONLY, Sides, Version, changeHeading, changeLines, changeVm, fitSides, isYours, modeSides } from "./changeRows";
 import { fileUri, openDiff } from "./diffTabs";
 import { ChangeTarget, Model, describeError } from "./model";
 import { openConflict } from "./rebase";
@@ -22,6 +22,12 @@ import { Message, WebView } from "./webview";
 export interface ThreadArg {
   kind: "thread";
   chain: CommentChain;
+}
+
+/** What a diff tab's title says is compared: the two patchsets (or local), else the commit. */
+function diffRange(diff: Diff): string {
+  const to = diff.since?.to_patch_set ?? (diff.local_commit ? "local" : diff.since?.current_patch_set);
+  return diff.since ? `patchset ${diff.since.patch_set} ↔ ${to}` : diff.commit.slice(0, 8);
 }
 
 /** Where the default mode is remembered (`globalState`): it is yours, whatever the repository. */
@@ -183,8 +189,10 @@ export class ChangeView extends WebView<ChangeVm> {
 
   /**
    * Ask for the commit, its files and the review delta at once, and draw each as it comes: ger
-   * serve answers them one after the other, and the commit (message, files, comments) is asked
-   * first. An answer for a change selected before (`token` no longer current) is dropped.
+   * serve answers them one after the other. Your commit's message and files are git's: they are
+   * asked first and alone (`/diff`), so they show at once while Gerrit is slow or away, and
+   * `/show` (overlay, comments) follows. Anything else comes with the commit, in one request.
+   * An answer for a change selected before (`token` no longer current) is dropped.
    */
   private async load(target: ChangeTarget, token: number, signal: AbortSignal): Promise<void> {
     await vscode.window.withProgress({ location: { viewId: "ger.change" } }, async () => {
@@ -194,17 +202,9 @@ export class ChangeView extends WebView<ChangeVm> {
       } catch (error) {
         return this.fail(token, error);
       }
-      // The commit against its parent comes with the commit: one request, and ger serve resolves it once.
-      const together = !this.patchsetDiff(target);
-      const commit = this.fetchCommit(client, target, together, signal).then(
-        ([shown, files]) => {
-          if (this.detail.arrive(token, "commit", shown) && (!together || this.detail.arrive(token, "base", files))) {
-            this.offerNewComment();
-            this.render();
-          }
-        },
-        (error: unknown) => this.fail(token, error),
-      );
+      // Your commit's files first, alone; else the commit against its parent comes with the commit: one request, and ger serve resolves it once.
+      const gitFirst = Boolean(target.local) && this.version === "local";
+      const together = !gitFirst && !this.patchsetDiff(target);
       const base = together
         ? undefined
         : this.baseDiff(client, target, token, signal)
@@ -215,6 +215,15 @@ export class ChangeView extends WebView<ChangeVm> {
                 this.render();
               }
             });
+      const commit = this.fetchCommit(client, target, together, signal).then(
+        ([shown, files]) => {
+          if (this.detail.arrive(token, "commit", shown) && (!together || this.detail.arrive(token, "base", files))) {
+            this.offerNewComment();
+            this.render();
+          }
+        },
+        (error: unknown) => this.fail(token, error),
+      );
       const delta = this.deltaDiff(client, target, signal)
         .catch(() => undefined)
         .then((diff) => this.detail.arrive(token, "delta", diff) && this.render());
@@ -409,6 +418,8 @@ export class ChangeView extends WebView<ChangeVm> {
         const file = diff?.files[message.index as number];
         return file ? this.openDiff(file, diff) : undefined;
       }
+      case "messageDiff":
+        return this.openMessageDiff();
       case "fileComment": {
         const file = diff?.files[message.index as number];
         return file ? vscode.commands.executeCommand("ger.comment.file", file.path) : undefined;
@@ -566,10 +577,16 @@ export class ChangeView extends WebView<ChangeVm> {
       await vscode.commands.executeCommand("vscode.open", right);
       return;
     }
-    const to = diff.since?.to_patch_set ?? (diff.local_commit ? "local" : diff.since?.current_patch_set);
-    const range = diff.since ? `patchset ${diff.since.patch_set} ↔ ${to}` : diff.commit.slice(0, 8);
-    const title = `${path.posix.basename(file.path)} (${range})`;
+    const title = `${path.posix.basename(file.path)} (${diffRange(diff)})`;
     await openDiff(left, right, title, markOf(diff, this.model.stack, editable));
+  }
+
+  /** How the commit message changed between the two versions compared, as a file's diff opens. */
+  async openMessageDiff(diff: Diff | undefined = this.shownDiff()): Promise<void> {
+    if (!diff?.message_change || diff.base === null) {
+      return;
+    }
+    await openDiff(fileUri(diff.base, COMMIT_MSG), fileUri(diff.commit, COMMIT_MSG), `Commit message (${diffRange(diff)})`, undefined);
   }
 
   /** The document a path of the shown change lives in: your file for your local commit, the commit's otherwise. */

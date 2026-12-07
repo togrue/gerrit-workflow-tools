@@ -14,13 +14,13 @@ from typing import Any
 
 from gerrit_workflow_tools.core.gerrit.rest import printable_path
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
+from gerrit_workflow_tools.core.git.commit_diff import COMMIT_MSG
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.git.state import repo_toplevel
 from gerrit_workflow_tools.core.words import counted
 
 
 PATCHSET_LEVEL = "/PATCHSET_LEVEL"
-COMMIT_MSG = "/COMMIT_MSG"
 SPECIAL_PATHS = {PATCHSET_LEVEL: "Patchset-level comment", COMMIT_MSG: "Commit message", "/MERGE_LIST": "Merge list"}
 """Gerrit's paths for what is not a file, as a person reads them. A comment may start on the first two."""
 

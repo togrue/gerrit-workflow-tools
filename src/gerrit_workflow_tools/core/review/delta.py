@@ -16,7 +16,7 @@ from typing import Any, Literal
 
 from gerrit_workflow_tools.core.gerrit.patchset import fetch_patchset, resolve_change
 from gerrit_workflow_tools.core.gerrit.service import GerritService
-from gerrit_workflow_tools.core.git.commit_diff import FileChange, commit_diff, diff_between
+from gerrit_workflow_tools.core.git.commit_diff import COMMIT_MSG, FileChange, commit_diff, diff_between, file_text
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 
 
@@ -36,6 +36,8 @@ class ReviewDelta:
     rebased: bool = False
     """The two patchsets sit on different parents: :attr:`files` is narrowed to what either touched."""
     files: list[FileChange] = field(default_factory=list)
+    message: FileChange | None = None
+    """The commit message from :attr:`base` to :attr:`commit` as a file; ``None`` when it is the same."""
 
     @property
     def up_to_date(self) -> bool:
@@ -119,4 +121,7 @@ def load_review_delta(  # noqa: PLR0913
         if patchset is not None and commit_sha_or_none(cwd, patchset.commit) is None:
             fetch_patchset(cwd, remote, patchset)
     rebased, files = patchset_delta_files(cwd, old.commit, commit)
-    return replace(known, reviewed_patch_set=reviewed, base=old.commit, rebased=rebased, files=files)
+    message = FileChange.commit_message(
+        file_text(cwd, old.commit, COMMIT_MSG) or "", file_text(cwd, commit, COMMIT_MSG) or ""
+    )
+    return replace(known, reviewed_patch_set=reviewed, base=old.commit, rebased=rebased, files=files, message=message)

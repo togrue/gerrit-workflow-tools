@@ -717,7 +717,7 @@ Talking to Gerrit: the `GerritRest` seam over HTTP, `GerritService` with its tru
 | `core/gerrit/_direct_address.py` | `fetch_addressed_change`: the one ChangeInfo a triplet, change number, `refs/changes/…` ref, URL or query names; a 404 is "not found", any other Gerrit failure is Gerrit's |
 | `core/gerrit/event_source.py` | Where the **event stream** comes from: the `EventSource` seam, `SshEventSource` (the one place ssh runs), `discover_ssh_target` (host, port, user from what ger already knows) |
 | `core/gerrit/event_stream.py` | Following the **event stream**: `EventStream` (one reader, reconnect, capped backoff, `StreamStatus`), `parse_event`, and what an event means (`apply_event`: drop that change's cached rows, ADR-0012) |
-| `core/gerrit/http_rest.py` | `HttpGerritRest`, the seam over HTTP; every response is passed through `strip_terminal_controls` as it is parsed |
+| `core/gerrit/http_rest.py` | `HttpGerritRest`, the seam over HTTP; every response is passed through `strip_terminal_controls` as it is parsed. `Reachability`: a host that did not answer, per run or kept by `ger serve` and asked in the background |
 | `core/gerrit/narrowing.py` | Change-Id narrowing (spec §3.1): `narrow_matches`, `resolution_from_change_rows` — picking one of a Change-Id's changes by push branch, without contacting Gerrit |
 | `core/gerrit/patchset.py` | One Gerrit patchset: which one a changeish names (`resolve_change`, `resolve_patchset`, `GerritPatchset`), its `refs/changes/…` ref, fetching it |
 | `core/gerrit/paths.py` | Cache DB path and host key |

@@ -63,6 +63,7 @@ test("the icon follows the severity core gave; unresolved comments draw the comm
   assert.deepEqual(attentionIcon(attended(["review-issues", "unresolved-comments"])), { icon: "comment-unresolved", severity: "warning" });
   assert.deepEqual(attentionIcon(attended(["ci-failed", "unresolved-comments"])), { icon: "error", severity: "error" });
   assert.deepEqual(attentionIcon(attended(["not-pushed"])), { icon: "clock", severity: "pending" });
+  assert.deepEqual(attentionIcon({ attention_reasons: ["gerrit-unknown"], severity: "pending" }), { icon: "question", severity: "pending" }, "as Local stack marks it");
   assert.deepEqual(attentionIcon(attended([])), { icon: "pass", severity: "ok" });
   // Somebody's change that waits on your review wears the eye To review gives it; worse news wins.
   assert.deepEqual(attentionIcon(attended(["waiting-on-you"])), { icon: "eye", severity: "pending" });

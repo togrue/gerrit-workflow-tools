@@ -28,7 +28,11 @@ there is nothing to invalidate: the tracked paths of a commit by its object id
 allowed too: the address a host last answered on (`core/http_connect.py`) is tried first, and
 when it does not connect the addresses are raced anew. So is `ger serve`'s **Settings** snapshot,
 kept only while a stat shows every file it came from unchanged
-([ADR-0015](0015-serve-keeps-settings-while-their-files-are-unchanged.md)).
+([ADR-0015](0015-serve-keeps-settings-while-their-files-are-unchanged.md)). And so is `ger
+serve`'s `Reachability`, a Gerrit host that did not answer: it is not a guess about Gerrit's
+data but a fact about the connection, and it is checked in the background (after 1 s, backing
+off to every 30 s) until the host answers; `refresh=1` drops it. Without it, every request
+while Gerrit is away waited out its own timeout, and each request queued behind the one waiting.
 
 ## Considered options
 

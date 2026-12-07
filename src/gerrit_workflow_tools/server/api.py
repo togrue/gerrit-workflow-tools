@@ -13,6 +13,7 @@ from typing import Any
 
 from gerrit_workflow_tools.core.ci.http import CiHttp
 from gerrit_workflow_tools.core.config.settings_reuse import SettingsReuse
+from gerrit_workflow_tools.core.gerrit.http_rest import Reachability
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.server import (
@@ -62,9 +63,9 @@ ROUTES: tuple[tuple[str, str, Endpoint], ...] = (
 
 
 def _activity(api: GerApi, req: Request) -> dict[str, Any]:
-    """``activity`` and ``events`` once the activity sequence moves past ``since``, or after ``wait`` seconds."""
+    """``activity``, ``events`` and ``gerrit_away``, once the sequence moves past ``since`` or after ``wait`` s."""
     api.activity.wait(req.number("since"), req.number("wait") or 0)
-    return api.activity.json()
+    return {**api.activity.json(), "gerrit_away": api.reachability.any_away()}
 
 
 def _file(api: GerApi, req: Request) -> dict[str, Any]:
@@ -99,15 +100,22 @@ class GerApi:
         self._ci_http = ci_http
         self.activity = activity if activity is not None else Activity()
         self._settings = SettingsReuse(self.cwd)
+        # A Gerrit that did not answer fails the next requests at once; asked in the background
+        # until it answers, when clients are told to look again.
+        self.reachability = Reachability(on_back=self.activity.bump)
 
     def _context(self, *, refresh: bool) -> Context:
         """A fresh run per request: the repository may have changed since the last one.
 
         Its **Settings** snapshot is the last one while no configuration file changed
-        (:class:`SettingsReuse`); ``refresh=1`` reads it again too.
+        (:class:`SettingsReuse`); ``refresh=1`` reads it again too, and asks a Gerrit that was away.
         """
         settings = self._settings.current(reread=refresh)
-        run = RunContext.open(self.cwd, settings=settings, gerrit=self._gerrit, refresh=refresh)
+        if refresh:
+            self.reachability.forget()
+        run = RunContext.open(
+            self.cwd, settings=settings, gerrit=self._gerrit, refresh=refresh, reachability=self.reachability
+        )
         return Context(run=run, ci_http=self._ci_http, activity=self.activity)
 
     def handle_unlocked(
