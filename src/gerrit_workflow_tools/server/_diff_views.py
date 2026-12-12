@@ -78,9 +78,7 @@ def diff(ctx: Context, req: Request) -> dict[str, Any]:
         # is Gerrit's. Its message and files show at once while Gerrit is away (Change view).
         return commit_files(ctx, rev, sha=sha, is_local=True)
     branch = ctx.run.repo.working_branch
-    [target] = resolve_show_targets(
-        ctx.cwd, [rev], ctx.service.rest, settings=ctx.settings, branch=branch, changes=ctx.service.changes
-    )
+    [target] = resolve_show_targets(ctx.cwd, [rev], ctx.service, settings=ctx.settings, branch=branch)
     return commit_files(ctx, rev, sha=target.row.sha, subject=target.row.subject, is_local=target.is_local_commit)
 
 

@@ -179,11 +179,10 @@ def _gerrit_changes(run: RunContext, revs: list[str], *, branch: str | None) -> 
     targets = resolve_show_targets(
         cwd,
         revs,
-        service.rest,
+        service,
         settings=service.settings,
         stack=stack,
         branch=branch,
-        changes=service.changes,
         head=run.repo.head,
     )
     commits = annotate([t.row for t in targets], service=service, cwd=cwd).require_gerrit()

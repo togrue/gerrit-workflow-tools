@@ -13,7 +13,7 @@ from gerrit_workflow_tools.cli.commands.show import main as gshow_main
 from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.attention.reasons import Attention
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_to_stack_sha
+from gerrit_workflow_tools.core.gerrit.stack_resolution import resolve_to_stack_sha
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.stack.changeish import parse

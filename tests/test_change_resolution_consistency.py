@@ -206,7 +206,7 @@ def test_push_and_edit_take_rev_as_the_same_stack_changeish(
 ) -> None:
     """``ger push REV`` resolves REV like every focus command: to the local stack commit of that change."""
     from gerrit_workflow_tools.core.config.settings import Settings
-    from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_stack_changeish
+    from gerrit_workflow_tools.core.gerrit.stack_resolution import resolve_stack_changeish
     from tests.cli_gerrit_mocks import at_older_patchsets, build_details_by_change_id
 
     _configure_web(stack_repo)

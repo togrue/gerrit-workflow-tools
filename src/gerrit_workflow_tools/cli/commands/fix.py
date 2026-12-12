@@ -15,8 +15,8 @@ from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, may_pro
 from gerrit_workflow_tools.cli.notes import print_stack_commit_notes
 from gerrit_workflow_tools.cli.terminal import ask_choice
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_stack_changeish
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
+from gerrit_workflow_tools.core.gerrit.stack_resolution import resolve_stack_changeish
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.state import rebase_underway
 from gerrit_workflow_tools.core.review.checkout import staged_review_refusal

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Literal
 
 from gerrit_workflow_tools.cli.push._input_line import KEYWORDS_HINT, PushLineState
+from gerrit_workflow_tools.cli.push._reviewer_job_caches import PrefixCompletionCache, ReviewerStatusCache
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
@@ -24,11 +25,17 @@ from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionErro
 from gerrit_workflow_tools.core.reviewers.accounts import gerrit_credentials_configured
 from gerrit_workflow_tools.core.reviewers.completion import (
     ReviewerLookup,
-    account_query_exact_lookup,
     fetch_reviewer_slugs_for_prefix,
     fetch_suggested_reviewer_slugs,
     is_reviewer_login_token,
     slug_from_suggest_or_account_row,
+)
+from gerrit_workflow_tools.core.reviewers.validation import (
+    ReviewerStatus,
+    ReviewerValidation,
+    fetch_reviewer_status,
+    reviewer_key,
+    validation_from_statuses,
 )
 
 
@@ -36,17 +43,6 @@ _DEFAULT_STATUS_HINT = KEYWORDS_HINT
 _REQUEST_INTERVAL_SECONDS = 0.5
 
 _JobKind = Literal["warmup_plugin", "warmup_suggest", "complete", "validate"]
-
-
-@dataclass(frozen=True)
-class ReviewerValidationIssue:
-    reviewer: str
-    message: str
-
-
-@dataclass(frozen=True)
-class ReviewerValidation:
-    issues: list[ReviewerValidationIssue]
 
 
 @dataclass(frozen=True)
@@ -78,19 +74,12 @@ class ReviewerCatalog:
         self._on_update = on_update
         self._candidates: list[str] = []
         self._candidate_seen: set[str] = set()
-        self._validation_cache: dict[str, Literal["ok", "unknown", "ambiguous"]] = {}
-        self._prefix_completion_cache: dict[str, list[str]] = {}
+        self._statuses = ReviewerStatusCache()
+        self._completions = PrefixCompletionCache()
 
         self._lock = threading.Lock()
         self._jobs: queue.Queue[_Job | None] = queue.Queue()
         self._next_slot_at = 0.0
-        self._complete_generation: dict[str, int] = {}
-        self._validate_generation: dict[str, int] = {}
-        self._complete_tokens: dict[str, str] = {}
-        self._inflight_complete: set[str] = set()
-        self._inflight_validate: set[str] = set()
-        self._queued_complete: set[str] = set()
-        self._queued_validate: set[str] = set()
         self._warmup_plugin_queued = False
         self._warmup_suggest_queued = False
         self._outstanding = 0
@@ -121,7 +110,7 @@ class ReviewerCatalog:
         """Build a catalog; Gerrit REST warmup runs in the background."""
         if cwd is None:
             return cls(client=None, status_note=None, candidates=reviewer_seeds, change_ref=None)
-        if not _gerrit_creds_configured(settings):
+        if not gerrit_credentials_configured(settings):
             return cls(
                 client=None,
                 status_note="Gerrit reviewer validation unavailable (missing ger.user + token/password).",
@@ -201,38 +190,26 @@ class ReviewerCatalog:
             return []
         key = token.lower()
         with self._lock:
-            if key in self._prefix_completion_cache:
-                return list(self._prefix_completion_cache[key])
+            cached = self._completions.get(key)
+            if cached is not None:
+                return cached
             if self._client is None:
-                self._prefix_completion_cache[key] = []
+                self._completions.store(key, [])
                 return []
             self._enqueue_complete_unlocked(key, token)
         return []
 
     def validate_state(self, state: PushLineState) -> ReviewerValidation:
         """Return soft validation from cache; enqueue at most one unresolved reviewer."""
-        if not state.reviewers:
-            return ReviewerValidation(issues=[])
-
         with self._lock:
-            pending = False
-            for reviewer in state.reviewers:
-                key = reviewer.strip().lower()
-                if not key:
-                    continue
-                if key not in self._validation_cache:
-                    pending = True
-            if pending and self._client is not None:
+            if self._client is not None:
                 for reviewer in state.reviewers:
-                    key = reviewer.strip().lower()
-                    if not key or key in self._validation_cache:
+                    key = reviewer_key(reviewer)
+                    if not key or self._statuses.has(key):
                         continue
-                    if key in self._queued_validate or key in self._inflight_validate:
-                        break
                     self._enqueue_validate_unlocked(key, reviewer.strip())
                     break
-            issues_after = self._issues_from_cache_unlocked(state.reviewers)
-        return ReviewerValidation(issues=issues_after)
+            return validation_from_statuses(state.reviewers, self._statuses.results)
 
     def default_toolbar_hint(self) -> str:
         if self.status_note:
@@ -265,35 +242,22 @@ class ReviewerCatalog:
     def _enqueue_complete_unlocked(self, key: str, token: str) -> None:
         if self._closed:
             return
-        gen = self._complete_generation.get(key, 0) + 1
-        self._complete_generation[key] = gen
-        self._complete_tokens[key] = token
-        if key in self._queued_complete or key in self._inflight_complete:
-            return
-        self._queued_complete.add(key)
-        self._submit_unlocked(_Job(kind="complete", key=key, generation=gen, token=token))
+        gen = self._completions.request(key, token)
+        if gen is not None:
+            self._submit_unlocked(_Job(kind="complete", key=key, generation=gen, token=token))
 
     def _reschedule_complete_if_needed_unlocked(self, key: str, *, allow_while_inflight: bool = False) -> None:
-        if key in self._prefix_completion_cache:
+        if self._client is None or self._closed:
             return
-        if key in self._queued_complete:
-            return
-        if key in self._inflight_complete and not allow_while_inflight:
-            return
-        token = self._complete_tokens.get(key)
-        if not token or self._client is None or self._closed:
-            return
-        gen = self._complete_generation.get(key, 0)
-        self._queued_complete.add(key)
-        self._submit_unlocked(_Job(kind="complete", key=key, generation=gen, token=token))
+        again = self._completions.retry(key, allow_while_inflight=allow_while_inflight)
+        if again is not None:
+            gen, token = again
+            self._submit_unlocked(_Job(kind="complete", key=key, generation=gen, token=token))
 
     def _enqueue_validate_unlocked(self, key: str, reviewer: str) -> None:
-        if self._closed or key in self._queued_validate or key in self._inflight_validate:
-            return
-        gen = self._validate_generation.get(key, 0) + 1
-        self._validate_generation[key] = gen
-        self._queued_validate.add(key)
-        self._submit_unlocked(_Job(kind="validate", key=key, generation=gen, token=reviewer))
+        gen = None if self._closed else self._statuses.request(key)
+        if gen is not None:
+            self._submit_unlocked(_Job(kind="validate", key=key, generation=gen, token=reviewer))
 
     def _worker_loop(self) -> None:
         while True:
@@ -305,20 +269,18 @@ class ReviewerCatalog:
                     return
                 with self._lock:
                     if job.kind == "complete":
-                        self._queued_complete.discard(job.key)
-                        self._inflight_complete.add(job.key)
+                        self._completions.started(job.key)
                     elif job.kind == "validate":
-                        self._queued_validate.discard(job.key)
-                        self._inflight_validate.add(job.key)
+                        self._statuses.started(job.key)
                 self._rate_limit_wait()
                 self._run_job(job)
             finally:
                 with self._lock:
                     if job is not None:
                         if job.kind == "complete":
-                            self._inflight_complete.discard(job.key)
+                            self._completions.finished(job.key)
                         elif job.kind == "validate":
-                            self._inflight_validate.discard(job.key)
+                            self._statuses.finished(job.key)
                         self._outstanding = max(0, self._outstanding - 1)
                         if self._outstanding == 0:
                             self._idle.set()
@@ -376,7 +338,7 @@ class ReviewerCatalog:
 
     def _run_complete(self, client: ReviewerLookup, job: _Job) -> None:
         with self._lock:
-            if self._complete_generation.get(job.key) != job.generation:
+            if not self._completions.is_current(job.key, job.generation):
                 self._reschedule_complete_if_needed_unlocked(job.key, allow_while_inflight=True)
                 return
         try:
@@ -389,23 +351,20 @@ class ReviewerCatalog:
         except GerritApiError:
             self._disable_client("Gerrit reviewer validation unavailable (request failed).")
             with self._lock:
-                if self._complete_generation.get(job.key) == job.generation:
-                    self._prefix_completion_cache[job.key] = []
+                self._completions.store_if_current(job.key, job.generation, [])
             self._notify_update()
             return
         with self._lock:
-            if self._complete_generation.get(job.key) != job.generation:
+            if not self._completions.store_if_current(job.key, job.generation, out):
                 self._reschedule_complete_if_needed_unlocked(job.key, allow_while_inflight=True)
                 return
-            self._prefix_completion_cache[job.key] = out
         self._notify_update()
 
     def _run_validate(self, client: ReviewerLookup, job: _Job) -> None:
         status = self._resolve_reviewer_status(client, job.token)
         with self._lock:
-            if self._validate_generation.get(job.key) != job.generation:
+            if not self._statuses.store_if_current(job.key, job.generation, status):
                 return
-            self._validation_cache[job.key] = status
         self._notify_update()
 
     def _disable_client(self, note: str) -> None:
@@ -421,52 +380,9 @@ class ReviewerCatalog:
         with contextlib.suppress(Exception):
             cb()
 
-    def _issues_from_cache_unlocked(self, reviewers: list[str]) -> list[ReviewerValidationIssue]:
-        out: list[ReviewerValidationIssue] = []
-        for reviewer in reviewers:
-            key = reviewer.strip().lower()
-            if not key:
-                continue
-            status = self._validation_cache.get(key)
-            if status == "unknown":
-                out.append(
-                    ReviewerValidationIssue(
-                        reviewer=reviewer,
-                        message=f"Gerrit could not resolve reviewer `{reviewer}`.",
-                    )
-                )
-            elif status == "ambiguous":
-                out.append(
-                    ReviewerValidationIssue(
-                        reviewer=reviewer,
-                        message=f"Gerrit resolves reviewer `{reviewer}` ambiguously.",
-                    )
-                )
-        return out
-
-    def _resolve_reviewer_status(self, client: ReviewerLookup, reviewer: str) -> Literal["ok", "unknown", "ambiguous"]:
-        q = account_query_exact_lookup(reviewer)
+    def _resolve_reviewer_status(self, client: ReviewerLookup, reviewer: str) -> ReviewerStatus:
         try:
-            rows = client.query_accounts(q, n=8)
+            return fetch_reviewer_status(client, reviewer)
         except GerritApiError:
             self._disable_client("Gerrit reviewer validation unavailable (request failed).")
             return "ok"
-        if not rows:
-            return "unknown"
-        low = reviewer.strip().lower()
-        exact = 0
-        for row in rows:
-            slug = slug_from_suggest_or_account_row(row)
-            if slug and slug.lower() == low:
-                exact += 1
-        if exact > 1:
-            return "ambiguous"
-        if exact == 1:
-            return "ok"
-        if len(rows) > 1:
-            return "ambiguous"
-        return "ok"
-
-
-def _gerrit_creds_configured(settings: Settings) -> bool:
-    return gerrit_credentials_configured(settings)

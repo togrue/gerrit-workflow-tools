@@ -21,7 +21,7 @@ from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.attention.reasons import Attention
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
-from gerrit_workflow_tools.core.review.chain import assemble_review_chains, your_turn_since
+from gerrit_workflow_tools.core.review.chain import ChainContext, assemble_review_chains, your_turn_since
 from gerrit_workflow_tools.core.review.inbox import (
     OUTGOING,
     TO_REVIEW,
@@ -105,7 +105,7 @@ def test_with_nothing_your_turn_there_is_no_summary_and_no_next_step(
 def _sections(to_review: list[dict[str, Any]], outgoing: list[dict[str, Any]]) -> list[InboxSection]:
     def chains(rows: list[dict[str, Any]]) -> Any:
         views = [ChangeView.from_payload(row) for row in rows]
-        return assemble_review_chains(views, [], web_base="https://g", now=NOW, self_account_id=SELF)
+        return assemble_review_chains(views, [], ChainContext("https://g", NOW, SELF))
 
     return [InboxSection(TO_REVIEW, "", chains(to_review)), InboxSection(OUTGOING, "", chains(outgoing))]
 

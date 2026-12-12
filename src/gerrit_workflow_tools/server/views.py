@@ -295,11 +295,10 @@ def show(ctx: Context, req: Request) -> dict[str, Any]:  # noqa: C901
     targets = resolve_show_targets(
         ctx.cwd,
         revs,
-        ctx.service.rest,
+        ctx.service,
         settings=ctx.settings,
         stack=req.flag("stack"),
         branch=branch,
-        changes=ctx.service.changes,
     )
     if not targets:
         raise ChangeResolutionError("no commits to show")
@@ -373,9 +372,7 @@ def agent_runbook(ctx: Context, req: Request) -> dict[str, Any]:
     """
     only = req.one("rev")
     branch = ctx.run.repo.working_branch
-    targets = resolve_show_targets(
-        ctx.cwd, [], ctx.service.rest, settings=ctx.settings, stack=True, branch=branch, changes=ctx.service.changes
-    )
+    targets = resolve_show_targets(ctx.cwd, [], ctx.service, settings=ctx.settings, stack=True, branch=branch)
     shown = load_shown_commits(targets, service=ctx.service, context_padding=3, ci=ctx.ci()) if targets else []
     stops = plan_runbook(shown, load_holds(ctx.cwd), only=safe_rev(only) if only else None)
     return runbook_json(stops, branch=ctx.run.worktree.branch)

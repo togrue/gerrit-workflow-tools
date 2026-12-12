@@ -153,11 +153,10 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None, ci_http: CiHttp |
     targets = resolve_show_targets(
         cwd,
         args.revs,
-        service.rest,
+        service,
         settings=settings,
         stack=args.stack,
         branch=branch,
-        changes=service.changes,
         head=head,
     )
     if not targets:

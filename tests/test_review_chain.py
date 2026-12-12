@@ -8,6 +8,7 @@ from typing import Any
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.changes import missing_parent_shas
 from gerrit_workflow_tools.core.review.chain import (
+    ChainContext,
     ReviewChain,
     assemble_review_chains,
     format_age,
@@ -24,8 +25,17 @@ def _views(payloads: list[dict[str, Any]]) -> list[ChangeView]:
     return [ChangeView.from_payload(payload) for payload in payloads]
 
 
-def _assemble(queried: list[dict[str, Any]], follow_up: list[dict[str, Any]], **kwargs: Any) -> list[ReviewChain]:
-    return assemble_review_chains(_views(queried), _views(follow_up), **kwargs)
+def _assemble(
+    queried: list[dict[str, Any]],
+    follow_up: list[dict[str, Any]],
+    *,
+    web_base: str,
+    now: datetime,
+    self_account_id: int | None,
+    **kwargs: Any,
+) -> list[ReviewChain]:
+    context = ChainContext(web_base, now, self_account_id)
+    return assemble_review_chains(_views(queried), _views(follow_up), context, **kwargs)
 
 
 def _change(

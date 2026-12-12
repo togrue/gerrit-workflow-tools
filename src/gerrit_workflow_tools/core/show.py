@@ -22,7 +22,7 @@ from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.changes import ChangeApi
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError, GerritRest, GerritUnavailableError, norm_change_id
 from gerrit_workflow_tools.core.gerrit.service import GerritService
-from gerrit_workflow_tools.core.git.run import commit_sha_or_none
+from gerrit_workflow_tools.core.gerrit.stack_resolution import resolve_range_endpoint
 from gerrit_workflow_tools.core.review.inbox import review_turns, to_review_needs_you_as_reviewer
 from gerrit_workflow_tools.core.stack.annotated_targets import annotate_targets
 from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
@@ -137,47 +137,6 @@ def resolve_show_commit_row(  # noqa: PLR0913
     return ShowCommitResolution(row, False, resolution, gerrit_commit_meta(change))
 
 
-def resolve_range_endpoint_sha(  # noqa: PLR0913
-    cwd: Path | str,
-    arg: str,
-    client: GerritRest,
-    *,
-    settings: Settings,
-    branch: str | None = None,
-    changes: ChangeApi,
-) -> str:
-    """Resolve a range endpoint changeish to a local commit SHA."""
-    raw = arg.strip()
-    if not raw:
-        raise ChangeResolutionError("empty range endpoint")
-    resolution = resolve_changeish(
-        raw, client=client, cwd=cwd, settings=settings, branch=branch, explicit_target=True, changes=changes
-    )
-    if resolution.local_sha:
-        return resolution.local_sha
-
-    change_id: str | None = None
-    if resolution.selected is not None:
-        change_id = resolution.selected.change_id
-    elif resolution.kind == "change-id":
-        from gerrit_workflow_tools.core.stack.changeish import parse
-
-        parsed = parse(raw)
-        change_id = parsed.change_id
-
-    if change_id:
-        for commit in get_stack_snapshot(cwd, branch, settings=settings).carrying(change_id):
-            return commit.sha
-        if resolution.selected is not None:
-            rev = ChangeView.from_payload(changes.get(resolution.selected.triplet)).current_revision
-            if rev is not None:
-                local = commit_sha_or_none(cwd, rev)
-                if local is not None:
-                    return local
-
-    raise ChangeResolutionError(f"range endpoint {raw!r} does not resolve to a local commit")
-
-
 def parse_show_range(arg: str) -> tuple[str, str, str] | None:
     """If *arg* is ``A..B`` or ``A...B``, return ``(left, dots, right)``; else ``None``.
 
@@ -211,22 +170,22 @@ def _local_resolutions(rows: Iterable[Commit], *, input_arg: str) -> list[ShowCo
     ]
 
 
-def expand_show_range(  # noqa: PLR0913
+def expand_show_range(
     cwd: Path | str,
     arg: str,
-    client: GerritRest,
     *,
     settings: Settings,
     branch: str | None = None,
-    changes: ChangeApi,
+    service: GerritService,
 ) -> list[ShowCommitResolution]:
     """Expand a changeish-resolved ``A..B`` / ``A...B`` range to local commits (oldest first)."""
     parsed = parse_show_range(arg)
     if parsed is None:
         raise ChangeResolutionError(f"not a revision range: {arg!r}")
     left, dots, right = parsed
-    left_sha = resolve_range_endpoint_sha(cwd, left, client, settings=settings, branch=branch, changes=changes)
-    right_sha = resolve_range_endpoint_sha(cwd, right, client, settings=settings, branch=branch, changes=changes)
+    left_sha, right_sha = (
+        resolve_range_endpoint(end, cwd=cwd, settings=settings, branch=branch, service=service) for end in (left, right)
+    )
     rev_range = f"{left_sha}{dots}{right_sha}"
     return _local_resolutions(commits_in_range(cwd, rev_range), input_arg=arg)
 
@@ -256,19 +215,18 @@ def _dedupe_key(resolved: ShowCommitResolution) -> str:
 def resolve_show_targets(  # noqa: PLR0913
     cwd: Path | str,
     args: list[str],
-    client: GerritRest,
+    service: GerritService,
     *,
     settings: Settings,
     stack: bool = False,
     branch: str | None = None,
-    changes: ChangeApi,
     head: str = "HEAD",
 ) -> list[ShowCommitResolution]:
     """Resolve positional changeishes / ranges and optional ``--stack`` into a deduped list.
 
     With no *args* and ``stack=False``, resolves *head*: ``HEAD``, or what it stands for
-    (``run.repo.head``), which also tops the ``--stack``. Gerrit is asked through *changes* (the
-    service's :class:`ChangeApi`), so through the cache. Order: ``--stack`` commits first
+    (``run.repo.head``), which also tops the ``--stack``. Gerrit is asked through
+    *service*'s :class:`ChangeApi`, so through the cache. Order: ``--stack`` commits first
     (oldest-first), then each positional arg in order (ranges oldest-first). Duplicates
     (same Change-Id, else same SHA) keep the first occurrence.
     """
@@ -276,12 +234,18 @@ def resolve_show_targets(  # noqa: PLR0913
     if stack:
         pieces.extend(expand_stack_range(cwd, branch=branch, settings=settings, head=head))
     if not args and not stack:
-        pieces.append(resolve_show_commit_row(cwd, head, client, settings=settings, branch=branch, changes=changes))
+        pieces.append(
+            resolve_show_commit_row(cwd, head, service.rest, settings=settings, branch=branch, changes=service.changes)
+        )
     for raw in args:
         if parse_show_range(raw) is not None:
-            pieces.extend(expand_show_range(cwd, raw, client, settings=settings, branch=branch, changes=changes))
+            pieces.extend(expand_show_range(cwd, raw, settings=settings, branch=branch, service=service))
         else:
-            pieces.append(resolve_show_commit_row(cwd, raw, client, settings=settings, branch=branch, changes=changes))
+            pieces.append(
+                resolve_show_commit_row(
+                    cwd, raw, service.rest, settings=settings, branch=branch, changes=service.changes
+                )
+            )
 
     first_by_key: dict[str, ShowCommitResolution] = {}
     for item in pieces:

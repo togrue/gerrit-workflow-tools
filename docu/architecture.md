@@ -69,7 +69,7 @@ flowchart TB
   end
 
   subgraph gerrit [Gerrit integration — core/gerrit/]
-    resolution[change_resolution.py · stack_context.py]
+    resolution[change_resolution.py · stack_resolution.py · stack_context.py]
     service[service.py]
     rest[rest.py]
     cache[cache/store.py · paths.py]
@@ -281,7 +281,7 @@ flowchart TB
   classify[core/stack/changeish.py · parse]
   stack_ctx[stack_context.resolve_stack_context]
   resolve[change_resolution.resolve_changeish]
-  stack_resolve[change_resolution.resolve_stack_changeish]
+  stack_resolve[stack_resolution.resolve_stack_changeish]
   rest[GerritRest queries]
   output[Resolution: local_sha + SelectedChange + note]
 
@@ -338,7 +338,7 @@ sequenceDiagram
   end
 ```
 
-`core/push/plan.py` returns a push plan or a push refusal and accepts a revised plan when reviewer options change. `execute` is the only call that runs `git push`. The confirm loop stays in the command ([ADR-0008](adr/0008-push-confirm-loop-stays-in-the-command.md)): it and the prompts it calls (`-i`, the options line, the Y/n/r question, the save-reviewers question) live in `cli/push/confirm.py`, and what they show (commit list, boundary notice, status line) in `cli/push/preview.py`. Push-specific UI lives in `cli/push/_input_line.py` (line editor state) and `cli/push/_input_prompt.py` (prompt-toolkit). Reviewer catalog/completion: `cli/push/_reviewer_catalog.py`, `core/reviewers/completion.py`. The refspec segments those lines edit are `refspec_option_segments` in `core/push/options.py`.
+`core/push/plan.py` returns a push plan or a push refusal and accepts a revised plan when reviewer options change. `execute` is the only call that runs `git push`. The confirm loop stays in the command ([ADR-0008](adr/0008-push-confirm-loop-stays-in-the-command.md)): it and the prompts it calls (`-i`, the options line, the Y/n/r question, the save-reviewers question) live in `cli/push/confirm.py`, and what they show (commit list, boundary notice, status line) in `cli/push/preview.py`. Push-specific UI lives in `cli/push/_input_line.py` (line editor state) and `cli/push/_input_prompt.py` (prompt-toolkit). Reviewer catalog/completion: `cli/push/_reviewer_catalog.py` (its caches in `cli/push/_reviewer_job_caches.py`), `core/reviewers/completion.py`, `core/reviewers/validation.py`. The refspec segments those lines edit are `refspec_option_segments` in `core/push/options.py`.
 
 ---
 
@@ -499,7 +499,8 @@ What ger push shows, asks and reports: the preview, the confirm loop with its pu
 | `cli/push/options_history.py` | Push-options history per Gerrit host and project, and Up/Down recall |
 | `cli/push/outcome.py` | What `ger push` reports once `git push` ran (git's own output, errors, what it assigned, what it set over REST), or why it refused |
 | `cli/push/preview.py` | What `ger push` shows before it pushes: commit list, boundary notice, status line, the dry run |
-| `cli/push/_reviewer_catalog.py` | Reviewer discovery and soft validation for the push prompt |
+| `cli/push/_reviewer_catalog.py` | The push prompt's background worker for reviewer discovery and soft validation: queue, rate limit, warmup ([ADR-0006](adr/0006-push-prompt-gerrit-io-is-background.md)); what a validation answer means is `core/reviewers/validation.py`, its per-key caches are `cli/push/_reviewer_job_caches.py` |
+| `cli/push/_reviewer_job_caches.py` | The reviewer catalog's per-key caches of Gerrit answers (`PrefixCompletionCache`, `ReviewerStatusCache`): results plus the generation and queued/in-flight bookkeeping that keeps stale answers out; no locking, no I/O |
 
 ### Running git rebase from a command (`cli/rebase/`)
 
@@ -587,6 +588,7 @@ Reviewers: Gerrit accounts and names resolved to them, who a push asks for (bran
 | `core/reviewers/accounts.py` | `ReviewerAccount`, reviewer-name parsing and resolution to account ids, and who a push asks for |
 | `core/reviewers/after_push.py` | Post-push reviewer strategies and the reviewer marks a push preview reads |
 | `core/reviewers/completion.py` | Account search for completion UIs |
+| `core/reviewers/validation.py` | Soft reviewer validation: `reviewer_key`, `ReviewerStatus` from Gerrit's exact account search (`fetch_reviewer_status`), and the issues the push prompt shows (`validation_from_statuses`) |
 | `core/reviewers/_strategy.py` | Loading default-reviewer strategies from `.ger/reviewers/` |
 
 ### Reviewing others' changes (`core/review/`)
@@ -709,7 +711,7 @@ Talking to Gerrit: the `GerritRest` seam over HTTP, `GerritService` with its tru
 | Module | Owns |
 |--------|------|
 | `core/gerrit/change_queries.py` | Batched change queries over the seam: `OR` chunks under a URL budget, halving, per-ref fallback, freshness probe (`change_freshness_key`) |
-| `core/gerrit/change_resolution.py` | Changeish resolution: narrowing a changeish to one change, and to a local stack commit |
+| `core/gerrit/change_resolution.py` | Changeish resolution: narrowing a changeish to one change |
 | `core/gerrit/change_view.py` | `ChangeView`: one ChangeInfo payload parsed once (labels, revisions, parents, owner, votes, reviewers) |
 | `core/gerrit/changes.py` | `ChangeApi`: ChangeInfo payloads through the cache (`get_payloads` by id, `query` for a listing, `by_commit`: light request first, details only for what moved), footer lookups, reviewer writes |
 | `core/gerrit/comments.py` | `CommentApi`: inline comments for a change through the follow-up cache; which changes hold drafts of yours (`drafted_changes`, one `has:draft` query, `DraftedChanges` asked once per call; `draft_counts`); whose turn a change's unresolved chains are, your drafts counted (`turns`, `turns_by_change`) |
@@ -727,6 +729,7 @@ Talking to Gerrit: the `GerritRest` seam over HTTP, `GerritService` with its tru
 | `core/gerrit/service.py` | `GerritService`: cache-aware batching, trust window, `fetch_gerrit_data`, `fetch_review_chains` |
 | `core/gerrit/setup.py` | The Gerrit connection a first run sets up, checked before `ger setup` saves it: the web URL's form (`web_url_problem`) and the plain-http opt-in (`needs_insecure_opt_in`), a run on the values as they would be saved (`run_with`) and who its credentials sign in as (`signed_in`, `SignedIn`) |
 | `core/gerrit/stack_context.py` | `StackContext` (project, target and push branch of a stack), resolving it, triplets. Kept per run (`Repository.stack`), never per process |
+| `core/gerrit/stack_resolution.py` | A changeish to a commit of the **local stack**: `resolve_stack_changeish`, the path every stack-rewriting command takes; `resolve_range_endpoint` for a `ger show` range endpoint |
 
 ### The Gerrit cache (`core/gerrit/cache/`)
 
@@ -791,8 +794,8 @@ Output formatting shared by commands: commit rows, status words, comments, JSON 
 
 Concepts that still exist more than once, ranked by how far the copies have **drifted** — divergence is the cost, not line count. Each item names the exceptions that track it in [`tests/test_architecture.py`](../tests/test_architecture.py); fixing the item means deleting them. Resolve each drift to *one* stated behaviour, and record a choice that would otherwise be re-suggested as an ADR.
 
-1. **One reviewer normalizer.** Reviewer logic is spread over `core/reviewers/accounts.py`, `core/reviewers/completion.py`, `core/reviewers/after_push.py`, `core/reviewers/_strategy.py` and `cli/push/_reviewer_catalog.py`.
-2. **Show resolution vs generic resolution.** `core/show.py` wraps `resolve_changeish` and builds a row for a remote-only change itself (through the service's `ChangeApi`, so the cache: every caller passes `changes`, which is now required), next to what `ger resolve` already exposes. `gerrit_show.resolve_range_endpoint_sha` re-implements `change_resolution.resolve_to_stack_sha`.
+1. **One reviewer normalizer.** Reviewer logic is spread over `core/reviewers/accounts.py`, `core/reviewers/completion.py`, `core/reviewers/after_push.py`, `core/reviewers/_strategy.py`, `core/reviewers/validation.py` and `cli/push/_reviewer_catalog.py`. First step taken: how the push prompt classifies Gerrit's answer about a typed reviewer, and its cache key (`reviewer_key`), moved out of `cli/push/_reviewer_catalog.py` into `core/reviewers/validation.py`; the prompt's worker keeps the queue, rate limit and warmup, and its per-key caches with their generation bookkeeping are `cli/push/_reviewer_job_caches.py`. Still open: `reviewer_key` and `core/reviewers/accounts.py`'s name parsing are two normalizations of a typed reviewer name.
+2. **Show resolution vs generic resolution.** `core/show.py` wraps `resolve_changeish` and builds a row for a remote-only change itself (through the service's `ChangeApi`, so the cache: every caller passes `changes`, which is now required), next to what `ger resolve` already exposes.
 3. **Flags defined per command.** A flag several commands take (`--branch`, `-y`, `--dry-run`, `--debug-log`, …) was written out in each, with its own help text, so the same flag drifted apart. Tracked by `test_a_flag_means_one_thing` and `test_help_text_style`.
 
 ---
