@@ -8,7 +8,8 @@ First written 2026-11-24 as the extension vision, from the open issues, the
 [target architecture](../architecture/target.md), the [stack topics](../stack/README.md), a
 hands-on walk through one review and rework cycle (2026-11-25), and a look at what comparable
 tools do. It extrapolates one step past what the issues decide, and says where it does. Split
-into topics 2026-12-07.
+into topics 2026-12-07. The owner's notes on a screenshot walk through reworking a three-commit
+chain (2026-12-12) went into the topics they concern, marked with that date.
 
 The extension work written against it on the experimental branch was **not merged**; it is to
 be redone on the Review chains webview (#148). One lesson from that round: **rows mark a commit
@@ -17,13 +18,15 @@ label, and never a list of attention reasons). The reasons go in the tooltip or 
 
 | Topic | Status | What |
 |-------|--------|------|
-| [views-one-model.md](views-one-model.md) | Partial | One selection model and one look for the three views; fewer, shorter details per row |
-| [change-view-room.md](change-view-room.md) | Not started | The Change view in the editor area; the side bar folds to it while you work on a change |
-| [rebase-stage-continue.md](rebase-stage-continue.md) | Partial | Stage and Continue during a rebase; the commit message at an edit stop |
-| [comments.md](comments.md) | Partial | A comment box and navigation with fewer keystrokes; a comment's type changeable before it is published |
+| [background-commands.md](background-commands.md) | Not started | No view action types into the terminal: ger runs in the background, its output in the `ger` output channel |
+| [views-one-model.md](views-one-model.md) | Partial | One selection model and one look for the three views; fewer, shorter details per row; the same colours in both lists |
+| [change-view-room.md](change-view-room.md) | Not started | The Change view in the editor area; the side bar folds to it while you work on a change; *Review chains* as an editor page |
+| [rebase-stage-continue.md](rebase-stage-continue.md) | Partial | Stage and Continue during a rebase; a conflict stop like an edit stop; the commit message at an edit stop |
+| [comments.md](comments.md) | Partial | A comment box and navigation with fewer keystrokes; counts instead of a list; resolve without opening; a comment's type changeable before it is published |
 | [small-fixes.md](small-fixes.md) | Partial | Reviewers at a glance, collapsed views remembered, CI reload and parsed logs |
 | [stack-view.md](stack-view.md) | Partial | What users expect from *Local stack*: permanent undo, no modal for what can be undone, keyboard moves |
-| [push-from-views.md](push-from-views.md) | Not started | The push preview and one confirmation in the views |
+| [push-from-views.md](push-from-views.md) | Not started | A push page in the editor area: preview, reviewers and abandon per commit, one confirmation; *Push up to here* |
+| [commit-diff.md](commit-diff.md) | Not started | Edit the commit as its diff, fresh edits brighter; the combined diff of a change with its comments |
 | [vote-from-views.md](vote-from-views.md) | Partial | Vote and publish the drafts from the views |
 | [review-loop.md](review-loop.md) | Not started | A review as one mode: started from the Change view, in place by default, walked with Next, voted from the view |
 | [next-walk.md](next-walk.md) | Not started | One key through what needs you: comment chains, CI findings, unreviewed files, the next change |
@@ -45,7 +48,8 @@ judged by the **context switches it removes**, not by what it adds.
 **For an author.** The side bar is the work list and the editor is where the work happens. The
 **local stack** says in icons what each commit needs and what the next push will cost. Editing a
 commit, staging, rewording, continuing a rebase and pushing never leave the Gerrit views or the
-editor. The terminal appears only for a command that asks a question no view can ask.
+editor. No view action types into the terminal: ger runs in the background and writes to the
+`ger` output channel (owner, 2026-12-12).
 
 **For a reviewer.** A chain opens from *To review*, the diff shows what is new since the last
 review, one key walks to the next thing that needs an answer, the answer is written in place, and
@@ -99,10 +103,13 @@ Three cautions that come with them:
 
 ## Order
 
+- **First, from the owner's notes of 2026-12-12:** [background-commands.md](background-commands.md)
+  (everything else that runs ger builds on it), then the stage button and the conflict stop in
+  [rebase-stage-continue.md](rebase-stage-continue.md), and [push-from-views.md](push-from-views.md).
 - **Near, decided in the issues:** [views-one-model.md](views-one-model.md),
   [change-view-room.md](change-view-room.md), [rebase-stage-continue.md](rebase-stage-continue.md),
   [comments.md](comments.md), [small-fixes.md](small-fixes.md).
-- **Next, the consequence of those decisions:** [push-from-views.md](push-from-views.md),
+- **Next, the consequence of those decisions:** [commit-diff.md](commit-diff.md),
   [vote-from-views.md](vote-from-views.md), [review-loop.md](review-loop.md),
   [next-walk.md](next-walk.md),
   [chain-overview.md](chain-overview.md), [stack-view.md](stack-view.md) (undo for every

@@ -25,8 +25,29 @@ amends in from what it would not, a submodule's state left out (`stop_changes` i
   the context switch this removes.
 - **The rebase buttons stay in view**, pinned above the list, when the stack is longer than the
   view.
+- **A stage button in the banner** (owner, 2026-12-12). Today the banner drops Continue as soon
+  as a file is saved and shows only Abort, without saying why, and the user amends in the
+  terminal. Instead the banner offers to stage what changed since the stop, and Continue amends
+  it in; nothing about the rebase needs the terminal.
+- **A submodule is staged only when the user changed it**: its checked-out commit moved since
+  the stop by the user's hand, not because the rebase left it behind.
+
+The fuller form, editing the commit's diff directly so the staging area stops mattering, is
+[commit-diff.md](commit-diff.md).
 
 Needs from core: the changes since the stop, and staging by path, served.
+
+## A conflict stop works like an edit stop
+
+Owner, 2026-12-12: rebasing is a stack operation, so a conflict is one more stop where the
+commit is updated, not a separate mode.
+
+- The stack waits at the conflicted commit until it is updated, as at an edit stop: resolve the
+  files, and Continue takes them in. No separate "conflict resolved, ready to continue" state.
+- **One place for the rebase buttons:** the *Local stack* banner. The Change view does not repeat
+  Abort / Skip / Continue.
+- **The Change view follows the rebase** to the commit it stopped at, after every Continue: the
+  one being replayed or in conflict, never the one shown before.
 
 ## The commit message at an edit stop (131)
 

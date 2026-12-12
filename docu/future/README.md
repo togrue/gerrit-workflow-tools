@@ -37,7 +37,7 @@ Three levels, so you can find a topic, refer to it and update it without reading
 | Category | What |
 |----------|------|
 | [stack/](stack/README.md) | Rewriting the local stack: one rewrite engine, undo and an operation log, sync and restack, absorb/split/insert |
-| [extension/](extension/README.md) | The VS Code views: the yardstick and principles, one selection model, room for the Change view, staging at a stop, comments, push and vote from the views, the stack view |
+| [extension/](extension/README.md) | The VS Code views: the yardstick and principles, ger in the background instead of the terminal, one selection model, room for the Change view, staging at a stop, the commit as its diff, comments, push and vote from the views, the stack view |
 | [review/](review/README.md) | Reviewing and being reviewed: inbox watermark, guided reply, local drafts, orphaned comments, `ger assign` |
 | [ci/](ci/README.md) | CI content: introduced findings in the CLI, diff against the CI patchset, smaller additions |
 | [agents/](agents/README.md) | Agents in the review and rework loops: vote policy, fixing notes, a reply-loop skill |
