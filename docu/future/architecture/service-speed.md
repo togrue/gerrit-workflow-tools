@@ -22,7 +22,8 @@ or must be dropped. The extension already asks `/stack/moves` again only when HE
 `ger serve` serialises every request except `GET /activity` and `GET /file` (`UNLOCKED_ROUTES`
 in `server/api.py`; `/file` reads one object by its id), and drops a queued GET whose caller
 left. A slow read, such as a long preview or a CI log, still blocks a quick one. More reads on
-immutable inputs can run outside the lock; writes stay serialised.
+immutable inputs can run outside the lock; writes stay serialised. The steps there are in
+[serve-concurrent-requests.md](serve-concurrent-requests.md).
 
 ## A "stack changed" event from the service
 
