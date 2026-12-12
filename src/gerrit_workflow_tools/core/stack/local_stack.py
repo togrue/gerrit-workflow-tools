@@ -263,9 +263,15 @@ def squash_cleaned(subject: str, body: str) -> tuple[str, str]:
 class CommitMeta:
     """Author, date and full message of one commit, as ``ger show`` prints them."""
 
-    author_line: str
+    author_name: str
+    author_email: str | None
     date: str
     body: str
+
+    @property
+    def author_line(self) -> str:
+        """``Name <email>``, or the name alone without an email."""
+        return f"{self.author_name} <{self.author_email}>" if self.author_email else self.author_name
 
 
 def read_commit_meta(cwd: Path | str | None, sha: str) -> CommitMeta:
@@ -275,7 +281,7 @@ def read_commit_meta(cwd: Path | str | None, sha: str) -> CommitMeta:
         lines.pop()
     author, email, date = [*lines, "", "", ""][:3]
     body = "\n".join(lines[3:]).rstrip("\n")
-    return CommitMeta(author_line=f"{author} <{email}>" if email else author, date=date, body=body)
+    return CommitMeta(author_name=author, author_email=email or None, date=date, body=body)
 
 
 @dataclass(frozen=True)

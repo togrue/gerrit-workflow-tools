@@ -14,6 +14,9 @@ from gerrit_workflow_tools.core.words import counted
 # The one definition of each status token and what it means: the columns use it, and so does the
 # legend in ``ger log --help`` (:func:`status_legend`), so the two cannot drift apart.
 ABANDONED_TOKEN = ("a", "abandoned on Gerrit")
+# One term for "Gerrit could not be asked", in the legend and in the hints alike.
+GERRIT_UNKNOWN_TEXT = "Gerrit state unknown"
+
 PATCHSET_TOKENS: dict[PatchsetStatus, tuple[str, str]] = {
     PatchsetStatus.ACTIVE: ("p", "pushed: Gerrit's current patchset"),
     PatchsetStatus.NEWER: ("n", "newer locally: to upload"),
@@ -22,7 +25,7 @@ PATCHSET_TOKENS: dict[PatchsetStatus, tuple[str, str]] = {
     PatchsetStatus.MERGED_SAME: ("m", "merged"),
     PatchsetStatus.MERGED_DRIFT: ("!", "merged, but your commit differs"),
     PatchsetStatus.MERGED_UNKNOWN: ("?", "merged, sameness unknown"),
-    PatchsetStatus.UNKNOWN: ("~", "Gerrit could not be asked"),
+    PatchsetStatus.UNKNOWN: ("~", GERRIT_UNKNOWN_TEXT),
 }
 VOTE_LEGEND = (
     ("v+1 v-1 v?", "Verified vote (? none yet)"),
@@ -100,7 +103,6 @@ def comments_token(count: int) -> str:
     return "com" if count > 0 else "   "
 
 
-GERRIT_UNKNOWN_TEXT = "Gerrit state unknown"
 UNSQUASHED_FIXUP_TEXT = "unsquashed fixup commit"
 
 _TERMINAL_TEXT = (

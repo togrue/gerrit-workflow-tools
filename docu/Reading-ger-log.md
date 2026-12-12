@@ -66,7 +66,7 @@ Single letter: is this local commit aligned with Gerrit? `ger log --help` lists 
 | `m` | **Merged** (same content as merged change) | Often safe to drop or rebase away |
 | `!` | **Merged drift** — merged on server but local content diverged | Investigate; may need manual fix |
 | `?` | **Merged (equivalence unknown)** | Check Gerrit; rebase if unsure |
-| `~` | **Unknown** — Gerrit could not be asked (unreachable, credentials rejected); the last stderr line says why | Fix the connection or credentials (`ger setup`), then rerun |
+| `~` | **Gerrit state unknown** — Gerrit could not be asked (unreachable, credentials rejected); the last stderr line says why | Fix the connection or credentials (`ger setup`), then rerun |
 
 When a commit is **not pushed** (`-`), Verified / Code-Review / comment columns are blank — there is nothing on Gerrit to show. A commit marked `n` shows `v?` and `cr?` when its code changed: the votes on Gerrit belong to the previous patch set, so they say nothing about this commit yet. A commit that is only rebased (the same `git patch-id`) keeps them, because Gerrit usually carries them over.
 

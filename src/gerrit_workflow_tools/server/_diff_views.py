@@ -5,6 +5,7 @@ Spec: docu/spec/commands/serve.md.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
@@ -13,7 +14,7 @@ from typing import Any
 from gerrit_workflow_tools.core.comments.anchor_mapping import WorktreeMap
 from gerrit_workflow_tools.core.comments.chain import CommentChain
 from gerrit_workflow_tools.core.gerrit.patchset import fetch_patchset, resolve_change, resolve_patchset
-from gerrit_workflow_tools.core.git.commit_diff import EMPTY_TREE, file_text, show_commit_diff
+from gerrit_workflow_tools.core.git.commit_diff import COMMIT_MSG, EMPTY_TREE, file_text, show_commit_diff
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 from gerrit_workflow_tools.core.review.delta import last_reviewed_patch_set, load_review_delta
 from gerrit_workflow_tools.core.review.reviewed_files import ReviewedPathError, mark_reviewed, reviewed_files
@@ -21,6 +22,10 @@ from gerrit_workflow_tools.core.show import resolve_show_targets
 from gerrit_workflow_tools.core.stack.change_id import split_change_id_footer
 from gerrit_workflow_tools.render.review_json import iso_utc
 from gerrit_workflow_tools.server._request import OBJECT_ID, BadRequest, Context, Request, safe_rev
+
+
+_FULL_ID = re.compile(r"[0-9a-f]{40}")
+"""A whole commit id: what a viewer sends for a commit it got from an answer; never a change number."""
 
 
 def _review_delta(ctx: Context, req: Request, rev: str) -> dict[str, Any]:
@@ -41,6 +46,7 @@ def _review_delta(ctx: Context, req: Request, rev: str) -> dict[str, Any]:
         "base": delta.base,
         "local_commit": delta.target_patch_set is None,
         "files": [asdict(change) for change in delta.files],
+        "message_change": asdict(delta.message) if delta.message else None,
         "since": {
             "patch_set": delta.reviewed_patch_set,
             "current_patch_set": delta.current_patch_set,
@@ -67,6 +73,10 @@ def diff(ctx: Context, req: Request) -> dict[str, Any]:
     wanted = req.number("patchset")
     if wanted is not None:
         return commit_files(ctx, rev, patchset=wanted)
+    if _FULL_ID.fullmatch(rev) and (sha := commit_sha_or_none(ctx.cwd, rev)) is not None:
+        # A commit here, named by its id: a git rev, as resolving would find, and nothing about it
+        # is Gerrit's. Its message and files show at once while Gerrit is away (Change view).
+        return commit_files(ctx, rev, sha=sha, is_local=True)
     branch = ctx.run.repo.working_branch
     [target] = resolve_show_targets(
         ctx.cwd, [rev], ctx.service.rest, settings=ctx.settings, branch=branch, changes=ctx.service.changes
@@ -98,11 +108,13 @@ def commit_files(  # noqa: PLR0913
     return {
         "commit": shown.diff.commit,
         "base": shown.diff.base,
-        "subject": subject,
+        # git's subject: the first paragraph on one line.
+        "subject": subject if subject is not None else " ".join(shown.meta.body.split("\n\n", 1)[0].split()),
         "message": shown.meta.body,
         "message_text": message_text,
         "change_id": change_id,
-        "author": shown.meta.author_line,
+        "author": shown.meta.author_name,
+        "author_email": shown.meta.author_email,
         "local_commit": is_local,
         "files": [asdict(change) for change in shown.diff.files],
     }
@@ -129,14 +141,16 @@ def patchsets(ctx: Context, req: Request) -> dict[str, Any]:
 def file(cwd: Path, req: Request) -> dict[str, Any]:
     """Text of ``path`` at commit ``rev`` (an object id from ``/diff``); ``content`` is ``null`` when absent.
 
+    ``/COMMIT_MSG`` is the commit's message.
+
     Reads one immutable object, nothing else: it runs beside the request being served (a checkout
     that moves the working tree cannot change what a commit id names).
     """
     rev, path = req.one("rev") or "", req.one("path") or ""
     if not OBJECT_ID.fullmatch(rev):
         raise BadRequest("rev must be a commit id, as /diff returns it")
-    if not path or path.startswith(("-", "/")) or "\0" in path:
-        raise BadRequest("path is missing or not a repository path")
+    if not path or (path.startswith(("-", "/")) and path != COMMIT_MSG) or "\0" in path:
+        raise BadRequest("path is missing or not a repository path, nor /COMMIT_MSG")
     content = None if rev == EMPTY_TREE else file_text(cwd, rev, path)
     return {"rev": rev, "path": path, "content": content}
 

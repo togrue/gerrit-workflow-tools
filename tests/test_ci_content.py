@@ -74,6 +74,23 @@ def test_jenkins_does_not_claim_other_urls() -> None:
     assert not JenkinsProvider().matches("https://ci.example.org/builds/55")
 
 
+def test_the_build_state_fetched_beside_the_log_counts_to_the_callers_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The state's round trip runs on its own thread, in the caller's context: a request sees both calls."""
+    from gerrit_workflow_tools.core.call_trace import collect_calls, record_call
+    from gerrit_workflow_tools.core.ci import _jenkins as ci_jenkins
+
+    read_state = ci_jenkins._read_build_state
+
+    def traced(*args: Any) -> Any:
+        record_call("ci", "GET api/json", 0.001)
+        return read_state(*args)
+
+    monkeypatch.setattr(ci_jenkins, "_read_build_state", traced)
+    with collect_calls() as calls:
+        JenkinsProvider().fetch(LINK, CiFetchContext(http=FakeCiHttp(jenkins_build())))
+    assert [(call.kind, call.label) for call in calls] == [("ci", "GET api/json")]
+
+
 def test_finished_numbered_build_may_cache_its_body() -> None:
     fetched = JenkinsProvider().fetch(LINK, CiFetchContext(http=FakeCiHttp(jenkins_build())))
     assert fetched.cache_verdict == "body"

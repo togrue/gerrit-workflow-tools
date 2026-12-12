@@ -32,6 +32,8 @@ export interface EventsStatus {
 export interface Activity {
   activity: number;
   events: EventsStatus;
+  /** Gerrit did not answer, and the service tries it in the background: `activity` moves when it answers. Absent from an older ger. */
+  gerrit_away?: boolean;
 }
 
 /** How urgent a change's attention reasons are, as core says (`core/attention/reasons.py`, `REASON_SEVERITY`). */
@@ -413,14 +415,17 @@ export interface Diff {
   /** Null only in a review delta with nothing to compare against. */
   base: string | null;
   subject?: string;
-  /** The whole commit message, and `Name <email>`; not in a review delta. */
+  /** The whole commit message, its author's name and e-mail; not in a review delta. */
   message?: string;
   /** `message` without its Change-Id footer, for the box; `change_id` is that footer's (null without a valid one). */
   message_text?: string;
   change_id?: string | null;
   author?: string;
+  author_email?: string | null;
   local_commit: boolean;
   files: FileChange[];
+  /** The commit message as a file (`/COMMIT_MSG`) of a review delta, its changed lines; null when the same, absent against the base. */
+  message_change?: FileChange | null;
   /** Present in a review delta: patchset `patch_set` against `to_patch_set` (null: a local commit). */
   since?: { patch_set: number | null; current_patch_set: number; to_patch_set?: number | null; up_to_date: boolean; identical: boolean; rebased: boolean };
 }

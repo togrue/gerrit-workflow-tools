@@ -59,7 +59,7 @@ and one per call it made.
 |------|--------|
 | `start` | `t`, `pid`, `repo`, `platform`, `python` |
 | `req` | `id`, `method`, `path`, `query` (values cut at 80 characters); `received`, `answered` (epoch seconds); `queued_ms` (waiting for the request before it), `run_ms`, `total_ms`; `status`, `bytes` of the answer; per kind of call its count and time (`git` and `git_ms`, likewise for `gerrit` and `ci`). `unlocked` marks the `/activity` long-poll, `dropped` a request whose caller left while it queued. |
-| `call` | `req` (the request running then, `null` between requests: the event stream), `thread`, `kind` (`git`, `gerrit`, `ci`), `what` (the git command line, cut at 240 characters, with `argc` the number of its arguments when it was cut; the Gerrit request, its query folded; the CI host, with `detail` the path), `t` (start, epoch seconds), `ms`, `rc` (git's exit code) or `status` (HTTP), `bytes` read |
+| `call` | `req` (the request that made it, also from a job it runs in parallel; `null` for a background thread: the event stream, the reviewer catalog), `thread`, `kind` (`git`, `gerrit`, `ci`), `what` (the git command line, cut at 240 characters, with `argc` the number of its arguments when it was cut; the Gerrit request, its query folded; the CI host, with `detail` the path), `t` (start, epoch seconds), `ms`, `rc` (git's exit code) or `status` (HTTP), `bytes` read |
 
 `python scripts/serve_profile_report.py FILE` sums one up: each endpoint's run and queue times
 and calls per request, then the git commands and HTTP requests that cost most in total.
@@ -107,6 +107,11 @@ reads it again too. A slow request (first CI log fetch) delays the next one. Two
 [`/activity`](#get-activity), which waits, and [`/file`](#get-filerevcommitpathpath), which reads
 one object by its id: nothing a request does can change what a commit id names, so a client can
 draw a diff while a checkout runs.
+
+Whatever runs requests, two things stay true, and `tests/test_serve_concurrency.py` holds
+them: a read that overlaps a rewrite answers as the stack was before it or after it, never in
+between; and an event that arrives while a request is reading Gerrit still drops what that
+request stores. The way there: [plans/serve-concurrent-requests.md](../../plans/serve-concurrent-requests.md).
 
 Gerrit data is served through the **trust window**, as for any command; add `refresh=1` to a
 request to bypass it, like `ger --refresh`. What a poll of `/overview` and `/stack` costs the
@@ -207,7 +212,7 @@ a client words its own advice while `message` stays ger's.
 
 ## API version
 
-`/health` reports the contract's version as `api`, `MAJOR.MINOR.PATCH` (`1.12.0`); the URL
+`/health` reports the contract's version as `api`, `MAJOR.MINOR.PATCH` (`1.13.0`); the URL
 prefix carries only the major (`/api/v1`). It moves on its own, not with ger's package version:
 
 | Bump | When |
@@ -244,13 +249,15 @@ key names it still answers from, [config](config.md)) and `argv`, the ger comman
 
 ### `GET /activity`
 
-`activity` and `events`, as in `/health`. With `since=N` (the `activity` a client last saw)
+`activity` and `events`, as in `/health`, and `gerrit_away`: whether Gerrit did not answer and
+the service is still trying it in the background (see [`GET /stack`](#get-stack)). With `since=N` (the `activity` a client last saw)
 and `wait=S` it answers as soon as `activity` differs from `N`, or after `S` seconds (whole
 seconds, at most 30), or when the service stops. Without `since` it answers at once.
 
 It is the one request that waits, so it is not serialised: it runs beside the request being
 served and touches neither git nor Gerrit. A client long-polls it while `events.state` is
-`live`, `connecting` or `retrying`, and refreshes when `activity` moves.
+`live`, `connecting` or `retrying`, or while `gerrit_away`, and refreshes when `activity` moves:
+the service bumps it when Gerrit answers again.
 
 ### `GET /overview`
 
@@ -304,8 +311,11 @@ commit `HEAD` is at: what `/stack/undo` takes as `head`. `summary` counts `commi
 (empty without it). When Gerrit could not be asked at all,
 the commits still come back with `patchset_status: "unknown"`, and `gerrit_unavailable` is the
 `{code, message}` saying why: its `reason` is `credentials` (HTTP 401), `unreachable` or
-`no-answer` (connecting waits at most 10 s, each read 60 s; the message says how long it waited),
-and the rest of that request does not ask Gerrit again. `local=1` does not ask Gerrit at all and
+`no-answer` (connecting waits at most 10 s, each read 60 s; the message says how long it waited).
+A Gerrit that is `unreachable` or gives `no-answer` stays away for the requests that follow, which
+fail on it at once instead of each waiting again: the service asks Gerrit in the background, after
+1, 2, 4, 8 and 16 s and then every 30 s, and once it answers bumps the activity sequence, so a
+client looks again. `refresh=1` asks Gerrit at once, whatever was remembered. `local=1` does not ask Gerrit at all and
 answers with `local_only: true`: what git alone knows, every Gerrit state `unknown`, for a client
 to draw at once while the full answer is on its way. `next` is `ger log --json`'s: the stack's next steps, as
 [log.md](log.md#json-fields) describes them.
@@ -584,13 +594,20 @@ build logs and its comments to the answer.
 
 The files a change touched against its first parent: `commit`, `base`, `subject`,
 `local_commit` and `files` (`path`, `status`, `old_path`, `insertions`, `deletions`). A change
-that is not in the repository is fetched from `ger.remote` first.
+that is not in the repository is fetched from `ger.remote` first. A whole commit id (40 hex digits)
+of a commit in the repository is answered from git alone, with `local_commit` true: Gerrit is not
+asked, so a viewer has your commit's message and files at once while Gerrit is slow or away.
+
 
 With `since=reviewed` the answer is the **review delta** instead: the current patchset against
 the newest one you posted a vote or comment on. `since=<n>` compares with patchset `n`,
 `since=current` with Gerrit's current patchset. The answer has `commit`, `base`, `local_commit`
-and `files` as above, but no `subject` or message fields, plus `since`. `base` is the compared
-patchset's commit, so `/file` serves both sides; it is `null` when there is nothing to compare.
+and `files` as above, but no `subject` or message text fields, plus `message_change` and `since`.
+`base` is the compared patchset's commit, so `/file` serves both sides; it is `null` when there
+is nothing to compare. `message_change` is the commit message as a file of the comparison, under
+Gerrit's name for it: `{path: "/COMMIT_MSG", status: "M", old_path: null, insertions, deletions}`
+with the lines that changed, `null` when both sides have the same message. It is not one of
+`files`; against the base commit it is not given, as all of it would be new.
 `since` holds `patch_set`, `current_patch_set`, `to_patch_set`, `up_to_date`, `identical` and
 `rebased`. `patch_set` is
 `null` (and `files` empty) when you have not reviewed the change. When the patchsets sit on
@@ -612,7 +629,7 @@ commit that is the patchset it is compared with. A patchset is compared with an 
 with any patchset Gerrit has. Without `since`, the answer also carries the commit's `message`
 (the whole commit message), `message_text` (the message without its Change-Id footer, for an
 editor to show), `change_id` (that footer's Change-Id, `null` without a valid one; `message_text`
-is then the whole message) and `author`.
+is then the whole message) `author` (the author's name) and `author_email` (`null` without one).
 
 ### `GET /patchsets?rev=<changeish>`
 
@@ -623,7 +640,8 @@ with `number`, `commit` and `created`. Asks Gerrit, outside the trust window.
 ### `GET /file?rev=<commit>&path=<path>`
 
 `rev`, `path` and the `content` of the file at that commit; `null` when the file is not there
-(added or deleted on that side). `rev` must be a commit id, as `/diff` answers it. Not serialised: it runs beside the request being served (one `git show`,
+(added or deleted on that side). `rev` must be a commit id, as `/diff` answers it.
+`path=/COMMIT_MSG` is the commit's message, ending in a newline. Not serialised: it runs beside the request being served (one `git show`,
 no run is opened).
 
 ### `GET /reviewed?change=<number>&patchset=<n>`

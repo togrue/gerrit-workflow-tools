@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import http.client
+import itertools
 import json
 import logging
+import threading
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
@@ -31,6 +34,98 @@ from gerrit_workflow_tools.core.words import counted
 logger = logging.getLogger(__name__)
 READ_TIMEOUT = 60
 """Seconds Gerrit has to send the next part of an answer; connecting has less (``CONNECT_TIMEOUT``)."""
+
+PROBE_DELAYS = (1.0, 2.0, 4.0, 8.0, 16.0, 30.0)
+"""Seconds ``ger serve`` waits before each try of a Gerrit it could not reach; the last one repeats."""
+
+
+class Reachability:
+    """The Gerrit hosts that could not be reached, for as long as whoever holds this lives.
+
+    A client built for one run has its own: once Gerrit did not answer, the run's later requests
+    fail at once instead of each waiting out its own timeout, and the next run asks again.
+    ``ger serve`` keeps one for its life and hands it to each request's run, so while Gerrit is
+    away no request waits for it. Given *on_back*, it then asks the host in the background, after
+    each of *delays* (:data:`PROBE_DELAYS`) in turn (the last repeating), until it answers: then the host is no longer
+    away and *on_back* runs. Any answer counts, a refusal of the credentials too; only a request that
+    does not connect, or gets no answer, leaves the host away. :meth:`forget` lets the next request
+    ask itself (``refresh=1``).
+    """
+
+    def __init__(self, *, on_back: Callable[[], None] | None = None, delays: Sequence[float] | None = None) -> None:
+        self._on_back = on_back
+        self._delays = tuple(PROBE_DELAYS if delays is None else delays) if on_back is not None else ()
+        self._away: dict[str, GerritUnavailableError] = {}
+        self._watched: set[str] = set()
+        self._lock = threading.Lock()
+        self._closed = threading.Event()
+
+    def away(self, web_base: str) -> GerritUnavailableError | None:
+        """Why *web_base* could not be reached, while it still counts as away; else ``None``."""
+        with self._lock:
+            return self._away.get(web_base)
+
+    def any_away(self) -> bool:
+        """Whether some host counts as away: a client then waits to hear that it is back."""
+        with self._lock:
+            return bool(self._away)
+
+    def failed(self, web_base: str, error: GerritUnavailableError, auth: GerritAuth | None) -> None:
+        """*web_base* did not answer: it is away until it does, asked again with *auth* when there are delays."""
+        with self._lock:
+            self._away[web_base] = error
+            if not self._delays or web_base in self._watched or self._closed.is_set():
+                return
+            self._watched.add(web_base)
+        self._start(web_base, auth)
+
+    def answered(self, web_base: str) -> None:
+        """*web_base* answered: it is no longer away, and *on_back* runs when it was."""
+        with self._lock:
+            was_away = self._away.pop(web_base, None) is not None
+        if was_away and self._on_back is not None:
+            self._on_back()
+
+    def forget(self) -> None:
+        """Count no host as away: the next request asks Gerrit itself."""
+        with self._lock:
+            self._away.clear()
+
+    def close(self) -> None:
+        """Stop asking in the background."""
+        self._closed.set()
+
+    def _start(self, web_base: str, auth: GerritAuth | None) -> None:
+        threading.Thread(target=self._watch, args=(web_base, auth), name="ger-gerrit-probe", daemon=True).start()
+
+    def _watch(self, web_base: str, auth: GerritAuth | None) -> None:
+        """Ask *web_base* until it answers. However this ends, a host still away gets a new watcher:
+        :meth:`failed` starts none while this one is on record, so none may end and leave it away."""
+        try:
+            for delay in itertools.chain(self._delays, itertools.repeat(self._delays[-1])):
+                if self._closed.wait(delay) or self.away(web_base) is None:  # stopped, forgotten, or answered
+                    return
+                if _answers(web_base, auth):
+                    self.answered(web_base)
+                    return
+        finally:
+            with self._lock:
+                again = web_base in self._away and not self._closed.is_set()
+                if not again:
+                    self._watched.discard(web_base)
+            if again:
+                self._start(web_base, auth)
+
+
+def _answers(web_base: str, auth: GerritAuth | None) -> bool:
+    """Whether Gerrit at *web_base* answers at all: its version, the lightest thing to ask."""
+    try:
+        HttpGerritRest(web_base, auth=auth).get_json("config/server/version")
+    except GerritUnavailableError as error:
+        return error.reason not in ("unreachable", "no-answer")
+    except (GerritApiError, http.client.HTTPException):  # it answered, if badly: a cut-off body too
+        return True
+    return True
 
 
 def _change_path(change_id: str, suffix: str = "") -> str:
@@ -68,17 +163,18 @@ def _error_body(error: HTTPError) -> str:
 class HttpGerritRest:
     """HTTP client for Gerrit REST ``/a/`` endpoints using git-config credentials."""
 
-    def __init__(self, web_base: str, *, auth: GerritAuth | None = None) -> None:
+    def __init__(
+        self, web_base: str, *, auth: GerritAuth | None = None, reachability: Reachability | None = None
+    ) -> None:
         """Use *web_base* (HTTPS origin) with credentials already resolved.
 
         Credentials are a construction-time input, not something read from git config per
-        request — that is what keeps ``cwd`` off :class:`GerritRest`.
+        request — that is what keeps ``cwd`` off :class:`GerritRest`. *reachability* is what
+        a longer-lived caller knows of hosts that did not answer; by default this client's own.
         """
         self.web_base = web_base.rstrip("/")
         self.auth = auth
-        # Gerrit could not be reached: later requests of this client fail at once, not each after its
-        # own wait. A client lives for one run (a command, a ger serve request): the next asks again.
-        self._unreachable: GerritUnavailableError | None = None
+        self._reachability = reachability if reachability is not None else Reachability()
 
     @property
     def host(self) -> str:
@@ -86,14 +182,16 @@ class HttpGerritRest:
         return urlsplit(self.web_base).netloc or self.web_base
 
     @classmethod
-    def from_settings(cls, settings: Settings, *, web_base: str | None = None) -> HttpGerritRest:
+    def from_settings(
+        cls, settings: Settings, *, web_base: str | None = None, reachability: Reachability | None = None
+    ) -> HttpGerritRest:
         """Build a client with credentials taken from *settings*.
 
         *web_base* defaults to ``ger.webUrl`` (:func:`resolve_gerrit_web_base`, which
         raises :class:`ConfigError` when it is unset).
         """
         base = web_base if web_base is not None else resolve_gerrit_web_base(settings)
-        return cls(base, auth=gerrit_auth_from_settings(settings, base))
+        return cls(base, auth=gerrit_auth_from_settings(settings, base), reachability=reachability)
 
     def _auth_headers(self) -> dict[str, str]:
         headers: dict[str, str] = {"Accept": "*/*"}
@@ -135,8 +233,8 @@ class HttpGerritRest:
 
     def _request(self, url: str, *, method: str = "GET", json_body: dict[str, Any] | None = None) -> str:
         """One request to *url* with the credentials; the answer's text. Every failure is a :class:`GerritApiError`."""
-        if self._unreachable is not None:
-            raise self._unreachable
+        if (away := self._reachability.away(self.web_base)) is not None:
+            raise away
         headers = self._auth_headers()
         data: bytes | None = None
         if json_body is not None:
@@ -155,6 +253,7 @@ class HttpGerritRest:
             raw = body.decode("utf-8", errors="replace")
         except HTTPError as e:
             status = e.code
+            self._reachability.answered(self.web_base)
             if e.code == 401:
                 raise GerritUnavailableError(
                     f"Gerrit at {self.host} rejected the credentials (HTTP 401); "
@@ -168,14 +267,16 @@ class HttpGerritRest:
         except (URLError, OSError) as e:
             waited = time.perf_counter() - t0
             words = (
-                f"Gerrit at {self.host} does not answer (waited {waited:.0f} s)"
+                f"Gerrit unreachable at {self.host} (no answer in {waited:.0f} s)"
                 if timed_out(e)
                 else f"Gerrit unreachable at {self.host} ({why_unreachable(e)})"
             )
-            self._unreachable = GerritUnavailableError(words, reason="no-answer" if timed_out(e) else "unreachable")
-            raise self._unreachable from e
+            away = GerritUnavailableError(words, reason="no-answer" if timed_out(e) else "unreachable")
+            self._reachability.failed(self.web_base, away, self.auth)
+            raise away from e
         finally:
             record_call("gerrit", label, time.perf_counter() - t0, None if body is None else len(body), outcome=status)
+        self._reachability.answered(self.web_base)
         return raw
 
     def get_json(

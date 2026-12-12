@@ -368,6 +368,9 @@ def test_reword_of_the_message_diff_serves_keeps_the_change_id_typed_over(stack_
     assert shown["change_id"] == rows[1].change_id
     assert "Change-Id" not in shown["message_text"]
     assert shown["message"].startswith(shown["message_text"])
+    # The author's name and e-mail apart: a viewer shows the name, the e-mail at most in a tooltip.
+    name, email = git_out("log", "-1", "--format=%an%n%ae", rows[1].sha, cwd=stack_repo).splitlines()
+    assert (shown["author"], shown["author_email"]) == (name, email)
 
     # Applied unchanged, nothing is rewritten.
     same = _post(api, "/stack/reword", {"rev": rows[1].sha, "message": shown["message_text"], "keep_change_id": True})

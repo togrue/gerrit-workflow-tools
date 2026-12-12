@@ -16,6 +16,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
+from gerrit_workflow_tools.core.call_trace import submit_in_context
 from gerrit_workflow_tools.core.ci.content import CacheVerdict, CiFetchContext, CiFetched
 from gerrit_workflow_tools.core.ci.findings import find_ci_findings
 from gerrit_workflow_tools.core.ci.http import CiHttpError, authorization_header
@@ -97,7 +98,7 @@ class JenkinsProvider:
         headers = authorization_header(ctx.credential)
         # Independent requests: the state's round trip hides behind the log's download.
         with ThreadPoolExecutor(max_workers=1) as pool:
-            pending = pool.submit(_read_build_state, ctx, ref, headers)
+            pending = submit_in_context(pool, _read_build_state, ctx, ref, headers)
             log = ctx.http.get_text(f"{ref.base}/consoleText", headers=headers)
             state = pending.result()
         verdict: CacheVerdict = "body" if ref.numbered and state.building is False and not log.truncated else "none"

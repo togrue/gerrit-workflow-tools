@@ -4,7 +4,7 @@ size of each HTTP response, and the hook ``ger serve --profile`` listens on.
 Two sinks, one recording point (:func:`record_call`): the process-wide list ``--debug-log``
 prints at the end of a command, and the list :func:`collect_calls` opens for one piece of work
 (a ``ger serve`` request), which sees only the calls made in its own context: a background
-thread's calls stay out of it.
+thread's calls stay out of it, and a job started with :func:`submit_in_context` counts to it.
 """
 
 from __future__ import annotations
@@ -13,10 +13,11 @@ import json
 import re
 import time
 from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import Executor, Future
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ParamSpec, TypeVar
 from urllib.parse import parse_qs, urlparse
 
 
@@ -105,11 +106,29 @@ def record_call(  # noqa: PLR0913
         _records.append(record)
 
 
+_P = ParamSpec("_P")
+_T = TypeVar("_T")
+
+
+def submit_in_context(pool: Executor, fn: Callable[_P, _T], /, *args: _P.args, **kwargs: _P.kwargs) -> Future[_T]:
+    """Run *fn* on *pool* in a copy of this context: the calls it makes count to the caller's.
+
+    To :func:`collect_calls`' list and to the request ``ger serve --profile`` attributes them to;
+    a thread submitted to without it records into neither.
+    """
+    context = copy_context()
+
+    def run() -> _T:
+        return context.run(fn, *args, **kwargs)
+
+    return pool.submit(run)
+
+
 @contextmanager
 def collect_calls() -> Iterator[list[CallTraceEntry]]:
     """Collect the calls made in this context into the list yielded, filled when the block ends.
 
-    Threads started with a copy of the context (``rest.parallel_map``) record into it too.
+    Jobs started with :func:`submit_in_context` (``rest.parallel_map``) record into it too.
     Costs one context lookup per call; nothing is recorded outside the block.
     """
     raw: list[_Record] = []

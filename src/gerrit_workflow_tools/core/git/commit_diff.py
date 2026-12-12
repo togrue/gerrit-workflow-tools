@@ -1,7 +1,11 @@
-"""What one commit changed: its files against the first parent, and a file's text at a revision."""
+"""What one commit changed: its files against the first parent, and a file's text at a revision.
+
+The commit message counts as a file of a comparison, under Gerrit's name for it (:data:`COMMIT_MSG`).
+"""
 
 from __future__ import annotations
 
+import difflib
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -20,6 +24,10 @@ from gerrit_workflow_tools.core.stack.local_stack import CommitMeta
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 """Git's empty tree: what a root commit is diffed against."""
 
+COMMIT_MSG = "/COMMIT_MSG"
+"""Gerrit's name for the commit message as a file: the path comments on it carry, and what a
+comparison lists it as (:meth:`FileChange.commit_message`, :func:`file_text`)."""
+
 _DIFF_FLAGS = ("-M", "-z", "--no-color", "--no-relative", "--no-ext-diff")
 
 
@@ -35,6 +43,20 @@ class FileChange:
     insertions: int | None = None
     deletions: int | None = None
     """Line counts; both ``None`` for a binary file."""
+
+    @classmethod
+    def commit_message(cls, old: str, new: str) -> FileChange | None:
+        """The commit message as a file of a comparison of two versions of a change, from *old* to
+        *new*; ``None`` when unchanged. Against the base commit it is not listed: all of it would be
+        added, and a change always has one."""
+        if old == new:
+            return None
+        before, after = old.splitlines(), new.splitlines()
+        insertions = deletions = 0
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes():
+            deletions += i2 - i1 if tag in ("replace", "delete") else 0
+            insertions += j2 - j1 if tag in ("replace", "insert") else 0
+        return cls(COMMIT_MSG, "M", insertions=insertions, deletions=deletions)
 
 
 @dataclass(frozen=True)
@@ -141,12 +163,18 @@ def show_commit_diff(cwd: Path | str | None, rev: str) -> ShownCommitDiff:
     commit, parents, author, email, date, message, rest = shown.stdout.split("\0", 6)
     base = parents.split(" ", 1)[0] or EMPTY_TREE
     files = _changed_files(rest.lstrip("\0\n").split("\0"))
-    meta = CommitMeta(author_line=f"{author} <{email}>" if email else author, date=date, body=message.rstrip("\n"))
+    meta = CommitMeta(author_name=author, author_email=email or None, date=date, body=message.rstrip("\n"))
     return ShownCommitDiff(CommitDiff(commit=commit, base=base, files=files), meta)
 
 
 def file_text(cwd: Path | str | None, rev: str, path: str) -> str | None:
-    """Text of *path* at *rev* (a commit or tree); ``None`` when the file is not there."""
+    """Text of *path* at *rev* (a commit or tree); ``None`` when the file is not there.
+
+    :data:`COMMIT_MSG` is the commit's message, ending in a newline; a tree has none.
+    """
+    if path == COMMIT_MSG:
+        shown = git("log", "-1", "--format=%B", rev, "--", cwd=cwd, check=False)
+        return f"{shown.stdout.rstrip(chr(10))}\n" if shown.returncode == 0 and rev != EMPTY_TREE else None
     shown = git("show", f"{rev}:{path}", cwd=cwd, check=False)
     return shown.stdout if shown.returncode == 0 else None
 

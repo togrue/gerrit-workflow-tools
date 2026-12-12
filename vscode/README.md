@@ -194,15 +194,17 @@ The commits above your upstream, newest first. One row per commit:
   cannot be told: no Change view says it, and the banner lists the conflicts. Nor does it where
   core cannot tell why it stopped (a resolution committed by hand as another commit, with another
   subject and no Change-Id): Local stack marks the commit it stopped at as stopped, not conflicted.
-- **Commit message**: the whole message, its `Change-Id:` trailer shown read-only on a quiet line
-  under it (select it to copy). For a commit of your local stack it is a text box without the
+- **Commit message**: always open, at the top, with the whole message. Its
+  `Change-Id:` trailer is not in the message but on the section's head: its tooltip, and a copy
+  button that shows under the pointer. For a commit of your local stack it is a text box without the
   Change-Id: edit it and press **Apply** (`Ctrl+Enter`); *Revert* goes back to the commit's
   message. The commit's Change-Id goes back on as the last trailer; one typed into the box is
   ignored. Other trailers (`Signed-off-by:`, …) stay in the box. Only the message is rewritten —
   uncommitted changes stay where they are, nothing can conflict. **Undo** is offered right after.
   What you typed survives a refresh and switching views until you apply or revert it. Someone
   else's change, or a patchset on Gerrit, cannot be reworded here: its message is plain text.
-- **From / To**: what is compared. *To* is the version you look at: your **local commit** (when
+- **From → To**: what is compared, on one row: *From* left, *To* right, each named in its
+  tooltip; patchsets are short there (*PS 3 · current*). *To* is the version you look at: your **local commit** (when
   the change is in your stack) or any patchset on Gerrit. *From* is what it is compared with:
   the **base commit** (what the change does) or any patchset older than *To*. Both lists run
   newest first and mark the current patchset and the one you reviewed. Picking *To* at or below
@@ -218,8 +220,11 @@ The commits above your upstream, newest first. One row per commit:
   switch to it.
 - **Files**: added and removed lines per file, in the colours git gives them. Click for the
   diff of what is compared; an added or deleted file opens on its own. The commit you are
-  standing on diffs against the real file, so you can fix things in the diff editor.
-- **Comments**: unresolved first. Click one to open its file at the line, its thread expanded there. The chevron shows a chain whole: every comment in full; one about the whole change (no line in a file) opens that way on a click and has a box to reply right there. *Next / Previous Unresolved Comment* (command palette) step
+  standing on diffs against the real file, so you can fix things in the diff editor. Above the
+  files, *Commit message* is the message as a file, as Gerrit lists `/COMMIT_MSG`, when it was
+  reworded between the two versions compared: a click shows how. Against the base commit, or
+  with the same message on both sides, it has no row.
+- **Comments**: unresolved first; no section when the change has none. Click one to open its file at the line, its thread expanded there. The chevron shows a chain whole: every comment in full; one about the whole change (no line in a file) opens that way on a click and has a box to reply right there. *Next / Previous Unresolved Comment* (command palette) step
   through the unresolved ones, across files. `Alt+F9` / `Shift+Alt+F9` do it too while the Change view or a
   diff of the change has focus; anywhere else they stay VS Code's own next / previous comment thread, which only
   walks the open file. For a local commit they also appear as comment threads in the

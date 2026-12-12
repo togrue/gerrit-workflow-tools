@@ -527,7 +527,7 @@ The domain: one package per concept, and at its root what every package uses (th
 
 | Module | Owns |
 |--------|------|
-| `core/call_trace.py` | git/Gerrit/CI call timing and response sizes (`record_call`): for `--debug-log`, as text (`format_call_trace_summary`; `cli.common.print_call_trace_summary` prints it), and per piece of work (`collect_calls`: a `ger serve` request, a command under `GER_TRACE`, `run_traced`), as JSON (`call_trace_json`); `set_call_observer`, the hook `ger serve --profile` listens on |
+| `core/call_trace.py` | git/Gerrit/CI call timing and response sizes (`record_call`): for `--debug-log`, as text (`format_call_trace_summary`; `cli.common.print_call_trace_summary` prints it), and per piece of work (`collect_calls`: a `ger serve` request, a command under `GER_TRACE`, `run_traced`), as JSON (`call_trace_json`), a job started with `submit_in_context` counting to its caller; `set_call_observer`, the hook `ger serve --profile` listens on |
 | `core/editor_extension.py` | The VS Code extension that goes with ger: the one a release bundles (`bundled_extension`), a checkout's sources (`source_extension`) and packaging them (`build_extension`), the editor's CLI (`find_editor_cli`), and installing it |
 | `core/http_connect.py` | Opening connections to a host with several addresses: `connect` races them and remembers the one that answered, `urlopen` uses it and follows a redirect to another origin without the credentials, and why a connection failed, in a few words (`why_unreachable`) |
 | `core/repository.py` | The repository a run works in, each answer read once for the run: `Repository` (its `worktree`, `working_branch`, `stack_branch`, `root` and **stack context**, `stack`) |
@@ -726,7 +726,7 @@ Talking to Gerrit: the `GerritRest` seam over HTTP, `GerritService` with its tru
 | `core/gerrit/_direct_address.py` | `fetch_addressed_change`: the one ChangeInfo a triplet, change number, `refs/changes/…` ref, URL or query names; a 404 is "not found", any other Gerrit failure is Gerrit's |
 | `core/gerrit/event_source.py` | Where the **event stream** comes from: the `EventSource` seam, `SshEventSource` (the one place ssh runs), `discover_ssh_target` (host, port, user from what ger already knows) |
 | `core/gerrit/event_stream.py` | Following the **event stream**: `EventStream` (one reader, reconnect, capped backoff, `StreamStatus`), `parse_event`, and what an event means (`apply_event`: drop that change's cached rows, ADR-0012) |
-| `core/gerrit/http_rest.py` | `HttpGerritRest`, the seam over HTTP; every response is passed through `strip_terminal_controls` as it is parsed |
+| `core/gerrit/http_rest.py` | `HttpGerritRest`, the seam over HTTP; every response is passed through `strip_terminal_controls` as it is parsed. `Reachability`: a host that did not answer, per run or kept by `ger serve` and asked in the background |
 | `core/gerrit/narrowing.py` | Change-Id narrowing (spec §3.1): `narrow_matches`, `resolution_from_change_rows` — picking one of a Change-Id's changes by push branch, without contacting Gerrit |
 | `core/gerrit/patchset.py` | One Gerrit patchset: which one a changeish names (`resolve_change`, `resolve_patchset`, `GerritPatchset`), its `refs/changes/…` ref, fetching it |
 | `core/gerrit/paths.py` | Cache DB path and host key |

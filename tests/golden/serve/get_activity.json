@@ -1,0 +1,9 @@
+{
+  "activity": 0,
+  "events": {
+    "reason": "not followed",
+    "source": null,
+    "state": "off"
+  },
+  "gerrit_away": false
+}

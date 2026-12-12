@@ -1,0 +1,154 @@
+{
+  "commits": [
+    {
+      "attention_reasons": [
+        "ci-failed",
+        "unresolved-comments"
+      ],
+      "blocks_chain": false,
+      "change_id": "I4444444444444444444444444444444444444444",
+      "change_status": "NEW",
+      "ci_failures": [],
+      "ci_links": [
+        {
+          "build_url": "https://ci.example.org/job/Widget/55",
+          "label": "jenkins",
+          "source": "message",
+          "url": "https://ci.example.org/job/Widget/55/console",
+          "verdict": "failed"
+        }
+      ],
+      "ci_patch_set": null,
+      "ci_pipelines": [],
+      "code_change": null,
+      "code_review": 2,
+      "comment_chains": [
+        {
+          "anchor_moved": false,
+          "anchored_line": null,
+          "anchored_path": null,
+          "anchored_start_line": null,
+          "anchored_text": null,
+          "comments": [
+            {
+              "comment_id": "c3",
+              "draft": false,
+              "line": 1,
+              "markdown": "why here?",
+              "message": "why here?",
+              "patch_set": 1,
+              "path": "d.txt",
+              "state": "published",
+              "text": "why here?",
+              "url": "https://g.example/c/testproj/+/103/comment/c3/"
+            }
+          ],
+          "held": false,
+          "line": 1,
+          "outdated": false,
+          "path": "d.txt",
+          "range": null,
+          "resolved": false,
+          "resolved_after_publish": false,
+          "root_id": "c3",
+          "start_line": null,
+          "turn": "yours",
+          "url": "https://g.example/c/testproj/+/103/comment/c3/",
+          "worktree": null
+        }
+      ],
+      "comments": [
+        {
+          "comment_id": "c3",
+          "draft": false,
+          "line": 1,
+          "markdown": "why here?",
+          "message": "why here?",
+          "patch_set": 1,
+          "path": "d.txt",
+          "state": "published",
+          "text": "why here?",
+          "url": "https://g.example/c/testproj/+/103/comment/c3/"
+        }
+      ],
+      "comments_awaiting_reply": 0,
+      "comments_drafted": 0,
+      "comments_to_answer": 1,
+      "comments_total": 1,
+      "comments_unresolved": 1,
+      "current_patch_set": 1,
+      "drafts_published_by": "push",
+      "files": {
+        "author": "Test",
+        "author_email": "test@example.com",
+        "base": "4399f5759e7f65d88fcee59da92461eca3ceacec",
+        "change_id": "I4444444444444444444444444444444444444444",
+        "commit": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+        "files": [
+          {
+            "deletions": 0,
+            "insertions": 1,
+            "old_path": null,
+            "path": "d.txt",
+            "status": "A"
+          }
+        ],
+        "local_commit": true,
+        "message": "Cleanup after experiment\n\nChange-Id: I4444444444444444444444444444444444444444",
+        "message_text": "Cleanup after experiment",
+        "subject": "Cleanup after experiment"
+      },
+      "gerrit_url": "https://g.example/c/testproj/+/103",
+      "last_pushed_votes": null,
+      "local_commit": true,
+      "merged_equivalent": null,
+      "new_comment": "draft",
+      "number": 103,
+      "own": true,
+      "patchset_status": "active",
+      "private": false,
+      "pushed": true,
+      "resolution": {
+        "alternatives": [],
+        "ambiguous": false,
+        "input": "HEAD",
+        "kind": "git-rev",
+        "local_sha": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+        "selected": {
+          "branch": "main",
+          "change_id": "I4444444444444444444444444444444444444444",
+          "number": 103,
+          "status": "NEW",
+          "triplet": "testproj~main~I4444444444444444444444444444444444444444"
+        },
+        "selected_reason": "unique"
+      },
+      "reviewers": [
+        {
+          "cc": false,
+          "name": "default-reviewer"
+        }
+      ],
+      "severity": "error",
+      "sha": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+      "short_sha": "41dc5d5",
+      "submittable": true,
+      "summary": "Cleanup after experiment",
+      "updated": "2026-11-09T10:00:00Z",
+      "verified": -1,
+      "votes": [
+        {
+          "by": "unknown",
+          "label": "Code-Review",
+          "value": 2
+        },
+        {
+          "by": "unknown",
+          "label": "Verified",
+          "value": -1
+        }
+      ],
+      "work_in_progress": false
+    }
+  ]
+}

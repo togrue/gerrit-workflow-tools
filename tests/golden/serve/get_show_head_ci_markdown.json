@@ -1,0 +1,172 @@
+{
+  "commits": [
+    {
+      "attention_reasons": [
+        "ci-failed",
+        "unresolved-comments"
+      ],
+      "blocks_chain": false,
+      "change_id": "I4444444444444444444444444444444444444444",
+      "change_status": "NEW",
+      "ci_content": [
+        {
+          "build_url": "https://ci.example.org/job/Widget/55",
+          "collapse_warnings": true,
+          "findings": [
+            {
+              "column": null,
+              "detail": "ZeroDivisionError: division by zero",
+              "fingerprint": "9e9ece12d8060363",
+              "kind": "failed",
+              "line": 6,
+              "line_changed": false,
+              "message": "tests/test_calc.py::test_divide: ZeroDivisionError: division by zero",
+              "patchset_line": null,
+              "path": "demo/calc.py",
+              "severity": "error",
+              "tool": "pytest"
+            }
+          ],
+          "label": "jenkins",
+          "lines_on_patchset": false,
+          "patch_set": null,
+          "provenance": {
+            "build": "Widget #55",
+            "cache_verdict": "body",
+            "cached": false,
+            "error": null,
+            "fetched_at": "<now>",
+            "provider": "jenkins",
+            "truncated": false,
+            "url": "https://ci.example.org/job/Widget/55/console"
+          },
+          "source": "message",
+          "url": "https://ci.example.org/job/Widget/55/console",
+          "verdict": "failed"
+        }
+      ],
+      "ci_failures": [],
+      "ci_links": [
+        {
+          "build_url": "https://ci.example.org/job/Widget/55",
+          "label": "jenkins",
+          "source": "message",
+          "url": "https://ci.example.org/job/Widget/55/console",
+          "verdict": "failed"
+        }
+      ],
+      "ci_patch_set": null,
+      "ci_pipelines": [],
+      "code_change": null,
+      "code_review": 2,
+      "comment_chains": [
+        {
+          "anchor_moved": false,
+          "anchored_line": null,
+          "anchored_path": null,
+          "anchored_start_line": null,
+          "anchored_text": null,
+          "comments": [
+            {
+              "comment_id": "c3",
+              "draft": false,
+              "line": 1,
+              "markdown": "why here?",
+              "message": "why here?",
+              "patch_set": 1,
+              "path": "d.txt",
+              "state": "published",
+              "text": "why here?",
+              "url": "https://g.example/c/testproj/+/103/comment/c3/"
+            }
+          ],
+          "held": false,
+          "line": 1,
+          "outdated": false,
+          "path": "d.txt",
+          "range": null,
+          "resolved": false,
+          "resolved_after_publish": false,
+          "root_id": "c3",
+          "start_line": null,
+          "turn": "yours",
+          "url": "https://g.example/c/testproj/+/103/comment/c3/",
+          "worktree": null
+        }
+      ],
+      "comments": [
+        {
+          "comment_id": "c3",
+          "draft": false,
+          "line": 1,
+          "markdown": "why here?",
+          "message": "why here?",
+          "patch_set": 1,
+          "path": "d.txt",
+          "state": "published",
+          "text": "why here?",
+          "url": "https://g.example/c/testproj/+/103/comment/c3/"
+        }
+      ],
+      "comments_awaiting_reply": 0,
+      "comments_drafted": 0,
+      "comments_to_answer": 1,
+      "comments_total": 1,
+      "comments_unresolved": 1,
+      "current_patch_set": 1,
+      "drafts_published_by": "push",
+      "gerrit_url": "https://g.example/c/testproj/+/103",
+      "last_pushed_votes": null,
+      "local_commit": true,
+      "markdown": "## 41dc5d5 — Cleanup after experiment\n- attention: ci-failed, unresolved-comments\n- Patchset: pushed: Gerrit's current patchset\n- Gerrit: https://g.example/c/testproj/+/103\n- Votes: Code-Review +2 unknown · Verified -1 unknown\n- Reviewers: default-reviewer\n\n### Unresolved comments\n\n#### `d.txt:1` (your turn)\nReply with `ger reply c3`\nhttps://g.example/c/testproj/+/103/comment/c3/\n\n**anonymous** · PS1\n> why here?\n\n### CI findings\n\n#### jenkins\n- CI: https://ci.example.org/job/Widget/55  (log: https://ci.example.org/job/Widget/55/console) (Widget #55)\n- **pytest** (failed) `demo/calc.py:6` — tests/test_calc.py::test_divide: ZeroDivisionError: division by zero\n  ```\n  ZeroDivisionError: division by zero\n  ```\n\n",
+      "merged_equivalent": null,
+      "new_comment": "draft",
+      "number": 103,
+      "own": true,
+      "patchset_status": "active",
+      "private": false,
+      "pushed": true,
+      "resolution": {
+        "alternatives": [],
+        "ambiguous": false,
+        "input": "HEAD",
+        "kind": "git-rev",
+        "local_sha": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+        "selected": {
+          "branch": "main",
+          "change_id": "I4444444444444444444444444444444444444444",
+          "number": 103,
+          "status": "NEW",
+          "triplet": "testproj~main~I4444444444444444444444444444444444444444"
+        },
+        "selected_reason": "unique"
+      },
+      "reviewers": [
+        {
+          "cc": false,
+          "name": "default-reviewer"
+        }
+      ],
+      "severity": "error",
+      "sha": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+      "short_sha": "41dc5d5",
+      "submittable": true,
+      "summary": "Cleanup after experiment",
+      "updated": "2026-11-09T10:00:00Z",
+      "verified": -1,
+      "votes": [
+        {
+          "by": "unknown",
+          "label": "Code-Review",
+          "value": 2
+        },
+        {
+          "by": "unknown",
+          "label": "Verified",
+          "value": -1
+        }
+      ],
+      "work_in_progress": false
+    }
+  ]
+}

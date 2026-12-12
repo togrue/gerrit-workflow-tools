@@ -1,0 +1,77 @@
+[
+  {
+    "change": "testproj~main~I4444444444444444444444444444444444444444",
+    "reply": {
+      "action": "created",
+      "draft_id": "draft-8",
+      "patch_set": 1,
+      "replaced_message": null,
+      "unresolved": false
+    },
+    "root_id": "c3"
+  },
+  {
+    "commits": [
+      {
+        "attention_reasons": [
+          "ci-failed",
+          "drafts-to-publish"
+        ],
+        "comment_chains": [
+          {
+            "anchor_moved": false,
+            "anchored_line": null,
+            "anchored_path": null,
+            "anchored_start_line": null,
+            "anchored_text": null,
+            "comments": [
+              {
+                "comment_id": "c3",
+                "draft": false,
+                "line": 1,
+                "markdown": "why here?",
+                "message": "why here?",
+                "patch_set": 1,
+                "path": "d.txt",
+                "state": "published",
+                "text": "why here?",
+                "url": "https://g.example/c/testproj/+/103/comment/c3/"
+              },
+              {
+                "comment_id": "draft-8",
+                "draft": true,
+                "line": 1,
+                "markdown": "Done",
+                "message": "Done",
+                "patch_set": 1,
+                "path": "d.txt",
+                "state": "draft",
+                "text": "Done",
+                "url": "https://g.example/c/testproj/+/103/comment/draft-8/"
+              }
+            ],
+            "held": false,
+            "line": 1,
+            "outdated": false,
+            "path": "d.txt",
+            "range": null,
+            "resolved": false,
+            "resolved_after_publish": true,
+            "root_id": "c3",
+            "start_line": null,
+            "turn": "draft",
+            "url": "https://g.example/c/testproj/+/103/comment/c3/",
+            "worktree": null
+          }
+        ],
+        "comments_awaiting_reply": 0,
+        "comments_drafted": 1,
+        "comments_to_answer": 0,
+        "comments_unresolved": 1,
+        "number": 103,
+        "sha": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+        "summary": "Cleanup after experiment"
+      }
+    ]
+  }
+]

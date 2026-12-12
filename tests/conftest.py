@@ -9,6 +9,7 @@ import time
 from collections import defaultdict
 from collections.abc import Callable, Generator, Iterator, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -22,6 +23,10 @@ from tests.fixtures import (
     make_repo_with_merged_side_branch,
     make_stack_repo,
 )
+
+
+if TYPE_CHECKING:
+    from tests.serve_golden import World
 
 
 # ``ger.webUrl`` of the ``web_stack_repo`` fixture.
@@ -228,6 +233,23 @@ def _gcid_cli_repo_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     repo = make_gcid_cli_repo(root / "repo")
     finalize_git_template(repo)
     return repo
+
+
+@pytest.fixture(scope="session")
+def _serve_world_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    # Imported here: tests.serve_golden imports tests.test_serve, which imports this module.
+    from tests.serve_golden import build_template
+
+    return build_template(tmp_path_factory.mktemp("tpl_serve_world"))
+
+
+@pytest.fixture
+def serve_world(tmp_path: Path, _serve_world_template: Path) -> Iterator[World]:
+    """The world ``ger serve``'s golden answers are taken in (:func:`tests.serve_golden.review_world`)."""
+    from tests.serve_golden import fixed_git_dates, review_world
+
+    with fixed_git_dates():
+        yield review_world(_copy_git_repo(_serve_world_template, tmp_path / "stack"))
 
 
 @pytest.fixture

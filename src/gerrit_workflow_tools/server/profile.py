@@ -10,8 +10,9 @@ Lines (``ev``):
 - ``start``: the service started (pid, repository, platform).
 - ``req``: a request was answered: when it was received, began to run (after queueing behind
   the one before it) and was answered, its status and size, and how many calls it made.
-- ``call``: one git, Gerrit or CI call; ``req`` names the request that held the service while
-  it ran, ``null`` for a background thread between requests (the event stream).
+- ``call``: one git, Gerrit or CI call; ``req`` names the request that made it, in its own
+  thread or in a job it started in its context (``call_trace.submit_in_context``, as ``rest.parallel_map`` does),
+  ``null`` for a background thread (the event stream, the reviewer catalog).
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import threading
 import time
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Any
@@ -36,6 +38,10 @@ MAX_LABEL = 240
 _MAX_QUERY_VALUE = 80
 PROFILE_ENV = "GER_SERVE_PROFILE"
 """Names the profile file when ``--profile`` is not given: for a service an editor starts."""
+
+
+_running: ContextVar[tuple[ServeProfile, RequestProfile] | None] = ContextVar("profiled_request", default=None)
+"""The request running in this context, and the profile it belongs to: another profile's calls are not its."""
 
 
 def _cut(text: str, limit: int) -> str:
@@ -97,7 +103,6 @@ class ServeProfile:
         self._out: IO[str] = path.open("a", encoding="utf-8", buffering=1)
         self._lock = threading.Lock()
         self._ids = itertools.count(1)
-        self._running: RequestProfile | None = None
 
     def start(self, repo: Path) -> None:
         """Watch every call from now on, and write the ``start`` line."""
@@ -125,20 +130,21 @@ class ServeProfile:
 
     @contextmanager
     def running(self, request: RequestProfile) -> Iterator[None]:
-        """*request* holds the service: the calls made meanwhile are its own."""
+        """*request* runs: the calls made inside, and in the jobs it starts, are its own."""
         request.started = time.time()
-        self._running = request
+        token = _running.set((self, request))
         try:
             yield
         finally:
-            self._running = None
+            _running.reset(token)
 
     def answered(self, request: RequestProfile) -> None:
         """Write *request*'s ``req`` line, now that its answer went out."""
         self._write(request.json(time.time()))
 
     def _on_call(self, call: CallRecord) -> None:
-        request = self._running
+        running = _running.get()
+        request = running[1] if running is not None and running[0] is self else None
         if request is not None:
             request.calls.setdefault(call.kind, []).append(call.seconds)
         line: dict[str, Any] = {

@@ -129,7 +129,7 @@ function secretViews(word: string, hex: string, digit: number) {
     state({
       shown: shown({ ...commits[1], ci_links: [{ label: `${word}-verify`, url: `https://ci.${word}.example/1`, source: "message" }] }),
       chains,
-      base: diff({ message: `${commits[1].summary}\n\nBecause of ${word}.\n\nBug: ${word.toUpperCase()}-${number(9)}\nChange-Id: I${sha(102)}`, author: `${people.alice} <${word}@${word}.example>`, files }),
+      base: diff({ message: `${commits[1].summary}\n\nBecause of ${word}.\n\nBug: ${word.toUpperCase()}-${number(9)}\nChange-Id: I${sha(102)}`, author: people.alice, author_email: `${word}@${word}.example`, files }),
       ci: {
         state: "loaded",
         introduced: new Set(["e1"]),
@@ -253,7 +253,8 @@ test("nothing from the repository or Gerrit is in a report: no word, name, path,
 test("nothing of the gallery's scenarios is left either: their subjects, people, files, branches, hosts, tools and numbers", () => {
   const theirs = /widget|routing|prefix|route|alice|arnold|bob|becker|carol|chen|dana|dietrich|example\.org|release|origin|main\b|pylint|pytest|flake8|makefile|\.py|\.png|change-48|(?<![0-9a-f])(48\d{3}|5512|981|1482|212)(?![0-9a-f])|registr|shim|radix|tie-break|3f9a2c1|fatal|refused/i;
   for (const scenario of scenarios()) {
-    const text = reportText({ extension: "1.2.3", editor: "1.95.0", os: "linux 6.8.0", state: "ready", events: null, outOfDate: false, stack: scenario.stack, change: scenario.change, chains: scenario.chains }, seeded(5));
+    // Made-up words can spell a name by chance ("fibob…"): a seed whose filler spells none of them.
+    const text = reportText({ extension: "1.2.3", editor: "1.95.0", os: "linux 6.8.0", state: "ready", events: null, outOfDate: false, stack: scenario.stack, change: scenario.change, chains: scenario.chains }, seeded(9));
     assert.equal(theirs.exec(text)?.[0], undefined, scenario.name);
   }
 });
@@ -345,10 +346,10 @@ test("within one report the same commit, change, person, file and line are the s
   assert.equal(head.changeId, null);
   assert.match(first.url ?? "", /^https:\/\/example\.invalid\/\d+$/);
   assert.equal(head.url, null);
-  // The Change view shows the second commit: the same key, and its short id in "Local commit …".
+  // The Change view shows the second commit: the same key, and its short id in "Local …".
   assert.equal(out.change.key, second.key);
   assert.equal(out.change.message?.key, second.key);
-  assert.equal(out.change.compare?.to.options[0].label, `Local commit ${second.shortSha}`);
+  assert.equal(out.change.compare?.to.options[0].label, `Local ${second.shortSha}`);
   const [, tree, init] = out.change.files?.rows.map((row) => row.path) ?? [];
   const threads = out.change.comments?.threads ?? [];
   // A comment is on that file, by that person.
