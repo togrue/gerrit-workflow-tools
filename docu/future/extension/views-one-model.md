@@ -34,6 +34,12 @@ both is visual noise and goes. A change-id copies on click; a change number open
 chain header shows the chain's topic (or its top change's subject), not the number its first row
 repeats. Your own vote is a marker in its own colour (+1 and +2 differ), not the words "you +1".
 
+## A short headline in the Change view (owner, 2026-12-12)
+
+The Change view's headline is a sentence today ("Local changes not pushed, awaiting review,
+drafts to publish with the push"). It becomes a short state with icons, such as *Not pushed ·
+1 draft*; the sentence moves into the tooltip.
+
 ## Startup cost (97, step 3)
 
 Measure what the webviews cost at startup against the tree they replaced.

@@ -19,15 +19,15 @@ label, and never a list of attention reasons). The reasons go in the tooltip or 
 | Topic | Status | What |
 |-------|--------|------|
 | [background-commands.md](background-commands.md) | Not started | No view action types into the terminal: ger runs in the background, its output in the `ger` output channel |
-| [views-one-model.md](views-one-model.md) | Partial | One selection model and one look for the three views; fewer, shorter details per row; the same colours in both lists |
+| [views-one-model.md](views-one-model.md) | Partial | One selection model and one look for the three views; fewer, shorter details per row; the same colours in both lists; a short Change view headline |
 | [change-view-room.md](change-view-room.md) | Not started | The Change view in the editor area; the side bar folds to it while you work on a change; *Review chains* as an editor page |
-| [rebase-stage-continue.md](rebase-stage-continue.md) | Partial | Stage and Continue during a rebase; a conflict stop like an edit stop; the commit message at an edit stop |
+| [rebase-stage-continue.md](rebase-stage-continue.md) | Partial | Stage and Continue during a rebase; a conflict stop like an edit stop, Skip in the menu, stale diff tabs closed; the commit message at an edit stop |
 | [comments.md](comments.md) | Partial | A comment box and navigation with fewer keystrokes; counts instead of a list; resolve without opening; a comment's type changeable before it is published |
-| [small-fixes.md](small-fixes.md) | Partial | Reviewers at a glance, collapsed views remembered, CI reload and parsed logs |
+| [small-fixes.md](small-fixes.md) | Partial | Reviewers at a glance, collapsed views remembered, CI reload and parsed logs, no bell for your own actions |
 | [stack-view.md](stack-view.md) | Partial | What users expect from *Local stack*: permanent undo, no modal for what can be undone, keyboard moves |
 | [push-from-views.md](push-from-views.md) | Not started | A push page in the editor area: preview, reviewers and abandon per commit, one confirmation; *Push up to here* |
 | [commit-diff.md](commit-diff.md) | Not started | Edit the commit as its diff, fresh edits brighter; the combined diff of a change with its comments |
-| [vote-from-views.md](vote-from-views.md) | Partial | Vote and publish the drafts from the views |
+| [vote-from-views.md](vote-from-views.md) | Partial | Vote and publish the drafts from the views; submit a chain |
 | [review-loop.md](review-loop.md) | Not started | A review as one mode: started from the Change view, in place by default, walked with Next, voted from the view |
 | [next-walk.md](next-walk.md) | Not started | One key through what needs you: comment chains, CI findings, unreviewed files, the next change |
 | [files-seen.md](files-seen.md) | Partial | "3 / 4 files seen" from Gerrit's per-file *reviewed* flag |

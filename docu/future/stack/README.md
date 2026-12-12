@@ -9,6 +9,7 @@ roadmap; split into topics 2026-11-30.
 | [undo-and-oplog.md](undo-and-oplog.md) | Not started | Operation log, `ger undo`, `ger oplog` |
 | [sync-and-restack.md](sync-and-restack.md) | Partial | `ger sync`, restack after amend, adopt a newer remote patchset |
 | [absorb-split-insert.md](absorb-split-insert.md) | Not started | Absorb working-tree hunks, split a commit, insert a commit at a position |
+| [recorded-conflicts.md](recorded-conflicts.md) | Open question | A conflict recorded in the commit and resolved later, as Jujutsu does, instead of a stop |
 
 What the extension's *Local stack* view should do with these is in
 [extension/stack-view.md](../extension/stack-view.md).

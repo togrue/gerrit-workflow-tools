@@ -48,6 +48,26 @@ commit is updated, not a separate mode.
   Abort / Skip / Continue.
 - **The Change view follows the rebase** to the commit it stopped at, after every Continue: the
   one being replayed or in conflict, never the one shown before.
+- **The Gerrit views stay in front.** Complete Merge in the merge editor does not switch the side
+  bar to Source Control. Ideally nothing switches at all; where VS Code switches by itself, the
+  extension switches back, and only when ger opened the merge editor (owner, 2026-12-12).
+- **Skip goes into the banner's "…" menu**, not beside Abort at the same weight: it throws the
+  commit away, and today it can even hold the keyboard focus (owner, 2026-12-12).
+- **Diff tabs that no longer apply can close by themselves**, as an option that is off by
+  default: the stale diffs and merge editors ger opened, at a Continue and when the rebase ends,
+  never a tab with unsaved edits (owner, 2026-12-12). Today they stay open, marked stale.
+
+### What a conflict stop costs when it works like an edit stop
+
+- **Conflict markers can be amended in.** A saved, half-resolved file counts as changed. Continue
+  refuses while a file still holds markers (as `git diff --check` finds them) and names it.
+- **"Changed since the stop" means something else here.** The conflicted files differ from the
+  stop by definition; they are taken in when resolved, plus what the user changed besides.
+- **No per-file "this one is done".** With several conflicted files, the view shows per file
+  whether markers are left, in place of the merge editor's Complete Merge.
+
+Recording a conflict in the commit and resolving it later, as Jujutsu does, so a rebase never
+stops: an open question in [stack/recorded-conflicts.md](../stack/recorded-conflicts.md).
 
 ## The commit message at an edit stop (131)
 

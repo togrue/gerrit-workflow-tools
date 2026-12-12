@@ -31,3 +31,11 @@ Left:
   away and the layout stays the same.
 
 Needs from core: a refresh of CI content that bypasses its cache, served.
+
+## The bell rings only for others (owner, 2026-12-12)
+
+The status bar's activity bell (`vscode/src/statusBar.ts`) counts a chain as new after the
+user's own push. The user's own actions (push, reply, vote) never ring it; only someone else's
+activity does.
+
+Needs from core: whether an update to a change came from the user, served with the activity.
