@@ -1,0 +1,16 @@
+{
+  "activity": 0,
+  "api": "1.13.0",
+  "branch": "feature",
+  "events": {
+    "reason": "not followed",
+    "source": null,
+    "state": "off"
+  },
+  "gerrit_wait": 10.0,
+  "host": "g.example",
+  "name": "ger",
+  "repo": "<repo>",
+  "version": "0.1.0",
+  "warnings": []
+}

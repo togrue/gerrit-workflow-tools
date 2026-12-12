@@ -1,0 +1,11 @@
+{
+  "branch": "feature",
+  "candidates": [
+    "origin/feature",
+    "origin/main"
+  ],
+  "gone": null,
+  "suggested": "origin/feature",
+  "upstream": "origin/main",
+  "why": "nearest: 0 ahead, 0 behind"
+}

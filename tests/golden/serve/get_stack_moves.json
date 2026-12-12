@@ -1,0 +1,21 @@
+{
+  "available": true,
+  "head": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+  "swaps": [
+    {
+      "conflict": null,
+      "lower": "862966357465cab25a4c498908b5fca2ffe000e4",
+      "upper": "fd6d7cc37e6aba05a0996b909ec75534e1a2a323"
+    },
+    {
+      "conflict": null,
+      "lower": "fd6d7cc37e6aba05a0996b909ec75534e1a2a323",
+      "upper": "4399f5759e7f65d88fcee59da92461eca3ceacec"
+    },
+    {
+      "conflict": null,
+      "lower": "4399f5759e7f65d88fcee59da92461eca3ceacec",
+      "upper": "41dc5d5169f42143cafdc59acae0e3693aa04894"
+    }
+  ]
+}

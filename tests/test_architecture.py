@@ -422,7 +422,7 @@ INTERFACE_BASELINE: dict[str, int] = {
     "cli/commands": 23,
     "cli/push": 7,
     "cli/rebase": 5,
-    "core": 38,
+    "core": 39,  # call_trace.submit_in_context: one way to start a job whose calls count to its caller
     "core/attention": 24,
     "core/checkout": 8,
     "core/ci": 22,

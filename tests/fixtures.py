@@ -39,10 +39,12 @@ def make_gcid_cli_repo(path: Path) -> Path:
     return path
 
 
-def make_stack_repo(path: Path) -> Path:
+def make_stack_repo(path: Path, *, newline: str | None = None) -> Path:
     """
     main + feature branch with 4 commits; commit 3 matches ^test!.
     All commits have valid distinct Change-Ids except optional duplicate fixture (not used here).
+    Files are written in text mode, so on Windows with CR LF; ``newline="\\n"`` writes LF on every
+    platform, for commit ids that are the same everywhere.
     """
     path.mkdir(parents=True, exist_ok=True)
     env = {
@@ -53,7 +55,7 @@ def make_stack_repo(path: Path) -> Path:
     }
     git("init", "-b", "main", cwd=path, env=env)
     readme = path / "README.md"
-    readme.write_text("init\n", encoding="utf-8")
+    readme.write_text("init\n", encoding="utf-8", newline=newline)
     git("add", "README.md", cwd=path, env=env)
     git("commit", "-m", "init", cwd=path, env=env)
 
@@ -61,7 +63,7 @@ def make_stack_repo(path: Path) -> Path:
 
     def commit(msg: str, change_id: str, filename: str) -> None:
         fp = path / filename
-        fp.write_text(f"file {filename}\n", encoding="utf-8")
+        fp.write_text(f"file {filename}\n", encoding="utf-8", newline=newline)
         git("add", filename, cwd=path, env=env)
         git(
             "commit",

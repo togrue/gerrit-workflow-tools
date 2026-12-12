@@ -1,0 +1,12 @@
+{
+  "current": 1,
+  "number": 103,
+  "patchsets": [
+    {
+      "commit": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+      "created": "2026-11-09T10:00:00Z",
+      "number": 1
+    }
+  ],
+  "reviewed": null
+}

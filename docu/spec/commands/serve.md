@@ -59,7 +59,7 @@ and one per call it made.
 |------|--------|
 | `start` | `t`, `pid`, `repo`, `platform`, `python` |
 | `req` | `id`, `method`, `path`, `query` (values cut at 80 characters); `received`, `answered` (epoch seconds); `queued_ms` (waiting for the request before it), `run_ms`, `total_ms`; `status`, `bytes` of the answer; per kind of call its count and time (`git` and `git_ms`, likewise for `gerrit` and `ci`). `unlocked` marks the `/activity` long-poll, `dropped` a request whose caller left while it queued. |
-| `call` | `req` (the request running then, `null` between requests: the event stream), `thread`, `kind` (`git`, `gerrit`, `ci`), `what` (the git command line, cut at 240 characters with `argc` its length; the Gerrit request, its query folded; the CI host, with `detail` the path), `t` (start, epoch seconds), `ms`, `rc` (git's exit code) or `status` (HTTP), `bytes` read |
+| `call` | `req` (the request that made it, also from a job it runs in parallel; `null` for a background thread: the event stream, the reviewer catalog), `thread`, `kind` (`git`, `gerrit`, `ci`), `what` (the git command line, cut at 240 characters with `argc` its length; the Gerrit request, its query folded; the CI host, with `detail` the path), `t` (start, epoch seconds), `ms`, `rc` (git's exit code) or `status` (HTTP), `bytes` read |
 
 `python scripts/serve_profile_report.py FILE` sums one up: each endpoint's run and queue times
 and calls per request, then the git commands and HTTP requests that cost most in total.
@@ -106,6 +106,11 @@ reads it again too. A slow request (first CI log fetch) delays the next one. Two
 [`/activity`](#get-activity), which waits, and [`/file`](#get-filerevcommitpathpath), which reads
 one object by its id: nothing a request does can change what a commit id names, so a client can
 draw a diff while a checkout runs.
+
+Whatever runs requests, two things stay true, and `tests/test_serve_concurrency.py` holds
+them: a read that overlaps a rewrite answers as the stack was before it or after it, never in
+between; and an event that arrives while a request is reading Gerrit still drops what that
+request stores. The way there: [plans/serve-concurrent-requests.md](../../plans/serve-concurrent-requests.md).
 
 Gerrit data is served through the **trust window**, as for any command; add `refresh=1` to a
 request to bypass it, like `ger --refresh`. What a poll of `/overview` and `/stack` costs the

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import contextvars
 import json
 import logging
 import re
@@ -12,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Protocol, TypeVar
 from urllib.parse import quote, unquote, urlsplit
 
+from gerrit_workflow_tools.core.call_trace import submit_in_context
 from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.stack.changeish import is_change_id
 
@@ -165,16 +165,16 @@ def parallel_map(
     """Run blocking REST callables concurrently and preserve input order.
 
     Each runs in a copy of the caller's context, so the calls it makes count to the caller's
-    (``call_trace.collect_calls``).
+    (``call_trace.submit_in_context``).
     """
 
     jobs = list(callables)
     if not jobs:
         return []
     workers = min(max_workers, len(jobs))
-    contexts = [contextvars.copy_context() for _ in jobs]
     with ThreadPoolExecutor(max_workers=workers) as ex:
-        return list(ex.map(lambda context, fn: context.run(fn), contexts, jobs))
+        pending = [submit_in_context(ex, job) for job in jobs]
+        return [future.result() for future in pending]
 
 
 class GerritRest(Protocol):

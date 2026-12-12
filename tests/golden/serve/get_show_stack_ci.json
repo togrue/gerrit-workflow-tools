@@ -1,0 +1,504 @@
+{
+  "commits": [
+    {
+      "attention_reasons": [],
+      "blocks_chain": false,
+      "change_id": "I1111111111111111111111111111111111111111",
+      "change_status": "NEW",
+      "ci_content": [],
+      "ci_failures": [],
+      "ci_introduced": [],
+      "ci_links": [],
+      "ci_patch_set": null,
+      "ci_pipelines": [],
+      "code_change": null,
+      "code_review": 2,
+      "comment_chains": [],
+      "comments": [],
+      "comments_awaiting_reply": 0,
+      "comments_drafted": 0,
+      "comments_to_answer": 0,
+      "comments_total": 0,
+      "comments_unresolved": 0,
+      "current_patch_set": 1,
+      "drafts_published_by": "push",
+      "gerrit_url": "https://g.example/c/testproj/+/100",
+      "last_pushed_votes": null,
+      "local_commit": true,
+      "merged_equivalent": null,
+      "new_comment": "draft",
+      "number": 100,
+      "own": true,
+      "patchset_status": "active",
+      "private": false,
+      "pushed": true,
+      "resolution": {
+        "alternatives": [],
+        "ambiguous": false,
+        "input": "--stack",
+        "kind": "git-rev",
+        "local_sha": "862966357465cab25a4c498908b5fca2ffe000e4"
+      },
+      "reviewers": [
+        {
+          "cc": false,
+          "name": "default-reviewer"
+        }
+      ],
+      "severity": "ok",
+      "sha": "862966357465cab25a4c498908b5fca2ffe000e4",
+      "short_sha": "8629663",
+      "submittable": true,
+      "summary": "Refactor parser init",
+      "updated": "2026-11-09T10:00:00Z",
+      "verified": 1,
+      "votes": [
+        {
+          "by": "unknown",
+          "label": "Code-Review",
+          "value": 2
+        },
+        {
+          "by": "unknown",
+          "label": "Verified",
+          "value": 1
+        }
+      ],
+      "work_in_progress": false
+    },
+    {
+      "attention_reasons": [
+        "unresolved-comments"
+      ],
+      "blocks_chain": false,
+      "change_id": "I2222222222222222222222222222222222222222",
+      "change_status": "NEW",
+      "ci_content": [],
+      "ci_failures": [],
+      "ci_introduced": [],
+      "ci_links": [],
+      "ci_patch_set": null,
+      "ci_pipelines": [],
+      "code_change": null,
+      "code_review": 2,
+      "comment_chains": [
+        {
+          "anchor_moved": false,
+          "anchored_line": null,
+          "anchored_path": null,
+          "anchored_start_line": null,
+          "anchored_text": null,
+          "comments": [
+            {
+              "comment_id": "c1",
+              "draft": false,
+              "line": 1,
+              "markdown": "rename this",
+              "message": "rename this",
+              "patch_set": 1,
+              "path": "b.txt",
+              "state": "published",
+              "text": "rename this",
+              "url": "https://g.example/c/testproj/+/101/comment/c1/"
+            }
+          ],
+          "held": false,
+          "line": 1,
+          "outdated": false,
+          "path": "b.txt",
+          "range": null,
+          "resolved": false,
+          "resolved_after_publish": false,
+          "root_id": "c1",
+          "start_line": null,
+          "turn": "yours",
+          "url": "https://g.example/c/testproj/+/101/comment/c1/",
+          "worktree": null
+        },
+        {
+          "anchor_moved": false,
+          "anchored_line": null,
+          "anchored_path": null,
+          "anchored_start_line": null,
+          "anchored_text": null,
+          "comments": [
+            {
+              "comment_id": "c2",
+              "draft": false,
+              "line": 1,
+              "markdown": "is this the right design?",
+              "message": "is this the right design?",
+              "patch_set": 1,
+              "path": "b.txt",
+              "state": "published",
+              "text": "is this the right design?",
+              "url": "https://g.example/c/testproj/+/101/comment/c2/"
+            }
+          ],
+          "held": false,
+          "line": 1,
+          "outdated": false,
+          "path": "b.txt",
+          "range": null,
+          "resolved": false,
+          "resolved_after_publish": false,
+          "root_id": "c2",
+          "start_line": null,
+          "turn": "yours",
+          "url": "https://g.example/c/testproj/+/101/comment/c2/",
+          "worktree": null
+        }
+      ],
+      "comments": [
+        {
+          "comment_id": "c1",
+          "draft": false,
+          "line": 1,
+          "markdown": "rename this",
+          "message": "rename this",
+          "patch_set": 1,
+          "path": "b.txt",
+          "state": "published",
+          "text": "rename this",
+          "url": "https://g.example/c/testproj/+/101/comment/c1/"
+        },
+        {
+          "comment_id": "c2",
+          "draft": false,
+          "line": 1,
+          "markdown": "is this the right design?",
+          "message": "is this the right design?",
+          "patch_set": 1,
+          "path": "b.txt",
+          "state": "published",
+          "text": "is this the right design?",
+          "url": "https://g.example/c/testproj/+/101/comment/c2/"
+        }
+      ],
+      "comments_awaiting_reply": 0,
+      "comments_drafted": 0,
+      "comments_to_answer": 2,
+      "comments_total": 2,
+      "comments_unresolved": 2,
+      "current_patch_set": 1,
+      "drafts_published_by": "push",
+      "gerrit_url": "https://g.example/c/testproj/+/101",
+      "last_pushed_votes": null,
+      "local_commit": true,
+      "merged_equivalent": null,
+      "new_comment": "draft",
+      "number": 101,
+      "own": true,
+      "patchset_status": "active",
+      "private": false,
+      "pushed": true,
+      "resolution": {
+        "alternatives": [],
+        "ambiguous": false,
+        "input": "--stack",
+        "kind": "git-rev",
+        "local_sha": "fd6d7cc37e6aba05a0996b909ec75534e1a2a323"
+      },
+      "reviewers": [
+        {
+          "cc": false,
+          "name": "default-reviewer"
+        }
+      ],
+      "severity": "warning",
+      "sha": "fd6d7cc37e6aba05a0996b909ec75534e1a2a323",
+      "short_sha": "fd6d7cc",
+      "submittable": true,
+      "summary": "Extract command routing",
+      "updated": "2026-11-09T10:00:00Z",
+      "verified": 1,
+      "votes": [
+        {
+          "by": "unknown",
+          "label": "Code-Review",
+          "value": 2
+        },
+        {
+          "by": "unknown",
+          "label": "Verified",
+          "value": 1
+        }
+      ],
+      "work_in_progress": false
+    },
+    {
+      "attention_reasons": [
+        "ci-failed"
+      ],
+      "blocks_chain": false,
+      "change_id": "I3333333333333333333333333333333333333333",
+      "change_status": "NEW",
+      "ci_content": [
+        {
+          "build_url": "https://ci.example.org/job/Widget/55",
+          "collapse_warnings": true,
+          "findings": [
+            {
+              "column": null,
+              "detail": "ZeroDivisionError: division by zero",
+              "fingerprint": "9e9ece12d8060363",
+              "kind": "failed",
+              "line": 6,
+              "line_changed": false,
+              "message": "tests/test_calc.py::test_divide: ZeroDivisionError: division by zero",
+              "patchset_line": null,
+              "path": "demo/calc.py",
+              "severity": "error",
+              "tool": "pytest"
+            }
+          ],
+          "label": "jenkins",
+          "lines_on_patchset": false,
+          "patch_set": null,
+          "provenance": {
+            "build": "Widget #55",
+            "cache_verdict": "body",
+            "cached": false,
+            "error": null,
+            "fetched_at": "<now>",
+            "provider": "jenkins",
+            "truncated": false,
+            "url": "https://ci.example.org/job/Widget/55/console"
+          },
+          "source": "message",
+          "url": "https://ci.example.org/job/Widget/55/console",
+          "verdict": "failed"
+        }
+      ],
+      "ci_failures": [],
+      "ci_introduced": [
+        "9e9ece12d8060363"
+      ],
+      "ci_links": [
+        {
+          "build_url": "https://ci.example.org/job/Widget/55",
+          "label": "jenkins",
+          "source": "message",
+          "url": "https://ci.example.org/job/Widget/55/console",
+          "verdict": "failed"
+        }
+      ],
+      "ci_patch_set": null,
+      "ci_pipelines": [],
+      "code_change": null,
+      "code_review": 2,
+      "comment_chains": [],
+      "comments": [],
+      "comments_awaiting_reply": 0,
+      "comments_drafted": 0,
+      "comments_to_answer": 0,
+      "comments_total": 0,
+      "comments_unresolved": 0,
+      "current_patch_set": 1,
+      "drafts_published_by": "push",
+      "gerrit_url": "https://g.example/c/testproj/+/102",
+      "last_pushed_votes": null,
+      "local_commit": true,
+      "merged_equivalent": null,
+      "new_comment": "draft",
+      "number": 102,
+      "own": true,
+      "patchset_status": "active",
+      "private": false,
+      "pushed": true,
+      "resolution": {
+        "alternatives": [],
+        "ambiguous": false,
+        "input": "--stack",
+        "kind": "git-rev",
+        "local_sha": "4399f5759e7f65d88fcee59da92461eca3ceacec"
+      },
+      "reviewers": [
+        {
+          "cc": false,
+          "name": "default-reviewer"
+        }
+      ],
+      "severity": "error",
+      "sha": "4399f5759e7f65d88fcee59da92461eca3ceacec",
+      "short_sha": "4399f57",
+      "submittable": true,
+      "summary": "test! temporary experiment",
+      "updated": "2026-11-09T10:00:00Z",
+      "verified": -1,
+      "votes": [
+        {
+          "by": "unknown",
+          "label": "Code-Review",
+          "value": 2
+        },
+        {
+          "by": "unknown",
+          "label": "Verified",
+          "value": -1
+        }
+      ],
+      "work_in_progress": false
+    },
+    {
+      "attention_reasons": [
+        "ci-failed",
+        "unresolved-comments"
+      ],
+      "blocks_chain": false,
+      "change_id": "I4444444444444444444444444444444444444444",
+      "change_status": "NEW",
+      "ci_content": [
+        {
+          "build_url": "https://ci.example.org/job/Widget/55",
+          "collapse_warnings": true,
+          "findings": [
+            {
+              "column": null,
+              "detail": "ZeroDivisionError: division by zero",
+              "fingerprint": "9e9ece12d8060363",
+              "kind": "failed",
+              "line": 6,
+              "line_changed": false,
+              "message": "tests/test_calc.py::test_divide: ZeroDivisionError: division by zero",
+              "patchset_line": null,
+              "path": "demo/calc.py",
+              "severity": "error",
+              "tool": "pytest"
+            }
+          ],
+          "label": "jenkins",
+          "lines_on_patchset": false,
+          "patch_set": null,
+          "provenance": {
+            "build": "Widget #55",
+            "cache_verdict": "body",
+            "cached": false,
+            "error": null,
+            "fetched_at": "<now>",
+            "provider": "jenkins",
+            "truncated": false,
+            "url": "https://ci.example.org/job/Widget/55/console"
+          },
+          "source": "message",
+          "url": "https://ci.example.org/job/Widget/55/console",
+          "verdict": "failed"
+        }
+      ],
+      "ci_failures": [],
+      "ci_introduced": [],
+      "ci_links": [
+        {
+          "build_url": "https://ci.example.org/job/Widget/55",
+          "label": "jenkins",
+          "source": "message",
+          "url": "https://ci.example.org/job/Widget/55/console",
+          "verdict": "failed"
+        }
+      ],
+      "ci_patch_set": null,
+      "ci_pipelines": [],
+      "code_change": null,
+      "code_review": 2,
+      "comment_chains": [
+        {
+          "anchor_moved": false,
+          "anchored_line": null,
+          "anchored_path": null,
+          "anchored_start_line": null,
+          "anchored_text": null,
+          "comments": [
+            {
+              "comment_id": "c3",
+              "draft": false,
+              "line": 1,
+              "markdown": "why here?",
+              "message": "why here?",
+              "patch_set": 1,
+              "path": "d.txt",
+              "state": "published",
+              "text": "why here?",
+              "url": "https://g.example/c/testproj/+/103/comment/c3/"
+            }
+          ],
+          "held": false,
+          "line": 1,
+          "outdated": false,
+          "path": "d.txt",
+          "range": null,
+          "resolved": false,
+          "resolved_after_publish": false,
+          "root_id": "c3",
+          "start_line": null,
+          "turn": "yours",
+          "url": "https://g.example/c/testproj/+/103/comment/c3/",
+          "worktree": null
+        }
+      ],
+      "comments": [
+        {
+          "comment_id": "c3",
+          "draft": false,
+          "line": 1,
+          "markdown": "why here?",
+          "message": "why here?",
+          "patch_set": 1,
+          "path": "d.txt",
+          "state": "published",
+          "text": "why here?",
+          "url": "https://g.example/c/testproj/+/103/comment/c3/"
+        }
+      ],
+      "comments_awaiting_reply": 0,
+      "comments_drafted": 0,
+      "comments_to_answer": 1,
+      "comments_total": 1,
+      "comments_unresolved": 1,
+      "current_patch_set": 1,
+      "drafts_published_by": "push",
+      "gerrit_url": "https://g.example/c/testproj/+/103",
+      "last_pushed_votes": null,
+      "local_commit": true,
+      "merged_equivalent": null,
+      "new_comment": "draft",
+      "number": 103,
+      "own": true,
+      "patchset_status": "active",
+      "private": false,
+      "pushed": true,
+      "resolution": {
+        "alternatives": [],
+        "ambiguous": false,
+        "input": "--stack",
+        "kind": "git-rev",
+        "local_sha": "41dc5d5169f42143cafdc59acae0e3693aa04894"
+      },
+      "reviewers": [
+        {
+          "cc": false,
+          "name": "default-reviewer"
+        }
+      ],
+      "severity": "error",
+      "sha": "41dc5d5169f42143cafdc59acae0e3693aa04894",
+      "short_sha": "41dc5d5",
+      "submittable": true,
+      "summary": "Cleanup after experiment",
+      "updated": "2026-11-09T10:00:00Z",
+      "verified": -1,
+      "votes": [
+        {
+          "by": "unknown",
+          "label": "Code-Review",
+          "value": 2
+        },
+        {
+          "by": "unknown",
+          "label": "Verified",
+          "value": -1
+        }
+      ],
+      "work_in_progress": false
+    }
+  ]
+}
