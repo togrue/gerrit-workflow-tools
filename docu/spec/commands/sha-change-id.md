@@ -29,14 +29,14 @@ ger sha -n / --next-attention [CHANGEISH]
 | `--first-attention` | SHA of the oldest stack commit with edit attention (read-only; no cursor write) |
 | `-n` / `--next-attention` | SHA of the next edit-attention commit tip-ward of the cursor (or of CHANGEISH as AFTER) |
 | `--range REV-RANGE` | Search range (mutually exclusive with `--all`; incompatible with attention flags) |
-| `--all` | All refs in repository |
+| `--all` | All refs in repository; several matches are all printed, one per line, and the exit is non-zero |
 | `--short` | Abbreviated SHA |
 | `--subject` | Short SHA + subject |
 | `--json` | `{"change_id", "sha", "subject"}` |
 | `--ai`, `--format {human,ai}` | The same line as without it, colour off; combines with `--short` / `--subject` ([Output formats](../../SPEC.md#output-formats)). `--json` excludes `--short`, `--subject` and `--ai` |
-| `--debug-log` | Standard helpers (`-v` is accepted, does nothing, and is not shown) |
+| `--debug-log`, `--refresh` | Standard helpers (`-v` is accepted, does nothing, and is not shown) |
 
-Default range (Change-Id lookup): the local stack, `upstream..HEAD` of the working branch along first parents, loaded as `ger log` loads it (`get_stack_snapshot`).
+Default range (Change-Id lookup): the local stack, `upstream..HEAD` of the working branch along first parents, loaded as `ger log` loads it (`get_stack_snapshot`). A branch without an upstream asks for one on a terminal ([SPEC § A missing upstream](../../SPEC.md#a-missing-upstream)). Several matches in the range exit non-zero. `CHANGE_ID` must be a full Change-Id (`I` + 40 hex); anything else is a usage error that points to `ger resolve`.
 
 ### Exit codes
 
@@ -62,10 +62,10 @@ Default `REV_OR_RANGE`: `HEAD`. Change-Id argument is echoed unchanged. A range 
 |--------|-------------|
 | `--start-at-remote` | Use `upstream_tip..END` stack window |
 | `--check` | Validate **all** commits in the current local stack (`upstream_tip..HEAD`): every commit must have a valid Change-Id footer, and no Change-Id may appear on more than one commit |
-| `--fix` | Assign missing Change-Ids on last message line, replace malformed ones, and give the newer of two commits with the same Change-Id a new one (message-only rewrite via `commit-tree`); what `ger push` runs itself for missing ones |
-| `--color`, `--debug-log` | Standard helpers (`-v` is accepted, does nothing, and is not shown) |
+| `--fix` | For each commit in `upstream_tip..END`, assign a missing Change-Id on the last message line, replace a malformed one, and give the newer of two commits with the same Change-Id a new one (message-only rewrite via `commit-tree`, `core/rewrite/reword.add_missing_change_ids`; uncommitted changes are no obstacle); what `ger push` runs itself for missing ones. Refused during a merge, a rebase or a `git am`, with a Change-Id argument, and with `--check` |
+| `--color`, `--debug-log`, `--refresh` | Standard helpers (`-v` is accepted, does nothing, and is not shown) |
 
-`--check` always covers the full current stack (`upstream_tip..HEAD`). A `REV_OR_RANGE` argument is a usage error in this mode. Formerly named `--check-duplicates`. It names every problem it finds, one `error: commit <sha>: …` line each, oldest commit first, and it exits non-zero. With none, it prints `N commits, all Change-Ids valid` on a terminal and nothing when piped.
+`--start-at-remote`, `--check` and `--fix` need the branch's upstream and ask for one on a terminal. `--check` always covers the full current stack (`upstream_tip..HEAD`). A `REV_OR_RANGE` argument is a usage error in this mode. It names every problem it finds, one `error: commit <sha>: …` line each, oldest commit first, and it exits non-zero. With none, it prints `N commits, all Change-Ids valid` on a terminal and nothing when piped.
 
 ## See also
 

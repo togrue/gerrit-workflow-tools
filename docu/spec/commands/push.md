@@ -45,7 +45,7 @@ When `REV` is given, it is resolved as a **changeish** the way `ger edit`, `ger 
 | `--branch NAME` | Work on local branch NAME: its local stack and upstream (default: the working branch) |
 | `--no-rebase-check` | Skip fetch/linear-on-remote check (`ger.pushRemotePolicy`) |
 | `--color`, `--debug-log` | Standard CLI helpers. `-v` is accepted and does nothing, so it is not shown in help or completion |
-| `--follow-merges` | Include merge commits in stack range |
+| `--follow-merges` | Follow every parent of a merge commit, not only the first-parent chain (`cli.args.add_follow_merges_args`) |
 
 ---
 
@@ -53,10 +53,10 @@ When `REV` is given, it is resolved as a **changeish** the way `ger edit`, `ger 
 
 | Mode | When | Behavior |
 |------|------|----------|
-| **Gerrit** | `branch.*.gerTarget` set, **or** upstream remote == `ger.remote` | Ready range (stop pattern + Change-Id) → `git push <tip>:refs/for/<target>[%options]` |
+| **Gerrit** | Upstream remote == `ger.remote` | Ready range (stop pattern + Change-Id) → `git push <tip>:refs/for/<target>[%options]`; `branch.*.gerTarget`, when set, names the target |
 | **Vanilla** | Upstream on another remote | Plain `git push`; Gerrit-specific flags ignored (warning printed) |
 
-No upstream and no `gerTarget` → error; set upstream (e.g. `git branch --set-upstream-to=<remote>/<branch>`) or `branch.<name>.gerTarget`. On a TTY, every command that needs the upstream asks for it ([SPEC § A missing upstream](../../SPEC.md#a-missing-upstream)); `ger push` asks before its preview, and not under `--dry-run` or `-y`.
+No upstream → error, `branch.<name>.gerTarget` or not (`core/git/state.ger_push_mode` reads only the upstream); set one with `git branch --set-upstream-to=<remote>/<branch>`. On a TTY, every command that needs the upstream asks for it ([SPEC § A missing upstream](../../SPEC.md#a-missing-upstream)); `ger push` asks before its preview, and not under `--dry-run` or `-y`.
 
 ---
 
@@ -112,7 +112,7 @@ The preview is built from the plan (`sent_commits` and `state_updates` in `core/
 
 `--dry-run` prints the `git push` line only when the real run would push; when it would only set options over REST, `[dry-run] no git push: Gerrit already has these commits` on stderr. Its `[dry-run]` lines come after the preview and the status line, also when both streams go to one pipe. After the push each update prints `set <sha> # <subject>  …`. A failed update fails the command, so it is an error naming the commit and ending in Gerrit's own reason; the same failure on several commits is one line naming them all (`error: could not set r=nosuchuser on 2 commits (abc1234, def5678): Gerrit HTTP 400: Account 'nosuchuser' not found; nosuchuser does not identify a registered user or group`). A name Gerrit has no account for rarely gets that far: under the `push` strategy it is caught before anything is sent (see Confirmation output), so this is what is left when that check could not ask Gerrit. It exits non-zero, as for reviewers. Without Gerrit's view of the changes (no credentials) nothing can be set, and a `no new changes` push says so. The cached state of every updated change is dropped. A push without these options makes no extra call. Hashtags are not a `ger push` option.
 
-Interactive push line (`push_input_prompt`) can set strategy keywords; see module `cli/push/_input_line.py`.
+Interactive push line (`prompt_push_options_line` in `cli/push/_input_prompt.py`) can set strategy keywords; its grammar is `cli/push/_input_line.py`.
 
 ### Push-options history
 
@@ -150,7 +150,7 @@ The interactive prompt (the confirmation line, `-i`, and confirm-loop `r`) persi
 4. With credentials, what Gerrit already holds: abandoned changes, commits that already are the current patchset or an older one (outdated, not sent), and your drafts on the pushed changes (one `has:draft` query, then a drafts GET only where it found some). Best effort: a failed lookup finds nothing.
 5. No **diverged** change: when a commit is new to its open change (`newer`) and that change's current patchset is not in its history (CONTEXT.md **diverged**, ADR-0015: fetching the patchset does not make it yours), the push would replace somebody's upload with a commit not built on it. It refuses (non-zero exit) and names the commit, the change and patchset, and the two ways on: merge it in with `ger checkout change:<n> --update`, or `--force`. Nor a commit sent above an **outdated** one: Gerrit would chain its new patch set on the old patch set below, not on the current one (the relation chain shows it NOT CURRENT, and the stack lacks the web edit). It refuses the same way: `` error: <sha> would be built on patchset 1 of change N; Gerrit has patchset 2. Take it first (`ger checkout change:N --update`), or push anyway with --force ``. With `--force` the tip goes up as asked, and the outdated commit below still gets no patch set.
 
-6. Commits a merge brings in: the preview lists first-parent commits only (unless `--follow-merges`), but `git push` uploads every commit the tip reaches that Gerrit lacks, and Gerrit opens a change for each one it does not have yet. When the push range holds such commits that are on no remote-tracking branch of `ger.remote`, a warning names them (the first five, then `and N more`): `` warning: a merge brings in 2 commits this preview leaves out (…); git push uploads them too, and Gerrit opens a change for each one it does not have yet. `--follow-merges` lists them ``. It does not refuse. `push_checks.side_commits_warning`.
+6. Commits a merge brings in: the preview lists first-parent commits only (unless `--follow-merges`), but `git push` uploads every commit the tip reaches that Gerrit lacks, and Gerrit opens a change for each one it does not have yet. When the push range holds such commits that are on no remote-tracking branch of `ger.remote`, a warning names them (the first five, then `and N more`): `` warning: a merge brings in 2 commits this preview leaves out (…); git push uploads them too, and Gerrit opens a change for each one it does not have yet. `--follow-merges` lists them ``. It does not refuse. `side_commits_warning` in `core/push/checks.py`.
 
 ---
 
@@ -206,6 +206,8 @@ After success, optional `lastPush/<branch>` marker (`ger.lastPushedBranch`, defa
 | `ger.remote` | Gerrit remote name (default `origin`) |
 | `ger.pushShowAttributes` | Reviewer/wip/private preview |
 | `ger.lastPushedBranch` | Local `lastPush/<branch>` after push |
+| `ger.pushPublishDrafts` | Whether the options line starts with `publish-drafts` (default on) |
+| `ger.pushChainReviewers` | A new change in a reviewed chain gets the chain's reviewers (default on; [above](#a-new-change-in-a-reviewed-chain)) |
 | `ger.pushRemotePolicy` | Remote tip linearity |
 | `branch.*.gerTarget`, `gerReviewers` | Destination & default reviewers |
 | `ger.stopPattern` | Ready boundary (single regex; see [Configuration.md](../../Configuration.md)) |

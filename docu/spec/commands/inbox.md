@@ -2,7 +2,7 @@
 
 | | |
 |--|--|
-| **Status** | **Partial** — *to review* and *outgoing* are implemented; watermark and `--watch` are still planned |
+| **Status** | Implemented — *to review* and *outgoing* |
 | **Module** | `src/gerrit_workflow_tools/cli/commands/inbox.py` |
 | **Requires** | `ger.webUrl`, credentials. **No git repository required.** |
 
@@ -53,11 +53,11 @@ Derived from the query result, not from per-change relation calls:
 2. Link child → parent by matching a parent SHA to another change's current revision.
 3. Parent SHAs not present in the result set are collected and resolved with **one batched follow-up query** (`commit:<sha> OR commit:<sha> …`) through `GerritService.fetch_review_chains`.
 
-This keeps assembly at a few round trips regardless of chain count: one light request while nothing changes. A parent found to be merged, or no change at all, is remembered for a day and not asked about again. A follow-up that finds the parent commit on a *non-current* patch set (a hole in the current-revision chain) flags `partial-chain` in JSON. A parent that does not exist as any open change is the ground the chain sits on, not a gap.
+This keeps assembly at a few round trips regardless of chain count: one light request while nothing changes. A parent found to be a merged change is remembered for a week, one that is no change at all for a quarter of an hour, and not asked about again meanwhile. A follow-up that finds the parent commit on a *non-current* patch set (a hole in the current-revision chain) flags `partial-chain` in JSON. A parent that does not exist as any open change is the ground the chain sits on, not a gap.
 
 ### Ready
 
-A change is **ready to review** when it is open, not WIP, not private, and passes the CI gate (`ger.inboxRequireVerified`, default on). Readiness is a **chain's**: a chain is listed when any member is ready, and then whole. Its members that are not ready (a new patchset at the bottom took the Verified vote of those above it, a WIP change on top) stay in the chain, marked `# not ready: not verified yet` (`WIP`, `private`, or `not asked of you` when you are no reviewer of it), and are never your turn. A chain with no ready member is left out unless `--unready` is given; the heading counts it.
+A change is **ready to review** when it is open, not WIP, not private, and passes the CI gate (`ger.inboxRequireVerified`, default on). Readiness is a **chain's**: a chain is listed when any member is ready, and then whole. Its members that are not ready (a new patchset at the bottom took the Verified vote of those above it, a WIP change on top) stay in the chain, marked `not ready: not verified yet` (`WIP`, `private`, or `not asked of you` when you are no reviewer of it), and are never your turn. A chain with no ready member is left out unless `--unready` is given; the heading counts it.
 
 ### Your turn
 
@@ -74,18 +74,6 @@ Rendered as `3d`, `4h`. It is the sort key — longest without your review first
 ### Wait age / last activity
 
 Time since the last activity on the chain: `now − max(updated)` over members. Rendered as `act 4h`. JSON also carries `last_activity` as an ISO-8601 UTC timestamp, and `last_activity_yours`: that last update was a patchset you uploaded or a vote you gave (Gerrit's change data does not say whose a comment was).
-
-### Inbox watermark
-
-Planned. Per `(host, section, query fingerprint)`: the last run time plus the chain keys reported then. Drives `--since-last`.
-
-**Not cache.** The Gerrit cache is discardable by contract (`ger cache --clear`); losing a watermark instead causes a burst of false "new" notifications. It therefore lives in **state**, not cache:
-
-```
-$XDG_STATE_HOME/ger/<host>/inbox-state.json      (fallback ~/.local/state)
-```
-
-`ger cache --clear` must not touch it. `ger inbox --forget` resets it.
 
 ---
 
@@ -121,8 +109,6 @@ Within *to review*, the chains whose turn is yours come first, by **unreviewed a
 | `--color WHEN` | `always` \| `auto` \| `never` |
 | `--hyperlinks WHEN` | `always` \| `auto` \| `never`. When on, each `cN` label (the chain's and its members') opens that change (OSC 8), and no URL line follows a row. JSON always includes the raw URL. |
 | `--debug-log`, `-v` | Standard helpers (see `cli/args.py`) |
-
-Planned, not in this slice: `--since-last`, `--watch`, `--forget`, `--sort`, `--query`.
 
 ---
 
@@ -183,11 +169,11 @@ Where each change stands (`member_progress`), first match wins:
 
 **Drafts of yours**: a member holding drafts of yours says so after its note, `drafts of yours`: nobody sees them until you publish (`ger reply --publish c<n>`). One light `has:draft` query beside the section queries, text view only (`InboxSection.drafted`).
 
-**The footer** of *to review*, when a chain is your turn, names the command that starts on the one waiting longest where review begins, its bottom: `next: ger review c4380 --bottom, then --next`. A row names its chain by the top, and `ger review` checks out the change named, so `--bottom` starts at the chain's lowest open change instead: the same command works for every row.
+**The footer** of *to review*, when a chain is your turn, names the command that starts on the one waiting longest where review begins, its bottom: `next: ger review c4380 --bottom, then --next` (`next: ger review c4380` for a chain of one change). A row names its chain by the top, and `ger review` checks out the change named, so `--bottom` starts at the chain's lowest open change instead: the same command works for every row.
 
 **Empty sections** print a dim `(nothing to review)` / `(no open chains of yours)` rather than vanishing, so the output shape is stable.
 
-`-v` also prints each member's URL below it when there are no hyperlinks.
+`-v` also prints each member's URL below it when there are no hyperlinks (not with `--no-url`).
 
 ### Colors
 
@@ -245,6 +231,7 @@ A section line counts its chains and changes (`none` when empty). A chain line i
           "wait_age_seconds": 14400,
           "unreviewed_age_seconds": 259200,
           "last_activity": "2026-08-18T08:00:00Z",
+          "last_activity_yours": false,
           "verified": -1, "code_review": 0,   // the worst, a missing vote counted as worse than any cast
           "votes_cast": { "verified": -1, "code_review": 1 },    // the worst cast on any member
           "votes_missing": { "verified": 0, "code_review": 2 },  // members without a vote
@@ -259,9 +246,11 @@ A section line counts its chains and changes (`none` when empty). A chain line i
                         "blocked": 1, "unreviewed": 2 },
           "your_turn": true,      // false: you reviewed it, it waits on its author
           "members": [
-            { "number": 4317, "subject": "feat: config plumbing", "sha": "3f2a…", "verified": 1,
-              "code_review": 2, "comments_unresolved": 0, "attention_reasons": [], "severity": "ok",
-              "submittable": true, "progress": "submittable", "your_turn": true, "not_ready": null }
+            { "number": 4317, "change_id": "I…", "subject": "feat: config plumbing", "sha": "3f2a…",
+              "url": "…", "verified": 1, "code_review": 2, "comments_unresolved": 0,
+              "comments_awaiting_reply": 0, "comments_drafted": 0, "comments_to_answer": 0,
+              "comments_total": 0, "attention_reasons": [], "severity": "ok", "submittable": true,
+              "progress": "submittable", "your_turn": true, "your_votes": {}, "not_ready": null }
           ]
         }
       ]
@@ -271,7 +260,7 @@ A section line counts its chains and changes (`none` when empty). A chain line i
 }
 ```
 
-A member's `sha` is the commit of its current patch set (`null` when Gerrit did not send it). `submittable` is Gerrit's: its submit requirements are met. `progress` is where the member stands (`submittable`, `approved`, `comments`, `blocked`, `unreviewed`: the marks of the text view), and a chain's `progress` counts its members by it, best first: the bar's cells. `your_turn` is [whose turn](#your-turn) it is, per member and for the chain; never true on a change of yours, nor on a member that is not ready. Under *to review*, `not_ready` says why a member of a listed chain is not ready (`not verified yet`, `WIP`, `private`, `not asked of you`); `null` for one that is. The *to review* `summary` counts the chains whose turn is yours, and `waiting_on_author` the others; `needs_author` counts the chains that wait on their author (failed CI, unresolved comments or a negative vote).
+A member's `sha` is the commit of its current patch set (`null` when Gerrit did not send it). `submittable` is Gerrit's: its submit requirements are met. `progress` is where the member stands (`submittable`, `approved`, `comments`, `blocked`, `unreviewed`: the marks of the text view), and a chain's `progress` counts its members by it, best first: the bar's cells. `your_turn` is [whose turn](#your-turn) it is, per member and for the chain; never true on a change of yours, nor on a member that is not ready. A member's `your_votes` holds your non-zero votes on its current patch set, by label. Under *to review*, `not_ready` says why a member of a listed chain is not ready (`not verified yet`, `WIP`, `private`, `not asked of you`); `null` for one that is. The *to review* `summary` counts the chains whose turn is yours, and `waiting_on_author` the others; `needs_author` counts the chains that wait on their author (failed CI, unresolved comments or a negative vote).
 
 `attention_reasons` reuses the vocabulary from `ger log` ([Reading-ger-log.md](../../Reading-ger-log.md#attention-hints-trailing--)) so one consumer handles both. Inbox members only emit `ci-failed`, `unresolved-comments` (a comment chain waits on you), `awaiting-reply` (every one waits on the other side: your published comment is its last word), `drafts-to-publish` (a draft of yours answers one: it waits on your push or `ger reply --publish`) and `review-issues` — there is no local patchset to align. `comments_awaiting_reply` beside `comments_unresolved` counts those waiting on the other side, `comments_drafted` those your drafts answer, and `comments_to_answer` what is left to answer; `comments_total` (members only) is every chain, resolved or not, the share the unresolved ones are of: counted where the comments were read, `0` when Gerrit counts none (or does not say), and `null` when it has some, all resolved, that were not read. Telling them apart reads each commented change's comments once, from the cache while the change has not moved, and asks once per run which changes hold drafts of yours (one `has:draft` query), then the drafts of those. `severity` is the most urgent of them, as `ger log --json` says it ([log](log.md#json-fields)).
 
@@ -279,7 +268,7 @@ A member's `sha` is the commit of its current patch set (`null` when Gerrit did 
 
 ## Exit codes
 
-`0` whether or not something wants you (a **headline** exists): a reported *state* is not a failure, as in `ger log` / `ger show`. `0` when the command completed, non-zero when something went wrong ([exit-codes.md](../exit-codes.md)); the non-zero value is not part of the contract.
+`0` when the command completed, whether or not something wants you: a reported *state* is not a failure, as in `ger log` / `ger show`. Non-zero when something went wrong ([exit-codes.md](../exit-codes.md)); the non-zero value is not part of the contract.
 
 ---
 
@@ -308,14 +297,6 @@ New binding vocabulary lives in [CONTEXT.md](../../CONTEXT.md): **review chain**
 
 ---
 
-## Open questions
-
-- **`-q` / quiet.** A cron notifier would want a quiet flag. Either add `-q` here or promote it to `cli/args.py` for all commands. Deferred with `--since-last`.
-- **Chain key stability.** Keying on the chain top's change number is readable, but the top changes when someone adds a commit on top. Keying on the chain *base* is more stable; decide before the watermark format is written.
-- **Relation to `ger review checkout`.** The intended follow-up is materializing a chain into a dedicated review clone. `ger inbox --json` already carries project, branch, top change number. Confirm no extra field is required before freezing the schema.
-
----
-
 ## See also
 
 - [`ger log`](log.md) — the same status vocabulary, applied to your local stack
@@ -323,3 +304,4 @@ New binding vocabulary lives in [CONTEXT.md](../../CONTEXT.md): **review chain**
 - [Reading-ger-log.md](../../Reading-ger-log.md) — status tokens and attention hints
 - [exit-codes.md](../exit-codes.md) — shared exit-code contract
 - [architecture.md](../../architecture.md) — layer model and module map
+- [future/review/](../../future/review/README.md): the inbox watermark, `--since-last` and other planned options

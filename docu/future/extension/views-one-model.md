@@ -1,0 +1,26 @@
+# One selection model and one look for the three views
+
+| | |
+|--|--|
+| **Status** | Partial: all three views are webviews on one row list with keyboard selection (`vscode/media/common.js`), Review chains since #148 (`vscode/src/chainRows.ts`, `vscode/media/chains.js`), with Local stack's badges and sync icons |
+| **Today** | [vscode/README.md](../../../vscode/README.md) (*Review chains*, *Local stack*) |
+
+Issues 97, 42 and 70. What is left:
+
+## One selection across Review chains and Local stack (42)
+
+A selection can exist in both lists at once, and then it is unclear which one the Change view
+shows. Selecting in one clears the other; the Change view follows the one selection there is.
+*Local stack* keeps multi-select. Open: what the Change view shows for several selected
+commits (a placeholder, what they have in common, or a range view).
+
+## Fewer, shorter details per row (70)
+
+The first row of *Review chains* repeats the headline the status bar already shows
+(`headline` in `chainRows.ts`). Fold it into the cleanup of the row details: fewer, shorter
+details, no line that only repeats another. A row says *that* something needs work with an
+icon or marker; the reasons stay in the hover and the Change view.
+
+## Startup cost (97, step 3)
+
+Measure what the webviews cost at startup against the tree they replaced.

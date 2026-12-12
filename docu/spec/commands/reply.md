@@ -2,7 +2,7 @@
 
 | | |
 |--|--|
-| **Status** | **Partial**: `ger reply CHAIN` (write, update, discard), `ger reply --publish` and publishing with `ger push` are implemented. Planned (see [Delivery](#delivery)): the guided reply, the `unpublished-drafts` attention reason, and `ger edit` listing the open chains at each stop |
+| **Status** | **Implemented**: `ger reply CHAIN` (write, update, discard), `ger reply --publish`, and publishing with `ger push` |
 | **Module** | `cli/commands/reply.py`; draft round trips on `CommentApi` in `core/gerrit/comments.py`; chain merging in `core/comments/chains.py` |
 | **Requires** | `ger.webUrl`, credentials |
 
@@ -22,7 +22,7 @@ ger reply    answer the comments on the commit you're on
 ger push     publish the fixes and the answers together
 ```
 
-What works today, for a human or an agent (an agent runs with `GER_NO_PUBLISH=1` in its environment):
+For a human or an agent (an agent runs with `GER_NO_PUBLISH=1` in its environment):
 
 ```text
 ger edit --first-attention-commit  -> rebase stops at the oldest commit that needs work
@@ -35,10 +35,6 @@ ger edit -n                        -> continue the rebase, stop at the next comm
 ger push                           -> push options line "publish-drafts": Enter pushes and publishes
 ```
 
-Planned ([Delivery](#delivery) steps 7 and 8): `ger edit` lists the open chains at each stop
-(`--json` for agents), and a bare `ger reply` walks them with `[d]one`, `[r]eply in $EDITOR`,
-`[s]kip`.
-
 An agent stops before the push and reports. The human reads the drafts in `ger show --stack` and runs `ger push`.
 
 Publishing with the push matters. A "Done" that arrives before the patchset that does it sends the reviewer to old code. Gerrit's `publish-comments` push option publishes the drafts in the same update, so there is one notification and the fix is already there when the reviewer looks.
@@ -48,17 +44,12 @@ Publishing with the push matters. A "Done" that arrives before the patchset that
 ## Usage
 
 ```
-ger reply                                      (TTY, planned) step through the open chains of HEAD's change
-ger reply [--change CHANGEISH] CHAIN (-m MSG ... | -F FILE | --done) [--resolve | --unresolve] [--json | --ai]
-ger reply [--change CHANGEISH] CHAIN --discard [--json | --ai]
-ger reply --publish [REV ...] [--only ID ... | --keep-drafts] [--vote LABEL=N ...] [-m MSG] [--dry-run] [-y] [--json | --ai]
+ger reply [--change CHANGEISH] [--branch NAME] CHAIN (-m MSG ... | -F FILE | --done) [--resolve | --unresolve] [--json | --ai]
+ger reply [--change CHANGEISH] [--branch NAME] CHAIN --discard [--json | --ai]
+ger reply --publish [REV ...] [--branch NAME] [--only ID ... | --keep-drafts] [--vote LABEL=N ...] [-m MSG] [--dry-run] [-y] [--json | --ai]
 ```
 
-### Guided reply
-
-*Planned ([Delivery](#delivery) step 8). Today a bare `ger reply` exits non-zero.*
-
-`ger reply` with no `CHAIN` on a TTY walks the open chains of HEAD's change, the commit an edit stop leaves you on. For each one it prints the chain and asks `[d]one  [r]eply  [s]kip  [q]uit`. *Reply* opens your editor (the same editor lookup git uses) with the chain quoted as `#` lines, which are dropped from the message, as in `git commit`. A chain that already has your draft shows it and offers `[k]eep` in place of *skip*. Without a TTY and without `CHAIN`, it exits non-zero.
+A `ger reply` without a `CHAIN` (and without `--publish`) exits non-zero.
 
 ### Naming a chain
 
@@ -71,11 +62,11 @@ ger reply --publish [REV ...] [--only ID ... | --keep-drafts] [--vote LABEL=N ..
 | Comment id prefix | `a1b2` (four characters at least) | `--change`, else a lookup across the local stack |
 | Comment URL | `https://host/c/proj/+/123/comment/a1b2c3d4_5e6f7a8b/` | The URL. Giving `--change` as well exits non-zero |
 
-Any comment in the chain names the whole chain, whether it is the root or a reply. That way an id copied from any line of `ger show --json` works. A full id is matched first. `PATH:LINE` is the place `ger show` prints a chain at: it names the unresolved chain there (a range chain covers its lines), or, with none unresolved, the chains there; `PATH` may be the tail of the chain's path. Last, a unique prefix of any comment id. The matching is `comment_chains.find_chains`, shared with `ger serve`.
+Any comment in the chain names the whole chain, whether it is the root or a reply. That way an id copied from any line of `ger show --json` works. A full id is matched first. `PATH:LINE` is the place `ger show` prints a chain at: it names the unresolved chain there (a range chain covers its lines), or, with none unresolved, the chains there; `PATH` may be the tail of the chain's path. Last, a unique prefix of any comment id. The matching is `find_chains` in `core/comments/chains.py`, shared with `ger serve`.
 
 When nothing matches, the error lists the open chains it searched, one per line (`  <root id>  <path:line>  <first words>`), so the next attempt can name one. When a place or prefix names several chains, it exits non-zero and lists them the same way.
 
-**Without `--change`**, the id is looked up in the comment chains of every change in the local stack (`upstream_tip..HEAD`). These are the same comment fetches `ger show --stack` makes, served from the follow-up cache. Writes go to the stack's triplet, never to a bare Change-Id that could name several branches. On a detached HEAD with no branch to take a stack from, only HEAD's change is searched. One match is used. No match exits non-zero, and the message names where it searched and lists the open chains there. More than one match exits non-zero and lists the candidates.
+**Without `--change`**, the id is looked up in the comment chains of every change in the local stack (`upstream_tip..HEAD`) of the working branch, or of `--branch NAME`. When that branch has no upstream, ger asks to set one on a terminal, as `ger show --stack` does. These are the same comment fetches `ger show --stack` makes, served from the follow-up cache. Writes go to the stack's triplet, never to a bare Change-Id that could name several branches. On a detached HEAD with no branch to take a stack from, only HEAD's change is searched. One match is used. No match exits non-zero, and the message names where it searched and lists the open chains there. More than one match exits non-zero and lists the candidates.
 
 **With `--change`**, the full changeish grammar applies ([change-and-commit-identifiers.md](../change-and-commit-identifiers.md)), and only that change is searched. This is how you reply on a change that is not in your local stack, for example one you are reviewing.
 
@@ -93,7 +84,7 @@ An empty message exits non-zero. Combining `--done` with `-m`, `-F` or `--unreso
 **Where the draft goes:**
 
 - in reply to the chain's newest comment (`in_reply_to`), so the draft decides the chain's state. Gerrit stores a chain's resolved state on its chronologically last comment.
-- on the patchset of that newest comment, with the root's path, side, line and range. This is what the web UI does, and it keeps the reply next to the code that was discussed.
+- on the patchset of that newest comment, with the chain's path, side and line. This is what the web UI does, and it keeps the reply next to the code that was discussed. An updated draft stays on its own patchset.
 
 **At most one draft per chain.** If you already have a draft anywhere in the chain, `ger reply` updates that draft instead of adding a second one. That covers drafts you started in the web UI too. The output shows the text it replaced, so nothing is lost silently, and re-running the same command is harmless. That matters for agents, which retry.
 
@@ -112,13 +103,15 @@ An empty message exits non-zero. Combining `--done` with `-m`, `-F` or `--unreso
 
 | Option | Effect |
 |--------|--------|
-| `-m MSG` | Top-level change message posted with the drafts. It is posted only on changes that have drafts |
+| `-m MSG` | Top-level change message posted with the drafts: on changes that have drafts to publish, and on every change named as `REV` |
 | `--dry-run` | List what would be published and exit `0`. Allowed under the publish guard |
-| `-y`, `--yes` | Skip confirmation. Required when stdin is not a TTY, the same rule as `ger push`, and with `--json` or `--ai`, which never prompt |
+| `-y`, `--yes` | Skip confirmation (`GER_ASSUME_YES=1` too). Required when stdin is not a TTY, the same rule as `ger push`, and with `--json` or `--ai`, which never prompt |
+
+`--only`, `--keep-drafts`, `--vote`, `--dry-run` and `-y` without `--publish` exit non-zero, as do `-F`, `--done`, `--discard`, `--resolve`, `--unresolve` or `--change` with it. `--keep-drafts` with `--only` exits non-zero.
 
 With no `REV` and no draft on the local stack, it says where your drafts are instead, from one `has:draft` query over your changes (at most 25): `no drafts to publish on the local stack`, then `  unpublished drafts on c2142: ger reply --publish c2142` (`drafts_elsewhere` in `--json`). A review left with `ger review --done` warns the same way.
 
-Publishing first prints every draft that is about to go out, grouped by change. Then it asks `Publish N drafts[ and <votes>, a message] on M changes? [y/N]` (`1 draft`, `1 change` for one) (default **no**: this one sends mail). Declining publishes nothing, says `cancelled` and exits `0`: your choice. A run without `-y` that cannot prompt (no terminal, `--json` or `--ai`) publishes nothing and exits non-zero, like every command that needs an answer it cannot ask for. Each published change prints `published N drafts on <subject>`.
+Publishing first prints every draft that is about to go out, grouped by change, with a `+ <votes>, a message` line below a change that gets them. Then it asks `Publish N drafts[ and <votes>, a message] on M changes? [y/N]` (`1 draft`, `1 change` for one) (default **no**: this one sends mail). Declining publishes nothing, says `cancelled` and exits `0`: your choice. A run without `-y` that cannot prompt (no terminal, `--json` or `--ai`) publishes nothing and exits non-zero, like every command that needs an answer it cannot ask for. Each published change prints `published N drafts[ and <votes>, a message] on <subject>`. With nothing to post it prints `no drafts to publish on <where>` and exits `0`.
 
 Each change is one REST call. A failure on one change is reported, the others are still tried, and it exits non-zero if any failed. A partial publish is listed per change, never summarised away. A publish drops the change's cached rows, so the next `ger show` sees the published chains at once.
 
@@ -129,7 +122,7 @@ Add retry helper  https://host/c/proj/+/123
   src/retry.py:80: "The table is 8 entries..."
 ```
 
-With `--json`: `{"changes": [{"change": <triplet>, "url": ..., "drafts": N, "labels": {...}, "status": ...}]}`, where `status` is `published`, `dry-run`, `no-drafts` or `failed` (then with `error`).
+With `--json`: `{"changes": [{"change": <triplet>, "url": ..., "drafts": N, "labels": {...}, "status": ...}]}`, where `status` is `published`, `dry-run`, `no-drafts` (without `labels`) or `failed` (then with `error`).
 
 ### Publishing with `ger push`
 
@@ -147,11 +140,11 @@ With `GER_NO_PUBLISH=1` in the environment, `ger reply --publish` and `ger push 
 
 ---
 
-## Changes to `ger show`
+## Drafts in `ger show`
 
 Drafts are shown inside their chain, so the human review step reads them where they belong.
 
-- **Human:** the draft is the last entry in the chain's box, headed `draft (you)` and coloured **blue**, the draft colour. If the draft changes the state, the header also says `-> resolves` or `-> reopens`.
+- **Human:** the draft is the last entry in the chain's box, headed `draft (you)` and coloured **bright blue**, the draft colour. If the draft changes the state, the header also says `-> resolves` or `-> reopens`.
 - **Markdown / `--ai`:** the same entry, headed `**Draft reply (unpublished)**`.
 - **JSON:** each chain gains its `root_id`. Each comment gains its patchset and a draft flag. Each chain says what its state becomes once the drafts are published:
 
@@ -173,17 +166,16 @@ Drafts are shown inside their chain, so the human review step reads them where t
 
 ---
 
-## Changes to attention (`ger log`, the attention walk)
+## Drafts in attention (`ger log`, the attention walk)
 
-*Planned ([Delivery](#delivery) step 6). Today a chain answered by a draft still counts as `unresolved-comments`.*
-
-When every unresolved chain on a commit has a draft that resolves it, the comments token (`com`) turns **blue** in `ger log` and `ger show`, and that commit's reason `unresolved-comments` becomes `unpublished-drafts`:
+A comment chain somebody else spoke last on, which a draft of yours answers, waits on your push, not on your code. `ger log`, `ger show` and the inbox count it apart (`comments_drafted` in JSON), and the commit's reason for it is `drafts-to-publish` (hint `2 drafts to publish`, dim) in place of `unresolved-comments` (`core/attention/reasons.py:comment_reasons`):
 
 - `ger log` still flags the commit. Something still waits on you: publishing.
-- **Edit attention** does not count `unpublished-drafts`. The code is fixed and nothing is left to edit, so `ger edit --first-attention-commit` and `ger show --first-attention` move past the commit. Without this, the walk would keep landing on chains the author has already answered.
-- A chain that still has no resolving draft keeps `unresolved-comments`, so a commit with both reasons stays in the walk.
+- **Edit attention** does not count `drafts-to-publish`. Nothing is left to edit, so `ger edit --first-attention-commit` and `ger show --first-attention` move past the commit. When the walk ends, its message names the commits it passed over for drafts to publish (`ger push`).
+- A chain with no draft of yours keeps `unresolved-comments`, so a commit with both reasons stays in the walk.
+- Any draft of yours in the chain counts, whether or not it resolves the chain. A chain whose last published comment is yours waits on the other side (`awaiting-reply`), draft or not.
 
-This follows the same rule as a locally rewritten commit (`v?`, issue #39): ger lets your local, unpublished state shape *your* attention, and never what it reports as Gerrit's state.
+ger lets your local, unpublished state shape *your* attention, and never what it reports as Gerrit's state: `resolved` and the unresolved count stay Gerrit's.
 
 ---
 
@@ -192,8 +184,8 @@ This follows the same rule as a locally rewritten commit (`v?`, issue #39): ger 
 Drafts live in Gerrit's All-Users repository, not in the change's NoteDb meta ref. So `meta_rev_id` does not move when a draft changes, and the follow-up cache key ([ADR-0007](../../adr/0007-follow-up-cache-key-is-note-db-meta.md)) cannot vouch for a cached draft. **Drafts are therefore never cached.** They are fetched live, as cheaply as possible:
 
 - **`ger show`:** one drafts GET per shown change.
-- **`ger push`** (and, with Delivery step 6, `ger log`): one `has:draft` query restricted to the stack's change numbers. Then a drafts GET only for the changes it returns. A stack with no drafts costs one query.
-- **Offline / cache-only:** drafts are not fetched. `ger log` and `ger show` print `drafts not checked (offline)` and keep `unresolved-comments`. They do not guess.
+- **`ger push`:** one `has:draft` query restricted to the pushed changes' numbers. Then a drafts GET only for the changes it returns. A stack with no drafts costs one query.
+- **`ger log`** (and the inbox): one `has:draft` query among the changes that have unresolved comments, then a drafts GET only for those it returns. Nothing when no change has unresolved comments.
 
 Writing or discarding a draft needs no invalidation: drafts are never cached, and the published comments did not change. A publish does change them, so it invalidates the change's cached entries with `invalidate_changes`, as `set_reviewers` does today. The meta ref moves anyway, but invalidating makes the next `ger show` refetch straight away, inside the 10-second trust window too.
 
@@ -201,7 +193,7 @@ Writing or discarding a draft needs no invalidation: drafts are never cached, an
 
 ## REST round trips
 
-`GerritRest` gains one method per call below. Batching, retries and invalidation stay on `GerritService` (`CommentApi`), as for every other call.
+`GerritRest` has one method per call below (`list_drafts`, `put_draft`, `delete_draft`, `publish_drafts`). Batching, retries and invalidation stay on `GerritService` (`CommentApi`), as for every other call.
 
 ```text
 GET    /changes/{id}/drafts                                    list my drafts, all patchsets
@@ -209,12 +201,13 @@ PUT    /changes/{id}/revisions/{ps}/drafts                     create (CommentIn
 PUT    /changes/{id}/revisions/{ps}/drafts/{draft-id}          update
 DELETE /changes/{id}/revisions/{ps}/drafts/{draft-id}          discard
 POST   /changes/{id}/revisions/current/review                  publish:
-         {"drafts": "PUBLISH_ALL_REVISIONS", "message": optional}
+         {"drafts": "PUBLISH_ALL_REVISIONS" | "KEEP",
+          "draft_ids_to_publish": [...] (--only), "message", "labels": optional}
 GET    /changes/?q=has:draft+(change:N+OR+...)                 which pushed changes have drafts
 GET    /changes/?q=has:draft                                   which of your changes have drafts (nothing on the stack)
 ```
 
-The comment GET today already returns the published `patch_set`. The model keeps it: `InlineComment` gains its patchset and a draft flag, and `build_comment_chains` takes the drafts file map next to the published one. That keeps chain assembly in its one owner, `core/comments/chains.py`, so there is no second threading pass for drafts.
+The comment GET returns the published `patch_set`. The model keeps it: `InlineComment` carries its patchset and a draft flag, and `build_comment_chains` takes the drafts file map next to the published one. That keeps chain assembly in its one owner, `core/comments/chains.py`, so there is no second threading pass for drafts.
 
 ---
 
@@ -223,9 +216,10 @@ The comment GET today already returns the published `patch_set`. The model keeps
 **Human**, one line per action, then the comment URL:
 
 ```text
-draft reply on src/app.py:42 (change 123, patchset 3) -> resolves
+draft reply on src/app.py:42 (patchset 3) -> resolves
   https://host/c/proj/+/123/comment/a1b2c3d4_5e6f7a8b/
 updated draft on src/app.py:42 (replaced: "Will do, after the refactor")
+discarded draft on src/app.py:42: "Will do, after the refactor"
 ```
 
 **`--ai`** (or `--format ai`): the human output with colour and hyperlinks off ([Output formats](../../SPEC.md#output-formats)).
@@ -245,20 +239,20 @@ updated draft on src/app.py:42 (replaced: "Will do, after the refactor")
 }
 ```
 
-`action` is `created`, `updated`, `discarded` or `published`. Publish emits one object per target change, each with `drafts` (a count) and `status` (`published`, `no-drafts` or `failed`, with `error` set when it failed).
+`action` is `created`, `updated` or `discarded`. A discard carries the removed draft's `message` in place of `unresolved` and `replaced_message`. Publish prints one `{"changes": [...]}` object (see [Publishing](#publishing)).
 
 ---
 
 ## Exit codes
 
-Declining the publish prompt says `cancelled` and exits `0`. `0` when the command completed, non-zero when something went wrong ([exit-codes.md](../exit-codes.md)); the non-zero value is not part of the contract.
+Declining the publish prompt says `cancelled` and exits `0`. Otherwise `0` when the command completed, non-zero when something went wrong ([exit-codes.md](../exit-codes.md)); the non-zero value is not part of the contract.
 
 ---
 
 ## Out of scope
 
 - **Comments on commits that are not on Gerrit**, and **starting a new chain**. Both are [`ger comment`](comment.md): local drafts and notes, and new chains on a line or range.
-- **Votes.** No `--label`. The author loop does not need them, and a vote is not a draft: it publishes at once.
+- **Votes on a reply.** Writing a draft takes no vote: a vote is not a draft, it publishes at once. `--publish --vote` votes with the review.
 - **Batch input** (many replies from one JSON document). One call per chain is fine for agents: each is one PUT, and the chain lookup is served from the cache.
 - **Fix suggestions** (Gerrit's suggested-edit payload on a comment).
 - **Bot tags.** No `autogenerated:` tag. These replies are the author's own words, written with help, and they should not be hidden behind the web UI's bot filter.
@@ -273,18 +267,6 @@ Declining the publish prompt says `cancelled` and exits `0`. `0` when the comman
 | Use Gerrit's official MCP server for writes | It does not know the local stack, so it cannot find a chain by comment id across the stack or adjust edit attention. The draft calls are small, and keeping them in `GerritService` keeps the trust window in one place |
 | A new exit code for "already has a draft" | Update the draft and show what it replaced. The rerun case is the common one, and failing it would make agents wrap every call in error handling |
 
-## Delivery
+## See also
 
-Built in this order. Each step works on its own.
-
-| # | Step | Status |
-|---|------|--------|
-| 1 | Comments keep their patchset and a draft flag; `ger show --json` adds `root_id` and `patch_set` | Done |
-| 2 | Drafts are read live and merged into their chains; `ger show` displays them | Done |
-| 3 | `ger reply CHAIN` writes, updates and discards drafts | Done |
-| 4 | `ger reply --publish` and the publish guard | Done |
-| 5 | `ger push` publishes drafts with the push | Done |
-| 6 | Blue `com` token and `unpublished-drafts` attention | |
-| 7 | `ger edit` lists the open chains on every stop, `--json` for agents | |
-| 8 | Guided `ger reply` | |
-| 9 | Agent skill | |
+- [future/review/](../../future/review/README.md): guided reply, drafts-to-publish refinements

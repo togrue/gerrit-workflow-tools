@@ -16,9 +16,10 @@ Two things follow from "completed":
   values `ger setup` asks for) left empty is different: the command could not run, and it
   exits non-zero.
 
-A lookup that finds nothing exits non-zero: an unknown changeish, and an attention walk or a
-review chain walk with nothing left to visit (`no commit needs edit attention…`, printed
-without `error:`, since a script walking the stack stops on it).
+A lookup that finds nothing exits non-zero: an unknown changeish, an attention walk with
+nothing left to visit (`no commit needs edit attention…`, printed without `error:`, since a
+script walking the stack stops on it), and a review chain walk at the end of its chain
+(`error: change N is the top of its review chain`).
 
 ## The codes, for reading
 
@@ -35,15 +36,17 @@ log; they are not a promise.
 | `4` | `AMBIGUOUS` | Several candidates survived narrowing; the message lists them as `cN (triplet, status)` (how ger prints a change, accepted back as a changeish), `--json` under `alternatives` |
 | `5` | `GERRIT` | Gerrit answered badly or not at all: HTTP, auth, unreachable. Never reported as `NOT_FOUND`: only Gerrit's own 404 means "no such change". The message is one line ending in Gerrit's own reason from the response body (`Gerrit HTTP 400: nosuchuser does not identify a registered user or group`), else the HTTP status phrase. A command that can still show local state (`ger log`, `ger show`) shows it, with the Gerrit state unknown, then exits non-zero |
 | `6` | `CONFIG` | Required git configuration is missing (`ger.webUrl`, credentials, or the branch's upstream when no prompt can set it; declining the prompt is `REFUSED`; see [SPEC § A missing upstream](../SPEC.md#a-missing-upstream)) |
-| `7` | `GIT` | A git command failed, or the command runs outside a git repository (`error: not a git repository`, checked once in `init_cli_runtime`; `ger inbox`, `setup`, `config`, `cache` and `fetch-api` run anywhere) |
+| `7` | `GIT` | A git command failed, or the command runs outside a git repository (`error: not a git repository`, checked once in `init_cli_runtime`; `ger inbox`, `setup`, `config`, `cache`, `fetch-api`, `vscode` and `bash-completion` run anywhere) |
 | `8` | `DUPLICATE_CHANGE_ID` | The same Change-Id appears on more than one local commit |
 | `9` | `MISSING_CHANGE_ID` | A local commit has no Change-Id footer |
-| `10` | `NO_EDIT_ATTENTION` | An attention walk (`ger edit`, `show` or `sha` with `-n` or first-attention targeting) or a review chain walk (`ger review --next` / `--prev`) has nothing left to visit. Printed without `error:` |
+| `10` | `NO_EDIT_ATTENTION` | An attention walk (`ger edit`, `show` or `sha` with `-n` or first-attention targeting) has nothing left to visit, printed without `error:`; or a review chain walk (`ger review --next` / `--prev`) is at the end of its chain, printed with `error:` |
 | `11` | `CI_CONTENT` | A **CI link**'s content could not be fetched or parsed where the command required it (`ger ci`; `ger show --ci` reports it and carries on) |
 
 ## What is not remapped
 
-**Child process codes pass through.** `ger edit` and `ger rebase` return `git rebase`'s exit code; `ger push` returns `git push`'s. Those are git's codes, not ours, and the wrapper leaves them alone — so a non-zero exit from those commands may be git's meaning rather than the table above. Either way it is non-zero, which is all the contract says.
+**Child process codes pass through.** `ger edit` and `ger rebase` return `git rebase`'s exit code; `ger push` returns `git push`'s; `ger fix` returns `git commit`'s. Those are git's codes, not ours, and the wrapper leaves them alone — so a non-zero exit from those commands may be git's meaning rather than the table above. Either way it is non-zero, which is all the contract says.
+
+**Ctrl-C exits `130`**, from any command (`cli/main.py`).
 
 **Unmapped exceptions are bugs.** `run_cli_command` catches only the failures in the table. Anything else surfaces as a traceback rather than a tidy exit code, deliberately: a crash that exits `1` is a crash you never fix.
 

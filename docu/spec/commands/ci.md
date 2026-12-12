@@ -17,7 +17,7 @@ Why CI failed, without opening a console: for each target's failed **CI links**,
 ger ci [options] [CHANGEISH …]
 ```
 
-Targets resolve exactly as in [`ger show`](show.md): each `CHANGEISH` is a changeish or an `A..B` / `A...B` range; `--stack` adds the local stack; with neither, `HEAD`. Each commit's header carries the same hints as `ger log` and `ger show`: a stack commit is judged within the whole stack. Links come from the same **CI strategy** as `ger log` (`ci_links`), so only changes whose Verified is −1 have any.
+Targets resolve exactly as in [`ger show`](show.md): each `CHANGEISH` is a changeish or an `A..B` / `A...B` range; `--stack` adds the local stack; with neither, `HEAD`. Each commit's header carries the same hints as `ger log` and `ger show`: a stack commit is judged within the whole stack. Links come from the same **CI strategy** as `ger log` (`ci_links`), so only changes whose Verified is negative have any.
 
 ---
 
@@ -40,9 +40,9 @@ Targets resolve exactly as in [`ger show`](show.md): each `CHANGEISH` is a chang
 
 ## Output
 
-**Human:** per target, the `ger show` headline and the commit's subject on the line below it, then per link `label  build-url  (log: log-url)  (build, cached, log truncated)`: the build URL exactly as the CI message or Checks row gave it (what to quote when naming the build), and the log URL ger derived and read when that is another one and one line per finding: `tool  path:line[:col]  message`, with pytest's `E` lines indented beneath. Errors come first; warnings below them are one line, `N warnings not listed (ger ci --warnings lists them)`, unless `--warnings` is given or no error explains the failure ([severity](../ci-content.md#severity)). A target without failed links prints `(no failed CI links)`, `(not on Gerrit)`, or names the failed checks that had no link. When none of the targets has a failed link but another commit of the local stack failed CI (by default only `HEAD` is shown), a last dim line says which and how to look: `11ad86d below has failed CI: `ger ci 11ad86d`, or `ger ci --stack``.
+**Human:** per target, the `ger show` headline and the commit's subject on the line below it, then per link `label  build-url  (log: log-url)  (build, cached, log truncated)`: the build URL exactly as the CI message or Checks row gave it (what to quote when naming the build), and the log URL ger derived and read when that is another one and one line per finding: `tool  path:line[:col]  message`, with pytest's `E` lines indented beneath. Errors come first; warnings below them are one line, `N warnings not listed (ger ci --warnings lists them)`, unless `--warnings` is given or no error explains the failure ([severity](../ci-content.md#severity)). A target without failed links prints `(no failed CI links)`, `(not on Gerrit)`, or `(CI failed, but no CI link was found: <checks>)`, naming the failed checks that had no link. A link that could not be fetched prints its `error: …` line in red. When none of the targets has a failed link but another commit of the local stack failed CI (by default only `HEAD` is shown), a last dim line says which and how to look: `11ad86d below has failed CI: `ger ci 11ad86d`, or `ger ci --stack`` (`in the stack` instead of `below` when it is above the shown commit, `(and N more)` when several failed). With `--stack` there is no such line.
 
-**Markdown (`--ai`):** `## <sha> — <subject>`, `### CI findings`, `#### <label>` per label, a bullet per finding, warnings as a count like the human output; a fenced log with `-v` / `--full`.
+**Markdown (`--ai`):** `## <sha> — <subject>`, `- Gerrit: <url>`, `### CI findings`, `#### <label>` per label, a bullet per finding, warnings as a count like the human output; a fenced log with `-v` / `--full`.
 
 **JSON:** always `{ "commits": [ … ] }`, one object per target:
 
@@ -87,7 +87,7 @@ With `-v` / `--full`, each `ci_content` entry adds `body` and `body_omitted_line
 
 ## Exit codes
 
-`0` whether or not some target's CI failed: the findings are the output. `0` when the command completed, non-zero when something went wrong ([exit-codes.md](../exit-codes.md)); the non-zero value is not part of the contract.
+`0` when the command completed, whether or not some target's CI failed: the findings are the output. Non-zero when something went wrong, including a CI link that could not be fetched or parsed ([exit-codes.md](../exit-codes.md)); the non-zero value is not part of the contract.
 
 ---
 

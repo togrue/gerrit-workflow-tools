@@ -8,7 +8,7 @@
 
 Inspect or clear the **local SQLite Gerrit API cache** (`core/gerrit/cache/store.py`) and the **CI content** store beside it (`core/ci/store.py`).
 
-Use global **`ger --refresh`** to bypass cache for one command invocation.
+Use global **`ger --refresh`** to bypass cache for one command invocation. `ger cache` runs outside a git repository too.
 
 ---
 
@@ -22,7 +22,7 @@ Without a subcommand, `ger cache` is `ger cache info`.
 
 | Subcommand | Action |
 |------------|--------|
-| `info` | Print host, path, row counts (changes, comments, checks), CI content entries |
+| `info` | Print host, cache path, the host's scripts directory, row counts (changes, comments, checks), CI content entries |
 | `clear` | Delete cached payloads and CI content for this Gerrit host |
 
 ---

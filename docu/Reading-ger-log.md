@@ -68,7 +68,7 @@ Single letter: is this local commit aligned with Gerrit? `ger log --help` lists 
 | `?` | **Merged (equivalence unknown)** | Check Gerrit; rebase if unsure |
 | `~` | **Gerrit state unknown** — Gerrit could not be asked (unreachable, credentials rejected); the last stderr line says why | Fix the connection or credentials (`ger setup`), then rerun |
 
-When a commit is **not pushed** (`-`), Verified / Code-Review / comment columns are blank — there is nothing on Gerrit to show. A commit marked `n` shows `v?` and `cr?`: the votes on Gerrit belong to the previous patch set, so they say nothing about this commit yet.
+When a commit is **not pushed** (`-`), Verified / Code-Review / comment columns are blank — there is nothing on Gerrit to show. A commit marked `n` shows `v?` and `cr?` when its code changed: the votes on Gerrit belong to the previous patch set, so they say nothing about this commit yet. A commit that is only rebased (the same `git patch-id`) keeps them, because Gerrit usually carries them over.
 
 Definitions: [CONTEXT.md § The Gerrit side](CONTEXT.md#the-gerrit-side).
 
@@ -81,9 +81,9 @@ Aggregated **Verified** label vote on the current patch set.
 | `v+1` | Verified +1 (CI/build passed) |
 | `v-1` | Verified −1 (CI/build failed) |
 | `v0` | A Verified 0 that Gerrit reports while some vote is not 0 (rare) |
-| `v?` | No Verified vote yet on this patch set; on an `n` commit, the votes are on the previous patch set |
+| `v?` | No Verified vote yet on this patch set; on an `n` commit whose code changed, the votes are on the previous patch set |
 
-With `-v` / `--verbose`, CI pipeline names appear on indented `CI:` lines below the commit. Failed pipelines are red, successful ones green. When the repo provides a **CI strategy** under `.ger/ci/` (see [Configuration.md](Configuration.md#domains)), pipeline names become clickable links on one line when hyperlinks are on; otherwise each pipeline is shown as `label url` on its own line.
+With `-v` / `--verbose`, failed CI pipelines (and those of the last pushed patch set, dimmed, on a commit whose code changed since) appear on indented `CI:` lines below the commit; `-vv` lists every pipeline, failed ones red, unstable ones yellow, successful ones green. When the repo provides a **CI strategy** under `.ger/ci/` (see [Configuration.md](Configuration.md#domains)), pipeline names become clickable links on one line when hyperlinks are on; otherwise each pipeline is shown as `label url` on its own line.
 
 ### Code-Review (`cr+2`, `cr+1`, `cr0`, `cr-1`, `cr-2`, `cr?`)
 
@@ -95,7 +95,7 @@ Aggregated **Code-Review** label vote.
 | `cr+1` | Looks good (+1) |
 | `cr0` | A Code-Review 0 that Gerrit reports while some vote is not 0 (rare) |
 | `cr-1` / `cr-2` | Negative review |
-| `cr?` | No Code-Review vote yet on this patch set; on an `n` commit, the votes are on the previous patch set |
+| `cr?` | No Code-Review vote yet on this patch set; on an `n` commit whose code changed, the votes are on the previous patch set |
 
 ### Comments (`com` or blank)
 
@@ -148,8 +148,8 @@ These correspond to `attention_reasons` in `--json` output (e.g. `missing-change
 
 When color is enabled, commit subjects may be highlighted:
 
-- **Stop pattern** (`ger.stopPattern`) — marks the ready-boundary tail (commits excluded from default push)
-- **Warning pattern** (`ger.warningPattern`) — flags WIP-like or single-word subjects
+- **Red**: the whole subject of each commit `ger push` holds back (the ready boundary and every commit after it), by the same rules as `ger push` (`ger.stopPattern`, or a ready-boundary registry)
+- **Yellow**: the parts of a subject that match `ger.warningPattern` (by default WIP-like words or a single-word subject)
 
 Abandoned changes show a struck-through subject when colour is on; without colour (piped, `NO_COLOR`) the subject is plain, so `grep` still finds it, and the `# abandoned` hint says it.
 
@@ -185,8 +185,8 @@ Only counts above zero are shown. The `next:` lines below it name the command fo
 
 The primary line is default `ger log`'s with **every** attention hint instead of the most important one. Verbosity also adds indented continuation lines:
 
-- `-v`: `CI:` row listing all CI pipelines (failed in red, successful in green), and a `Reviewers:` row naming who is on the change (`alice, bob (cc: carol)`)
-- `-vv`: the `-v` rows plus full `Change-Id:` line
+- `-v`: a `CI:` row listing the failed CI pipelines (and the last pushed patch set's, dimmed), and a `Reviewers:` row naming who is on the change (`alice, bob (cc: carol)`)
+- `-vv`: the `CI:` row lists every pipeline (failed in red, successful in green), plus the full `Change-Id:` line
 
 Use verbose mode when the compact line is not enough context.
 

@@ -1,4 +1,7 @@
-"""CLI for ``ger edit`` / ``ger reword``: interactive rebase that edits, rewords, or drops one stack commit."""
+"""CLI for ``ger edit`` / ``ger reword``.
+
+Edit or drop one stack commit by interactive rebase, or reword it with no rebase.
+"""
 
 from __future__ import annotations
 

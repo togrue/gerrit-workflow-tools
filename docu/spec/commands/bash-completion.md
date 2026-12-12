@@ -18,12 +18,12 @@ ger bash-completion [--install | --uninstall] [--rc-file PATH]
 
 | Flag | Action |
 |------|--------|
-| (none) | Print `source "…/ger.bash"` line |
-| `--install` | Append marked block to rc file (default `~/.bashrc`) |
-| `--uninstall` | Remove marked block |
+| (none) | Print a `source "…/ger.bash"` line (followed by an `echo` naming `--install`) |
+| `--install` | Append marked block to rc file (default `~/.bashrc`); a file that already has the block is left unchanged |
+| `--uninstall` | Remove marked block; exit non-zero when the file or the block is missing |
 | `--rc-file PATH` | Target rc file for install/uninstall |
 
-Install paths, manual setup, and regenerating `contrib/completion/ger.bash`: [Completion.md](../../Completion.md).
+It runs outside a git repository too, and is not traced by `GER_TRACE`. Install paths, manual setup, and regenerating `contrib/completion/ger.bash`: [Completion.md](../../Completion.md).
 
 ---
 

@@ -23,8 +23,9 @@ Each command spec lists its **implementation module** (e.g. `cli/commands/log.py
 
 - **Entry:** `ger <command> [options]` — see `cli/main.py` for the authoritative command list.
 - **`ger --help`** — lists every registered command once, in sections: *daily commands* (`log`, `show`, `edit` / `reword` on one line, `fix`, `inbox`, `push`, `rebase`, `reply`, `review`, `checkout`, `comment`, `ci`), *setup* (`setup`, `config`, `vscode`, `bash-completion`) and *scripting and agents* (`resolve`, `sha`, `change-id`, `fetch-api`, `serve`, `cache`); then the *common tasks* index (job → command) and notes on running without a terminal. The sections are `_SECTIONS` in `cli/main.py`.
-- **`ger --refresh`** — sets `GER_CACHE_REFRESH=1` for the invoked command (bypass stale Gerrit cache reads). It may stand anywhere on the line (`ger log --refresh`), and every command that reads Gerrit lists it in its `--help` (`cli.args.add_verbose_and_debug_log_args`; not `config`, `cache` or `fetch-api`, which have no cache to bypass).
-- **`GER_ASSUME_YES=1`** — answers every confirmation as `-y` does (`ger push`, `ger reply --publish`, `ger review --vote`), for agent sandboxes and scripts that have no terminal. It decides nothing a prompt would not ask: drafts still need `--publish-comments` to go out with a push, a diverged change still needs `--force`, and `GER_NO_PUBLISH` still blocks publishing.
+- **`ger --refresh`** — sets `GER_CACHE_REFRESH=1` for the invoked command (bypass stale Gerrit cache reads). It may stand anywhere on the line (`ger log --refresh`), and every command that reads the Gerrit cache lists it in its `--help` (`cli.args.add_verbose_and_debug_log_args`; not `config`, `cache` or `fetch-api`, which have no cache to bypass, nor `setup`, `vscode` or `bash-completion`).
+- **Unknown command** — `error: unknown command …` with a suggestion (a close spelling, or the command for a word such as `status` → `log`, `_SYNONYMS` in `cli/main.py`), exit `2`. Bare `ger` prints the help and exits `2`.
+- **`GER_ASSUME_YES=1`** — answers every confirmation as `-y` does (`ger push`, `ger checkout`, `ger reply --publish`, `ger review --vote`), for agent sandboxes and scripts that have no terminal. It decides nothing a prompt would not ask: drafts still need `--publish-comments` to go out with a push, a diverged change still needs `--force`, and `GER_NO_PUBLISH` still blocks publishing.
 - **`GER_TRACE=<file>`** — appends one JSON line to `<file>` when a command returns: `{"kind": "cli", "t", "argv", "exit", "ms"}` and its git subprocesses and Gerrit requests, counted and timed, with the slowest of them (`call_trace.run_traced`; the shape of [`ger serve`'s trace header](spec/commands/serve.md#tracing-a-request)). Not for `ger serve`, which traces each request, nor `ger bash-completion`. A client that traces its own actions can write them to the same file, so a ger command it runs in a terminal is measured beside the action that started it. Git processes git starts itself (a rebase's) are not counted.
 - **`ger --version`** (`-V`) — prints `ger <version>` and exits `0`.
 - **Aliases** (not shown in `ger --help`): `changeid` → `change-id`; `restack` / `stack` → `rebase`.
@@ -78,9 +79,9 @@ Commands listed here are registered in `cli/main.py` today.
 | `ger push` | [spec/commands/push.md](spec/commands/push.md) |
 | `ger show` | [spec/commands/show.md](spec/commands/show.md) |
 | `ger ci` | [spec/commands/ci.md](spec/commands/ci.md) — **CI findings** behind failed **CI links** ([design](spec/ci-content.md)) |
-| `ger comment` | [spec/commands/comment.md](spec/commands/comment.md) (partial: uploading local drafts and orphans planned) |
+| `ger comment` | [spec/commands/comment.md](spec/commands/comment.md) |
 | `ger review` | [spec/commands/review.md](spec/commands/review.md) |
-| `ger reply` | [spec/commands/reply.md](spec/commands/reply.md) (partial: guided reply planned) |
+| `ger reply` | [spec/commands/reply.md](spec/commands/reply.md) |
 | `ger serve` | [spec/commands/serve.md](spec/commands/serve.md) — local HTTP service for editor integrations (the VS Code extension) |
 
 ### Stack editing & identifiers
@@ -111,16 +112,6 @@ Commands listed here are registered in `cli/main.py` today.
 |---------|------|
 | `ger fetch-api` | [spec/commands/fetch-api.md](spec/commands/fetch-api.md) |
 | `ger cache` | [spec/commands/cache.md](spec/commands/cache.md) |
-
----
-
-## Planned commands
-
-Specified but not registered in `cli/main.py` yet. Move a row into the registry above when the command ships.
-
-| Command | Spec |
-|---------|------|
-| ger assign | [spec/commands/assign.md](spec/commands/assign.md) |
 
 ---
 

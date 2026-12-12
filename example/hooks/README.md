@@ -7,6 +7,10 @@ host-wide install). Edit `STRATEGIES` keys to match `ger.project`.
 Built-in Jenkins / Checks behaviour needs **no** registry. Use these
 examples only when you customize link discovery or log parsing.
 
+A registry copied into the work tree runs only once you trust it: ger asks
+before the first command that would run it (see
+[Configuration.md § Trusting project registries](../../docu/Configuration.md#trusting-project-registries)).
+
 | Directory | Copy to | What it shows |
 |-----------|---------|---------------|
 | [`ci/`](ci/) | `.ger/ci/` | Custom **CI strategy** (link rewrite) and a **CI content provider** |

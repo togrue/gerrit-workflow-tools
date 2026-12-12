@@ -1,5 +1,10 @@
 # `ger serve`: requests side by side
 
+| | |
+|--|--|
+| **Status** | Partial: steps 0 (the net) and 1 (request context) shipped in [#161](https://github.com/togrue/gerrit-workflow-tools/pull/161); steps 2-6 not started |
+| **Today** | [spec/commands/serve.md](../../spec/commands/serve.md) |
+
 How `ger serve` moves from one request at a time to requests that run side by side, in steps
 that each ship on their own. Written 2026-11-29.
 
@@ -11,7 +16,7 @@ three jobs at once:
 
 1. **The working tree.** A rewrite, reword, undo or review checkout moves `HEAD` and the files
    while another request would read them.
-2. **Events against stores** ([ADR-0012](../adr/0012-events-invalidate-never-populate.md)). An
+2. **Events against stores** ([ADR-0012](../../adr/0012-events-invalidate-never-populate.md)). An
    event is applied under the same lock, so a request that read Gerrit before the event cannot
    store its answer after the event dropped it.
 3. **Attribution.** The `--debug-log` trace and the `--profile` lines give each request the

@@ -6,7 +6,7 @@ a server you run.
 
 ## The rules
 
-- A cached change is served without asking for the **trust window** (10 seconds).
+- A cached change is served without asking Gerrit for as long as the **trust window** lasts (10 seconds).
 - Past it, Gerrit is asked **lightly** (one query with `SKIP_DIFFSTAT`, naming the changes),
   and details are fetched only for changes whose freshness token moved.
 - With nothing cached to hold a light answer against (a change first seen, a Change-Id or
@@ -14,8 +14,8 @@ a server you run.
 - Listings (`ger inbox`, the editor's *Review chains*) are asked on every call, lightly.
 - No request asks for the diffstat (`SKIP_DIFFSTAT` everywhere): the line counts `ger` shows
   come from git, and counting them makes Gerrit open the commits of every row.
-- What cannot change is asked once: your account id, whether the host has the Checks plugin,
-  commits that are merged history.
+- What cannot change, or hardly ever does, is kept for long (see the table below): your account
+  id, whether the host has the Checks plugin, commits that are merged history.
 
 ## How old can what you see be
 
@@ -65,8 +65,8 @@ For a stack of eight changes, nothing changed on Gerrit, as a Gerrit 3.10 logged
 | `ger edit -n`, `ger push --dry-run` after a `ger log` | 0 to 2 (drafts are always asked) |
 | `ger show REV` | 2: which changes carry the Change-Id, and your drafts; comments the first time and when the change moved. Again within 10 s: 1 (drafts) |
 | `ger review N`, `ger checkout N` | 1 for the change, read once and always asked |
-| `ger inbox` | 1 light |
-| Editor poll (`ger serve`: overview and stack) | 2 to 3 light, every `ger.pollSeconds` while the window has focus; with Gerrit's event stream live, every 15 minutes |
+| `ger inbox` | 3 light: *to review*, the same query without its readiness terms, and *outgoing* |
+| Editor poll (`ger serve`: overview and stack) | 3 to 4 light (the inbox's 3, and past the trust window one for the stack's changes), every `ger.pollSeconds` while the window has focus; with Gerrit's event stream live, every 15 minutes |
 
 A change that moved adds one request for its details, and its comments when you look at it.
 Unresolved comments add one light `has:draft` query (which of the commented changes hold

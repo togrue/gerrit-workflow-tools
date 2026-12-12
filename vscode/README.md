@@ -10,16 +10,17 @@ contract is [docu/spec/commands/serve.md](../docu/spec/commands/serve.md).
 
 In the editor, places are called *Gerrit* (the activity bar, the status bar item); commands are listed in the palette under `ger:`, because they run the `ger` tool.
 
-**Status bar** — the *headline*: the one change that most wants you (failed CI on your chain,
-then unresolved comments, then a negative vote, else the review that has waited longest).
+**Status bar** — the *headline*: the one change that most wants you (failed CI on your chain;
+then unresolved comments on your chains or the review that has waited longest for you, whichever
+waited longer; then a negative vote).
 Failed CI counts only on the chain of your local stack, and the item then just says
 *CI failed:* and the change number; the tooltip has the change's subject. A bell
 with a count appears when chains had activity since you last looked. Click to open the change.
 While a rebase is underway (a `ger edit`, a conflict, also one you started in a terminal), the item
 shows that instead, as ger serve's headline does (and so does the first row of *Review chains*): *Rebase stopped at 101*,
-*Rebase stopped to split 101*, *Conflict in 103*, *Conflict resolved in 103*, *Rebase paused*, *Rebase stopped* when the
-commit it stopped at was reset away, or *Rebase underway* when it cannot tell why it stopped — the change number when the
-commit is on Gerrit, else its subject in quotes. A conflict is shown in the error colour, another stop as a warning. The
+*Rebase stopped to split 101*, *Conflict in 103*, *Conflict resolved in 103*, *Rebase paused at 101* — the change number
+when the commit is on Gerrit, else its subject in quotes. *Rebase paused* or *Rebase stopped* when the commit it stopped
+at was reset away, *Rebase underway* when it cannot tell why it stopped. A conflict is shown in the error colour, another stop as a warning. The
 index is watched while a rebase is stopped, so a `git add` that resolves the last conflict shows at once. The tooltip says
 what to do next (amend, resolve and `git add`, `git rebase --continue` or `--abort`); a click
 opens *Local stack*. When the rebase ends, the item goes back to the headline.
@@ -71,14 +72,15 @@ The commits above your upstream, newest first. One row per commit:
   is a merge, a root or an empty commit); a **red arrow down** when Gerrit has a newer patchset than this commit
   (outdated); **blue arrows both ways** when both happened (diverged: you changed it, and
   Gerrit's current patchset came from somewhere else). A dimmed **empty circle** is a commit
-  Gerrit does not have yet; a green check, one that is merged. Hover it for the words.
+  Gerrit does not have yet; a green check, one that is merged; a question mark when Gerrit could
+  not be asked. Hover it for the words.
 - On the right, as icons: **unresolved comments** (with their number), the **review vote** and the
   **CI vote**. Dimmed, they are the last pushed patchset's: the commit's code changed since, and
   Gerrit may not keep them. Hover any of them for the words; the review vote's tooltip names the
   reviewers (and who is CC'd). A pushed change with nobody to review it shows a **person +** icon
   where the review vote goes.
-- `HEAD`, the short commit id, *code changed* (see above), and *held back* where `ger push` would
-  stop at the ready boundary.
+- `HEAD`, the short commit id, *merge* (see below), *code changed* (see above), *held back* where
+  `ger push` would stop at the ready boundary, and *abandoned*.
 - Click a row, or walk the list with **↑ / ↓**: the *Change* view follows, with the commit
   message, while the keyboard stays in the list. It shows what the row knows at once (what the
   change needs, its votes) and fills in the message, files and comments as they arrive. `Enter` (or a double click) moves to the Change view.
@@ -238,7 +240,8 @@ The commits above your upstream, newest first. One row per commit:
   the comment: a ```` ```suggestion ```` block of its text as a code block, a Gerrit fix suggestion
   as **Suggested fix**, where it applies and the new text. It is shown, not applied.
 - **New comments**: hover a line (or select lines) in the change's diff — or in your file, when
-  the shown commit is HEAD — and click **+**. Save it as:
+  the shown commit is HEAD — and click **+** (or `Ctrl+Alt+C`, or *Add Comment* in the editor's
+  context menu). Save it as:
   - **Draft**, when Gerrit has this very commit: on Gerrit, visible only to you until published;
   - **Local draft**, when Gerrit does not (never pushed, or amended since): kept here, in
     `refs/ger/comments`, for when the commit is pushed;
@@ -250,13 +253,15 @@ The commits above your upstream, newest first. One row per commit:
   of its chain). Findings this change **introduced** are
   on top with a flame; findings that already fail on its parent are dimmed. Click a finding to
   jump to its file and line.
-- **Review Change** (eye icon, changes that are not in your stack): `ger review`
+- **Review Change** (eye icon on a *Review chains* row, in the Change view's `…` menu; changes
+  that are not in your stack): `ger review`
   fetches the change into the review worktree and offers to open that worktree in a new window; your
   own stack is not touched. When the git config key `ger.reviewCheckout` says `branch`, it switches
   this checkout to a `change-<n>` branch instead, the message says so, and *Leave Review Checkout*
-  switches back. For reading someone's work.
+  switches back (Change view's `…` menu). For reading someone's work.
 - **Check Out to Work On** (download icon, changes that are not in your stack): `ger checkout` in
-  the *ger* terminal puts the change on a `change-<n>` branch here that tracks its target branch, so
+  the *ger* terminal puts the change on a branch here that tracks its target branch (`change-<n>`, or
+  the branch that already has a local version of it), so
   the change is your local stack and *Push to Gerrit* uploads a new patchset. It may ask before it
   changes anything (update a branch you already have to the newest patchset?), which is why it runs
   in a terminal. The views follow by themselves once it has switched branches (see *Your repository* below).
@@ -281,7 +286,7 @@ publishing is blocked (`GER_NO_PUBLISH`). Without that setting it is copied to t
   runbook lists it as left for a human, and a commit with nothing else is skipped.
 - CI findings a commit only inherits from the one below are not handed out twice.
 - Afterwards the stack view shows the amended commits; you review, then `ger push` sends the
-  patchsets and publishes the draft replies.
+  patchsets and, when you say yes at its prompt, publishes the draft replies.
 
 ## Settings
 
@@ -289,18 +294,18 @@ publishing is blocked (`GER_NO_PUBLISH`). Without that setting it is copied to t
 |---------|---------|--|
 | `ger.executable` | `ger` | How to run ger: a program on the `PATH`, a path to it, or a command line such as `uv run ger` (quote a path with blanks). |
 | `ger.agentCommand` | empty | Terminal command that starts your agent; `{brief}` is the runbook file, `{rev}` the commit, e.g. `claude "Follow the runbook in {brief}"`. Empty: the runbook is copied to the clipboard. |
-| `ger.pollSeconds` | `120` | Background refresh from Gerrit while the window has focus; a change applies at once. It also refreshes when the window regains focus. While Gerrit's event stream is live (below) it slows to every 15 minutes (or this, when longer), a safety net. |
+| `ger.pollSeconds` | `120` | Seconds between background refreshes from Gerrit while the window has focus (15 at least); a change applies at once. It also refreshes when the window regains focus. While Gerrit's event stream is live (below) it slows to every 15 minutes (or this, when longer), a safety net. |
 | `ger.notify` | `true` | Notify when a background refresh finds something new to be the most important change. Not for what you just did: the status bar shows that. |
 | `ger.closeDiffsOnRebase` | `false` | Close a diff tab opened from the Change view once it is stale: its commit left the stack (rewritten by a rebase, in the views or in a terminal, an amend or a reorder; dropped; or merged past the upstream), or, with your file on its right, HEAD moved off it. Off: the tab stays open and its title says *stale* (`b.txt (6827cbfe) — stale`). A tab that may hold unsaved edits is never closed. |
 | `ger.debugLog` | `false` | Start `ger serve` with `--debug-log`: **Show Log** then has, for every request of the views, how long it took and the git and Gerrit calls it made, with the size of each answer, and about once a minute how many calls that minute had. For finding out what the views cost. A change restarts `ger serve`. |
 
-**Gerrit's event stream.** When `ger serve` can follow Gerrit's event stream (`ssh … gerrit
 **Your repository.** The views follow it as the built-in Git view does: a commit, a checkout, a
 `ger edit` and its `git rebase --continue` (anything that moves `HEAD`, a branch or a rebase) or a fetch that moves the upstream, refresh *Local stack*,
 the *in your stack* markers and the Change view's buttons about a second after the last change, also when you
 work in the integrated terminal. This does not make Gerrit refetch anything (answers still fresh are reused), and says nothing
 in a notification, as you did it yourself.
 
+**Gerrit's event stream.** When `ger serve` can follow Gerrit's event stream (`ssh … gerrit
 stream-events`: it needs ssh, a key Gerrit accepts and the *Stream Events* capability), the
 views refresh a second after review activity happens — a new patchset, comment, vote, reviewer,
 merge — instead of at the next poll, and the poll drops to a 15-minute safety net. When it
@@ -344,6 +349,7 @@ When something is missing, the *Review chains* view says what and offers the nex
 | The view says | Next step |
 |---------------|-----------|
 | Open a folder with a Gerrit checkout / none of the folders is in a git checkout | **Open Folder** (a folder you add later starts ger without a reload) |
+| ger starts once you trust this folder | **Manage Workspace Trust** (see *Workspace trust* above) |
 | The program that runs ger was not found | **Install ger** (in a terminal, with uv or pipx), then **Retry**; or **Open Settings** on `ger.executable` when it is installed somewhere else |
 | This repository is not set up for Gerrit yet | **Run ger setup** (in a terminal), then **Retry** |
 | ger and this extension do not speak the same version of the `ger serve` API (the line above says which versions, and which to update) | **Install the Matching ger** (the release with the extension's version), then **Retry**; when ger is the newer one, updating the extension fixes it too |
@@ -433,7 +439,7 @@ test suite's fake Gerrit (`test/e2e/fake_ger.py`). Your git config and ger's cac
 are kept out. Needs `uv`.
 
 The three views are webview views: `src/chainRows.ts`, `src/stackRows.ts` and `src/changeRows.ts` build
-what they show as plain data, the pages in `media/` (`chains.js`, `stack.js`, `change.js`, `views.css`) only
+what they show as plain data, the pages in `media/` (`chains.js`, `stack.js`, `change.js`, with `common.js` and `views.css` shared) only
 draw it and send back what you did. They use VS Code's icon font, which `npm install` copies
 from `@vscode/codicons` into `media/` (a webview cannot reach the editor's own copy), together
 with its two licences ([Third-party notices](#third-party-notices)).
@@ -502,6 +508,7 @@ printed.
 | `src/format.ts` | Words, ages, urgency, activity tracking. Pure, unit-tested. |
 | `src/model.ts` | The shared state the views read; refresh; what you have seen. |
 | `src/overviewView.ts`, `src/stackView.ts`, `src/changeView.ts` | The three views. |
+| `src/webview.ts` | What the three views share: a webview that gets a view model and sends back what you did. |
 | `src/chainRows.ts`, `src/stackRows.ts`, `src/changeRows.ts` | What the three views show, as plain data. `chainRows.ts` also names the context object a row of *Review chains* hands its menu (`webview/context`), which `test/package.test.ts` checks the menus against. |
 | `src/comments.ts` | Editor comment threads, stepping, draft replies. |
 | `src/statusBar.ts` | The status bar item: the headline (a rebase underway, when core says so) and the activity bell. |
@@ -509,12 +516,15 @@ printed.
 | `src/diffTabs.ts`, `src/staleDiffs.ts` | `ger-file:` documents and the diff tabs of them: opening one, knowing it again, marking it stale or closing it once its right side is no longer the commit its title names, unmarking it once it is again (the rule is pure, unit-tested); your files' repository paths; saving before a rebase continues. |
 | `src/changeLoad.ts` | Which change the Change view shows and what of it has come: drawn at once from the clicked row, filled in answer by answer, a stale answer dropped. Pure, unit-tested. |
 | `src/review.ts` | Review Change, Check Out to Work On, Leave Review Checkout, Edit Commit Here. |
+| `src/rebase.ts` | Continue, Abort and Skip of a rebase underway, opening a conflicted file, Rebase onto the upstream, and Push (refused during a rebase). |
 | `src/upstream.ts` | Giving the branch an upstream. |
 | `src/agent.ts` | Handing a runbook to a coding agent. |
 | `src/config.ts`, `src/launch.ts`, `src/commandLine.ts` | The `ger.*` settings; how ger is started, as a process or in a terminal; installing ger, and the warning when its version is not the extension's. |
+| `src/install.ts` | Installing ger: which installer is there (uv, else pipx), the release to install, where it lands. No `vscode` import, unit-tested. |
 | `src/workspace.ts`, `src/state.ts` | Which checkout is served; the state the views follow (`ger.state`), and what *Review chains* says in each (`welcome`). |
 | `src/ui.ts` | Everything said to the user or done outside the views; the e2e suite scripts it. |
 | `src/poller.ts` | Background refresh from Gerrit: on a timer while focused, and on regaining focus. |
+| `src/events.ts` | Following Gerrit's event stream through `ger serve` (`GET /activity`): a refresh after a burst of events; the poll slows while it is live. |
 | `src/gitWatch.ts`, `src/repoWatcher.ts` | The views following local git: what to watch (pure, unit-tested), the debounce, the watcher. |
 | `src/extension.ts` | Wiring: views and commands. |
 | `src/snapshot.ts` | The snapshot file: the view models of the webview views at one moment. Read by the gallery. No `vscode` import, unit-tested. |
@@ -526,3 +536,7 @@ printed.
 
 When the API grows a field, add it to `src/api.ts` first: the types there are the extension's
 copy of the contract.
+
+## See also
+
+- [docu/future/extension/](../docu/future/extension/README.md): where the extension should go next

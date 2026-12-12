@@ -1,6 +1,7 @@
 """Call-budget tests: git subprocesses and Gerrit REST must stay O(1)/O(chunks), not O(N).
 
-Protects the cache-first / batch-overlay principle in ``docu/plans/gerrit-log-performance.md``.
+Protects the cache-first / batch-overlay principle in
+``docu/adr/0013-gerrit-is-asked-lightly-and-only-for-what-moved.md``.
 Counts are calibrated on ``stack_repo`` (and a larger synthetic stack for scaling).
 """
 

@@ -18,7 +18,7 @@ ger resolve <CHANGEISH> [--json | --ai]
 
 `CHANGEISH` — same shared grammar as every other resolving command (git ref, Change-Id, triplet, `change:<n>`, `refs/changes/…`, URL, `q:…`). Full rules: [change-and-commit-identifiers.md](../change-and-commit-identifiers.md).
 
-An address that cannot be right exits non-zero: a URL for another host or project, a `refs/changes/…` ref with the wrong shard or a patch set the change does not have, or a `change:` value that is not a positive number with no space after the colon.
+A bare Change-Id that selects no Gerrit change exits non-zero. An address that cannot be right exits non-zero too: a URL for another host or project, a `refs/changes/…` ref with the wrong shard or a patch set the change does not have, or a `change:` value that is not a positive number with no space after the colon.
 
 ---
 
@@ -29,7 +29,8 @@ An address that cannot be right exits non-zero: a URL for another host or projec
 Stdout:
 
 - `local SHA: …` when the changeish maps to a commit in the working repo: a git rev, or the **local stack** commit of the selected change (the one that pushes to it; a **sibling** on another branch has none)
-- `Gerrit change: #<n> <triplet> (branch …, status …)` when a Gerrit change was selected
+- `Gerrit change: c<n> <triplet> (branch …, status …)` when a Gerrit change was selected
+- `(no local commit or Gerrit change resolved)` when neither was found and nothing failed
 
 Stderr:
 
@@ -42,7 +43,7 @@ The text output with colour and hyperlinks off ([Output formats](../../SPEC.md#o
 
 ### `--json`
 
-Prints only the `resolution` object ([§5](../change-and-commit-identifiers.md#5-machine-readable-resolution-for-automation)):
+Prints only the `resolution` object (`selected`, `selected_reason`, `local_sha` and `local_sibling` are present only when set) ([§5](../change-and-commit-identifiers.md#5-machine-readable-resolution-for-automation)):
 
 ```json
 {
@@ -53,7 +54,8 @@ Prints only the `resolution` object ([§5](../change-and-commit-identifiers.md#5
     "selected_reason": "target-branch",
     "ambiguous": true,
     "alternatives": [ … ],
-    "local_sha": "…"
+    "local_sha": "…",
+    "local_sibling": { … }
   }
 }
 ```

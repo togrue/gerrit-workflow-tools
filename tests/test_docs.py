@@ -4,9 +4,12 @@
 - Every code identifier in backticks names something that exists in ``src/`` or ``tests/``.
 - The module catalog in ``docu/architecture.md`` lists exactly the modules in the package.
 - The command registry in ``docu/SPEC.md`` lists exactly the registered commands.
+- ``docu/future/`` is a two-level index: its README links every category, and each
+  category README links every topic file in it.
 
-ADRs (``docu/adr/``) are exempt from the identifier check: they record decisions and name
-rejected or since-renamed things on purpose. ``docu/gerrit/`` is upstream Gerrit reference.
+ADRs (``docu/adr/``) and future ideas (``docu/future/``) are exempt from the identifier
+check: ADRs name rejected or since-renamed things on purpose, and ideas name code that does
+not exist yet. ``docu/gerrit/`` is upstream Gerrit reference.
 """
 
 from __future__ import annotations
@@ -145,7 +148,7 @@ def _stale_tokens(doc: Path) -> list[str]:
 
 
 def test_code_identifiers_in_docs_exist() -> None:
-    stale = [s for doc in DOCS if "docu/adr/" not in _rel(doc) for s in _stale_tokens(doc)]
+    stale = [s for doc in DOCS if not _rel(doc).startswith(("docu/adr/", "docu/future/")) for s in _stale_tokens(doc)]
     assert not stale, (
         "Docs name code that does not exist. Update the doc to the current name, "
         "or delete the sentence if the thing is gone:\n" + "\n".join(stale)
@@ -229,3 +232,30 @@ def test_repository_root_holds_only_the_allowed_entries() -> None:
         f"not allowed at the repository root: {sorted(entries - ROOT_ENTRIES)}. "
         "Notes go to .temp/ (git-ignored), docs to docu/; see ROOT_ENTRIES in tests/test_docs.py."
     )
+
+
+def _linked_targets(index: Path) -> set[Path]:
+    text = _prose(index.read_text(encoding="utf-8"))
+    return {(index.parent / t.split("#")[0]).resolve() for t in _LINK.findall(text) if "://" not in t}
+
+
+def test_future_index_links_every_category_and_topic() -> None:
+    future = REPO / "docu" / "future"
+    top = _linked_targets(future / "README.md")
+    missing: list[str] = []
+    for category in sorted(p for p in future.iterdir() if p.is_dir()):
+        index = category / "README.md"
+        if index.resolve() not in top:
+            missing.append(f"{_rel(index)} — not linked from docu/future/README.md")
+        if not index.is_file():
+            missing.append(f"{_rel(index)} — category without an index")
+            continue
+        listed = _linked_targets(index)
+        missing += [
+            f"{_rel(topic)} — not linked from {_rel(index)}"
+            for topic in sorted(category.glob("*.md"))
+            if topic.name != "README.md" and topic.resolve() not in listed
+        ]
+    stray = [p for p in future.glob("*.md") if p.name != "README.md"]
+    missing += [f"{_rel(p)} — a topic belongs in a category directory" for p in stray]
+    assert not missing, "docu/future/ index is incomplete:\n" + "\n".join(missing)

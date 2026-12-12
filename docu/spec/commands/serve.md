@@ -2,7 +2,7 @@
 
 | | |
 |--|--|
-| **Status** | **First slice** — the endpoints below; no push, vote or publish over HTTP. Gerrit's event stream is followed when it can be |
+| **Status** | **Implemented** — the endpoints below. No push over HTTP; the one publish is the vote (`POST /vote`). Gerrit's event stream is followed when it can be |
 | **Module** | `src/gerrit_workflow_tools/cli/commands/serve.py`, `src/gerrit_workflow_tools/server/` |
 | **Requires** | A git worktree, `ger.webUrl`, credentials |
 | **Client** | The VS Code extension in [`vscode/`](../../../vscode/README.md) |
@@ -59,7 +59,7 @@ and one per call it made.
 |------|--------|
 | `start` | `t`, `pid`, `repo`, `platform`, `python` |
 | `req` | `id`, `method`, `path`, `query` (values cut at 80 characters); `received`, `answered` (epoch seconds); `queued_ms` (waiting for the request before it), `run_ms`, `total_ms`; `status`, `bytes` of the answer; per kind of call its count and time (`git` and `git_ms`, likewise for `gerrit` and `ci`). `unlocked` marks the `/activity` long-poll, `dropped` a request whose caller left while it queued. |
-| `call` | `req` (the request that made it, also from a job it runs in parallel; `null` for a background thread: the event stream, the reviewer catalog), `thread`, `kind` (`git`, `gerrit`, `ci`), `what` (the git command line, cut at 240 characters with `argc` its length; the Gerrit request, its query folded; the CI host, with `detail` the path), `t` (start, epoch seconds), `ms`, `rc` (git's exit code) or `status` (HTTP), `bytes` read |
+| `call` | `req` (the request that made it, also from a job it runs in parallel; `null` for a background thread: the event stream, the reviewer catalog), `thread`, `kind` (`git`, `gerrit`, `ci`), `what` (the git command line, cut at 240 characters, with `argc` the number of its arguments when it was cut; the Gerrit request, its query folded; the CI host, with `detail` the path), `t` (start, epoch seconds), `ms`, `rc` (git's exit code) or `status` (HTTP), `bytes` read |
 
 `python scripts/serve_profile_report.py FILE` sums one up: each endpoint's run and queue times
 and calls per request, then the git commands and HTTP requests that cost most in total.
@@ -89,10 +89,11 @@ it went, the same whether it succeeded or failed.
 
 `ms` is how long it ran, `queued_ms` how long it waited for the request before it
 ([Requests are serialised](#requests-are-serialised)). `git` and `gerrit` count every git
-subprocess and Gerrit round trip the request made, and their time; `calls` lists the 40
+subprocess and Gerrit round trip the request made, and their time (`ci` too, when it fetched CI
+logs); `calls` lists the 40
 slowest of them in the order made, and `calls_left_out` how many more there were. Calls a
 background thread makes are not the request's. Without the header nothing is collected beyond
-a context lookup per call, and no header is sent. The VS Code extension does not send it yet.
+a context lookup per call, and no header is sent. The VS Code extension does not send it.
 
 ### Requests are serialised
 
@@ -110,7 +111,7 @@ draw a diff while a checkout runs.
 Whatever runs requests, two things stay true, and `tests/test_serve_concurrency.py` holds
 them: a read that overlaps a rewrite answers as the stack was before it or after it, never in
 between; and an event that arrives while a request is reading Gerrit still drops what that
-request stores. The way there: [plans/serve-concurrent-requests.md](../../plans/serve-concurrent-requests.md).
+request stores. The way there: [future/architecture/serve-concurrent-requests.md](../../future/architecture/serve-concurrent-requests.md).
 
 Gerrit data is served through the **trust window**, as for any command; add `refresh=1` to a
 request to bypass it, like `ger --refresh`. What a poll of `/overview` and `/stack` costs the
@@ -146,9 +147,9 @@ attention set: that, like anything else, still arrives with the next poll.
 
 | `events.state` | Meaning |
 |----------------|---------|
-| `off` | Not followed: `ger.eventStream` is `off`, no Gerrit host is known, or (tests) a Gerrit was injected without an event source. `reason` says which. |
+| `off` | Not followed: `ger.eventStream` is `off`, `ger.webUrl` is not set, no ssh host can be named, `ger.eventStreamPort` is not a port, or (tests) a Gerrit was injected without an event source. `reason` says which. |
 | `connecting` | ssh is starting. |
-| `live` | Following. A connection is live once it has delivered an event, or stayed open past ssh's connect timeout (10 seconds) by 2 seconds: a host that never answers is not called live. |
+| `live` | Following. A connection is live once it has delivered a line, or stayed open past ssh's connect timeout (10 seconds) by 2 seconds: a host that never answers is not called live. |
 | `retrying` | The stream dropped (or, with `on`, never came up); `reason` is the last thing ssh said. It reconnects after 1, 2, 4 … seconds, at most 60. |
 | `unavailable` | `auto` tried once and the stream never became live (no ssh, `Permission denied`, no capability, refused); not tried again until the service restarts. |
 
@@ -190,7 +191,8 @@ A failure answers with a status and one shape:
 gives on the command line — one reason, one code: a review checkout over changes to tracked
 files is `USAGE` in both. Beside those: `REFUSED` (409; your commits, a
 dirty worktree under a stack rewrite or a conflict stand in the way and nothing was changed),
-`FORBIDDEN` (401/403) and `INTERNAL` (500, a bug).
+`FORBIDDEN` (403 when the `Host` header is not loopback, 401 when the token is missing or wrong)
+and `INTERNAL` (500, a bug).
 
 A refusal the client can do something about also carries `reason`, a word for it:
 `uncommitted-changes` on `/stack/rewrite` means the same call with `autostash` would go through.
@@ -201,11 +203,12 @@ a client words its own advice while `message` stays ger's.
 | Code | Status |
 |------|--------|
 | `USAGE` | 400 |
-| `NOT_FOUND` | 404 |
+| `FORBIDDEN` | 401, 403 |
+| `NOT_FOUND`, `NO_EDIT_ATTENTION` | 404 |
 | `AMBIGUOUS`, `REFUSED` | 409 |
-| `MISSING_CHANGE_ID` | 422 |
-| `GERRIT` | 502 |
-| `CONFIG`, `GIT`, `INTERNAL` | 500 |
+| `MISSING_CHANGE_ID`, `DUPLICATE_CHANGE_ID` | 422 |
+| `GERRIT`, `CI_CONTENT` | 502 |
+| `CONFIG`, `GIT`, `INTERNAL`, any other | 500 |
 
 ## API version
 
@@ -221,10 +224,12 @@ prefix carries only the major (`/api/v1`). It moves on its own, not with ger's p
 The VS Code extension declares the API version it needs in one place,
 [`vscode/src/compat.ts`](../../../vscode/src/compat.ts), and checks `/health` once each time
 the service starts. A service with another major, or the same major and a lower minor, is
-refused: the views say which side to update and offer **Update ger**. The patch is ignored.
-When the API fits but ger's package version differs from the extension's, the extension only
-warns (and not at all for a dev or local version); it offers **Update ger** only when ger is
-the older one. Each comparison and its outcome goes to **ger: Show Log**.
+refused: the views say which side to update and offer **Update ger** when ger is the older
+one, else **Install Matching ger**. The patch is ignored. When the API fits but ger's package
+version differs from the extension's, the extension only warns, once a session for each pair
+of versions (and not at all for a dev or local version); it offers **Update ger** only when ger
+is the older one, and **Don't Show Again** for that pair. Each comparison and its outcome goes
+to **ger: Show Log**.
 
 ---
 
@@ -281,8 +286,10 @@ Everything the first screen needs, in one call.
   the filter and the list is empty: every project on the host.
 - `generated`, `host`.
 
-The inbox and the local stack fail separately. Either may be `{"error": {…}}` while the other
-is shown: a branch without an upstream still shows your inbox. A failed `local` carries
+The inbox and the local stack fail separately, and either is shown without the other: a branch
+without an upstream still shows your inbox. When the inbox fails, the answer carries `error` at
+the top in place of `sections`, `projects`, `generated` and `headline` (a rebase underway still
+sets `headline`). When the local stack fails, `local` is `{"error": {…}}` and carries
 `needs_upstream`: `true` when the branch has no upstream, which `POST /stack/upstream` fixes.
 
 *Activity* is the client's to track: every chain carries `last_activity`, and a client that
@@ -294,11 +301,14 @@ so it always counts as news.
 ### `GET /stack`
 
 The **annotated stack** of the working branch: `ger log --json`, plus per commit `short_sha`,
-`updated`, `is_head`, `held_back` (at or above the **ready boundary**), `adds_change_id` (below
+`updated`, `is_head`, `abandoned`, `held_back` (at or above the **ready boundary**), `adds_change_id` (below
 it, with no valid Change-Id: `ger push` gives it one before it sends it, as a new change, so the
-local commit changes; only on the branch checked out, where the push does that) and
-`needs_edit` (edit attention). `summary` counts `commits`, `ready`, `attention`, `needs_edit`
-and `not_on_gerrit`. `pipelines=1` adds `ci_pipelines`. When Gerrit could not be asked at all,
+local commit changes; only on the branch checked out, where the push does that),
+`needs_edit` (edit attention) and, for a commit whose Change-Id was narrowed to one of several
+changes, `resolution_note`. At the top, `branch` (`null` on a detached HEAD) and `head`, the
+commit `HEAD` is at: what `/stack/undo` takes as `head`. `summary` counts `commits`, `ready`,
+`attention`, `needs_edit` and `not_on_gerrit`. `pipelines=1` fills each commit's `ci_pipelines`
+(empty without it). When Gerrit could not be asked at all,
 the commits still come back with `patchset_status: "unknown"`, and `gerrit_unavailable` is the
 `{code, message}` saying why: its `reason` is `credentials` (HTTP 401), `unreachable` or
 `no-answer` (connecting waits at most 10 s, each read 60 s; the message says how long it waited).
@@ -318,7 +328,7 @@ For a view that draws the stack, each commit also says:
   building on it still counts as diverged.
 - `merge` — it is a merge commit. The stack is first-parent, as Gerrit relates changes: the
   merge is a stack commit, what it merged is not, and is never walked.
-- `pinned` — it is the newest merge or below it (`pinned_count`). It cannot be moved, folded
+- `pinned` — it is the newest merge or below it. It cannot be moved, folded
   or dropped here, as `POST /stack/rewrite` refuses and `GET /stack/moves` leaves out; the
   commits above the newest merge can.
 - `fixup_of` — for an unsquashed `fixup!`/`squash!` commit, the id of the commit below it that it
@@ -467,12 +477,13 @@ Nothing is touched — no rebase starts, the worktree and the branch stay as the
   one), oldest first: `lower`, `upper` (commit ids) and
   `conflict`: `null` when the two can swap, else `sha` and `summary` of the first commit
   that would not apply, and the `files` it conflicts in.
-- `available` — `false` (with `reason`, and no `swaps`) when this git cannot simulate the
+- `available` — `false`, with `reason` and `swaps` empty, when this git cannot simulate the
   moves; it takes git 2.40. Nothing is known then, and a rewrite still finds out.
 
 Cost: a fixed handful of git calls, whatever the stack's length — every pair's merges go to
-one batched `git merge-tree --stdin`. A git whose `merge-tree` cannot take that batch gets
-the same answer from one `merge-tree` per pick, which grows with the stack.
+one batched `git merge-tree --stdin`. A swap that leaves the commits above it on other content
+is followed up the stack, one merge per commit. A git whose `merge-tree` cannot take that batch
+gets the same answer from one `merge-tree` per pick, which grows with the stack.
 
 ### `GET /stack/upstream`
 
@@ -484,9 +495,11 @@ the error then says so instead of "No upstream configured"; else `null`),
 before, then every remote-tracking branch, at most 200.
 
 The suggestion is the branch of the Gerrit remote the branch was created from, as its reflog
-tells (`git checkout -b topic origin/main`); else the remote branch nearest to it, by commits
-ahead plus behind. Two git calls: all remote branches are measured by one `for-each-ref`
-(git 2.41; older git measures them one by one).
+tells (`git checkout -b topic origin/main`); else the branch of the Gerrit remote nearest to it,
+by commits ahead plus behind. On a detached HEAD nothing is suggested and `candidates` is
+empty. The suggestion takes two git calls: the reflog, then one `for-each-ref` that measures
+every branch of the Gerrit remote (git 2.41; older git measures them one by one). The rest of
+the answer (the upstream now, a gone one, the remote-tracking branches) takes a few more.
 
 ### `GET /rebase/refusal?action=continue`
 
@@ -564,14 +577,14 @@ drafts on the changes it sends), `vote` for any other change on Gerrit (`ger rev
 | `context=N` | Source lines around each comment. |
 | `ci=1` | Fetch **CI content** (cached per build). |
 | `chain=1` | The `rev` values are one chain, base first. |
-| `pipelines=1` | Add `ci_pipelines`. |
+| `pipelines=1` | Fill `ci_pipelines`. |
 | `markdown=1` | Add `markdown`: what `ger show --ai` prints for the commit, with the same `comments`, `context` and `ci`. A client hands it to an agent without running `ger` itself. |
 | `files=1` | Add `files`: what `GET /diff` without `since` or `patchset` answers for the commit, fetched the same way. One request instead of two, and the commit is resolved once — as `git show` gives the commit with its diff. |
 
 With `ci=1` and `stack=1` or `chain=1`, each commit also carries `ci_introduced`: the
 fingerprints of its **introduced findings**. It is `null` where that cannot be told — the
-commit is not on Gerrit or is ahead of the patchset CI ran on, or its parent's CI log could
-not be fetched. A single `rev` without `chain=1` never gets `ci_introduced`: without its parent
+commit is not on Gerrit or is ahead of the patchset CI ran on, or its parent's CI state is
+unknown or its CI log could not be fetched. A single `rev` without `chain=1` never gets `ci_introduced`: without its parent
 there is nothing to compare with. A commit's entry turns on its parent alone, so a client after
 one commit's asks for `rev=<parent>&rev=<commit>&chain=1` (for the chain's base alone, with
 `chain=1`, its parent, the target branch, is taken as clean), not the whole chain: every other commit adds its
@@ -587,15 +600,18 @@ asked, so a viewer has your commit's message and files at once while Gerrit is s
 
 
 With `since=reviewed` the answer is the **review delta** instead: the current patchset against
-the newest one you posted a vote or comment on. `since=<n>` compares with patchset `n`. The
-shape is the same — `base` is the reviewed patchset's commit, so `/file` serves both sides —
-plus `message_change` and `since`. `message_change` is the commit message as a file of the
-comparison, under Gerrit's name for it: `{path: "/COMMIT_MSG", status: "M", old_path: null,
-insertions, deletions}` with the lines that changed, `null` when both sides have the same message.
-It is not one of `files`; against the base commit it is not given, as all of it would be new.
-`since`: `patch_set`, `current_patch_set`, `up_to_date`, `identical` and `rebased`. `patch_set` is
+the newest one you posted a vote or comment on. `since=<n>` compares with patchset `n`,
+`since=current` with Gerrit's current patchset. The answer has `commit`, `base`, `local_commit`
+and `files` as above, but no `subject` or message text fields, plus `message_change` and `since`.
+`base` is the compared patchset's commit, so `/file` serves both sides; it is `null` when there
+is nothing to compare. `message_change` is the commit message as a file of the comparison, under
+Gerrit's name for it: `{path: "/COMMIT_MSG", status: "M", old_path: null, insertions, deletions}`
+with the lines that changed, `null` when both sides have the same message. It is not one of
+`files`; against the base commit it is not given, as all of it would be new.
+`since` holds `patch_set`, `current_patch_set`, `to_patch_set`, `up_to_date`, `identical` and
+`rebased`. `patch_set` is
 `null` (and `files` empty) when you have not reviewed the change. When the patchsets sit on
-different parents, `rebased` is true and `files` holds only files the change touches; inside
+different parents, `rebased` is true and `files` holds only files either patchset touches; inside
 those, edits that came in from underneath still show.
 
 What is compared can be chosen:
@@ -623,8 +639,9 @@ with `number`, `commit` and `created`. Asks Gerrit, outside the trust window.
 
 ### `GET /file?rev=<commit>&path=<path>`
 
-`content` of a file at a commit id from `/diff`; `null` when the file is not there (added or
-deleted on that side). `path=/COMMIT_MSG` is the commit's message, ending in a newline. Not serialised: it runs beside the request being served (one `git show`,
+`rev`, `path` and the `content` of the file at that commit; `null` when the file is not there
+(added or deleted on that side). `rev` must be a commit id, as `/diff` answers it.
+`path=/COMMIT_MSG` is the commit's message, ending in a newline. Not serialised: it runs beside the request being served (one `git show`,
 no run is opened).
 
 ### `GET /reviewed?change=<number>&patchset=<n>`
@@ -649,10 +666,12 @@ to one commit.
 - `markdown` — the rules (never publish, never add commits, leave holds alone), the loop per
   commit (`ger edit <Change-Id>`, fix, amend, continue, `ger reply … --done`), then one section
   per commit with the comment chains to address and the findings to fix.
-- `commits` — per commit needing edit attention: `comments`, `held`, `findings`, `inherited`,
-  `ci_unread`, `agent_work`.
+- `branch`.
+- `commits` — per commit needing edit attention: `sha`, `short_sha`, `change_id`, `summary`,
+  then `comments`, `held`, `findings`, `inherited`, `ci_unread`, `agent_work`.
 - `totals` — `commits` (with work for an agent), `comments`, `held`, `findings`.
 
+The comment chains are Gerrit's unresolved ones: notes and local drafts are not in the runbook.
 Two things are kept from the agent. A comment chain on **hold** is listed as left for a human.
 A finding a commit merely inherits is listed as such and not to be fixed there; where the
 origin cannot be told, the finding counts as to fix. A commit with nothing but holds,
@@ -688,6 +707,7 @@ a vote no change takes is `USAGE`, as on the command line.
   commit message and the patchset level), `text` (its first line), `transition` (`resolves`,
   `reopens` or `null`: what it does to its chain) and `suggested_edit` (it suggests an edit: a
   ```` ```suggestion ```` block or a fix suggestion, which its first line may not show).
+- `votes` — the votes `vote` asked for, `{label: value}`.
 - `drafts` — how many drafts go out, on the changes that take the votes.
 - `options` — every vote some change lets you give, Code-Review first, each label's highest
   value first: `label`, `value`, `meaning` (the project's words for it, "Looks good to me, but
@@ -705,18 +725,18 @@ a vote no change takes is `USAGE`, as on the command line.
 | Endpoint | Body | Does |
 |----------|------|------|
 | `/review/open` | `change`, optional `patchset`, `mode`, `stage`, `force`; or `step` instead of `change` | `ger review CHANGEISH`: the **review checkout**. `step` (`1` or `-1`) is `ger review --next` / `--prev`: the change above or below in the review chain of the review going on, at its current patchset, in that review's mode; at the end of the chain it is `NOT_FOUND`, with `ger review`'s words. `set_aside` (API 1.11) is where a left-over folder in the review worktree's place was moved to, else `null`; a folder ger does not move refuses the call with `reason` `review-worktree-blocked`, which the same call with `mode` `branch` gets around. Answers `review` (with `chain`) and `moved_from`. |
-| `/review/done` | — | `ger review --done`: `done` (the change), the `change-<n>` branches `deleted` and `kept`, and where the review's checkout is now: `mode`, `worktree`, `branch` (`null` when detached). |
-| `/reviewed` | `change`, `patchset` (numbers), `path`, optional `reviewed` | Mark `path` of that patchset reviewed on Gerrit (`reviewed` `true`, the default), or clear the mark (`false`): Gerrit's per-file flag, which its own web UI shows as a tick. One request; answers `change`, `patch_set`, `path`, `reviewed`. |
+| `/review/done` | — | `ger review --done`: `done` (the change), the `change-<n>` branches `deleted` and `kept`, and where the review's checkout is now: `mode`, `worktree`, `branch` (`null` when detached). `USAGE` when no review is going on. |
+| `/reviewed` | `change`, `patchset` (numbers), `path` or `paths`, optional `reviewed` | Mark `path` (or each of `paths`) of that patchset reviewed on Gerrit (`reviewed` `true`, the default), or clear the mark (`false`): Gerrit's per-file flag, which its own web UI shows as a tick. One Gerrit request per path; answers `change`, `patch_set`, `reviewed` and `path` or `paths` ([`GET /reviewed`](#get-reviewedchangenumberpatchsetn)). |
 | `/vote` | `change`, `patch_sets`, optional `chain`, `votes`, `message` | `ger review --vote`: publish your drafts on the change (with `chain`, on every open change of its chain), with `votes` (`{label: value}`; `{}` or none: the drafts go out without a vote, as `ger reply --publish CHANGEISH`) and `message` on each. With `chain`, a change that carries your vote on a label keeps it: the vote goes to the others, and your drafts and the message still go there. `patch_sets` (`{change number: patchset}`) is what `GET /vote` showed: when the changes or a patchset are not that any more, nothing is sent and it is `REFUSED`. A change that rules a vote out is skipped; when none takes it, or there is nothing to send (no draft, no vote, no message), or `GER_NO_PUBLISH` is set, it is `USAGE`. Answers as `ger review --vote --json` for several changes: `changes` (each `change`, `number`, `drafts`, `labels` (the votes that went there), `keeps` (your votes it kept), `message`, `status`) and `skipped` (`change`, `number`, `ruled_out`). |
-| `/comments/reply` | `rev`, `comment_id`, `message`, optional `resolved` | `ger reply`: a **draft** reply in that chain. Publishing stays with `ger push` and `ger review --vote`. |
+| `/comments/reply` | `rev`, `comment_id`, `message`, optional `resolved` | `ger reply`: a **draft** reply in that chain; a draft of yours there is updated instead. Answers `change`, `root_id` and `reply`. Publishing stays with `ger push`, `ger review --vote` and `POST /vote`. |
 | `/comments/new` | `rev`, `location`, `message`, optional `state`, `resolved`, `commit` | `ger comment`: start a chain. `location` is `PATH`, `PATH:LINE`, `PATH:START-END` or `PATH:L.C-L.C`, lines from 1, or one of Gerrit's paths: `/COMMIT_MSG:LINE` (the commit message) and `/PATCHSET_LEVEL` (the change itself), drafts only, as `ger comment` takes them. `state`: `draft` (on Gerrit), `local-draft` or `note` (both only here); the default is a draft where Gerrit has the change, else a local draft. `commit` (a commit id, as `/diff` answers it) is the version of the change whose lines were shown, when a viewer shows another one than `rev` names (an older patchset, or Gerrit's current one beside your rewritten commit): `location` is checked against it and the comment goes on it, a draft on that patchset by default. It is `NOT_FOUND` when it is neither the commit `rev` names nor a patchset Gerrit has of the change. Answers `ger comment --json`. |
 | `/comments/edit` | `rev`, `comment_id`, `message`, optional `resolved` | `ger comment --edit`: give one of your unpublished comments a new text: a **draft** on Gerrit (a chain you started or a reply), a **local draft** or a **note**. It stays where it is; without `resolved` it stays as open as it was. Answers `action` (`updated`), `state`, `id`, `change` and `message`: what it said before. A published comment, or an id that is not yours, is not found. |
 | `/comments/discard` | `rev`, `comment_id` | `ger comment --discard`: delete one of your unpublished comments. Answers the same, with `action` `discarded`: its text is not lost silently. |
-| `/comments/hold` | `root_id`, `held` | Put a comment chain on **hold**, or release it. Local: nothing goes to Gerrit. |
+| `/comments/hold` | `root_id`, `held` | Put a comment chain on **hold**, or release it. Local: nothing goes to Gerrit. Answers `root_id`, `held` and `holds`, every chain on hold now. |
 | `/stack/rewrite` | `steps`, oldest first; optional `autostash` | Reorder, fold or drop commits of the local stack. Answers the new `/stack` plus `previous_head` and `stash_kept`. |
 | `/stack/reword` | `rev`, `message`, `keep_change_id` | Give one commit of the local stack a new commit message. Answers the new `/stack` plus `previous_head`. |
-| `/stack/undo` | `head`, `previous_head` | Take that rewrite or reword back. |
-| `/stack/upstream` | `upstream` (a remote-tracking branch, `origin/main`) | Set it as the working branch's upstream, and remember it for next time. Answers `branch` and `upstream`. |
+| `/stack/undo` | `head`, `previous_head` | Take that rewrite or reword back. Answers the new `/stack`. |
+| `/stack/upstream` | `upstream` (a remote-tracking branch, `origin/main`) | Set it as the working branch's upstream, and remember it for next time (`ger.recentUpstreamAbbrev`, in the global config). Answers `branch` and `upstream`. `USAGE` on a detached HEAD; `NOT_FOUND` when it is not a remote-tracking branch. |
 
 ### Rewriting the stack is all or nothing
 
@@ -738,7 +758,8 @@ is the change of a dropped commit.
 
 `/stack/undo` puts the branch back on `previous_head`, keeping uncommitted edits. It works
 only while the branch is still on `head`, where the rewrite left it; after a new commit it
-is `REFUSED` and the reflog is the way back.
+is `REFUSED` and the reflog is the way back. It is also `REFUSED` during a rebase or `git am`,
+on a detached HEAD, or when uncommitted changes are in the way.
 
 With `autostash`, uncommitted changes to tracked files are stashed for the rewrite and put
 back after it — or after its refusal. When they no longer fit the rewritten commits (the file
@@ -752,7 +773,7 @@ lost the commit's **Change-Id** footer gets it back, as the last trailer; one th
 Change-Id is taken as written. With `keep_change_id: true` (a `message` edited as `/diff`'s
 `message_text`), every `Change-Id:` line in it is dropped and the commit keeps its own. It is
 `REFUSED` for an empty message (one that was only a Change-Id included), a commit outside the
-stack, a rebase in progress or a detached HEAD.
+stack, a rebase or a `git am` in progress, or a detached HEAD.
 
 A rewrite is `REFUSED`, with the branch exactly as it was, when the worktree has uncommitted
 changes (and no `autostash`: `reason` is `uncommitted-changes`), a submodule is staged at another
@@ -762,11 +783,16 @@ saves neither. With other tracked changes the autostash would save it with the i
 but the rewrite refuses it all the same rather than rely on what the replay and the unstash make of
 it. It is checked before uncommitted changes, so with both and no `autostash` the client gets this
 refusal first, not `uncommitted-changes`),
-a rebase is in progress, HEAD is detached, it would move, fold, drop or fold into the newest
+a rebase or `git am` is in progress, HEAD is detached, it would move, fold, drop or fold into the newest
 merge commit or a commit below it (git rebase cannot replay a merge, so the rewrite starts on
 top of it), or a commit does not apply in its new place. The last is found out before anything is touched, with the same
 simulation as `GET /stack/moves`, and the message names the commit and the files it
 conflicts in. Where git is too old for that, the rebase is tried and aborted.
+
+Steps that leave the stack as it is change nothing and are not refused over uncommitted
+changes. Steps that name a commit outside the stack, name one twice or leave one out, or fold
+the lowest commit, are `REFUSED`; a step that is not a commit id or `{sha, action}` with a known
+`action` is `USAGE`.
 
 A rewrite replays the stack where it sits: onto the newest merge commit, else onto the commit
 the stack forked off its upstream at. An upstream that has moved on since is not rebased onto

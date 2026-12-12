@@ -1,17 +1,17 @@
 # Gerrit CI strategies
 
-`ger log` and `ger show` surface **CI links** when Verified is −1: clickable URLs to
+`ger log` and `ger show` surface **CI links** when Verified is negative: clickable URLs to
 failed build consoles (often Jenkins). Links come from the Gerrit Checks plugin
 and/or **change messages** posted by CI bots.
 
 ## Built-in behaviour
 
-When no `.ger/ci/registry.py` (or global cache-dir registry) matches
+When no `.ger/ci/registry.py` (or global `~/.config/ger/<host>/ci/registry.py`) matches
 `ger.project`, **ger** uses a built-in strategy that:
 
 1. Reads failed **Checks** rows and rewrites their `url` fields to `…/console`.
 2. If Checks produce no links, scans change messages for Jenkins **Build Failed**
-   and **Build Unstable** lines and emits one console link from the newest of them.
+   and **Build Unstable** lines and emits one console link from the newest of them on the current patch set.
    The link's `verdict` (`CiVerdict`) says which: `failed` or `unstable`. An unstable
    build is a failure like a failed one: its log is fetched and parsed by `ger ci`, and
    as a message-derived pipeline (`ger log -vv`) it has state `FAILED` with verdict
@@ -85,9 +85,9 @@ For bots that do not match the built-in Jenkins patterns, implement
 
 Parsing helpers in `gerrit_workflow_tools.core.ci.build_messages`:
 
-- `parse_change_message(msg)` — classify a message (`build_failed`, `build_started`, …) and extract `build_url`.
+- `parse_change_message(msg)` — classify a message (`build_failed`, `build_unstable`, `build_started`, `no_builds`, …) and extract `build_url`.
 - `jenkins_job_url_to_console(url)` — idempotent Jenkins console rewrite.
-- `ci_links_from_failed_checks(checks)` / `ci_links_from_build_failed_messages(messages)` — composable pieces used by `default_extract_ci_links`.
+- `ci_links_from_failed_checks(checks)` / `ci_links_from_build_failed_messages(messages)` — composable pieces used by `default_extract_ci_links`. A custom strategy is called without the current patch set number, so `default_extract_ci_links` there takes the newest Build Failed / Build Unstable message of any patch set.
 
 Match your bot's format with regex or structured `tag` values, then map to the
 pipeline URL your team uses. The registry runs only for matching
