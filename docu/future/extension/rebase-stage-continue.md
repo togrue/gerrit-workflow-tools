@@ -59,12 +59,35 @@ commit is updated, not a separate mode.
 
 ### What a conflict stop costs when it works like an edit stop
 
-- **Conflict markers can be amended in.** A saved, half-resolved file counts as changed. Continue
-  refuses while a file still holds markers (as `git diff --check` finds them) and names it.
+- **Conflict markers can be amended in.** A saved, half-resolved file counts as changed. What
+  happens then is open; see [Markers left in a file](#markers-left-in-a-file-open).
 - **"Changed since the stop" means something else here.** The conflicted files differ from the
   stop by definition; they are taken in when resolved, plus what the user changed besides.
 - **No per-file "this one is done".** With several conflicted files, the view shows per file
   whether markers are left, in place of the merge editor's Complete Merge.
+
+### Markers left in a file (open)
+
+Ways to handle a file that still holds conflict markers when the stack goes on. Not decided.
+
+- **A. Continue refuses** and names the file, as `git diff --check` finds it. Safe and simple,
+  but the stack waits until every file is clean.
+- **B. The markers bound the ready range** (owner's idea, 2026-12-15). Continue takes the file
+  in, and the first commit that adds conflict markers becomes a **ready boundary**, like a
+  broken Change-Id (`change_id_boundary_for_commits` in `core/stack/ready.py`): `--all` does not
+  push past it either. The rebase finishes, everything below stays pushable, and the row carries
+  a conflict marker until the commit is fixed with Edit. Costs: one marker check over the ready
+  range (`git log --check`, one call for the range); the commits above it may not build; a file
+  that holds marker-like lines on purpose needs git's `conflict-marker-size` attribute.
+- **C. Ask once** ("2 files still have markers: take them in?"). Against *undo instead of
+  confirm*, and the answer is nearly always the same.
+- **D. Stop the stack at the conflict.** The rebase applies the commits up to the conflict and
+  parks the conflicted one and the rest on their old base (`refs/ger/parked/…`), to be rebased
+  when the user comes back to them, as Graphite and git-branchless skip a conflicting stack in a
+  sync. The pushable part is up to date at once; the parked part needs a view of its own.
+
+B with the per-file marker state above keeps the rebase moving without letting a conflict leave
+the machine, and is the smallest step toward recording conflicts in the commit.
 
 Recording a conflict in the commit and resolving it later, as Jujutsu does, so a rebase never
 stops: an open question in [stack/recorded-conflicts.md](../stack/recorded-conflicts.md).

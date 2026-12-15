@@ -21,8 +21,9 @@ operation" better than one stop after another.
   `core/rewrite/` and in the operation log.
 - **Everything outside ger sees a normal branch.** `git status`, Source Control, the build and
   plain git commands find marker files and no rebase underway. ger's users run git directly too.
-- **Nothing conflicted may leave the machine.** Push refuses a stack with a recorded conflict;
-  Gerrit cannot hold one.
+- **Nothing conflicted may leave the machine.** Gerrit cannot hold a conflict. The first
+  conflicted commit bounds the ready range, so everything below it can still be pushed
+  ([extension/rebase-stage-continue.md § Markers left in a file](../extension/rebase-stage-continue.md#markers-left-in-a-file-open), option B).
 - **Descendants are built on a conflicted tree.** Their own conflicts can pile up, and change or
   vanish once the parent is resolved, so every resolution restacks what is above it
   ([sync-and-restack.md](sync-and-restack.md)).
