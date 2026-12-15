@@ -25,6 +25,7 @@ label, and never a list of attention reasons). The reasons go in the tooltip or 
 | [stack-view.md](stack-view.md) | Partial | What users expect from *Local stack*: permanent undo, no modal for what can be undone, keyboard moves |
 | [push-from-views.md](push-from-views.md) | Not started | The push preview and one confirmation in the views |
 | [vote-from-views.md](vote-from-views.md) | Partial | Vote and publish the drafts from the views |
+| [review-loop.md](review-loop.md) | Not started | A review as one mode: started from the Change view, in place by default, walked with Next, voted from the view |
 | [next-walk.md](next-walk.md) | Not started | One key through what needs you: comment chains, CI findings, unreviewed files, the next change |
 | [files-seen.md](files-seen.md) | Partial | "3 / 4 files seen" from Gerrit's per-file *reviewed* flag |
 | [chain-overview.md](chain-overview.md) | Not started | A whole chain in one editor tab: its hunks with their comments and CI findings |
@@ -59,7 +60,8 @@ needed to finish a review.
 3. **The editor is where work happens; the side bar is a list.** Comments, diffs and the actions
    on them stay in one place.
 4. **Icons at a glance, words in the tooltip.** Fewer, shorter details per row, and no line that
-   only repeats another.
+   only repeats another. Every label shown has a purpose and, where it can, an action (a
+   change-id copies on click); a label with neither is noise.
 5. **Undo instead of confirm.** A dialog is kept for what leaves the machine: a push, a vote, a
    published comment.
 6. **Say it before the button is pressed.** Every state a command would refuse is visible in the
@@ -101,7 +103,8 @@ Three cautions that come with them:
   [change-view-room.md](change-view-room.md), [rebase-stage-continue.md](rebase-stage-continue.md),
   [comments.md](comments.md), [small-fixes.md](small-fixes.md).
 - **Next, the consequence of those decisions:** [push-from-views.md](push-from-views.md),
-  [vote-from-views.md](vote-from-views.md), [next-walk.md](next-walk.md),
+  [vote-from-views.md](vote-from-views.md), [review-loop.md](review-loop.md),
+  [next-walk.md](next-walk.md),
   [chain-overview.md](chain-overview.md), [stack-view.md](stack-view.md) (undo for every
   rewrite), [show-the-command.md](show-the-command.md).
 - **From the walk of the two loops, not decided:** [files-seen.md](files-seen.md),

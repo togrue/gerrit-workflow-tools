@@ -10,3 +10,8 @@ view or *Review chains*, for one change or the whole chain (`--chain`). One conf
 it leaves the machine; the view says what will be sent (`GET /vote`) before the button is
 pressed, and reads "sending" until Gerrit has answered. `GER_NO_PUBLISH` blocks it as it blocks
 the command.
+
+Decided 2026-12-15 ([review-loop.md](review-loop.md)): while reviewing, the Change view header
+offers the votes you may give (−1, +1, and +2 where allowed) beside the draft count. The
+confirmation lists the drafts that go out with the vote, as `ger review --vote` does today. On
+someone else's change, every hint says drafts are published with your vote, never with a push.

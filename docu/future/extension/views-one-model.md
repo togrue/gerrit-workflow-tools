@@ -21,6 +21,13 @@ The first row of *Review chains* repeats the headline the status bar already sho
 details, no line that only repeats another. A row says *that* something needs work with an
 icon or marker; the reasons stay in the hover and the Change view.
 
+## Every label earns its place (owner, 2026-12-15)
+
+Every label and text in a view has a purpose, and where it can, an action on it; text without
+both is visual noise and goes. A change-id copies on click; a change number opens the change; a
+chain header shows the chain's topic (or its top change's subject), not the number its first row
+repeats. Your own vote is a marker in its own colour (+1 and +2 differ), not the words "you +1".
+
 ## Startup cost (97, step 3)
 
 Measure what the webviews cost at startup against the tree they replaced.

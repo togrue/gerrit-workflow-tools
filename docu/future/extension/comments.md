@@ -22,6 +22,22 @@ the next one**, without the mouse.
   edits your last draft. The header could say "2 of 3 unresolved" with arrows, and the walk
   could go across the chain, not only the change.
 
+## Answer in the thread (decided 2026-12-15)
+
+From the review walk ([review-loop.md](review-loop.md)):
+
+- **No quick input at the top of the window** for a reply or a file comment. *Reply* moves to
+  the thread and focuses its reply box; a file comment opens a thread box like a line comment.
+- **The comment box says little**: placeholder "Reply…" in a thread, "Write a comment…" in a new
+  one; **Save Draft** and Cancel, with *Private Note* in a "…" menu. What each kind is goes in the
+  tooltip.
+- **Comment on the file you are in.** In an in-place review the working-tree file is the
+  reviewed version, so *Add Comment* works there, and in the file `Alt+F9` opens.
+- `Alt+F9` does not open the Comments panel by itself; the thread is already shown inline.
+- **Your own published comments are not work for you.** On someone else's change, an unresolved
+  comment of yours waiting on the author gets its own marker (hollow or grey), not the one for
+  comments that need your answer.
+
 ## Navigation (134)
 
 - Every comment in the Change view offers the same actions, not only the one being edited.
