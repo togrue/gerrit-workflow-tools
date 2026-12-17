@@ -122,7 +122,7 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
 
   let pausedLogged = false;
   const follower = new ShownCommitFollower(model, changeView);
-  const diffTabs = new DiffTabs(model, (line) => log.appendLine(line));
+  const diffTabs = new DiffTabs(model, logLine);
   model.onDidGetNewHeadline(async (headline) => {
     if (setting("notify", true) && (await ui().message("info", headline.text, {}, ["Open"])) === "Open") {
       await vscode.commands.executeCommand("ger.openHeadline");
@@ -312,7 +312,7 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
   };
 
   // Gerrit's event stream, when ger serve has one: a refresh on news, and only a slow poll.
-  const events = new EventFollower(model, () => void model.refresh({ background: true }), (line) => log.appendLine(line));
+  const events = new EventFollower(model, () => void model.refresh({ background: true }), logLine);
   const statusItem = statusBar(model, events, note);
   // Local git (a commit, a checkout, a rebase) is news Gerrit's events do not carry. Not news to notify about: you did it.
   const dirs = gitDirs(repo);
@@ -357,8 +357,4 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
   );
   void model.refresh();
   return { model, overviewView, stackView, changeView, threads, statusItem, events, diffTabs, useUi };
-}
-
-export function deactivate(): void {
-  // Disposing the model (a subscription) stops ger serve.
 }
