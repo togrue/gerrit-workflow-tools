@@ -94,7 +94,7 @@ def write_comment(  # noqa: PLR0913
             f"a comment on {location.describe()} is a draft on Gerrit: a note or local draft goes on a file"
         )
     if state == "draft":
-        if service is None or not target.on_gerrit or target.patch_set is None:
+        if service is None or target.patch_set is None:
             raise ChangeResolutionError(f"{target.key}: Gerrit has no patchset of it to write a draft on")
         body = {**location.as_gerrit(), "message": message, "unresolved": unresolved}
         draft_id = service.comments.create_draft(target.key, target.patch_set, body)

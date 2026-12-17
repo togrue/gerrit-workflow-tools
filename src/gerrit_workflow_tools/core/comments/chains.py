@@ -86,15 +86,8 @@ def chain_turns(
 
 
 def _comment_line(c: dict[str, Any]) -> int | None:
-    ln = c.get("line")
-    if isinstance(ln, int):
-        return ln
-    rng = c.get("range")
-    if isinstance(rng, dict):
-        start_line = rng.get("start_line")
-        if isinstance(start_line, int):
-            return start_line
-    return None
+    line = c.get("line")
+    return line if isinstance(line, int) else _comment_start_line(c)
 
 
 def _comment_start_line(c: dict[str, Any]) -> int | None:
@@ -103,26 +96,11 @@ def _comment_start_line(c: dict[str, Any]) -> int | None:
     return start_line if isinstance(start_line, int) else None
 
 
-def _comment_range(c: dict[str, Any]) -> CommentRange | None:
-    """Gerrit's ``range`` of a comment: the characters it was aimed at; ``None`` for a line comment."""
-    try:
-        return CommentRange(**{key: int(c["range"][key]) for key in CommentRange.__dataclass_fields__})
-    except (KeyError, TypeError, ValueError):
-        return None
-
-
 def _comment_sort_key(c: dict[str, Any]) -> str:
     updated = c.get("updated")
     if isinstance(updated, str):
         return updated
     return ""
-
-
-def _chain_resolved_from_raw(comments: list[dict[str, Any]]) -> bool:
-    """A chain is resolved when the last comment has ``unresolved`` not true."""
-    if not comments:
-        return True
-    return comments[-1].get("unresolved") is not True
 
 
 def _context_lines_from_raw(comment: dict[str, Any]) -> tuple[ContextLine, ...]:
@@ -232,9 +210,10 @@ def build_comment_chains(  # noqa: C901
             path=root_path,
             line=_comment_line(root_comment),
             comments=tuple(_inline_comment_from_raw(p, c, draft=is_draft(c)) for p, c in items),
-            resolved=_chain_resolved_from_raw(published or [c for _, c in items]),
+            # The last published comment decides; a chain of drafts only, its last draft.
+            resolved=(published or [c for _, c in items])[-1].get("unresolved") is not True,
             start_line=_comment_start_line(root_comment),
-            comment_range=_comment_range(root_comment),
+            comment_range=CommentRange.from_gerrit(root_comment.get("range")),
             on_parent=root_comment.get("side") == "PARENT",
         )
         chains.append(replace(chain, turn=chain_turn(chain, me)))
@@ -294,11 +273,9 @@ def gerrit_inline_comment_url(change_page_url: str | None, comment_id: str | Non
     ``gr-router`` COMMENT pattern). *comment_id* is the REST ``CommentInfo.id`` (URL-encoded
     UUID string).
     """
-    if not change_page_url or not comment_id or not str(comment_id).strip():
+    if not change_page_url or not comment_id or not comment_id.strip():
         return None
-    base = change_page_url.rstrip("/")
-    cid_enc = quote(str(comment_id), safe="")
-    return f"{base}/comment/{cid_enc}/"
+    return f"{change_page_url.rstrip('/')}/comment/{quote(comment_id, safe='')}/"
 
 
 _COMMENT_URL_RE = re.compile(r"/comment/([^/?#]+)")
