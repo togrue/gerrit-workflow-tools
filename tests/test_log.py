@@ -531,8 +531,6 @@ def test_log_hyperlinks_verbose_uses_label(web_stack_repo: Path, monkeypatch: py
 
 def _install_log_git_mocks(
     monkeypatch: pytest.MonkeyPatch,
-    *,
-    head_branch: str,
 ) -> tuple[list[tuple[tuple[str, ...], Path]], list[tuple[tuple[str, ...], Path, bool]]]:
     git_out_calls: list[tuple[tuple[str, ...], Path]] = []
     git_calls: list[tuple[tuple[str, ...], Path, bool]] = []
@@ -558,93 +556,31 @@ def _install_log_git_mocks(
     return git_out_calls, git_calls
 
 
-def test_log_rev_range_default_branch_uses_branch_upstream_range(monkeypatch: pytest.MonkeyPatch) -> None:
-    cwd = Path("mock-repo")
-    git_out_calls, git_calls = _install_log_git_mocks(monkeypatch, head_branch="feat/x")
-
-    rev_range = resolve_rev_range(None, branch="feat/x")
-    assert rev_range == "feat/x@{upstream}..feat/x"
-
-    commit_data = commits_in_range(cwd, rev_range, first_parent=True)
-    assert commit_data == []
-
-    assert git_out_calls == []
-    assert [args for args, _cwd, _check in git_calls] == [
-        (
-            "log",
-            "--reverse",
-            "--first-parent",
-            "feat/x@{upstream}..feat/x",
-            "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e",
-        )
-    ]
-
-
-def test_log_rev_range_default_detached_head_uses_head_range(monkeypatch: pytest.MonkeyPatch) -> None:
-    cwd = Path("mock-repo")
-    git_out_calls, git_calls = _install_log_git_mocks(monkeypatch, head_branch="HEAD")
-
-    rev_range = resolve_rev_range(None, branch="HEAD")
-    assert rev_range == "@{upstream}..HEAD"
-
-    commit_data = commits_in_range(cwd, rev_range, first_parent=True)
-    assert commit_data == []
-
-    assert git_out_calls == []
-    assert [args for args, _cwd, _check in git_calls] == [
-        ("log", "--reverse", "--first-parent", "@{upstream}..HEAD", "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e")
-    ]
-
-
-def test_log_rev_range_single_branch_expands_to_branch_upstream_range(monkeypatch: pytest.MonkeyPatch) -> None:
-    cwd = Path("mock-repo")
-    git_out_calls, git_calls = _install_log_git_mocks(monkeypatch, head_branch="unused")
-
-    rev_range = resolve_rev_range("bak", branch="unused")
-    assert rev_range == "bak@{upstream}..bak"
-
-    commit_data = commits_in_range(cwd, rev_range, first_parent=True)
-    assert commit_data == []
-
-    assert git_out_calls == []
-    assert [args for args, _cwd, _check in git_calls] == [
-        ("log", "--reverse", "--first-parent", "bak@{upstream}..bak", "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e")
-    ]
-
-
-@pytest.mark.parametrize("arg_rev_range", ["a..b", "a...b"])
-def test_log_rev_range_explicit_ranges_are_forwarded_verbatim(
-    monkeypatch: pytest.MonkeyPatch,
-    arg_rev_range: str,
+@pytest.mark.parametrize(
+    ("arg", "branch", "first_parent", "rev_range"),
+    [
+        (None, "feat/x", True, "feat/x@{upstream}..feat/x"),
+        (None, "HEAD", True, "@{upstream}..HEAD"),
+        ("bak", "unused", True, "bak@{upstream}..bak"),
+        ("a..b", "unused", True, "a..b"),
+        ("a...b", "unused", True, "a...b"),
+        ("a..b", "unused", False, "a..b"),
+    ],
+    ids=["default-branch", "detached-head", "single-branch", "two-dot", "three-dot", "follow-merges"],
+)
+def test_log_rev_range_reaches_git_log(
+    monkeypatch: pytest.MonkeyPatch, arg: str | None, branch: str, first_parent: bool, rev_range: str
 ) -> None:
-    cwd = Path("mock-repo")
-    git_out_calls, git_calls = _install_log_git_mocks(monkeypatch, head_branch="unused")
+    """The range ``ger log`` resolves is what ``git log`` gets; ``--follow-merges`` drops ``--first-parent``."""
+    git_out_calls, git_calls = _install_log_git_mocks(monkeypatch)
 
-    rev_range = resolve_rev_range(arg_rev_range, branch="unused")
-    assert rev_range == arg_rev_range
-
-    commit_data = commits_in_range(cwd, rev_range, first_parent=True)
-    assert commit_data == []
+    assert resolve_rev_range(arg, branch=branch) == rev_range
+    assert commits_in_range(Path("mock-repo"), rev_range, first_parent=first_parent) == []
 
     assert git_out_calls == []
+    first_parent_flag = ["--first-parent"] if first_parent else []
     assert [args for args, _cwd, _check in git_calls] == [
-        ("log", "--reverse", "--first-parent", arg_rev_range, "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e")
-    ]
-
-
-def test_log_rev_range_follow_merges_omits_first_parent(monkeypatch: pytest.MonkeyPatch) -> None:
-    cwd = Path("mock-repo")
-    git_out_calls, git_calls = _install_log_git_mocks(monkeypatch, head_branch="unused")
-    _ = git_out_calls
-
-    rev_range = resolve_rev_range("a..b", branch="unused")
-    assert rev_range == "a..b"
-
-    commit_data = commits_in_range(cwd, rev_range, first_parent=False)
-    assert commit_data == []
-
-    assert [args for args, _cwd, _check in git_calls] == [
-        ("log", "--reverse", "a..b", "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e")
+        ("log", "--reverse", *first_parent_flag, rev_range, "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e")
     ]
 
 
