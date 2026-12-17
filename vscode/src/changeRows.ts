@@ -319,9 +319,14 @@ export function isYours(chain: CommentChain): boolean {
   return (chain.comments[0]?.state ?? "published") !== "published";
 }
 
+/** Your unpublished reply in `chain`: a chain holds at most one. */
+export function yourDraft(chain: CommentChain): Comment | undefined {
+  return chain.comments.slice(1).find((comment) => comment.state === "draft");
+}
+
 /** Your unpublished comment in `chain` that can be edited or deleted: the chain itself when you started it, else your draft reply. */
 export function ownComment(chain: CommentChain): Comment | undefined {
-  const own = isYours(chain) ? chain.comments[0] : chain.comments.slice(1).find((comment) => comment.state === "draft");
+  const own = isYours(chain) ? chain.comments[0] : yourDraft(chain);
   return own?.comment_id ? own : undefined;
 }
 

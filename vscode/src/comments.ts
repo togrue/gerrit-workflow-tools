@@ -6,7 +6,7 @@
 import * as vscode from "vscode";
 
 import { Comment, CommentChain, NewCommentState } from "./api";
-import { ownComment } from "./changeRows";
+import { ownComment, yourDraft } from "./changeRows";
 import { ChangeView } from "./changeView";
 import { FILE_SCHEME, repoPath } from "./diffTabs";
 import { commentLocation, sentence } from "./format";
@@ -80,11 +80,6 @@ function mark(thread: vscode.CommentThread, chain: CommentChain, resolved: boole
     : chain.resolved_after_publish
       ? "Gerrit — your draft resolves this"
       : "Gerrit — your reply will resolve this";
-}
-
-/** Your unpublished reply in `chain`: a chain holds at most one. */
-function yourDraft(chain: CommentChain): Comment | undefined {
-  return chain.comments.slice(1).find((comment) => comment.state === "draft");
 }
 
 interface Anchor {
