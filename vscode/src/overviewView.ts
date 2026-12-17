@@ -130,8 +130,6 @@ export class OverviewView extends WebView<ChainsVm> {
       }
       case "expand":
         return typeof message.key === "string" ? this.remember(message.key, message.open === true) : undefined;
-      case "command":
-        return vscode.commands.executeCommand(message.command as string, ...((message.args as unknown[] | undefined) ?? []));
       default:
         return undefined;
     }
@@ -146,10 +144,6 @@ export class NoRepoView extends WebView<ChainsVm> {
 
   vm(): ChainsVm {
     return { welcome: welcome("no-repo", { emptyWorkspace: !vscode.workspace.workspaceFolders?.length }), rows: [] };
-  }
-
-  protected receive(message: Message): unknown {
-    return message.type === "command" ? vscode.commands.executeCommand(message.command as string, ...((message.args as unknown[] | undefined) ?? [])) : undefined;
   }
 }
 

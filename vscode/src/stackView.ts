@@ -87,8 +87,6 @@ export class StackView extends WebView<StackVm> {
         return this.explainPinned(true);
       case "conflict":
         return openConflict(this.model, message.path as string);
-      case "command":
-        return vscode.commands.executeCommand(message.command as string, ...((message.args as unknown[] | undefined) ?? []));
       default:
         return undefined;
     }
