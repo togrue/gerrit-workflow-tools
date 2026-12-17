@@ -549,7 +549,7 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/gerrit/event_stream.py": 1,
     "src/gerrit_workflow_tools/core/gerrit/service.py": 1,
     "src/gerrit_workflow_tools/core/show.py": 5,
-    "src/gerrit_workflow_tools/core/git/run.py": 2,
+    "src/gerrit_workflow_tools/core/git/run.py": 1,
     "src/gerrit_workflow_tools/core/http_connect.py": 1,
     "src/gerrit_workflow_tools/core/review/inbox.py": 1,
     "src/gerrit_workflow_tools/core/push/plan.py": 3,
@@ -613,7 +613,7 @@ def test_too_many_noqa_ratchet() -> None:
 # Other suppressions, counted per tree: mypy's type-ignore comments and every noqa code that
 # is not a size rule above. Each hides a finding instead of fixing it, so the totals may only go down.
 SUPPRESSION_BASELINE = {
-    ("src", "type: ignore"): 13,
+    ("src", "type: ignore"): 12,
     ("src", "noqa"): 0,
     ("tests", "type: ignore"): 33,
     ("tests", "noqa"): 8,

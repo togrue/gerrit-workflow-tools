@@ -97,9 +97,7 @@ def _git_rebase(cwd: Path, *args: str, env: dict[str, str] | None) -> int:
     The one way every ger command runs a rebase the user sees, so only ger's ``stopped at …`` and
     ``next:`` lines say what to do.
     """
-    return git(
-        *_ADVICE_OFF, "rebase", *args, cwd=cwd, env=env, check=False, capture=False, on_stderr=_GitsWords()
-    ).returncode
+    return git(*_ADVICE_OFF, "rebase", *args, cwd=cwd, env=env, check=False, on_stderr=_GitsWords()).returncode
 
 
 def run_interactive_rebase(  # noqa: PLR0913
