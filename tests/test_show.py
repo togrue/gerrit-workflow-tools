@@ -211,32 +211,27 @@ def test_gshow_markdown_ai_format(web_stack_repo: Path, monkeypatch: pytest.Monk
     assert "\033[" not in out
 
 
-def test_gshow_multi_human_lists_clean_commits_briefly(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """With multiple targets, a commit without unresolved chains gets a headline and its subject."""
-    tip = git_out("rev-parse", "HEAD", cwd=web_stack_repo)
-    parent = git_out("rev-parse", "HEAD~1", cwd=web_stack_repo)
-    tip_cid = git_out("log", "-1", "--format=%(trailers:key=Change-Id,valueonly)", tip, cwd=web_stack_repo).strip()
-    parent_cid = git_out(
-        "log", "-1", "--format=%(trailers:key=Change-Id,valueonly)", parent, cwd=web_stack_repo
-    ).strip()
+def _unresolved_tip_on_a_clean_parent(repo: Path) -> tuple[ChangeStore, str, str, str]:
+    """HEAD is change 201 with one unresolved chain on x.py:2; HEAD~1 is change 200, approved and clean.
+
+    Returns the store, both SHAs and HEAD~1's change key.
+    """
+    tip = git_out("rev-parse", "HEAD", cwd=repo)
+    parent = git_out("rev-parse", "HEAD~1", cwd=repo)
+    tip_cid = git_out("log", "-1", "--format=%(trailers:key=Change-Id,valueonly)", tip, cwd=repo).strip()
+    parent_cid = git_out("log", "-1", "--format=%(trailers:key=Change-Id,valueonly)", parent, cwd=repo).strip()
     dirty = _detail_ok(change_id=tip_cid, sha=tip, number=201, cr_value=0, v_value=1)
     dirty["unresolved_comment_count"] = 1
     clean = _detail_ok(change_id=parent_cid, sha=parent, number=200, cr_value=2, v_value=1)
     store = ChangeStore({str(dirty["id"]): dirty, str(clean["id"]): clean}, web_base="https://g.example")
-    store.set_comments(
-        str(dirty["id"]),
-        {
-            "x.py": [
-                {
-                    "id": "c1",
-                    "line": 2,
-                    "message": "needs fix",
-                    "unresolved": True,
-                    "author": {"username": "alice", "name": "Alice"},
-                }
-            ]
-        },
-    )
+    comment = {"id": "c1", "line": 2, "message": "needs fix", "unresolved": True}
+    store.set_comments(str(dirty["id"]), {"x.py": [{**comment, "author": {"username": "alice", "name": "Alice"}}]})
+    return store, tip, parent, str(clean["id"])
+
+
+def test_gshow_multi_human_lists_clean_commits_briefly(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With multiple targets, a commit without unresolved chains gets a headline and its subject."""
+    store, tip, parent, _parent_key = _unresolved_tip_on_a_clean_parent(web_stack_repo)
     parent_subj = git_out("log", "-1", "--format=%s", parent, cwd=web_stack_repo)
     tip_subj = git_out("log", "-1", "--format=%s", tip, cwd=web_stack_repo)
     code, out, err = run_cli(
@@ -259,30 +254,7 @@ def test_gshow_multi_human_lists_clean_commits_briefly(web_stack_repo: Path, mon
 
 def test_gshow_multi_markdown_lists_clean_commits(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """With --ai/--stack, a commit without unresolved chains still gets its heading."""
-    tip = git_out("rev-parse", "HEAD", cwd=web_stack_repo)
-    parent = git_out("rev-parse", "HEAD~1", cwd=web_stack_repo)
-    tip_cid = git_out("log", "-1", "--format=%(trailers:key=Change-Id,valueonly)", tip, cwd=web_stack_repo).strip()
-    parent_cid = git_out(
-        "log", "-1", "--format=%(trailers:key=Change-Id,valueonly)", parent, cwd=web_stack_repo
-    ).strip()
-    dirty = _detail_ok(change_id=tip_cid, sha=tip, number=201, cr_value=0, v_value=1)
-    dirty["unresolved_comment_count"] = 1
-    clean = _detail_ok(change_id=parent_cid, sha=parent, number=200, cr_value=2, v_value=1)
-    store = ChangeStore({str(dirty["id"]): dirty, str(clean["id"]): clean}, web_base="https://g.example")
-    store.set_comments(
-        str(dirty["id"]),
-        {
-            "x.py": [
-                {
-                    "id": "c1",
-                    "line": 2,
-                    "message": "needs fix",
-                    "unresolved": True,
-                    "author": {"username": "alice", "name": "Alice"},
-                }
-            ]
-        },
-    )
+    store, tip, parent, _parent_key = _unresolved_tip_on_a_clean_parent(web_stack_repo)
     parent_subj = git_out("log", "-1", "--format=%s", parent, cwd=web_stack_repo)
     tip_subj = git_out("log", "-1", "--format=%s", tip, cwd=web_stack_repo)
     code, out, err = run_cli(
@@ -307,31 +279,8 @@ def test_gshow_multi_human_comments_all_includes_resolved_only_commits(
     web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``--comments all`` prints commits that only have resolved threads."""
-    tip = git_out("rev-parse", "HEAD", cwd=web_stack_repo)
-    parent = git_out("rev-parse", "HEAD~1", cwd=web_stack_repo)
-    tip_cid = git_out("log", "-1", "--format=%(trailers:key=Change-Id,valueonly)", tip, cwd=web_stack_repo).strip()
-    parent_cid = git_out(
-        "log", "-1", "--format=%(trailers:key=Change-Id,valueonly)", parent, cwd=web_stack_repo
-    ).strip()
-    dirty = _detail_ok(change_id=tip_cid, sha=tip, number=201, cr_value=0, v_value=1)
-    dirty["unresolved_comment_count"] = 1
-    closed = _detail_ok(change_id=parent_cid, sha=parent, number=200, cr_value=2, v_value=1)
-    store = ChangeStore({str(dirty["id"]): dirty, str(closed["id"]): closed}, web_base="https://g.example")
-    store.set_comments(
-        str(dirty["id"]),
-        {
-            "x.py": [
-                {
-                    "id": "c1",
-                    "line": 2,
-                    "message": "needs fix",
-                    "unresolved": True,
-                    "author": {"username": "alice", "name": "Alice"},
-                }
-            ]
-        },
-    )
-    store.set_comments(str(closed["id"]), _resolved_thread())
+    store, tip, parent, parent_key = _unresolved_tip_on_a_clean_parent(web_stack_repo)
+    store.set_comments(parent_key, _resolved_thread())
     code, out, err = run_cli(
         web_stack_repo,
         gshow_main,
