@@ -176,11 +176,6 @@ def _todo_lines(path: Path) -> list[tuple[str, str | None]]:
     return entries
 
 
-def _todo_ids(path: Path) -> list[str | None]:
-    """One entry per command line of a rebase todo file: the commit it replays, or ``None``."""
-    return [sha for _, sha in _todo_lines(path)]
-
-
 def _state_word(path: Path) -> str | None:
     """The one line git wrote into a rebase state file, or ``None``."""
     try:
@@ -239,7 +234,7 @@ def rebase_progress(cwd: Path | str | None, *, repo_dir: Path | None = None) -> 
         done=tuple(sha for sha in done[:-1] if sha),
         current=current,
         applied=applied,
-        todo=tuple(sha for sha in _todo_ids(state / "git-rebase-todo") if sha),
+        todo=tuple(sha for _, sha in _todo_lines(state / "git-rebase-todo") if sha),
         branch=_rebased_branch(state),
         onto=onto,
         orig_head=_state_word(state / "orig-head"),
