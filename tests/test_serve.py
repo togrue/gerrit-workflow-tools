@@ -49,6 +49,7 @@ from tests.change_store import ChangeStore
 from tests.ci_fakes import JENKINS, FakeCiHttp, jenkins_build
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head, web_edit
 from tests.conftest import json_stdout, run_cli
+from tests.helpers import http_json, serving
 from tests.test_suggested_edits import BLOCK_COMMENT, FIX_COMMENT
 
 
@@ -1266,13 +1267,8 @@ def test_a_stop_serves_what_continue_amends_in_apart_from_what_it_refuses_over(s
 @pytest.fixture
 def served(stack_repo: Path) -> Iterator[GerHttpServer]:
     store, _keys, _rows = _gerrit(stack_repo)
-    server = GerHttpServer(GerApi(stack_repo, gerrit=store), token="s3cret")
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    yield server
-    server.shutdown()
-    server.server_close()
-    thread.join(timeout=5)
+    with serving(GerHttpServer(GerApi(stack_repo, gerrit=store), token="s3cret")) as server:
+        yield server
 
 
 def _http(
@@ -1283,17 +1279,7 @@ def _http(
     host: str | None = None,
     data: bytes | None = None,
 ) -> tuple[int, dict[str, Any]]:
-    headers = {"Authorization": f"Bearer {token}"} if token else {}
-    if host:
-        headers["Host"] = host
-    if data is not None:
-        headers["Content-Type"] = "application/json"
-    request = urllib.request.Request(server.url + path, headers=headers, data=data)
-    try:
-        with urllib.request.urlopen(request, timeout=10) as response:
-            return response.status, json.loads(response.read())
-    except urllib.error.HTTPError as error:
-        return error.code, json.loads(error.read())
+    return http_json(server, path, token=token, host=host, data=data)
 
 
 def test_http_answers_only_with_the_token_on_a_loopback_host(served: GerHttpServer) -> None:
