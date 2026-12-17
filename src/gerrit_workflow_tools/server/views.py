@@ -319,13 +319,7 @@ def show(ctx: Context, req: Request) -> dict[str, Any]:  # noqa: C901
     staged = staged_review(ctx.run.worktree.repository_dir, ctx.cwd)
     commits = []
     for index, item in enumerate(shown):
-        payload = commit_json_payload(
-            item.commit,
-            is_local=item.target.is_local_commit,
-            resolution=item.target.resolution,
-            chains=item.chains,
-            ci_content=item.ci_contents,
-        )
+        payload = commit_json_payload(item)
         payload["short_sha"] = item.commit.short_sha
         payload["new_comment"] = new_comment_state(item.commit, is_local=item.target.is_local_commit)
         payload["own"] = item.commit.owner_account_id == me if item.commit.pushed and me is not None else None

@@ -230,16 +230,7 @@ def _print_shown(
     """Each shown commit in the output format asked for: JSON once at the end, else commit by commit."""
     out_fmt = output_format(args)
     if out_fmt == "json":
-        payloads = [
-            commit_json_payload(
-                item.commit,
-                is_local=item.target.is_local_commit,
-                resolution=item.target.resolution,
-                chains=item.chains,
-                ci_content=item.ci_contents,
-            )
-            for item in shown
-        ]
+        payloads = [commit_json_payload(item) for item in shown]
         print(json.dumps(payloads[0] if len(payloads) == 1 else {"commits": payloads}, indent=2))
         return
     for index, item in enumerate(shown):

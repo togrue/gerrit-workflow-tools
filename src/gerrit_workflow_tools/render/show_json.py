@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from gerrit_workflow_tools.core.attention.reasons import attention_severity, blocking_reason
-from gerrit_workflow_tools.core.ci.content import CiContent
 from gerrit_workflow_tools.core.comments.chain import CommentChain
 from gerrit_workflow_tools.core.comments.chains import gerrit_inline_comment_url
 from gerrit_workflow_tools.core.comments.write import ChangedComment, WrittenComment
 from gerrit_workflow_tools.core.rewrite.rebase_next_step import stop_refusal
 from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseAction, RebaseProgress
 from gerrit_workflow_tools.core.rewrite.upstream_moved import UpstreamMoved
+from gerrit_workflow_tools.core.show import ShownCommit
 from gerrit_workflow_tools.core.stack.annotated import AnnotatedStack, NextStepKind, StackOverview
 from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.render.ci_content import ci_content_json
@@ -135,26 +135,20 @@ def log_commit_json(commit: LogCommit) -> dict[str, object]:
     }
 
 
-def commit_json_payload(
-    commit: LogCommit,
-    *,
-    is_local: bool,
-    resolution: object,
-    chains: list[CommentChain],
-    ci_content: list[CiContent] | None = None,
-) -> dict[str, object]:
-    """Build the per-commit JSON object for ``ger show --json``.
+def commit_json_payload(item: ShownCommit) -> dict[str, object]:
+    """The per-commit JSON object of ``ger show --json`` and ``GET /show``.
 
     ``ci_content`` (findings per **CI link**, no body) is present only when CI content is on.
     """
-    comment_payload, chain_payload = comment_json_payload(chains, commit.gerrit_url)
-    ci_payload = {} if ci_content is None else {"ci_content": [ci_content_json(c) for c in ci_content]}
+    comment_payload, chain_payload = comment_json_payload(item.chains, item.commit.gerrit_url)
+    contents = item.ci_contents
+    ci_payload = {} if contents is None else {"ci_content": [ci_content_json(c) for c in contents]}
     return {
-        **log_commit_json(commit),
+        **log_commit_json(item.commit),
         "comments": comment_payload,
         "comment_chains": chain_payload,
-        "local_commit": is_local,
-        "resolution": resolution.to_json_dict(),  # type: ignore[attr-defined]
+        "local_commit": item.target.is_local_commit,
+        "resolution": item.target.resolution.to_json_dict(),
         **ci_payload,
     }
 
