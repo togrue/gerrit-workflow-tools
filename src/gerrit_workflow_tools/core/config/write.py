@@ -29,11 +29,10 @@ def set_branch_config(
     cwd: Path | str | None,
     branch: str,
     *,
-    gerrit_reviewers: str | None = None,
+    gerrit_reviewers: str,
 ) -> None:
     """Write branch-scoped Gerrit settings via ``git config``."""
-    if gerrit_reviewers is not None:
-        git("config", f"branch.{branch}.gerReviewers", gerrit_reviewers, cwd=cwd)
+    git("config", f"branch.{branch}.gerReviewers", gerrit_reviewers, cwd=cwd)
 
 
 def apply_config_write(cwd: Path | str | None, write: ConfigWrite) -> None:

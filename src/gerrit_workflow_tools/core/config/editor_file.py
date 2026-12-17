@@ -12,13 +12,12 @@ from gerrit_workflow_tools.core.config.form import (
     SettingSpec,
     canonical_bool,
 )
-from gerrit_workflow_tools.core.config.keys import ConfigScope
+from gerrit_workflow_tools.core.config.keys import FALSY, TRUTHY, ConfigScope
 from gerrit_workflow_tools.core.config.write import ConfigWrite
 
 
 _ASSIGNMENT = re.compile(r"^(\s*)(#\s*)?([A-Za-z0-9_.-]+)=(.*)$")
 _WRITABLE_SCOPES = frozenset({ConfigScope.LOCAL, ConfigScope.GLOBAL, ConfigScope.WORKTREE})
-_TRUTHY = frozenset({"1", "true", "yes", "on"})
 
 
 @dataclass(frozen=True)
@@ -79,8 +78,7 @@ def render_config_editor_text(sections: tuple[ConfigSection, ...]) -> str:
 def _normalize_edited(spec: SettingSpec, raw: str) -> str | ParseError:
     text = raw.strip() if spec.kind is not SettingKind.TEXT else raw
     if spec.kind is SettingKind.BOOL:
-        lowered = text.strip().lower()
-        if lowered not in _TRUTHY and lowered not in ("0", "false", "no", "off"):
+        if text.lower() not in TRUTHY | FALSY:
             return ParseError(f"invalid boolean for {spec.key}: {raw!r}")
         return canonical_bool(text)
     if spec.kind is SettingKind.CHOICE:
@@ -165,13 +163,11 @@ def planned_editor_writes(
     errors: list[ParseError] = []
     for item in parsed:
         resolved = by_key[item.key]
-        spec = resolved.spec
         if item.active:
             if resolved.stored is None:
                 writes.append(ConfigWrite(item.key, "set", item.value, ConfigScope.LOCAL))
                 continue
-            current = canonical_bool(resolved.stored) if spec.kind is SettingKind.BOOL else resolved.stored
-            if item.value == current:
+            if item.value == resolved.value:
                 continue
             writes.append(ConfigWrite(item.key, "set", item.value, _write_scope_for_set(resolved)))
             continue

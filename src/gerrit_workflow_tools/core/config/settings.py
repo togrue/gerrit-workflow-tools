@@ -24,6 +24,7 @@ from gerrit_workflow_tools.core.config.keys import (
     DEFAULT_STOP_PATTERN,
     DEFAULT_WARNING_PATTERN,
     DEFAULT_WRAP_WIDTH,
+    FALSY,
     REMOTE_POLICIES,
     SHOW_AFTER_EDIT_KEY,
     TRUTHY,
@@ -257,7 +258,7 @@ class Settings:
     @property
     def review_checkout(self) -> str | None:
         """``ger.reviewCheckout``: ``worktree`` or ``branch``; ``None`` when unset (ask on first use)."""
-        value = (self.get("ger.reviewCheckout") or "").strip().lower()
+        value = (self.get("ger.reviewCheckout") or "").lower()
         return value if value in ("worktree", "branch") else None
 
     @property
@@ -276,7 +277,7 @@ class Settings:
         value = (self.get("ger.eventStream") or "").lower()
         if value in TRUTHY:
             return "on"
-        return "off" if value in ("0", "false", "no", "off") else "auto"
+        return "off" if value in FALSY else "auto"
 
     def event_stream_ssh(self, part: str) -> str | None:
         """``ger.eventStreamHost``, ``…Port`` or ``…User`` (*part*: ``Host``, ``Port``, ``User``): ssh overrides."""
