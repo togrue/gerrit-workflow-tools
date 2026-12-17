@@ -183,7 +183,7 @@ def _prefixed_wrap(text: str, width: int, *, prefix: str) -> list[str]:
     return [f"{prefix}{part}" for part in wrap_lines(text, room)]
 
 
-def _box_content_rows(  # noqa: C901, PLR0912
+def _box_content_rows(
     chain: CommentChain,
     gerrit_url: str | None,
     *,
@@ -202,21 +202,21 @@ def _box_content_rows(  # noqa: C901, PLR0912
                 rows.append(color_text(part, ANSI_DIM))
         rows.append("")
     for row_item in chain.comments:
+        # Who wrote it, then the message; a note or a draft of yours in its own colour.
+        body: str | None = None
         if row_item.local is not None:
             rows.append(color_text(LOCAL_LABELS[row_item.local], ANSI_BOLD + ANSI_CYAN))
-            for ln in row_item.message.splitlines() or [""]:
-                rows.extend(color_text(part, ANSI_CYAN) for part in _prefixed_wrap(ln, width, prefix="  "))
-            continue
-        if row_item.draft:
+            body = ANSI_CYAN
+        elif row_item.draft:
             rows.append(color_text(_with_meta(draft_label(chain, row_item), row_item), ANSI_BOLD + ANSI_BLUE))
-            for ln in row_item.message.splitlines() or [""]:
-                rows.extend(color_text(part, ANSI_BLUE) for part in _prefixed_wrap(ln, width, prefix="  "))
+            body = ANSI_BLUE
         else:
-            for part in wrap_lines(_with_meta(row_item.author or "anonymous", row_item), width):
-                rows.append(color_text(part, ANSI_DIM))
-            for ln in row_item.message.splitlines() or [""]:
-                rows.extend(_prefixed_wrap(ln, width, prefix="  "))
-        for fix in fix_rows(row_item.suggested_edits):
+            author = _with_meta(row_item.author or "anonymous", row_item)
+            rows.extend(color_text(part, ANSI_DIM) for part in wrap_lines(author, width))
+        for ln in row_item.message.splitlines() or [""]:
+            parts = _prefixed_wrap(ln, width, prefix="  ")
+            rows.extend([color_text(part, body) for part in parts] if body else parts)
+        for fix in fix_rows(row_item.suggested_edits) if row_item.local is None else []:
             for indent, text, wraps in fix:
                 prefix = f"  {indent}"
                 parts = _prefixed_wrap(text, width, prefix=prefix) if wraps else [f"{prefix}{text}"]

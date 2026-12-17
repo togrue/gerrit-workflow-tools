@@ -569,7 +569,6 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/cli/rebase/enricher.py": 2,
     "src/gerrit_workflow_tools/cli/rebase/run.py": 2,
     "src/gerrit_workflow_tools/render/ci_content.py": 1,
-    "src/gerrit_workflow_tools/render/comments.py": 2,
     "src/gerrit_workflow_tools/render/_comments_markdown.py": 1,
     "src/gerrit_workflow_tools/render/commit_row.py": 1,
     "src/gerrit_workflow_tools/cli/push/_reviewer_catalog.py": 1,
