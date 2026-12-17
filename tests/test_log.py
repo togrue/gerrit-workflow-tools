@@ -42,10 +42,6 @@ from tests.conftest import json_stdout, run_cli
 from tests.helpers import force_zero_change_trust_window, in_branch_history, write_rebase_head
 
 
-def _configure_repo(repo: Path) -> None:
-    git("config", "ger.webUrl", "https://g.example", cwd=repo)
-
-
 def test_log_help(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     code, out, _err = run_cli(stack_repo, log_main, ["--help"], monkeypatch, catch_sys_exit=True)
     assert code == 0
@@ -478,7 +474,7 @@ def test_log_abandoned_strikes_summary(web_stack_repo: Path, monkeypatch: pytest
 
 
 def test_log_file_redirect_encodes_unicode(
-    stack_repo: Path,
+    web_stack_repo: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -489,15 +485,14 @@ def test_log_file_redirect_encodes_unicode(
     import io
     import sys
 
-    _configure_repo(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     overrides: list[dict] = [{}] * len(rows)
     overrides[-1] = {"status": "ABANDONED"}
     details = build_details_by_change_id(rows, per_index_overrides=overrides)
 
     out_path = tmp_path / "output-file.txt"
     err_buf = io.StringIO()
-    monkeypatch.chdir(stack_repo)
+    monkeypatch.chdir(web_stack_repo)
     monkeypatch.setattr(sys, "stderr", err_buf)
     with out_path.open("w", encoding="cp1252", errors="strict", newline="\n") as out_f:
         monkeypatch.setattr(sys, "stdout", out_f)
@@ -737,12 +732,13 @@ def test_load_commits_in_range_follow_merges_includes_side_branch(merged_side_br
     assert sum(1 for s in subjects if "side commit" in s) == 2
 
 
-def test_log_same_change_id_on_main_and_dev_shows_main_only(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_log_same_change_id_on_main_and_dev_shows_main_only(
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Triplet-scoped overlay: main stack sees the main change, not the dev duplicate."""
     from tests.cli_gerrit_mocks import change_info_for_sha
 
-    _configure_repo(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     assert rows
     target_row = rows[0]
     cid = target_row.change_id
@@ -766,7 +762,7 @@ def test_log_same_change_id_on_main_and_dev_shows_main_only(stack_repo: Path, mo
         str(main_detail["id"]): main_detail,
         str(dev_detail["id"]): dev_detail,
     }
-    code, out, err = run_cli(stack_repo, log_main, ["--json"], monkeypatch, gerrit=ChangeStore(details))
+    code, out, err = run_cli(web_stack_repo, log_main, ["--json"], monkeypatch, gerrit=ChangeStore(details))
     assert code in (0, 1), err
     data = json_stdout(out)
     matched = [item for item in data["commits"] if item.get("change_id") == cid]
@@ -961,12 +957,11 @@ def test_log_verbose_lists_reviewers_and_ccs(web_stack_repo: Path, monkeypatch: 
     ]
 
 
-def _ai_stack(stack_repo: Path) -> ChangeStore:
+def _ai_stack(web_stack_repo: Path) -> ChangeStore:
     """The four stack commits on Gerrit (ready, CI failed, comments, local code newer), then two never pushed."""
-    _configure_repo(stack_repo)
-    git("commit", "--allow-empty", "-m", "Wip: cache\n\nChange-Id: I" + "5" * 40, cwd=stack_repo)
-    git("commit", "--allow-empty", "-m", "No footer here", cwd=stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    git("commit", "--allow-empty", "-m", "Wip: cache\n\nChange-Id: I" + "5" * 40, cwd=web_stack_repo)
+    git("commit", "--allow-empty", "-m", "No footer here", cwd=web_stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     overrides: list[dict[str, Any]] = [
         {},
         {"verified": -1, "cr": 0, "submittable": False},
@@ -974,8 +969,10 @@ def _ai_stack(stack_repo: Path) -> ChangeStore:
         {"cr": 0, "submittable": False},
     ]
     details = build_details_by_change_id(rows[:4], per_index_overrides=overrides)
-    older = git_out("commit-tree", f"{rows[3].sha}^{{tree}}", "-p", f"{rows[3].sha}^^", "-m", "pushed", cwd=stack_repo)
-    in_branch_history(stack_repo, older)  # pushed from here, then rebased: newer, not diverged
+    older = git_out(
+        "commit-tree", f"{rows[3].sha}^{{tree}}", "-p", f"{rows[3].sha}^^", "-m", "pushed", cwd=web_stack_repo
+    )
+    in_branch_history(web_stack_repo, older)  # pushed from here, then rebased: newer, not diverged
     newer = details[f"testproj~main~{rows[3].change_id}"]
     newer["current_revision"], newer["revisions"] = older, {older: {"_number": 1}}
     checks = {f"testproj~main~{rows[1].change_id}": [{"state": "FAILED", "checker_name": "unit-tests"}]}

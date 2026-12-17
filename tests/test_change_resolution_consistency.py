@@ -81,7 +81,7 @@ _NO_ID = "I" + "0" * 40
     ],
 )
 def test_not_found_reads_the_same_in_every_command(
-    command: str, argv: list[str], message: str, stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    command: str, argv: list[str], message: str, web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """One family of not-found wordings: ``cannot resolve '<input>': <what is missing>``."""
     from gerrit_workflow_tools.cli.commands import (
@@ -101,15 +101,10 @@ def test_not_found_reads_the_same_in_every_command(
         "push": push_main,
     }
     argv = ["--dry-run", *argv] if command == "push" else argv
-    _configure_web(stack_repo)
     gerrit = None if command == "sha" else ChangeStore({})
-    code, _out, err = run_cli(stack_repo, mains[command], argv, monkeypatch, gerrit=gerrit)
+    code, _out, err = run_cli(web_stack_repo, mains[command], argv, monkeypatch, gerrit=gerrit)
     assert code == ExitCode.NOT_FOUND
     assert err.strip() == f"error: {message}"
-
-
-def _configure_web(repo: Path) -> None:
-    git("config", "ger.webUrl", "https://g.example", cwd=repo)
 
 
 def _mock_dual_branch_details(
@@ -170,13 +165,12 @@ def test_resolve_and_show_json_agree_on_narrowed_change_id(
 
 @pytest.mark.parametrize("form", ["change-id", "change-number", "short", "hash", "bare", "triplet"])
 def test_resolve_and_show_agree_on_the_local_commit_of_a_stack_change(
-    form: str, stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    form: str, web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A change with a commit on the local stack: both commands report that commit as ``local_sha``."""
     from tests.cli_gerrit_mocks import build_details_by_change_id
 
-    _configure_web(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     details = build_details_by_change_id(rows)
     store = ChangeStore(details)
     row = rows[0]
@@ -191,8 +185,8 @@ def test_resolve_and_show_agree_on_the_local_commit_of_a_stack_change(
         "triplet": build_triplet("testproj", "main", row.change_id),
     }[form]
 
-    code_r, out_r, err_r = run_cli(stack_repo, resolve_main, ["--json", changeish], monkeypatch, gerrit=store)
-    code_s, out_s, err_s = run_cli(stack_repo, gshow_main, ["--json", changeish], monkeypatch, gerrit=store)
+    code_r, out_r, err_r = run_cli(web_stack_repo, resolve_main, ["--json", changeish], monkeypatch, gerrit=store)
+    code_s, out_s, err_s = run_cli(web_stack_repo, gshow_main, ["--json", changeish], monkeypatch, gerrit=store)
     assert code_r == 0, err_r
     assert code_s == 0, err_s
     resolve_block = json_stdout(out_r)["resolution"]
@@ -202,16 +196,15 @@ def test_resolve_and_show_agree_on_the_local_commit_of_a_stack_change(
 
 @pytest.mark.parametrize("form", ["change-id", "change-number", "short", "hash", "bare", "triplet"])
 def test_push_and_edit_take_rev_as_the_same_stack_changeish(
-    form: str, stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    form: str, web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``ger push REV`` resolves REV like every focus command: to the local stack commit of that change."""
     from gerrit_workflow_tools.core.config.settings import Settings
     from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_stack_changeish
     from tests.cli_gerrit_mocks import at_older_patchsets, build_details_by_change_id
 
-    _configure_web(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
-    details = at_older_patchsets(build_details_by_change_id(rows), stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
+    details = at_older_patchsets(build_details_by_change_id(rows), web_stack_repo)
     store = ChangeStore(details)
     row = rows[0]
     assert row.change_id is not None
@@ -225,14 +218,14 @@ def test_push_and_edit_take_rev_as_the_same_stack_changeish(
         "triplet": build_triplet("testproj", "main", row.change_id),
     }[form]
 
-    settings = Settings.from_cwd(stack_repo)
+    settings = Settings.from_cwd(web_stack_repo)
     target = resolve_stack_changeish(
-        stack_repo,
+        web_stack_repo,
         changeish,
-        service=RunContext.open(stack_repo, settings=settings, gerrit=store).gerrit,
+        service=RunContext.open(web_stack_repo, settings=settings, gerrit=store).gerrit,
         require_in_stack=True,
     )
-    code, out, err = run_cli(stack_repo, push_main, ["--dry-run", changeish], monkeypatch, gerrit=store)
+    code, out, err = run_cli(web_stack_repo, push_main, ["--dry-run", changeish], monkeypatch, gerrit=store)
 
     assert code == 0, err
     assert target.sha == row.sha
@@ -307,12 +300,11 @@ def test_log_absent_when_change_only_on_other_branch(web_stack_repo: Path, monke
     assert "/+/120100" not in (row.get("gerrit_url") or "")
 
 
-def test_push_stack_resolve_and_show_agree_on_triplet(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_push_stack_resolve_and_show_agree_on_triplet(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """After stack overlay, ``ger resolve`` and ``ger show`` pick the same triplet as ``ger log``."""
     from tests.cli_gerrit_mocks import build_details_by_change_id
 
-    _configure_web(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     details = build_details_by_change_id(rows)
     cid = rows[0].change_id
     assert cid is not None
@@ -320,9 +312,9 @@ def test_push_stack_resolve_and_show_agree_on_triplet(stack_repo: Path, monkeypa
 
     # One store for all three commands: they must pick the same triplet from one state.
     store = ChangeStore(details)
-    code_r, out_r, err_r = run_cli(stack_repo, resolve_main, ["--json", cid], monkeypatch, gerrit=store)
-    code_s, out_s, err_s = run_cli(stack_repo, gshow_main, ["--json", cid], monkeypatch, gerrit=store)
-    code_l, out_l, err_l = run_cli(stack_repo, log_main, ["--json"], monkeypatch, gerrit=store)
+    code_r, out_r, err_r = run_cli(web_stack_repo, resolve_main, ["--json", cid], monkeypatch, gerrit=store)
+    code_s, out_s, err_s = run_cli(web_stack_repo, gshow_main, ["--json", cid], monkeypatch, gerrit=store)
+    code_l, out_l, err_l = run_cli(web_stack_repo, log_main, ["--json"], monkeypatch, gerrit=store)
     assert code_r == 0, err_r
     assert code_s == 0, err_s
     assert code_l == 0, err_l
@@ -347,7 +339,6 @@ def _siblings(repo: Path) -> tuple[ChangeStore, str, str]:
 
     Returns the store, HEAD~1's Change-Id and its SHA. The stack pushes to ``main``.
     """
-    _configure_web(repo)
     sha = git_out("rev-parse", "HEAD~1", cwd=repo)
     cid = next(row.change_id for row in stack_rows_mb_to_head(repo) if row.sha == sha)
     assert cid is not None
@@ -364,24 +355,24 @@ def _siblings(repo: Path) -> tuple[ChangeStore, str, str]:
     [("change-id", 120100), ("main-triplet", 120100), ("dev-triplet", 119900), ("dev-number", 119900)],
 )
 def test_show_resolve_and_serve_agree_on_which_sibling_is_shown(
-    form: str, number: int, stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    form: str, number: int, web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The change a changeish names is the change shown; the local commit only when it pushes there."""
     from gerrit_workflow_tools.server.api import GerApi
 
-    store, cid, sha = _siblings(stack_repo)
+    store, cid, sha = _siblings(web_stack_repo)
     changeish = {
         "change-id": cid,
         "main-triplet": build_triplet("testproj", "main", cid),
         "dev-triplet": build_triplet("testproj", "dev", cid),
         "dev-number": "change:119900",
     }[form]
-    code_r, out_r, err_r = run_cli(stack_repo, resolve_main, ["--json", changeish], monkeypatch, gerrit=store)
-    code_s, out_s, err_s = run_cli(stack_repo, gshow_main, ["--json", changeish], monkeypatch, gerrit=store)
+    code_r, out_r, err_r = run_cli(web_stack_repo, resolve_main, ["--json", changeish], monkeypatch, gerrit=store)
+    code_s, out_s, err_s = run_cli(web_stack_repo, gshow_main, ["--json", changeish], monkeypatch, gerrit=store)
     assert code_r == 0, err_r
     assert code_s in (0, 1), err_s
     shown = json_stdout(out_s)
-    [served] = GerApi(stack_repo, gerrit=store).handle("GET", "/api/v1/show", {"rev": [changeish]})["commits"]
+    [served] = GerApi(web_stack_repo, gerrit=store).handle("GET", "/api/v1/show", {"rev": [changeish]})["commits"]
     resolution = json_stdout(out_r)["resolution"]
     assert resolution == shown["resolution"] == served["resolution"]
     assert resolution["selected"]["number"] == number
@@ -402,22 +393,22 @@ def test_show_resolve_and_serve_agree_on_which_sibling_is_shown(
     assert [chain["comments"][0]["message"] for chain in shown["comment_chains"]] == ["only on dev"]
     for err in (err_r, err_s):
         assert f"local stack commit {sha[:7]} carries the same Change-Id but targets 'main'" in err
-    _code, text, _err = run_cli(stack_repo, gshow_main, [changeish], monkeypatch, gerrit=store)
+    _code, text, _err = run_cli(web_stack_repo, gshow_main, [changeish], monkeypatch, gerrit=store)
     assert _DEV_SHA[:7] in text and _DEV_SHA[:8] not in text, "one abbreviation for every commit shown"
 
 
 @pytest.mark.parametrize("form", ["dev-triplet", "dev-number"])
 def test_fix_of_the_dev_sibling_fixes_the_stack_commit_and_says_it_targets_main(
-    form: str, stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    form: str, web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``ger fix`` still targets the stack commit carrying the Change-Id (spec §4), and says so."""
     from gerrit_workflow_tools.cli.commands.fix import main as fix_main
 
-    store, cid, sha = _siblings(stack_repo)
+    store, cid, sha = _siblings(web_stack_repo)
     changeish = build_triplet("testproj", "dev", cid) if form == "dev-triplet" else "change:119900"
-    (stack_repo / "a.txt").write_text("fixed\n", encoding="utf-8")
-    git("add", "a.txt", cwd=stack_repo)
-    code, out, err = run_cli(stack_repo, fix_main, ["--json", changeish], monkeypatch, gerrit=store)
+    (web_stack_repo / "a.txt").write_text("fixed\n", encoding="utf-8")
+    git("add", "a.txt", cwd=web_stack_repo)
+    code, out, err = run_cli(web_stack_repo, fix_main, ["--json", changeish], monkeypatch, gerrit=store)
     assert code == 0, err
     assert json_stdout(out)["fixup_sha"] == sha
     assert f"local stack commit {sha[:7]} carries the same Change-Id but targets 'main'" in err
@@ -434,7 +425,7 @@ def test_fix_of_the_dev_sibling_fixes_the_stack_commit_and_says_it_targets_main(
     ],
 )
 def test_a_bare_number_names_a_change_wherever_only_a_change_fits(
-    command: str, argv: list[str], stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    command: str, argv: list[str], web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``--change N`` (and inbox's ``cN``) is change N in every command, as ``ger checkout N`` always was."""
     from gerrit_workflow_tools.cli.commands import (
@@ -450,10 +441,9 @@ def test_a_bare_number_names_a_change_wherever_only_a_change_fits(
         "review": cli_review.main,
         "checkout": cli_checkout.main,
     }
-    _configure_web(stack_repo)
-    git("config", "ger.user", "u", cwd=stack_repo)
-    git("config", "ger.token", "t", cwd=stack_repo)
-    code, _out, err = run_cli(stack_repo, mains[command], argv, monkeypatch, gerrit=ChangeStore({}))
+    git("config", "ger.user", "u", cwd=web_stack_repo)
+    git("config", "ger.token", "t", cwd=web_stack_repo)
+    code, _out, err = run_cli(web_stack_repo, mains[command], argv, monkeypatch, gerrit=ChangeStore({}))
     assert code == ExitCode.NOT_FOUND, err
     assert err.strip() == "error: cannot resolve 'change:99999': Gerrit has no such change"
 
@@ -473,7 +463,6 @@ def _stack_with_dev_siblings(
     *older_patchsets* it is at an older patchset, so ``ger push`` has commits to send. Returns
     the store and, per Change-Id, the number of the change on ``main`` (the push branch).
     """
-    _configure_web(repo)
     store = ChangeStore(accounts=accounts)
     on_main: dict[str, int] = {}
     for i, row in enumerate(stack_rows_mb_to_head(repo)):
@@ -511,7 +500,7 @@ def _per_change_refs(store: ChangeStore) -> list[str]:
     ids=lambda argv: " ".join(argv),
 )
 def test_every_command_addresses_a_change_on_two_branches_by_one_unique_id(
-    argv: list[str], stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    argv: list[str], web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """No ``/changes/{id}`` request carries a bare Change-Id that Gerrit would answer 404.
 
@@ -523,8 +512,8 @@ def test_every_command_addresses_a_change_on_two_branches_by_one_unique_id(
     from gerrit_workflow_tools.cli.commands.reply import main as reply_main
 
     mains = {"log": log_main, "show": gshow_main, "resolve": resolve_main, "reply": reply_main}
-    store, on_main = _stack_with_dev_siblings(stack_repo)
-    code, _out, err = run_cli(stack_repo, mains[argv[0]], argv[1:], monkeypatch, gerrit=store)
+    store, on_main = _stack_with_dev_siblings(web_stack_repo)
+    code, _out, err = run_cli(web_stack_repo, mains[argv[0]], argv[1:], monkeypatch, gerrit=store)
     assert code == ExitCode.OK, err
     assert "Multiple changes found" not in err
     refs = _per_change_refs(store)
@@ -534,12 +523,12 @@ def test_every_command_addresses_a_change_on_two_branches_by_one_unique_id(
 
 
 def test_show_stack_shows_the_stack_branch_change_of_a_change_id_on_two_branches(
-    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``ger show --stack`` reports, for each commit, the change on the stack's own branch, comments and all."""
-    store, on_main = _stack_with_dev_siblings(stack_repo)
+    store, on_main = _stack_with_dev_siblings(web_stack_repo)
     code, out, err = run_cli(
-        stack_repo, gshow_main, ["--stack", "--json", "--comments", "all"], monkeypatch, gerrit=store
+        web_stack_repo, gshow_main, ["--stack", "--json", "--comments", "all"], monkeypatch, gerrit=store
     )
     assert code == ExitCode.OK, err
     shown = json_stdout(out)
@@ -569,7 +558,7 @@ def _service_entry_points(cid: str) -> dict[str, Callable[[Any], object]]:
 
 @pytest.mark.parametrize("entry", list(_service_entry_points(_cid("00"))))
 def test_every_service_entry_point_narrows_a_bare_change_id_to_the_push_branch(
-    entry: str, stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    entry: str, web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Handed a bare Change-Id, core asks Gerrit for the push branch's change, never by the bare id.
 
@@ -577,12 +566,12 @@ def test_every_service_entry_point_narrows_a_bare_change_id_to_the_push_branch(
     not each command's: a caller that passes a footer Change-Id cannot reach Gerrit's
     "Multiple changes found" 404.
     """
-    store, on_main = _stack_with_dev_siblings(stack_repo)
+    store, on_main = _stack_with_dev_siblings(web_stack_repo)
     cid = next(iter(on_main))
     draft = {"id": "d0", "line": 1, "message": "draft", "unresolved": True, "patch_set": 1}
     store.set_drafts(build_triplet("testproj", "main", cid), {"a.txt": [draft]})
-    monkeypatch.chdir(stack_repo)
-    _service_entry_points(cid)[entry](RunContext.open(stack_repo, gerrit=store).gerrit)
+    monkeypatch.chdir(web_stack_repo)
+    _service_entry_points(cid)[entry](RunContext.open(web_stack_repo, gerrit=store).gerrit)
     refs = _per_change_refs(store)
     assert refs, "expected a per-change request"
     assert cid not in refs, refs
@@ -593,13 +582,13 @@ def test_every_service_entry_point_narrows_a_bare_change_id_to_the_push_branch(
     "entry", ["changes.get", "changes.set_reviewers", "comments.get_chains", "comments.publish_drafts"]
 )
 def test_a_lowercase_change_id_names_the_push_branch_change_as_gerrit_spells_it(
-    entry: str, stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    entry: str, web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A Change-Id read case-insensitively (``i…``) is asked for by the triplet with Gerrit's ``I…``."""
-    store, on_main = _stack_with_dev_siblings(stack_repo)
+    store, on_main = _stack_with_dev_siblings(web_stack_repo)
     cid = next(iter(on_main))
-    monkeypatch.chdir(stack_repo)
-    _service_entry_points(cid.lower())[entry](RunContext.open(stack_repo, gerrit=store).gerrit)
+    monkeypatch.chdir(web_stack_repo)
+    _service_entry_points(cid.lower())[entry](RunContext.open(web_stack_repo, gerrit=store).gerrit)
     assert set(_per_change_refs(store)) == {build_triplet("testproj", "main", cid)}
 
 
@@ -610,7 +599,7 @@ class _TtyStdin:
 
 @pytest.mark.parametrize("argv", [["-i", "--dry-run"], []], ids=["push -i", "push confirmation line"])
 def test_push_prompt_completes_reviewers_on_the_push_branch_change(
-    argv: list[str], stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    argv: list[str], web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Reviewer completion on ``ger push``'s options line asks Gerrit about the change being pushed.
 
@@ -626,7 +615,7 @@ def test_push_prompt_completes_reviewers_on_the_push_branch_change(
     from gerrit_workflow_tools.cli.push._reviewer_catalog import ReviewerCatalog
 
     store, on_main = _stack_with_dev_siblings(
-        stack_repo, accounts={7: {"_account_id": 7, "username": "alice"}}, older_patchsets=True
+        web_stack_repo, accounts={7: {"_account_id": 7, "username": "alice"}}, older_patchsets=True
     )
     completed: list[list[str]] = []
 
@@ -649,7 +638,7 @@ def test_push_prompt_completes_reviewers_on_the_push_branch_change(
     pushed = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", pushed)
 
-    code, _out, err = run_cli(stack_repo, push_main, argv, monkeypatch, gerrit=store)
+    code, _out, err = run_cli(web_stack_repo, push_main, argv, monkeypatch, gerrit=store)
 
     assert code == ExitCode.OK, err
     assert completed == [["alice"]], (_out, err)
@@ -660,13 +649,12 @@ def test_push_prompt_completes_reviewers_on_the_push_branch_change(
 
 @pytest.mark.parametrize("main_fn", [gshow_main, resolve_main])
 def test_a_commit_named_like_a_change_wins_and_the_note_says_how_to_name_the_change(
-    main_fn: Callable[..., int], stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    main_fn: Callable[..., int], web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``c7`` is a branch here: a git revision first (spec §2.2), with a note naming the change."""
-    _configure_web(stack_repo)
-    git("branch", "c7", "HEAD~1", cwd=stack_repo)
-    sha = git_out("rev-parse", "HEAD~1", cwd=stack_repo)
-    code, out, err = run_cli(stack_repo, main_fn, ["--json", "c7"], monkeypatch, gerrit=ChangeStore({}))
+    git("branch", "c7", "HEAD~1", cwd=web_stack_repo)
+    sha = git_out("rev-parse", "HEAD~1", cwd=web_stack_repo)
+    code, out, err = run_cli(web_stack_repo, main_fn, ["--json", "c7"], monkeypatch, gerrit=ChangeStore({}))
     assert code == 0, err
     assert json_stdout(out)["resolution"]["local_sha"] == sha
     assert f"note: 'c7' is commit {sha[:7]}" in err and "write change:7" in err

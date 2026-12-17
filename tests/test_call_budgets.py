@@ -70,10 +70,6 @@ def _assert_log_git_budget(run: MagicMock) -> None:
     assert counts.get("rev-parse --show-toplevel", 0) <= 1, counts
 
 
-def _configure_web(repo: Path) -> None:
-    git("config", "ger.webUrl", "https://g.example", cwd=repo)
-
-
 @contextmanager
 def _count_git() -> Iterator[MagicMock]:
     """Wrap the git subprocess seam for the duration of one CLI invocation."""
@@ -99,7 +95,7 @@ def _make_linear_stack(root: Path, n: int) -> Path:
     git("update-ref", "refs/remotes/origin/main", "main", cwd=repo)
     configure_gerrit_target(repo, "main")
     git("config", "ger.project", "testproj", cwd=repo, check=False)
-    _configure_web(repo)
+    git("config", "ger.webUrl", "https://g.example", cwd=repo)
     return repo
 
 
@@ -289,21 +285,20 @@ def test_resolve_call_budget_for_change_id(web_stack_repo: Path, monkeypatch: py
     assert run.call_count <= _RESOLVE_GIT_BUDGET, f"git subprocesses={run.call_count} budget={_RESOLVE_GIT_BUDGET}"
 
 
-def test_no_request_asks_gerrit_for_the_diffstat(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_no_request_asks_gerrit_for_the_diffstat(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every changes query says ``SKIP_DIFFSTAT``: nothing reads Gerrit's line counts.
 
     Without it Gerrit opens the commits of every row to count inserted and deleted lines.
     """
     from gerrit_workflow_tools.core.gerrit.rest import LOG_QUERY_OPTIONS
 
-    _configure_web(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     cid = rows[0].change_id
     assert cid
     store = ChangeStore(build_details_by_change_id(rows))
 
     for main, argv in ((log_main, ["--color=never"]), (show_main, ["HEAD", "--color=never"]), (resolve_main, [cid])):
-        code, _out, err = run_cli(stack_repo, main, argv, monkeypatch, gerrit=store)
+        code, _out, err = run_cli(web_stack_repo, main, argv, monkeypatch, gerrit=store)
         assert code in (0, 1), err
 
     queries = store.calls_to("query_changes")
@@ -473,7 +468,7 @@ def test_log_warm_second_run_no_reviewer_follow_ups(web_stack_repo: Path, monkey
 
 
 def test_log_after_the_trust_window_is_one_probe_and_then_nothing(
-    stack_repo: Path,
+    web_stack_repo: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Past the trust window an unchanged stack costs Gerrit one light query, naming the stack's changes.
@@ -484,8 +479,7 @@ def test_log_after_the_trust_window_is_one_probe_and_then_nothing(
     """
     import gerrit_workflow_tools.core.gerrit.cache.store as cache_mod
 
-    _configure_web(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     details = build_details_by_change_id(rows)
     for idx, payload in enumerate(details.values()):
         payload["updated"] = f"2024-01-01 10:00:{idx:02d}.000000000"
@@ -496,7 +490,7 @@ def test_log_after_the_trust_window_is_one_probe_and_then_nothing(
 
     def log_calls() -> list[RecordedCall]:
         before = len(store.calls)
-        code, _out, err = run_cli(stack_repo, log_main, ["--color=never"], monkeypatch, gerrit=store)
+        code, _out, err = run_cli(web_stack_repo, log_main, ["--color=never"], monkeypatch, gerrit=store)
         assert code in (0, 1), err
         return store.calls[before:]
 
@@ -513,7 +507,7 @@ def test_log_after_the_trust_window_is_one_probe_and_then_nothing(
 
 
 def test_show_asks_who_carries_the_change_id_once_and_needs_no_probe(
-    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Past the trust window ``ger show HEAD`` sends one changes query, and none when run again at once.
 
@@ -522,8 +516,7 @@ def test_show_asks_who_carries_the_change_id_once_and_needs_no_probe(
     """
     import gerrit_workflow_tools.core.gerrit.cache.store as cache_mod
 
-    _configure_web(stack_repo)
-    details = build_details_by_change_id(stack_rows_mb_to_head(stack_repo))
+    details = build_details_by_change_id(stack_rows_mb_to_head(web_stack_repo))
     for idx, payload in enumerate(details.values()):
         payload["updated"] = f"2024-01-01 10:00:{idx:02d}.000000000"
     store = ChangeStore(details)
@@ -532,7 +525,7 @@ def test_show_asks_who_carries_the_change_id_once_and_needs_no_probe(
 
     def queries(main: object, argv: list[str]) -> list[RecordedCall]:
         before = len(store.calls)
-        code, _out, err = run_cli(stack_repo, main, argv, monkeypatch, gerrit=store)  # type: ignore[arg-type]
+        code, _out, err = run_cli(web_stack_repo, main, argv, monkeypatch, gerrit=store)  # type: ignore[arg-type]
         assert code in (0, 1), err
         return [call for call in store.calls[before:] if call.method == "query_changes"]
 

@@ -52,16 +52,11 @@ class _DownGerrit:
         return _fail
 
 
-def _configure(repo: Path) -> None:
-    git("config", "ger.webUrl", "https://g.example", cwd=repo)
-
-
 @pytest.mark.parametrize(("main_fn", "argv"), [(log_main, []), (show_main, ["HEAD"])])
 def test_overlay_commands_show_local_state_and_report_gerrit_once(
-    main_fn: Callable[..., int], argv: list[str], stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    main_fn: Callable[..., int], argv: list[str], web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _configure(stack_repo)
-    code, out, err = run_cli(stack_repo, main_fn, argv, monkeypatch, gerrit=_DownGerrit())
+    code, out, err = run_cli(web_stack_repo, main_fn, argv, monkeypatch, gerrit=_DownGerrit())
 
     assert code == ExitCode.GERRIT
     assert err.strip().splitlines() == [f"gerrit error: {UNREACHABLE}"]
@@ -69,16 +64,14 @@ def test_overlay_commands_show_local_state_and_report_gerrit_once(
     assert "Gerrit state unknown" in out
 
 
-def test_log_asks_a_down_gerrit_once_not_per_change(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _configure(stack_repo)
+def test_log_asks_a_down_gerrit_once_not_per_change(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     down = _DownGerrit()
-    run_cli(stack_repo, log_main, [], monkeypatch, gerrit=down)
+    run_cli(web_stack_repo, log_main, [], monkeypatch, gerrit=down)
     assert down.calls == 1
 
 
-def test_log_json_marks_every_change_unknown(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _configure(stack_repo)
-    code, out, _err = run_cli(stack_repo, log_main, ["--json"], monkeypatch, gerrit=_DownGerrit())
+def test_log_json_marks_every_change_unknown(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    code, out, _err = run_cli(web_stack_repo, log_main, ["--json"], monkeypatch, gerrit=_DownGerrit())
 
     assert code == ExitCode.GERRIT
     statuses = {c["patchset_status"] for c in json_stdout(out)["commits"] if c["change_id"]}
@@ -86,18 +79,18 @@ def test_log_json_marks_every_change_unknown(stack_repo: Path, monkeypatch: pyte
 
 
 def test_edit_walk_refuses_to_call_unknown_state_nothing_to_do(
-    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _configure(stack_repo)
-    code, _out, err = run_cli(stack_repo, edit_main, ["-n"], monkeypatch, gerrit=_DownGerrit())
+    code, _out, err = run_cli(web_stack_repo, edit_main, ["-n"], monkeypatch, gerrit=_DownGerrit())
 
     assert code == ExitCode.GERRIT
     assert err.strip().splitlines() == [f"gerrit error: {UNREACHABLE}"]
 
 
-def test_push_preview_warns_once_and_still_lists_the_commits(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _configure(stack_repo)
-    code, out, err = run_cli(stack_repo, push_main, ["--dry-run"], monkeypatch, gerrit=_DownGerrit())
+def test_push_preview_warns_once_and_still_lists_the_commits(
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    code, out, err = run_cli(web_stack_repo, push_main, ["--dry-run"], monkeypatch, gerrit=_DownGerrit())
 
     assert code == ExitCode.OK
     assert err.count(UNREACHABLE) == 1
@@ -105,11 +98,10 @@ def test_push_preview_warns_once_and_still_lists_the_commits(stack_repo: Path, m
 
 
 def test_show_change_number_with_rejected_credentials_is_not_not_found(
-    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _configure(stack_repo)
     rejected = "Gerrit at g.example rejected the credentials (HTTP 401)"
-    code, _out, err = run_cli(stack_repo, show_main, ["change:801"], monkeypatch, gerrit=_DownGerrit(rejected))
+    code, _out, err = run_cli(web_stack_repo, show_main, ["change:801"], monkeypatch, gerrit=_DownGerrit(rejected))
 
     assert code == ExitCode.GERRIT
     assert "not found" not in err
@@ -144,7 +136,7 @@ def test_http_rest_names_a_down_or_refusing_gerrit(
 
 
 def test_unresolvable_revision_reads_the_same_in_every_command(
-    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A bare number is a git rev first, then a change number; every command says so the same way."""
     from gerrit_workflow_tools.cli.commands.edit import main_reword
@@ -153,7 +145,6 @@ def test_unresolvable_revision_reads_the_same_in_every_command(
     from gerrit_workflow_tools.cli.commands.resolve import main as resolve_main
     from tests.change_store import ChangeStore
 
-    _configure(stack_repo)
     expected = "error: cannot resolve '801': no commit by that name, and Gerrit has no such change"
     for main_fn, argv in (
         (show_main, ["801"]),
@@ -164,17 +155,16 @@ def test_unresolvable_revision_reads_the_same_in_every_command(
         (resolve_main, ["801"]),
         (push_main, ["--dry-run", "801"]),
     ):
-        code, _out, err = run_cli(stack_repo, main_fn, argv, monkeypatch, gerrit=ChangeStore({}))
+        code, _out, err = run_cli(web_stack_repo, main_fn, argv, monkeypatch, gerrit=ChangeStore({}))
         assert (code, err.strip()) == (ExitCode.NOT_FOUND, expected), main_fn.__module__
     # A revision range is git's alone: no change to fall back to, so the hint stays.
-    code, _out, err = run_cli(stack_repo, log_main, ["801"], monkeypatch)
+    code, _out, err = run_cli(web_stack_repo, log_main, ["801"], monkeypatch)
     hint = "error: cannot resolve '801': no commit by that name; did you mean change:801?"
     assert (code, err.strip()) == (ExitCode.NOT_FOUND, hint)
 
 
-def test_a_change_id_lookalike_says_what_a_change_id_is(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _configure(stack_repo)
-    code, _out, err = run_cli(stack_repo, show_main, ["Inotachangeid"], monkeypatch)
+def test_a_change_id_lookalike_says_what_a_change_id_is(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    code, _out, err = run_cli(web_stack_repo, show_main, ["Inotachangeid"], monkeypatch)
     assert code == ExitCode.NOT_FOUND
     assert "no Change-Id either (I plus 40 hex digits)" in err
 
@@ -305,17 +295,16 @@ def test_forgetting_a_gerrit_away_lets_the_next_request_ask_it(monkeypatch: pyte
 
 
 def test_ger_serve_remembers_a_gerrit_away_across_requests_and_says_when_it_is_back(
-    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The first request waits for Gerrit; the next ones answer from git at once, until the
     background try finds Gerrit back and clients are told to look again (``/activity``)."""
-    _configure(stack_repo)
-    git("config", "ger.https://g.example.user", "u", cwd=stack_repo)
-    git("config", "ger.https://g.example.token", "s", cwd=stack_repo)
+    git("config", "ger.https://g.example.user", "u", cwd=web_stack_repo)
+    git("config", "ger.https://g.example.token", "s", cwd=web_stack_repo)
     gerrit = _Gerrit()
     monkeypatch.setattr(http_rest, "urlopen", gerrit)
     monkeypatch.setattr(http_rest, "PROBE_DELAYS", (0.05,))
-    api = GerApi(stack_repo)
+    api = GerApi(web_stack_repo)
     stack = f"{PREFIX}/stack"
     first = api.handle("GET", stack)
     assert first["gerrit_unavailable"]["reason"] == "unreachable"
