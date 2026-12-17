@@ -520,7 +520,6 @@ TOO_MANY_BASELINE = {
     "scripts/test_redundancy/overlap.py": 3,
     "scripts/test_redundancy/verdicts.py": 3,
     "src/gerrit_workflow_tools/cli/commands/change_id.py": 1,
-    "src/gerrit_workflow_tools/cli/commands/comment.py": 1,
     "src/gerrit_workflow_tools/cli/commands/config.py": 2,
     "src/gerrit_workflow_tools/cli/commands/edit.py": 3,
     "src/gerrit_workflow_tools/cli/commands/fix.py": 4,
