@@ -54,13 +54,7 @@ def change_id_boundary_for_commits(commits: list[Commit]) -> BoundaryResult:
 
 def earlier_boundary(left: BoundaryResult, right: BoundaryResult) -> BoundaryResult:
     """Return the boundary with the smaller ``block_index`` (earliest wins; tie keeps *left*)."""
-    if left.block_index is None and right.block_index is None:
-        return left
-    if left.block_index is None:
-        return right
-    if right.block_index is None:
-        return left
-    if right.block_index < left.block_index:
+    if right.block_index is not None and (left.block_index is None or right.block_index < left.block_index):
         return right
     return left
 

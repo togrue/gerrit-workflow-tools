@@ -162,7 +162,7 @@ def patchset_status(local_sha: str, change: ChangeView) -> PatchsetStatus:
         cur_n = next(iter(rev_keys))
     if cur_n and ls == cur_n:
         return PatchsetStatus.ACTIVE
-    if rev_keys and ls in rev_keys and cur_n and ls != cur_n:
+    if cur_n and ls in rev_keys:
         return PatchsetStatus.OUTDATED
     if cur_n or rev_keys:
         return PatchsetStatus.NEWER

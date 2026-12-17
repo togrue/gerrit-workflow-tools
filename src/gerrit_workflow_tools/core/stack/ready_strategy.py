@@ -38,15 +38,8 @@ class BoundaryResult:
 ReadyBoundaryStrategy = Callable[..., BoundaryResult]
 
 
-def default_find_ready_boundary(
-    *,
-    commits: list[Commit],
-    stop_pattern: str,
-    overlay: dict[str, LogCommit] | None = None,
-) -> BoundaryResult:
+def default_find_ready_boundary(*, commits: list[Commit], stop_pattern: str) -> BoundaryResult:
     """Built-in stop-pattern boundary: first subject match blocks the stack tail."""
-
-    del overlay
     if not stop_pattern:
         return BoundaryResult(block_index=None, reason="no stop pattern matched")
     for index, row in enumerate(commits):
@@ -79,7 +72,7 @@ def blocked_shas_for_stack(  # noqa: PLR0913
     strategy's or the stop pattern's alone, as the push finds it once they have one.
     """
 
-    # Imported lazily to avoid a ready_strategy ↔ ready_calc import cycle at module load.
+    # Imported lazily: ready imports this module.
     from gerrit_workflow_tools.core.stack.ready import compose_ready_boundary
 
     strategy = find_ready_boundary_via_registry(
@@ -142,6 +135,6 @@ def find_ready_boundary_via_registry(  # noqa: PLR0913
         return strategy(commits=commits, stop_pattern=stop_pattern, overlay=overlay)
 
     def _builtin() -> BoundaryResult:
-        return default_find_ready_boundary(commits=commits, stop_pattern=stop_pattern, overlay=overlay)
+        return default_find_ready_boundary(commits=commits, stop_pattern=stop_pattern)
 
     return _REGISTRY.run(root, project, invoke=_invoke, builtin=_builtin, settings=settings, web_base=web_base)
