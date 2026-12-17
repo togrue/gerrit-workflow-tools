@@ -1098,13 +1098,19 @@ def test_push_success_updates_last_push_branch(stack_repo: Path, monkeypatch: py
     assert git_out("rev-parse", "lastPush/feature", cwd=stack_repo) == expected_tip
 
 
-def test_push_skips_last_push_when_config_false(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    git("config", "ger.lastPushedBranch", "false", cwd=stack_repo)
+@pytest.mark.parametrize(
+    ("last_pushed_branch", "push_returncode"), [("false", 0), ("true", 1)], ids=["config-off", "failed-push"]
+)
+def test_push_leaves_last_push_alone(
+    stack_repo: Path, monkeypatch: pytest.MonkeyPatch, last_pushed_branch: str, push_returncode: int
+) -> None:
+    """No ``lastPush/<branch>`` when ger.lastPushedBranch is off, nor after a push that failed."""
+    git("config", "ger.lastPushedBranch", last_pushed_branch, cwd=stack_repo)
     monkeypatch.setattr(sys, "stdin", NotTty())
-    mock_run = MagicMock(return_value=MagicMock(returncode=0))
+    mock_run = MagicMock(return_value=MagicMock(returncode=push_returncode))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, _out, _err = run_cli(stack_repo, push_main, ["--yes"], monkeypatch)
-    assert code == 0
+    assert code == push_returncode
     assert not ref_exists(stack_repo, "refs/heads/lastPush/feature")
 
 
@@ -1112,16 +1118,6 @@ def test_push_dry_run_does_not_create_last_push_branch(stack_repo: Path, monkeyp
     git("config", "ger.lastPushedBranch", "true", cwd=stack_repo)
     code, _out, _err = run_cli(stack_repo, push_main, ["--dry-run"], monkeypatch)
     assert code == 0
-    assert not ref_exists(stack_repo, "refs/heads/lastPush/feature")
-
-
-def test_push_failed_push_does_not_update_last_push(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    git("config", "ger.lastPushedBranch", "true", cwd=stack_repo)
-    monkeypatch.setattr(sys, "stdin", NotTty())
-    mock_run = MagicMock(return_value=MagicMock(returncode=1))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
-    code, _out, _err = run_cli(stack_repo, push_main, ["--yes"], monkeypatch)
-    assert code == 1
     assert not ref_exists(stack_repo, "refs/heads/lastPush/feature")
 
 
