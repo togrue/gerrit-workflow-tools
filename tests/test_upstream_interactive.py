@@ -16,16 +16,7 @@ from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.state import is_detached_head
 from gerrit_workflow_tools.core.git.upstream import branch_has_upstream, read_recent_upstream_abbrevs
-
-
-class _StdinTTY:
-    def isatty(self) -> bool:
-        return True
-
-
-class _StdinNonTTY:
-    def isatty(self) -> bool:
-        return False
+from tests.helpers import NotTty, Tty
 
 
 def _make_repo_with_origin(path: Path) -> Path:
@@ -57,7 +48,7 @@ def _make_repo_with_origin(path: Path) -> Path:
 def test_ensure_branch_upstream_interactive_sets_upstream(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     repo = _make_repo_with_origin(tmp_path)
     assert not branch_has_upstream(repo, "feature")
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     # On Windows the prompt also needs stdout to be a console, which pytest's capture is not.
     monkeypatch.setattr("gerrit_workflow_tools.cli.terminal._is_windows_console", lambda _stream: True)
     monkeypatch.setattr(
@@ -75,7 +66,7 @@ def test_ensure_branch_upstream_interactive_detached_skips_prompt(
     repo = _make_repo_with_origin(tmp_path)
     git("checkout", "--detach", "HEAD", cwd=repo)
     assert is_detached_head(repo)
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(
         "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("prompt must not run on detached HEAD")),
@@ -88,7 +79,7 @@ def test_require_branch_upstream_non_tty_prints_hint(
 ) -> None:
     repo = _make_repo_with_origin(tmp_path)
     assert not branch_has_upstream(repo, "feature")
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
 
     with pytest.raises(ConfigError) as caught:
         require_branch_upstream(repo, "feature", settings=Settings.from_cwd(repo))
@@ -118,7 +109,7 @@ def test_missing_upstream_without_a_console_reports_instead_of_prompting(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo = _make_repo_with_origin(tmp_path)
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr("gerrit_workflow_tools.cli.terminal._is_windows_console", lambda _stream: False)
 
@@ -126,7 +117,7 @@ def test_missing_upstream_without_a_console_reports_instead_of_prompting(
         require_branch_upstream(repo, "feature", settings=Settings.from_cwd(repo))
 
 
-class _NoConsoleApi(_StdinTTY):
+class _NoConsoleApi(Tty):
     """A tty whose handle must not be asked for: reaching the console API is the failure."""
 
     def fileno(self) -> int:
@@ -148,7 +139,7 @@ def test_an_upstream_that_is_configured_and_gone_is_said_as_gone(
     repo = _make_repo_with_origin(tmp_path)
     git("config", "branch.feature.remote", "origin", cwd=repo)
     git("config", "branch.feature.merge", "refs/heads/no-such-branch", cwd=repo)
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
 
     with pytest.raises(ConfigError) as caught:
         require_branch_upstream(repo, "feature", settings=Settings.from_cwd(repo))
@@ -171,7 +162,7 @@ def test_edit_on_a_checked_out_branch_whose_upstream_is_gone_says_it_is_gone(
     repo = _make_repo_with_origin(tmp_path)
     git("config", "branch.feature.remote", "origin", cwd=repo)
     git("config", "branch.feature.merge", "refs/heads/no-such-branch", cwd=repo)
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
 
     code, _out, err = run_cli(repo, edit_main, ["HEAD"], monkeypatch)
 

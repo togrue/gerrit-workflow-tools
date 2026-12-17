@@ -10,6 +10,20 @@ import pytest
 from gerrit_workflow_tools.core.git.run import git, git_out
 
 
+class Tty:
+    """A ``sys.stdin`` stand-in that is a terminal."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+class NotTty:
+    """A ``sys.stdin`` stand-in that is not a terminal (a pipe or a file)."""
+
+    def isatty(self) -> bool:
+        return False
+
+
 def ref_exists(repo: Path, ref: str) -> bool:
     p = git("rev-parse", "--verify", ref, cwd=repo, check=False)
     return p.returncode == 0

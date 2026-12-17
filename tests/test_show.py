@@ -22,12 +22,7 @@ from tests.cli_gerrit_mocks import (
     stack_rows_mb_to_head,
 )
 from tests.conftest import json_stdout, run_cli
-from tests.helpers import force_zero_change_trust_window, write_rebase_head
-
-
-class _StdinTTY:
-    def isatty(self) -> bool:
-        return True
+from tests.helpers import Tty, force_zero_change_trust_window, write_rebase_head
 
 
 def _detail_ok(
@@ -115,7 +110,7 @@ def test_gshow_stack_prompts_for_missing_upstream_and_aborts(
     web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     git("branch", "--unset-upstream", "feature", cwd=web_stack_repo, check=False)
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(
         "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda _cwd, _branch, **_kw: None,
@@ -137,7 +132,7 @@ def test_gshow_stack_sets_missing_upstream_then_continues(
     web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     git("branch", "--unset-upstream", "feature", cwd=web_stack_repo, check=False)
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(
         "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda _cwd, _branch, **_kw: "origin/main",
@@ -157,7 +152,7 @@ def test_gshow_stack_sets_missing_upstream_then_continues(
 def test_gshow_head_asks_for_missing_upstream_then_shows(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Showing HEAD needs the stack's destination branch: on a terminal ger asks for the upstream and goes on."""
     git("branch", "--unset-upstream", "feature", cwd=web_stack_repo, check=False)
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(
         "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda _cwd, _branch, **_kw: "origin/main",
