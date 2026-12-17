@@ -29,6 +29,7 @@ from typing import Any, TypeVar
 
 from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.extensions.trust import (
+    EXTENSION_DOMAINS,
     RegistrySource,
     local_domain_dir,
     local_registry_trusted,
@@ -131,7 +132,7 @@ def global_domain_dir(web_base: str | None, domain: str) -> Path | None:
     return path if (path / "registry.py").is_file() else None
 
 
-_DYNAMIC_PACKAGE_PREFIXES = ("ger_ci", "ger_ready", "ger_attention", "ger_reviewers")
+_DYNAMIC_PACKAGE_PREFIXES = tuple(f"ger_{domain}" for domain in EXTENSION_DOMAINS)
 
 
 def clear_extension_registry_cache(*, package_prefix: str | None = None) -> None:
@@ -141,25 +142,21 @@ def clear_extension_registry_cache(*, package_prefix: str | None = None) -> None
     """
 
     with _LOAD_LOCK:
-        _clear_registry_cache(package_prefix)
+        if package_prefix is None:
+            _MODULE_CACHE.clear()
+            _UNTRUSTED.clear()
+            for key in list(sys.modules):
+                if any(key == p or key.startswith(f"{p}.") for p in _DYNAMIC_PACKAGE_PREFIXES):
+                    del sys.modules[key]
+            return
 
-
-def _clear_registry_cache(package_prefix: str | None) -> None:
-    if package_prefix is None:
-        _MODULE_CACHE.clear()
-        _UNTRUSTED.clear()
+        for key in list(_MODULE_CACHE):
+            if key.startswith(f"{package_prefix}:"):
+                del _MODULE_CACHE[key]
+        _UNTRUSTED.difference_update({key for key in _UNTRUSTED if key.startswith(f"{package_prefix}:")})
         for key in list(sys.modules):
-            if any(key == p or key.startswith(f"{p}.") for p in _DYNAMIC_PACKAGE_PREFIXES):
+            if key == package_prefix or key.startswith(f"{package_prefix}."):
                 del sys.modules[key]
-        return
-
-    for key in list(_MODULE_CACHE):
-        if key.startswith(f"{package_prefix}:"):
-            del _MODULE_CACHE[key]
-    _UNTRUSTED.difference_update({key for key in _UNTRUSTED if key.startswith(f"{package_prefix}:")})
-    for key in list(sys.modules):
-        if key == package_prefix or key.startswith(f"{package_prefix}."):
-            del sys.modules[key]
 
 
 def _load_registry_module(domain_dir: Path, package_name: str, trust: TrustGate | None = None) -> ModuleType | None:
