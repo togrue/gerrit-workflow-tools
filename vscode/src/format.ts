@@ -243,7 +243,6 @@ export function chainsWithActivity(overview: Overview | undefined, seen: Seen): 
   return active;
 }
 
-/** `seen`, with first sightings recorded and chains that are gone dropped; `mark` keys count as seen now. */
 /**
  * Whether a loaded headline is news, and the headline to remember: one seen for the first time,
  * or after a load you caused, is not news. A rebase is yours, never news, and not remembered, so
@@ -257,6 +256,7 @@ export function headlineNews(last: string | undefined, headline: Headline | unde
   return { news: quietly && headline !== undefined && key !== last, last: key };
 }
 
+/** `seen`, with first sightings recorded and chains that are gone dropped; `mark` keys count as seen now. */
 export function rememberSeen(overview: Overview | undefined, seen: Seen, mark: Iterable<string> = []): Seen {
   const marked = new Set(mark);
   const next: Seen = {};

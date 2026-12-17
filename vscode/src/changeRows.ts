@@ -237,8 +237,8 @@ export interface ChangeVm {
    * `text` without the Change-Id footer, which `changeId` names (empty when there is none): the page
    * shows it read-only under the message, and core puts it back on Apply (`keep_change_id`). `plain`: a message
    * that cannot be reworded here at all (someone's change, a patchset on Gerrit), drawn as text, not a box.
+   * `author` is the name the head shows; `authorEmail` only its tooltip.
    */
-  /** `author` is the name the head shows; `authorEmail` only its tooltip. */
   message?: { key: string; text: string; changeId: string; author: string; authorEmail: string; readOnly: string; plain: boolean };
   /**
    * The From and To pickers, and the toggle of the default mode: `mode` is the default, `next` the
