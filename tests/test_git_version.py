@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
-from gerrit_workflow_tools.core.git import run as git_run
 from gerrit_workflow_tools.core.git.version import git_version, parse_git_version
+from tests.helpers import count_git
 
 
 @pytest.mark.parametrize(
@@ -24,7 +23,7 @@ def test_the_version_is_read_from_what_git_version_says(said: str, version: tupl
 
 def test_the_version_is_asked_once_per_git_executable(tmp_path: Path) -> None:
     """The first run asks ``git version``; the next ones read it from ger's cache."""
-    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=git_run._run_git) as run:
+    with count_git() as run:
         first = git_version(tmp_path)
         again = git_version(tmp_path)
     assert first is not None and first == again

@@ -9,17 +9,16 @@ implementation it replaced (kept below as the reference) and against the 2.41+ p
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import pytest
 
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git import upstream
-from gerrit_workflow_tools.core.git.run import _run_git, git, git_out
+from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.upstream import infer_nearest_remote_tracking_branch
+from tests.helpers import count_git
 
 
 PREFIX = "refs/remotes/origin/"
@@ -197,12 +196,6 @@ _OLD_FALLBACK_NAMES: dict[str, dict[str, str]] = {"symref": {"origin/aaa": "orig
 _PATHS_MAY_DIFFER = {"criss-cross"}
 
 
-@contextmanager
-def _count_git() -> Iterator[MagicMock]:
-    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=_run_git) as run:
-        yield run
-
-
 def _older_git(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(upstream, "_divergence_at_once", lambda *_a, **_k: None)
 
@@ -284,7 +277,7 @@ def test_older_git_measures_every_ref_when_merged_fails(tmp_path: Path, monkeypa
         return real_git(*args, **kwargs)  # type: ignore[arg-type]
 
     monkeypatch.setattr(upstream, "git", git_without_merged)
-    with _count_git() as run:
+    with count_git() as run:
         got = upstream._divergence_one_by_one(repo, "topic", PREFIX)
     assert sorted(got) == sorted(expected) and len(got) == 10
     merge_bases = [call.args for call in run.call_args_list if call.args[0] == "merge-base"]
@@ -310,7 +303,7 @@ def test_the_suggestion_costs_the_same_git_calls_for_ten_or_thirty_remote_branch
     for n in (10, 30):
         repo = _many_remote_branches(tmp_path, n)
         settings = Settings.from_cwd(repo)
-        with _count_git() as run:
+        with count_git() as run:
             choice = upstream.upstream_choice(repo, "topic", settings=settings)
         assert choice.suggested == "origin/rel0"
         counts.append(run.call_count)
@@ -323,7 +316,7 @@ def test_older_git_skips_merge_base_for_remote_branches_under_head(
     """Thirty ancestors of the topic: one ``rev-list`` each, no ``merge-base`` (it was four calls each)."""
     n = 30
     repo = _many_remote_branches(tmp_path, n)
-    with _count_git() as run:
+    with count_git() as run:
         rows = upstream._divergence_one_by_one(repo, "topic", PREFIX)
     assert len(rows) == n
     subcommands = [call.args[0] for call in run.call_args_list]

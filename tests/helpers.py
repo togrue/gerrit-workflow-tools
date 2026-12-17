@@ -10,10 +10,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock, patch
 
 import pytest
 
-from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.git.run import _run_git, git, git_out
 from gerrit_workflow_tools.server.httpd import GerHttpServer
 
 
@@ -99,6 +100,13 @@ def plain_git(cmd: object) -> list[str]:
         else:
             out.append(arg)
     return out
+
+
+@contextmanager
+def count_git() -> Iterator[MagicMock]:
+    """Every git subprocess run inside the block, recorded on the yielded mock; git still runs."""
+    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=_run_git) as run:
+        yield run
 
 
 @contextmanager

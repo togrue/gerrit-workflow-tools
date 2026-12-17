@@ -6,12 +6,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.git.run import _run_git, git
+from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.git.state import (
     checked_out_branch_name,
     configured_upstream_abbrev,
     resolve_upstream_abbrev_ref,
 )
+from tests.helpers import count_git
 
 
 def test_configured_upstream_abbrev_from_refs_heads_merge() -> None:
@@ -69,7 +70,7 @@ def test_the_checked_out_branch_is_read_anew_after_a_checkout(tmp_path: Path) ->
     git("commit", "-m", "init", cwd=repo)
     git("checkout", "-b", "feature", cwd=repo)
 
-    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=_run_git) as run:
+    with count_git() as run:
         assert checked_out_branch_name(repo) == "feature"
         git("checkout", "main", cwd=repo)
         assert checked_out_branch_name(repo) == "main"
