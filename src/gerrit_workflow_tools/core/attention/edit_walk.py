@@ -24,21 +24,6 @@ from gerrit_workflow_tools.core.attention.reasons import (
     find_commit_by_change_id,
     first_commit_needing_edit_attention,
 )
-
-
-# Re-export for CLI callers.
-__all__ = [
-    "CursorStatus",
-    "EditTarget",
-    "change_id_for_stack_sha",
-    "describe_cursor_status",
-    "load_edit_attention_stack",
-    "resolve_attention_query",
-    "resolve_edit_attention_commit",
-    "resolve_edit_target",
-    "resolve_first_edit_attention_sha",
-    "stack_log_commit",
-]
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.core.stack.local_stack import Commit, StackSnapshot, get_stack_snapshot
