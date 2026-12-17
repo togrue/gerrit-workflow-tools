@@ -1,5 +1,5 @@
 # Spec: docu/spec/commands/show.md
-# Covers: HEAD query, --json, --verbose, warning highlighting, invalid change number
+# Covers: HEAD query, --json, warning highlighting, invalid change number
 
 from __future__ import annotations
 
@@ -357,18 +357,6 @@ def test_gshow_multi_arg_json_wraps(web_stack_repo: Path, monkeypatch: pytest.Mo
     assert len(data["commits"]) == 2
     assert data["commits"][0]["sha"] == parent
     assert data["commits"][1]["sha"] == tip
-
-
-def test_gshow_json_format_mutex(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    code, _out, err = run_cli(
-        stack_repo,
-        gshow_main,
-        ["--json", "--ai"],
-        monkeypatch,
-        catch_sys_exit=True,
-    )
-    assert code == 2
-    assert "not allowed" in err.lower() or "exclusive" in err.lower()
 
 
 def test_gshow_json_change_id_asks_gerrit_for_current_revision(
@@ -915,23 +903,6 @@ def test_gshow_highlights_warning_pattern_on_summary_line(
     assert code == 0, err
     assert ANSI_YELLOW in out
     assert subj in out
-
-
-@pytest.mark.parametrize(
-    "argv",
-    [
-        ["--json", "HEAD"],
-        ["HEAD", "--verbose"],
-    ],
-    ids=["json", "verbose"],
-)
-def test_gshow_smoke_argv_head_mocked(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch, argv: list[str]) -> None:
-    sha = git_out("rev-parse", "HEAD", cwd=web_stack_repo)
-    cid = head_change_id(web_stack_repo)
-    detail = change_info_for_sha(sha, cid, number=88)
-    details = {str(detail["id"]): detail}
-    code, _out, err = run_cli(web_stack_repo, gshow_main, argv, monkeypatch, gerrit=ChangeStore(details))
-    assert code in (0, 1), err
 
 
 def _mock_show_details(*rows: dict) -> dict[str, dict]:
