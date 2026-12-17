@@ -13,6 +13,8 @@ import time
 from collections.abc import Callable
 from typing import TextIO
 
+from gerrit_workflow_tools.render.style import is_terminal
+
 
 REDRAW_SECONDS = 0.1
 QUIET_SECONDS = 0.5
@@ -32,7 +34,7 @@ class DownloadMeter:
         self._stream = stream
         self._label = label
         self._clock = clock
-        self._enabled = _is_terminal(stream)
+        self._enabled = is_terminal(stream)
         self._lock = threading.Lock()
         self._received: dict[str, int] = {}
         self._started: float | None = None
@@ -73,10 +75,3 @@ class DownloadMeter:
         self._stream.write("\r" + text.ljust(self._width))
         self._stream.flush()
         self._width = max(self._width, len(text))
-
-
-def _is_terminal(stream: TextIO) -> bool:
-    try:
-        return stream.isatty()
-    except (AttributeError, ValueError):
-        return False
