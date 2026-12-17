@@ -215,24 +215,22 @@ def _history_bindings(cursor: HistoryCursor) -> KeyBindings:
     return bindings
 
 
+def _first_of(messages: list[str], label: str, style: str) -> FormattedText:
+    """The toolbar line for *messages*: the first, *label*-led, and how many more there are."""
+    more = f" (+{len(messages) - 1} more)" if len(messages) > 1 else ""
+    return FormattedText([(style, f"{label}: {messages[0]}{more}")])
+
+
 def _bottom_toolbar(text: str, catalog: ReviewerCatalog | None = None) -> FormattedText | None:
     res = parse(text)
-    errors = [d for d in res.diagnostics if d.severity == "error"]
-    warnings = [d for d in res.diagnostics if d.severity == "warning"]
+    errors = [d.message for d in res.diagnostics if d.severity == "error"]
+    warnings = [d.message for d in res.diagnostics if d.severity == "warning"]
     if errors:
-        msg = errors[0].message
-        extra = f" (+{len(errors) - 1} more)" if len(errors) > 1 else ""
-        return FormattedText([("fg:ansired", f"error: {msg}{extra}")])
-    if catalog is not None:
-        validation = catalog.validate_state(res.state)
-        if validation.issues:
-            msg = validation.issues[0].message
-            extra = f" (+{len(validation.issues) - 1} more)" if len(validation.issues) > 1 else ""
-            return FormattedText([("fg:ansired", f"reviewer: {msg}{extra}")])
+        return _first_of(errors, "error", "fg:ansired")
+    if catalog is not None and (issues := catalog.validate_state(res.state).issues):
+        return _first_of([issue.message for issue in issues], "reviewer", "fg:ansired")
     if warnings:
-        msg = warnings[0].message
-        extra = f" (+{len(warnings) - 1} more)" if len(warnings) > 1 else ""
-        return FormattedText([("fg:ansiyellow", f"warning: {msg}{extra}")])
+        return _first_of(warnings, "warning", "fg:ansiyellow")
     hint = catalog.default_toolbar_hint() if catalog is not None else KEYWORDS_HINT
     return FormattedText([("fg:#808080", hint)])
 
