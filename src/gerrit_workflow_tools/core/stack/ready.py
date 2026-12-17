@@ -46,7 +46,7 @@ class ReadyResult:
 def change_id_boundary_for_commits(commits: list[Commit]) -> BoundaryResult:
     """Ready boundary at the first missing/malformed/duplicate Change-Id, if any."""
     rows = [ChangeIdRow(sha=c.sha, short_sha=c.short_sha, change_id=c.change_id) for c in commits]
-    block_index, reason = first_change_id_boundary(rows, strict=True)
+    block_index, reason = first_change_id_boundary(rows)
     if block_index is not None and is_unsquashed_fixup(commits[block_index].subject):
         reason = f"it is an unsquashed fixup commit; {UNSQUASHED_FIXUP_ADVICE}"
     return BoundaryResult(block_index=block_index, reason=reason)
@@ -66,7 +66,7 @@ def earlier_boundary(left: BoundaryResult, right: BoundaryResult) -> BoundaryRes
 
 
 def compose_ready_boundary(strategy: BoundaryResult, commits: list[Commit]) -> BoundaryResult:
-    """Tighten a strategy/stop boundary with the first Change-Id ERROR on *commits*."""
+    """Tighten a strategy/stop boundary with the first Change-Id issue on *commits*."""
     return earlier_boundary(strategy, change_id_boundary_for_commits(commits))
 
 

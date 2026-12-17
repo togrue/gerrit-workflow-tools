@@ -60,8 +60,8 @@ from gerrit_workflow_tools.cli.upstream_interactive import require_branch_upstre
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.git.state import current_branch
 from gerrit_workflow_tools.core.run_context import RunContext
-from gerrit_workflow_tools.core.stack.change_id import CHANGE_ID_VALUE_RE, DuplicateChangeIdError
-from gerrit_workflow_tools.core.stack.changeish import no_commit_with_change_id_message
+from gerrit_workflow_tools.core.stack.change_id import DuplicateChangeIdError
+from gerrit_workflow_tools.core.stack.changeish import CHANGE_ID_RE, no_commit_with_change_id_message
 from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range, get_stack_snapshot, read_commit_rows
 from gerrit_workflow_tools.core.usage import UsageError
 from gerrit_workflow_tools.render.style import color_short_sha
@@ -130,7 +130,7 @@ def _check_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
 def _commits_carrying(run: RunContext, args: argparse.Namespace) -> list[Commit] | int:
     """The commits of the searched range whose footer is ``args.change_id``; ``REFUSED`` on an upstream declined."""
     cwd, settings = run.cwd, run.settings
-    if not CHANGE_ID_VALUE_RE.match(args.change_id):
+    if not CHANGE_ID_RE.match(args.change_id):
         raise UsageError(
             f"invalid Change-Id: {args.change_id!r}; ger sha takes a full Change-Id (I + 40 hex). "
             "For a commit, change number or other changeish: ger resolve"
