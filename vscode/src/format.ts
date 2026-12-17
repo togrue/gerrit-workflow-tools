@@ -112,12 +112,17 @@ export function reasonWords(reasons: readonly string[]): string {
   return reasons.map((r) => WORDS[r] ?? r).join(", ");
 }
 
+/** A vote's value as Gerrit writes it: `+1`, `-2`, `0`. */
+export function signed(value: number): string {
+  return `${value > 0 ? "+" : ""}${value}`;
+}
+
 /** `V+1`, `CR-2`; a missing vote is a dot so columns keep their place. */
 export function vote(label: string, value: number | null): string {
   if (value === null || value === undefined) {
     return `${label}·`;
   }
-  return `${label}${value > 0 ? "+" : ""}${value}`;
+  return `${label}${signed(value)}`;
 }
 
 /** The votes that exist and the unresolved comments, e.g. `V+1 CR-1 💬2`; `no votes` when there is nothing. */
