@@ -55,16 +55,6 @@ def test_log_help(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "--follow-merges" in out
 
 
-def test_log_url_flag_exits_zero(
-    web_stack_repo: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    rows = stack_rows_mb_to_head(web_stack_repo)
-    details = build_details_by_change_id(rows)
-    code, _out, err = run_cli(web_stack_repo, log_main, ["--url"], monkeypatch, gerrit=ChangeStore(details))
-    assert code in (0, 1), (code, err)
-
-
 def test_log_default_text_contains_commit_lines_and_summary(
     web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -464,11 +454,17 @@ def test_log_file_redirect_encodes_unicode(
     assert rows[-1].subject in text
 
 
-def test_log_config_default_show_url(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    git("config", "ger.logShowUrl", "true", cwd=web_stack_repo)
+@pytest.mark.parametrize(("show_url", "argv"), [(None, ["--url"]), ("true", [])], ids=["flag", "config"])
+def test_log_shows_urls_by_flag_or_config(
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch, show_url: str | None, argv: list[str]
+) -> None:
+    if show_url:
+        git("config", "ger.logShowUrl", show_url, cwd=web_stack_repo)
     rows = stack_rows_mb_to_head(web_stack_repo)
     details = build_details_by_change_id(rows)
-    code, out, err = run_cli(web_stack_repo, log_main, ["--color=never"], monkeypatch, gerrit=ChangeStore(details))
+    code, out, err = run_cli(
+        web_stack_repo, log_main, ["--color=never", *argv], monkeypatch, gerrit=ChangeStore(details)
+    )
     assert code == 0, err
     assert "g.example" in out or "/+/" in out
 
