@@ -145,13 +145,8 @@ def run_show(argv: list[str] | None = None, *, gerrit: GerritRest | None = None)
 
 def _load_handler(import_path: str) -> _Handler:
     module_name, _, attr = import_path.partition(":")
-    if not module_name or not attr:
-        raise ValueError(f"invalid handler import path: {import_path!r}")
-    module = importlib.import_module(module_name)
-    handler = getattr(module, attr)
-    if not callable(handler):
-        raise TypeError(f"{import_path} is not callable")
-    return handler  # type: ignore[return-value]
+    handler: _Handler = getattr(importlib.import_module(module_name), attr)
+    return handler
 
 
 def _usage() -> str:
