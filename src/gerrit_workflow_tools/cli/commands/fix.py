@@ -52,19 +52,7 @@ def _index_has_staged_changes(cwd: Path, index_tree: str | None = None, head_tre
     """Whether the index differs from ``HEAD``: by the trees when both are known, else ``git diff --cached``."""
     if index_tree and head_tree:
         return index_tree != head_tree
-    d = git("diff", "--cached", "--quiet", cwd=cwd, check=False)
-    return d.returncode != 0
-
-
-def _worktree_has_unstaged_tracked_changes(cwd: Path) -> bool:
-    """True when tracked files have unstaged modifications (``git diff``)."""
-    d = git("diff", "--quiet", cwd=cwd, check=False)
-    return d.returncode != 0
-
-
-def _stage_tracked_modifications(cwd: Path) -> None:
-    """Stage all modifications/deletions to tracked files (``git add -u``)."""
-    git("add", "-u", cwd=cwd)
+    return git("diff", "--cached", "--quiet", cwd=cwd, check=False).returncode != 0
 
 
 def _print_unstaged_diff(cwd: Path) -> None:
@@ -83,28 +71,21 @@ def _prompt_stage_modified_changes(cwd: Path, *, may_ask: bool) -> bool:
     Returns True if the user accepted and files were staged. Only runs when
     it may ask (human output on a TTY) and there are unstaged tracked changes.
     """
-    if not may_ask:
+    if not may_ask or git("diff", "--quiet", cwd=cwd, check=False).returncode == 0:
         return False
-    if not _worktree_has_unstaged_tracked_changes(cwd):
-        return False
-
     print(
         "No staged changes. Stage all modifications to tracked files for this fixup?",
         file=sys.stderr,
     )
     answers = {"y": "stage", "yes": "stage", "n": "skip", "no": "skip", "": "skip", "d": "diff", "diff": "diff"}
     while True:
-        try:
-            with contextlib.redirect_stdout(sys.stderr):
-                choice = ask_choice("[y/n/d] (d = show diff): ", answers, hint="Please answer y, n, or d.")
-        except (EOFError, KeyboardInterrupt):
-            print("", file=sys.stderr)
-            return False
+        with contextlib.redirect_stdout(sys.stderr):
+            choice = ask_choice("[y/n/d] (d = show diff): ", answers, hint="Please answer y, n, or d.", on_eof="skip")
         if choice != "diff":
             break
         _print_unstaged_diff(cwd)
     if choice == "stage":
-        _stage_tracked_modifications(cwd)
+        git("add", "-u", cwd=cwd)  # every modification and deletion of a tracked file
     return choice == "stage"
 
 
