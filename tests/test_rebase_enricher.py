@@ -6,6 +6,8 @@ import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.rest import GerritApiError
 from gerrit_workflow_tools.core.git.run import git, git_out
@@ -191,26 +193,17 @@ def test_enriched_subject_not_pushed_shows_dash():
 # ---------------------------------------------------------------------------
 
 
-def test_enrich_todo_preserves_comment_and_blank_lines(tmp_path: Path):
-    """Comment lines and blank lines are preserved as-is."""
+@pytest.mark.parametrize(
+    ("text", "web_url"),
+    [("\n# some comment\n\n", None), ("# pick abc no pick lines here\n", "https://g.example")],
+    ids=["comment-and-blank-lines", "no-pick-lines"],
+)
+def test_enrich_todo_passes_a_todo_without_pick_lines_through(tmp_path: Path, text: str, web_url: str | None):
+    """Comment and blank lines stay as they are; a todo with no pick line (an empty rebase) is unchanged."""
     from gerrit_workflow_tools.cli.rebase.enricher import _enrich_todo
 
-    text = "\n# some comment\n\n"
-    with patch.object(Settings, "gerrit_web_url", property(lambda self: None)):
-        result = _enrich_todo(text, RunContext.open(tmp_path))
-
-    assert result == text
-
-
-def test_enrich_todo_passthrough_when_no_commit_lines(tmp_path: Path):
-    """If todo has only comment lines (e.g. empty rebase), return unchanged."""
-    from gerrit_workflow_tools.cli.rebase.enricher import _enrich_todo
-
-    text = "# pick abc no pick lines here\n"
-    with patch.object(Settings, "gerrit_web_url", property(lambda self: "https://g.example")):
-        result = _enrich_todo(text, RunContext.open(tmp_path))
-
-    assert result == text
+    with patch.object(Settings, "gerrit_web_url", property(lambda self: web_url)):
+        assert _enrich_todo(text, RunContext.open(tmp_path)) == text
 
 
 # ---------------------------------------------------------------------------
