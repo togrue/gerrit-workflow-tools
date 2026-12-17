@@ -167,11 +167,17 @@ def test_gshow_head_asks_for_missing_upstream_then_shows(web_stack_repo: Path, m
     assert "77" in out
 
 
+def _change_42(comments: dict[str, list[dict]] | None = None, *, unresolved: int = 0) -> ChangeStore:
+    """Change 42 (Code-Review +2), with *comments* and *unresolved* as its unresolved comment count."""
+    ch = _detail_ok(change_id="I" + "b" * 40, sha="abc12345678901234567890123456789012345678", number=42)
+    ch["unresolved_comment_count"] = unresolved
+    store = ChangeStore({str(ch["id"]): ch}, web_base="https://g.example")
+    if comments is not None:
+        store.set_comments(str(ch["id"]), comments)
+    return store
+
+
 def test_gshow_markdown_ai_format(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    cid = "Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    sha = "abc12345678901234567890123456789012345678"
-    ch = _detail_ok(change_id=cid, sha=sha, cr_value=2, number=42)
-    ch["unresolved_comment_count"] = 1
     comments = {
         "epsilon.txt": [
             {
@@ -193,8 +199,7 @@ def test_gshow_markdown_ai_format(web_stack_repo: Path, monkeypatch: pytest.Monk
             },
         ]
     }
-    store = ChangeStore({str(ch["id"]): ch}, web_base="https://g.example")
-    store.set_comments(str(ch["id"]), comments)
+    store = _change_42(comments, unresolved=1)
     code, out, _err = run_cli(
         web_stack_repo,
         gshow_main,
@@ -299,10 +304,6 @@ def test_gshow_multi_human_comments_all_includes_resolved_only_commits(
 
 def test_gshow_human_thread_gutter(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
-    cid = "Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    sha = "abc12345678901234567890123456789012345678"
-    ch = _detail_ok(change_id=cid, sha=sha, cr_value=2, number=42)
-    ch["unresolved_comment_count"] = 1
     comments = {
         "f.py": [
             {
@@ -324,8 +325,7 @@ def test_gshow_human_thread_gutter(web_stack_repo: Path, monkeypatch: pytest.Mon
             },
         ]
     }
-    store = ChangeStore({str(ch["id"]): ch}, web_base="https://g.example")
-    store.set_comments(str(ch["id"]), comments)
+    store = _change_42(comments, unresolved=1)
     code, out, _err = run_cli(
         web_stack_repo,
         gshow_main,
@@ -404,9 +404,6 @@ def test_gshow_json_numeric_change_mocked(web_stack_repo: Path, monkeypatch: pyt
 
 
 def test_gshow_json_long_comment(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    cid = "Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    sha = "abc12345678901234567890123456789012345678"
-    ch = _detail_ok(change_id=cid, sha=sha, cr_value=2, number=42)
     long_msg = "\n".join(f"line{i}" for i in range(15))
     comments = {
         "f.py": [
@@ -419,8 +416,7 @@ def test_gshow_json_long_comment(web_stack_repo: Path, monkeypatch: pytest.Monke
             }
         ]
     }
-    store = ChangeStore({str(ch["id"]): ch}, web_base="https://g.example")
-    store.set_comments(str(ch["id"]), comments)
+    store = _change_42(comments)
     code, out, _err = run_cli(
         web_stack_repo,
         gshow_main,
@@ -443,9 +439,6 @@ def test_gshow_json_long_comment(web_stack_repo: Path, monkeypatch: pytest.Monke
 
 def test_gshow_skips_resolved_comment_chain(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Resolved thread: last reply unresolved=false hides entire chain."""
-    cid = "Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    sha = "abc12345678901234567890123456789012345678"
-    ch = _detail_ok(change_id=cid, sha=sha, cr_value=2, number=42)
     comments = {
         "f.py": [
             {
@@ -465,8 +458,7 @@ def test_gshow_skips_resolved_comment_chain(web_stack_repo: Path, monkeypatch: p
             },
         ]
     }
-    store = ChangeStore({str(ch["id"]): ch}, web_base="https://g.example")
-    store.set_comments(str(ch["id"]), comments)
+    store = _change_42(comments)
     code, out, _err = run_cli(
         web_stack_repo,
         gshow_main,
@@ -505,11 +497,7 @@ def _resolved_thread() -> dict[str, list[dict]]:
 
 
 def test_gshow_comments_all_prints_resolved_chain(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    cid = "Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    sha = "abc12345678901234567890123456789012345678"
-    ch = _detail_ok(change_id=cid, sha=sha, cr_value=2, number=42)
-    store = ChangeStore({str(ch["id"]): ch}, web_base="https://g.example")
-    store.set_comments(str(ch["id"]), _resolved_thread())
+    store = _change_42(_resolved_thread())
     code, out, _err = run_cli(
         web_stack_repo,
         gshow_main,
@@ -524,10 +512,6 @@ def test_gshow_comments_all_prints_resolved_chain(web_stack_repo: Path, monkeypa
 
 
 def test_gshow_comments_resolved_hides_open_threads(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    cid = "Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    sha = "abc12345678901234567890123456789012345678"
-    ch = _detail_ok(change_id=cid, sha=sha, cr_value=2, number=42)
-    ch["unresolved_comment_count"] = 1
     comments = {
         "open.py": [
             {
@@ -548,8 +532,7 @@ def test_gshow_comments_resolved_hides_open_threads(web_stack_repo: Path, monkey
             }
         ],
     }
-    store = ChangeStore({str(ch["id"]): ch}, web_base="https://g.example")
-    store.set_comments(str(ch["id"]), comments)
+    store = _change_42(comments, unresolved=1)
     code, out, err = run_cli(
         web_stack_repo,
         gshow_main,
@@ -564,11 +547,7 @@ def test_gshow_comments_resolved_hides_open_threads(web_stack_repo: Path, monkey
 
 
 def test_gshow_comments_all_json_marks_resolved(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    cid = "Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    sha = "abc12345678901234567890123456789012345678"
-    ch = _detail_ok(change_id=cid, sha=sha, cr_value=2, number=42)
-    store = ChangeStore({str(ch["id"]): ch}, web_base="https://g.example")
-    store.set_comments(str(ch["id"]), _resolved_thread())
+    store = _change_42(_resolved_thread())
     code, out, _err = run_cli(
         web_stack_repo,
         gshow_main,
@@ -584,11 +563,7 @@ def test_gshow_comments_all_json_marks_resolved(web_stack_repo: Path, monkeypatc
 
 
 def test_gshow_ai_comments_all_has_resolved_section(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    cid = "Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    sha = "abc12345678901234567890123456789012345678"
-    ch = _detail_ok(change_id=cid, sha=sha, cr_value=2, number=42)
-    store = ChangeStore({str(ch["id"]): ch}, web_base="https://g.example")
-    store.set_comments(str(ch["id"]), _resolved_thread())
+    store = _change_42(_resolved_thread())
     code, out, _err = run_cli(
         web_stack_repo,
         gshow_main,
@@ -642,12 +617,7 @@ def test_gshow_context_padding_implies_context(web_stack_repo: Path, monkeypatch
 
 
 def test_gshow_context_json_includes_context_lines(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    cid = "Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    sha = "abc12345678901234567890123456789012345678"
-    ch = _detail_ok(change_id=cid, sha=sha, cr_value=2, number=42)
-    ch["unresolved_comment_count"] = 1
-    store = ChangeStore({str(ch["id"]): ch}, web_base="https://g.example")
-    store.set_comments(str(ch["id"]), _open_thread_with_context())
+    store = _change_42(_open_thread_with_context(), unresolved=1)
     code, out, _err = run_cli(
         web_stack_repo,
         gshow_main,
@@ -664,10 +634,6 @@ def test_gshow_context_json_includes_context_lines(web_stack_repo: Path, monkeyp
 
 
 def test_gshow_human_shows_comment_author(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    cid = "Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    sha = "abc12345678901234567890123456789012345678"
-    ch = _detail_ok(change_id=cid, sha=sha, cr_value=2, number=42)
-    ch["unresolved_comment_count"] = 1
     comments = {
         "epsilon.txt": [
             {
@@ -679,8 +645,7 @@ def test_gshow_human_shows_comment_author(web_stack_repo: Path, monkeypatch: pyt
             }
         ]
     }
-    store = ChangeStore({str(ch["id"]): ch}, web_base="https://g.example")
-    store.set_comments(str(ch["id"]), comments)
+    store = _change_42(comments, unresolved=1)
     code, out, _err = run_cli(
         web_stack_repo,
         gshow_main,
@@ -718,9 +683,6 @@ def test_gshow_prints_a_control_character_in_a_file_path_escaped(
 
 
 def test_gshow_json_includes_comment_author(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    cid = "Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    sha = "abc12345678901234567890123456789012345678"
-    ch = _detail_ok(change_id=cid, sha=sha, cr_value=2, number=42)
     comments = {
         "f.py": [
             {
@@ -732,8 +694,7 @@ def test_gshow_json_includes_comment_author(web_stack_repo: Path, monkeypatch: p
             }
         ]
     }
-    store = ChangeStore({str(ch["id"]): ch}, web_base="https://g.example")
-    store.set_comments(str(ch["id"]), comments)
+    store = _change_42(comments)
     code, out, _err = run_cli(
         web_stack_repo,
         gshow_main,
