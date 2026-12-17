@@ -9,14 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli.commands.edit import (
-    main as edit_main,
-    main_reword as reword_main,
-    resolve_first_edit_attention_sha,
-)
+from gerrit_workflow_tools.cli.commands.edit import main as edit_main, main_reword as reword_main
 from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.attention.cursor import AttentionCursors
+from gerrit_workflow_tools.core.attention.edit_walk import resolve_first_edit_attention_sha
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.state import Worktree
