@@ -115,17 +115,11 @@ class CiContentService:
                 logger.warning("CI content provider %r failed to match %s: %s", provider, url, exc)
         return None
 
-    def fetch(self, links: Sequence[CiLink], *, body: BodyMode = "none", commit: str | None = None) -> list[CiContent]:
-        """One :class:`CiContent` per link, in order, fetched in parallel.
-
-        *commit* is the commit the links belong to: finding paths are resolved to its files.
-        """
-        return self.fetch_each([(links, commit)], body=body)[0]
-
     def fetch_each(
         self, groups: Sequence[tuple[Sequence[CiLink], str | None]], *, body: BodyMode = "none"
     ) -> list[list[CiContent]]:
-        """:meth:`fetch` for each ``(links, commit)`` group, every link of every group in parallel.
+        """One :class:`CiContent` per link of each ``(links, commit)`` group, in order, every link fetched
+        in parallel. *commit* is the commit the links belong to: finding paths are resolved to its files.
 
         A stack's commits each have their own builds: fetching them one commit after the other
         would make the slowest log of each commit add up. Commits that name the same link share
