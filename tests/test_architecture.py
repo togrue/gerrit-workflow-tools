@@ -611,7 +611,7 @@ def test_too_many_noqa_ratchet() -> None:
 SUPPRESSION_BASELINE = {
     ("src", "type: ignore"): 1,
     ("src", "noqa"): 0,
-    ("tests", "type: ignore"): 33,
+    ("tests", "type: ignore"): 32,
     ("tests", "noqa"): 8,
     ("scripts", "type: ignore"): 2,
     ("scripts", "noqa"): 0,

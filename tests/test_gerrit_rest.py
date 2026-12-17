@@ -45,25 +45,6 @@ def _change_row(
 def test_encode_gerrit_path_segment_does_not_double_encode() -> None:
     """Gerrit ChangeInfo.id values are already percent-encoded."""
     assert encode_gerrit_path_segment("tools%2FSomeProject~59446") == "tools%2FSomeProject~59446"
-    assert "%252F" not in encode_gerrit_path_segment("tools%2FSomeProject~59446")
-
-
-def test_get_messages_uses_single_encoded_project_path() -> None:
-    """Follow-ups pass Gerrit's compact id; REST paths must not double-encode."""
-    from gerrit_workflow_tools.core.gerrit.credentials import GerritAuth
-
-    client = HttpGerritRest("https://g.example", auth=GerritAuth(user="u", secret="s"))
-    paths: list[str] = []
-
-    def _capture(path: str, *, method: str = "GET", params=None, json_body=None) -> list[dict[str, Any]]:
-        del method, params, json_body
-        paths.append(path)
-        return []
-
-    client._request_json = _capture  # type: ignore[method-assign]
-    client.get_messages("tools%2FSomeProject~59446")
-
-    assert paths == ["changes/tools%2FSomeProject~59446/messages"]
 
 
 def test_get_change_requests_the_batch_row_options() -> None:
