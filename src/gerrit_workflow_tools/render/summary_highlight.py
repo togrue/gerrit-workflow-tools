@@ -24,7 +24,6 @@ class SummaryHighlighter:
 
     def highlight(self, summary: str, *, sha: str | None = None) -> str:
         """Colorize summaries on the non-pushable tail (red) or warning regex (yellow)."""
-
         if not summary or not is_color_enabled():
             return summary
         if sha and sha in self.blocked_shas:
@@ -52,10 +51,8 @@ def build_summary_highlighter(
     root: Path | None = None,
     commits: list[Commit] | None = None,
     project: str = "",
-    web_base: str | None = None,
 ) -> SummaryHighlighter:
     """Build a highlighter using the same ready boundary rules as ``ger push``."""
-
     blocked = frozenset[str]()
     if commits:
         blocked = blocked_shas_for_stack(
@@ -64,9 +61,8 @@ def build_summary_highlighter(
             commits=commits,
             stop_pattern=settings.stop_pattern,
             settings=settings,
-            web_base=web_base,
+            web_base=settings.gerrit_web_url,
         )
-
     return SummaryHighlighter(blocked_shas=blocked, warning_re=_warning_re(settings))
 
 
@@ -100,7 +96,6 @@ def run_summary_highlighter(
         root=run.repo.root if commits else None,
         commits=commits,
         project=project,
-        web_base=settings.gerrit_web_url,
     )
 
 
@@ -114,5 +109,4 @@ def branch_summary_highlighter(
         root=repo_toplevel(cwd),
         commits=list(snap.commits),
         project=stack_project(cwd, branch, settings=settings),
-        web_base=settings.gerrit_web_url,
     )
