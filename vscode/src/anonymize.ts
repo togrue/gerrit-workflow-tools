@@ -261,6 +261,16 @@ const FINDING_NOTE = ours(["warning", ...ORIGIN], (value, names, row) => {
   }
   return TEXT(value, names, row);
 });
+/** Why the Files section lists nothing, or how what it compares stands (changeRows.ts, `files`): its summary when it says one. */
+const FILES_NOTES: Ours[] = [
+  LOADING,
+  "could not be compared",
+  "you have not reviewed this change yet",
+  "the commit is not available here",
+  new RegExp(`nothing new: you reviewed patchset ${PATCHSET}`),
+  new RegExp(`identical to patchset ${PATCHSET}( — nothing to push)?`),
+];
+
 const FINDING: Shape = { icon: ICON, tone: TONE, text: TEXT, notes: [FINDING_NOTE], tooltip: TOOLTIP, path: PATH, line: LINE };
 
 const CHANGE: Shape = {
@@ -302,27 +312,11 @@ const CHANGE: Shape = {
   },
   files: {
     title: ours(["Files", STOPPED_WORDS.files, "Gerrit vs. local", "Since your review", "Compared", new RegExp(`(Gerrit vs\\. local|Since your review|Compared): patchset ${PATCHSET} → (patchset ${PATCHSET}|local)( \\(rebased\\))?`)]),
-    summary: ours([
-      new RegExp(`${COUNT} files?`),
-      LOADING,
-      "could not be compared",
-      "you have not reviewed this change yet",
-      "the commit is not available here",
-      new RegExp(`nothing new: you reviewed patchset ${PATCHSET}`),
-      new RegExp(`identical to patchset ${PATCHSET}( — nothing to push)?`),
-    ]),
+    summary: ours([new RegExp(`${COUNT} files?`), ...FILES_NOTES]),
     /** Lines added and removed, in all. */
     added: KEEP,
     deleted: KEEP,
-    note: ours([
-      "",
-      LOADING,
-      "could not be compared",
-      "you have not reviewed this change yet",
-      "the commit is not available here",
-      new RegExp(`nothing new: you reviewed patchset ${PATCHSET}`),
-      new RegExp(`identical to patchset ${PATCHSET}( — nothing to push)?`),
-    ]),
+    note: ours(["", ...FILES_NOTES]),
     tooltip: ours([
       "What the change does: its files against the parent commit.",
       STOPPED_WORDS.filesTooltip,
@@ -422,8 +416,8 @@ const CHAIN_NOTE = ours(
   string((text, names) => (/^\d+$/.test(text) ? names.number(text) : names.person(text))),
 );
 
-/** A change number: it becomes what the same number in a row's detail becomes. */
-const NUMBER: Leaf = (value, names) => (typeof value === "number" && Number.isInteger(value) && value > 0 ? Number(names.number(String(value))) : deny(value, names));
+/** A change number: it becomes what the same number in a row's detail becomes, as a line does. */
+const NUMBER = LINE;
 
 /** A row's key: ours for a section, the headline and a line of ours; else it names a chain, which becomes a made-up key. */
 const CHAIN_ROW_KEY = ours([/headline|section:(to-review|outgoing)|info:(to-review|outgoing|error|nothing)/], KEY);
