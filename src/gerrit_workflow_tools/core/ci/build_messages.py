@@ -121,10 +121,6 @@ def _revision_number(msg: Mapping[str, Any]) -> int | None:
     return raw if isinstance(raw, int) else None
 
 
-def _message_revision(msg: Mapping[str, Any], parsed: GerritMessageParseResult) -> int | None:
-    return parsed.patch_set if parsed.patch_set is not None else _revision_number(msg)
-
-
 def _message_sort_key(msg: Mapping[str, Any]) -> tuple[int, str]:
     rev = _revision_number(msg)
     date = str(msg.get("date") or "")
@@ -165,8 +161,7 @@ def ci_links_from_build_failed_messages(
         parsed = parse_change_message(msg)
         if parsed.verdict is None or not parsed.build_url:
             continue
-        rev = _message_revision(msg, parsed)
-        if current_revision_number is not None and rev != current_revision_number:
+        if current_revision_number is not None and parsed.patch_set != current_revision_number:
             continue
         candidates.append(
             (
@@ -222,7 +217,7 @@ def ci_pipelines_from_build_messages(
         parsed = parse_change_message(msg)
         if (parsed.verdict is None and parsed.kind != "build_started") or not parsed.build_url:
             continue
-        rev = _message_revision(msg, parsed)
+        rev = parsed.patch_set
         state = _build_message_state(parsed)
         if not state:
             continue
