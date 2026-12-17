@@ -35,7 +35,7 @@ from gerrit_workflow_tools.core.review.checkout import (
 from gerrit_workflow_tools.core.review.target import related_chain_numbers, review_neighbour
 from gerrit_workflow_tools.core.rewrite.reorder import STEP_ACTIONS, StackStep, rewrite_stack, undo_rewrite
 from gerrit_workflow_tools.core.rewrite.reword import reword_commit
-from gerrit_workflow_tools.core.show import gerrit_rest_key, resolve_show_targets
+from gerrit_workflow_tools.core.show import gerrit_rest_key
 from gerrit_workflow_tools.core.stack.annotated import annotate
 from gerrit_workflow_tools.render.review_json import review_state_json
 from gerrit_workflow_tools.render.show_json import changed_comment_json, written_comment_json
@@ -111,10 +111,7 @@ def reply(ctx: Context, req: Request) -> dict[str, Any]:
     resolved = req.body_field("resolved", bool)
     if not message:
         raise BadRequest("message is empty")
-    branch = ctx.run.repo.working_branch
-    [target] = resolve_show_targets(
-        ctx.cwd, [rev], ctx.service.rest, settings=ctx.settings, branch=branch, changes=ctx.service.changes
-    )
+    [target] = ctx.show_targets([rev])
     [commit] = annotate([target.row], service=ctx.service, cwd=ctx.cwd).require_gerrit()
     key = gerrit_rest_key(commit, target.resolution, ctx.service)
     matches = ctx.service.comments.find_chain({key: commit.freshness}, comment_id) if commit.pushed and key else []

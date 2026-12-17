@@ -789,7 +789,7 @@ Output formatting shared by commands: commit rows, status words, comments, JSON 
 | `server/_diff_views.py` | Read endpoints about what a change changed: diff (a commit, a patchset, the **review delta**, Gerrit against local), patchsets, file, and Gerrit's per-file *reviewed* flag (`/reviewed`, read and set, through `core/review/reviewed_files.py`) |
 | `server/httpd.py` | HTTP transport: loopback, bearer token, JSON bodies, `failure_response` (failure to status), a request's trace (`ACTION_HEADER` in, `TRACE_HEADER` out) |
 | `server/profile.py` | `ServeProfile`: `ger serve --profile`, one JSON line per request (received, ran, answered) and per git, Gerrit or CI call it made |
-| `server/_request.py` | `Request` (query, body, path captures), `Context`, `BadRequest`, `safe_rev` (client input never reaches git as an option) |
+| `server/_request.py` | `Request` (query, body, path captures), `Context` (with `show_targets`: what `ger show` would show for the request's revs), `BadRequest`, `safe_rev` (client input never reaches git as an option) |
 | `server/_stack_views.py` | Read endpoints about moving the local stack: stack moves (conflict preview), the upstream and which to offer |
 | `server/views.py` | Read endpoints: health, overview, stack (with rebase progress and how far the upstream moved), chain, show, review, agent runbook; `error_json` |
 | `server/_vote.py` | The vote: what it would send (`GET /vote`, with the votes on offer) and sending it (`POST /vote`), through core's `plan_vote` and `send_vote` |

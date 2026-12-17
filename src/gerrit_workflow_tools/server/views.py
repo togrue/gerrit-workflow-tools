@@ -36,7 +36,7 @@ from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseAction
 from gerrit_workflow_tools.core.rewrite.rebasing_stack import stopped_rebase
 from gerrit_workflow_tools.core.rewrite.refusal import review_here_refusal
 from gerrit_workflow_tools.core.rewrite.step_outcome import current_outcome
-from gerrit_workflow_tools.core.show import load_shown_commits, resolve_show_targets
+from gerrit_workflow_tools.core.show import load_shown_commits
 from gerrit_workflow_tools.core.stack.annotated import load_stack_overview
 from gerrit_workflow_tools.core.stack.fixups import fixup_targets
 from gerrit_workflow_tools.core.stack.local_stack import merge_commits, pinned_below
@@ -291,17 +291,7 @@ def show(ctx: Context, req: Request) -> dict[str, Any]:  # noqa: C901
     selection = next((known for known in COMMENT_SELECTIONS if known == asked), None)
     if selection is None:
         raise BadRequest(f"comments must be one of {', '.join(COMMENT_SELECTIONS)}")
-    revs = [safe_rev(rev) for rev in req.many("rev")]
-    branch = ctx.run.repo.working_branch
-    targets = resolve_show_targets(
-        ctx.cwd,
-        revs,
-        ctx.service.rest,
-        settings=ctx.settings,
-        stack=req.flag("stack"),
-        branch=branch,
-        changes=ctx.service.changes,
-    )
+    targets = ctx.show_targets([safe_rev(rev) for rev in req.many("rev")], stack=req.flag("stack"))
     if not targets:
         raise ChangeResolutionError("no commits to show")
     shown = load_shown_commits(
@@ -367,10 +357,7 @@ def agent_runbook(ctx: Context, req: Request) -> dict[str, Any]:
     ``rev`` (a commit id or Change-Id of the stack) narrows it to one commit. Fetches CI content.
     """
     only = req.one("rev")
-    branch = ctx.run.repo.working_branch
-    targets = resolve_show_targets(
-        ctx.cwd, [], ctx.service.rest, settings=ctx.settings, stack=True, branch=branch, changes=ctx.service.changes
-    )
+    targets = ctx.show_targets([], stack=True)
     shown = load_shown_commits(targets, service=ctx.service, context_padding=3, ci=ctx.ci()) if targets else []
     stops = plan_runbook(shown, load_holds(ctx.cwd), only=safe_rev(only) if only else None)
     return runbook_json(stops, branch=ctx.run.worktree.branch)
