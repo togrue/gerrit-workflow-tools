@@ -341,7 +341,7 @@ def execute(run: RunContext, plan: PushPlan | Sequence[str]) -> PushResult:
         captured = PushResult(returncode=0, nothing_sent=True)
     _forget_pushed_changes(run, plan)
     pushed = () if rejected else pushed_changes(run, sent_commits(plan))
-    reviewers, error = _apply_reviewers(run, plan)
+    reviewers = _apply_reviewers(run, plan)
     people = None
     if plan.options.chain_reviewers and not rejected and (created := created_commits(plan)):
         people = add_chain_people(run.gerrit, plan.chain_people, change_refs_for_commits(run, created))
@@ -350,11 +350,11 @@ def execute(run: RunContext, plan: PushPlan | Sequence[str]) -> PushResult:
     failed_updates = {failure.update for failure in failures}
     unreached = unreached_options_warning(plan.options, plan.unchanged, plan.outdated, rejected=rejected)
     note = "\n".join(filter(None, (_update_last_pushed(cwd, plan), unreached)))
-    failed = bool(error) or bool(failures) or any(r is not None and not r.ok for r in (reviewers, people))
+    failed = bool(failures) or any(r is not None and not r.ok for r in (reviewers, people))
     return replace(
         captured,
         returncode=int(failed),
-        error_message=error,
+        error_message=None,
         reviewers=reviewers,
         chain_reviewers=people,
         warning=note or None,
@@ -375,17 +375,16 @@ def _forget_pushed_changes(run: RunContext, plan: PushPlan) -> None:
         run.gerrit.cache.invalidate_changes(refs)
 
 
-def _apply_reviewers(run: RunContext, plan: PushPlan) -> tuple[ReviewerApplyResult | None, str | None]:
+def _apply_reviewers(run: RunContext, plan: PushPlan) -> ReviewerApplyResult | None:
     commits = _reviewed_commits(plan)
     if not commits or not needs_rest_assignment(plan.options.strategy, plan.options.reviewers):
-        return None, None
-    result = apply_reviewer_strategy_after_push_service(
+        return None
+    return apply_reviewer_strategy_after_push_service(
         run.gerrit,
         plan.options.strategy,
         list(plan.options.reviewers),
         change_refs_for_commits(run, commits),
     )
-    return result, None
 
 
 def _update_last_pushed(cwd: Path, plan: PushPlan) -> str | None:

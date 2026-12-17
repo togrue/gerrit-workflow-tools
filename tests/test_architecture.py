@@ -554,7 +554,6 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/review/inbox.py": 1,
     "src/gerrit_workflow_tools/core/push/plan.py": 3,
     "src/gerrit_workflow_tools/core/push/checks.py": 1,
-    "src/gerrit_workflow_tools/core/push/options.py": 1,
     "src/gerrit_workflow_tools/core/reviewers/after_push.py": 3,
     "src/gerrit_workflow_tools/core/stack/ready.py": 2,
     "src/gerrit_workflow_tools/core/stack/ready_strategy.py": 2,
