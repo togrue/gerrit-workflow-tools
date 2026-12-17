@@ -22,10 +22,10 @@ from gerrit_workflow_tools.core.gerrit.rest import (
     GerritRest,
     change_id_for_gerrit_rest_path,
     parallel_map,
-    self_account_id as account_id_of_self,
 )
 from gerrit_workflow_tools.core.gerrit.stack_context import StackContext, build_triplet
 from gerrit_workflow_tools.core.review.chain import ReviewChain, assemble_review_chains
+from gerrit_workflow_tools.core.reviewers.accounts import reviewer_accounts_from_reviewer_list
 
 
 if TYPE_CHECKING:
@@ -128,7 +128,11 @@ class GerritService:
         if known is not None:
             self._self_account_id = known
             return known
-        asked = account_id_of_self(self.rest)
+        try:
+            raw = self.rest.get_account("self").get("_account_id")
+        except GerritApiError:
+            return None
+        asked = raw if isinstance(raw, int) else None
         if asked is not None:
             self.cache.set_account_id(user, asked)
             self._self_account_id = asked
@@ -221,7 +225,6 @@ class GerritService:
         *drafted*: the changes holding drafts of yours).
 
         A failed follow-up leaves its fields as they were."""
-        from gerrit_workflow_tools.core.reviewers.accounts import reviewer_accounts_from_reviewer_list
 
         def _comments() -> None:
             turns = self.comments.turns(change, me, drafted)
