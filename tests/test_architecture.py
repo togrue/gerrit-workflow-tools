@@ -610,7 +610,7 @@ def test_too_many_noqa_ratchet() -> None:
 # Other suppressions, counted per tree: mypy's type-ignore comments and every noqa code that
 # is not a size rule above. Each hides a finding instead of fixing it, so the totals may only go down.
 SUPPRESSION_BASELINE = {
-    ("src", "type: ignore"): 3,
+    ("src", "type: ignore"): 1,
     ("src", "noqa"): 0,
     ("tests", "type: ignore"): 33,
     ("tests", "noqa"): 8,

@@ -287,8 +287,9 @@ def show(ctx: Context, req: Request) -> dict[str, Any]:  # noqa: C901
     ``null`` where that cannot be told. ``markdown=1`` adds ``markdown``: what ``ger show --ai`` prints.
     ``files=1`` adds ``files``: what ``/diff`` answers for the commit, so a viewer asks once.
     """
-    selection = req.one("comments", "unresolved")
-    if selection not in COMMENT_SELECTIONS:
+    asked = req.one("comments", "unresolved")
+    selection = next((known for known in COMMENT_SELECTIONS if known == asked), None)
+    if selection is None:
         raise BadRequest(f"comments must be one of {', '.join(COMMENT_SELECTIONS)}")
     revs = [safe_rev(rev) for rev in req.many("rev")]
     branch = ctx.run.repo.working_branch
@@ -306,7 +307,7 @@ def show(ctx: Context, req: Request) -> dict[str, Any]:  # noqa: C901
     shown = load_shown_commits(
         targets,
         service=ctx.service,
-        comments=selection,  # type: ignore[arg-type]
+        comments=selection,
         context_padding=req.number("context"),
         fetch_ci_pipelines=req.flag("pipelines"),
         ci=ctx.ci() if req.flag("ci") else None,
@@ -338,7 +339,7 @@ def show(ctx: Context, req: Request) -> dict[str, Any]:  # noqa: C901
                 item.commit,
                 chains=item.chains,
                 ci_contents=item.ci_contents,
-                comments=selection,  # type: ignore[arg-type]
+                comments=selection,
             )
             payload["markdown"] = "".join(f"{line}\n" for line in lines)
         if req.flag("files"):

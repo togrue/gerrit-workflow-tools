@@ -230,9 +230,7 @@ def new_comment(ctx: Context, req: Request) -> dict[str, Any]:
         location = locate(ctx.cwd, req.body_field("location", str, required=True), target)
     except LocationError as error:
         raise BadRequest(str(error)) from error
-    chosen: CommentState = default_state(target, gerrit=True)
-    for known in _NEW_COMMENT_STATES:
-        chosen = known if state == known else chosen
+    chosen = next((known for known in _NEW_COMMENT_STATES if known == state), default_state(target, gerrit=True))
     resolved = bool(req.body_field("resolved", bool))
     written = write_comment(ctx.cwd, ctx.service, target, location, message, state=chosen, unresolved=not resolved)
     return written_comment_json(written)
