@@ -95,9 +95,7 @@ def _chunk_to_query(chunk: list[str]) -> str:
             by_project.setdefault(parsed.project or "", {})[parsed.change_id or ""] = None
             continue
         num = parsed.as_batch_ref()
-        if num is None:
-            # Not a batch ref at all. Previously this raised GerritApiError, which the caller
-            # caught only to degrade the whole chunk to per-change queries.
+        if num is None:  # not a batch ref: its own query, ORed beside the groups
             other_exprs.append(_batch_ref_query(parsed))
         else:
             bare_ids[num] = None
@@ -207,9 +205,9 @@ def _query_batch_with_halving(
     """Run one batched OR query, halving the chunk when the server says it was too big.
 
     The byte budget is an estimate of a limit only the server knows, so a chunk can still be
-    refused. Answering that by querying every ref individually — what this used to do —
-    turns one oversized request into ``N`` sequential ones, which is slower than the batching
-    it replaces. Halving finds the size the server accepts in ``O(log n)`` requests instead.
+    refused. Querying every ref individually would turn one oversized request into ``N``
+    sequential ones, slower than the batching it replaces. Halving finds the size the server
+    accepts in ``O(log n)`` requests instead.
 
     Errors that are not about size keep the per-ref fallback: they are per-change problems
     (a deleted change, a permission gap) that splitting cannot fix. An unreachable Gerrit,
