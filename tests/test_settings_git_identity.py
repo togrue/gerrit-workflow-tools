@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.git.state import (
@@ -15,34 +17,17 @@ from gerrit_workflow_tools.core.git.state import (
 from tests.helpers import count_git
 
 
-def test_configured_upstream_abbrev_from_refs_heads_merge() -> None:
-    settings = Settings.from_map(
-        {
-            "branch.feature.remote": "origin",
-            "branch.feature.merge": "refs/heads/main",
-        }
-    )
-    assert configured_upstream_abbrev(settings, "feature") == "origin/main"
-
-
-def test_configured_upstream_abbrev_nonstandard_merge_returns_none() -> None:
-    settings = Settings.from_map(
-        {
-            "branch.feature.remote": "origin",
-            "branch.feature.merge": "refs/remotes/origin/main",
-        }
-    )
-    assert configured_upstream_abbrev(settings, "feature") is None
-
-
-def test_configured_upstream_abbrev_local_dot_remote_returns_none() -> None:
-    settings = Settings.from_map(
-        {
-            "branch.feature.remote": ".",
-            "branch.feature.merge": "refs/heads/main",
-        }
-    )
-    assert configured_upstream_abbrev(settings, "feature") is None
+@pytest.mark.parametrize(
+    ("remote", "merge", "abbrev"),
+    [
+        ("origin", "refs/heads/main", "origin/main"),
+        ("origin", "refs/remotes/origin/main", None),  # a merge ref git itself would not write
+        (".", "refs/heads/main", None),  # a local branch is no remote upstream
+    ],
+)
+def test_configured_upstream_abbrev(remote: str, merge: str, abbrev: str | None) -> None:
+    settings = Settings.from_map({"branch.feature.remote": remote, "branch.feature.merge": merge})
+    assert configured_upstream_abbrev(settings, "feature") == abbrev
 
 
 def test_resolve_upstream_abbrev_ref_settings_first(tmp_path: Path) -> None:
