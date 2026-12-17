@@ -562,7 +562,6 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/review/chain.py": 2,
     "src/gerrit_workflow_tools/core/review/delta.py": 1,
     "src/gerrit_workflow_tools/core/review/target.py": 1,
-    "src/gerrit_workflow_tools/core/reviewers/_strategy.py": 1,
     "src/gerrit_workflow_tools/core/rewrite/reword.py": 1,
     "src/gerrit_workflow_tools/core/rewrite/step_outcome.py": 1,
     "src/gerrit_workflow_tools/cli/push/confirm.py": 4,

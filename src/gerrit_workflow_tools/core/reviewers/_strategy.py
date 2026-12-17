@@ -18,14 +18,8 @@ ReviewerDefaultsStrategy = Callable[..., list[str]]
 clear_reviewers_strategy_cache = _REGISTRY.clear_cache
 
 
-def default_reviewers_via_registry(  # noqa: PLR0913
-    root: Path | None,
-    *,
-    project: str,
-    branch: str,
-    commits: list[Commit],
-    settings: Settings,
-    web_base: str | None = None,
+def default_reviewers_via_registry(
+    root: Path | None, *, project: str, branch: str, commits: list[Commit], settings: Settings
 ) -> list[str] | None:
     """Return registry-provided reviewers, or ``None`` to fall back to branch config."""
 
@@ -33,4 +27,4 @@ def default_reviewers_via_registry(  # noqa: PLR0913
         raw = strategy(branch=branch, commits=commits, settings=settings)
         return [str(name).strip() for name in raw if str(name).strip()]
 
-    return _REGISTRY.run(root, project, invoke=_invoke, builtin=lambda: None, settings=settings, web_base=web_base)
+    return _REGISTRY.run(root, project, invoke=_invoke, builtin=lambda: None, settings=settings)
