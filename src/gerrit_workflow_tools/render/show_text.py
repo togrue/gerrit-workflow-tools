@@ -80,7 +80,7 @@ def commit_lines(
     if ci_contents:
         out += [f"\n{color_text('CI findings:', ANSI_DIM)}", *format_ci_section_human(ci_contents)]
     width = box_width(wrap_width, terminal_width())
-    if comment_lines := format_unresolved_section_human(chains, commit.gerrit_url, pushed=commit.pushed, width=width):
+    if comment_lines := format_unresolved_section_human(chains, commit.gerrit_url, width=width):
         out += ["", *comment_lines]
     return out
 

@@ -282,14 +282,9 @@ def format_unresolved_section_human(
     chains: list[CommentChain],
     gerrit_url: str | None,
     *,
-    pushed: bool,
     width: int = _DEFAULT_WRAP_WIDTH,
 ) -> list[str]:
-    """Boxed comment chains for human output (empty list when there are none).
-
-    A commit Gerrit does not have can still carry local comments; *pushed* no longer hides them.
-    """
-    del pushed
+    """Boxed comment chains for human output (empty list when there are none)."""
     if not chains:
         return []
     # One width for every box of a commit, so they line up: the widest one's.
