@@ -74,24 +74,13 @@ class ConfigSection:
     settings: tuple[ResolvedSetting, ...]
 
 
-def _spec(  # noqa: PLR0913
-    key: str,
-    section: str,
-    description: str,
-    kind: SettingKind,
-    default: str,
-    choices: tuple[str, ...] = (),
-) -> SettingSpec:
-    return SettingSpec(key, section, description, kind, default, choices)
-
-
 def _bool(key: str, section: str, description: str, *, default: str) -> SettingSpec:
-    return _spec(key, section, description, SettingKind.BOOL, default, _BOOL_CHOICES)
+    return SettingSpec(key, section, description, SettingKind.BOOL, default, _BOOL_CHOICES)
 
 
 SETTING_SPECS: tuple[SettingSpec, ...] = (
-    _spec("ger.remote", "General", "Remote name used for git push to Gerrit.", SettingKind.TEXT, "origin"),
-    _spec(
+    SettingSpec("ger.remote", "General", "Remote name used for git push to Gerrit.", SettingKind.TEXT, "origin"),
+    SettingSpec(
         "ger.webUrl",
         "General",
         "HTTPS base URL of the Gerrit instance. Required for API commands.",
@@ -104,36 +93,36 @@ SETTING_SPECS: tuple[SettingSpec, ...] = (
         "Accept an http:// webUrl; credentials then travel in cleartext. Only for a local test Gerrit.",
         default="false",
     ),
-    _spec("ger.user", "General", "Username for HTTP Basic auth to the REST API.", SettingKind.TEXT, ""),
-    _spec(
+    SettingSpec("ger.user", "General", "Username for HTTP Basic auth to the REST API.", SettingKind.TEXT, ""),
+    SettingSpec(
         "ger.project",
         "General",
         "Gerrit project name. When unset, parsed from the remote URL.",
         SettingKind.TEXT,
         "",
     ),
-    _spec(
+    SettingSpec(
         "ger.scriptsDir",
         "General",
         "Project-local root for extension registries. Relative paths resolve from the repository toplevel.",
         SettingKind.TEXT,
         ".ger",
     ),
-    _spec(
+    SettingSpec(
         "ger.stopPattern",
         "General",
         "Regex matched against the commit subject. The first match starts the non-pushable tail.",
         SettingKind.TEXT,
         DEFAULT_STOP_PATTERN,
     ),
-    _spec(
+    SettingSpec(
         "ger.warningPattern",
         "General",
         "Regex for warning highlighting in log, push, show, and inbox.",
         SettingKind.TEXT,
         DEFAULT_WARNING_PATTERN,
     ),
-    _spec(
+    SettingSpec(
         "ger.wrapWidth",
         "ger show",
         "Max visible width for commit-message lines and comment text. Values below 1 use the default.",
@@ -182,7 +171,7 @@ SETTING_SPECS: tuple[SettingSpec, ...] = (
         "After a successful push, move local branch lastPush/<branch> to the pushed commit.",
         default="true",
     ),
-    _spec(
+    SettingSpec(
         "ger.pushRemotePolicy",
         "ger push",
         "How to treat a branch that is not linear on the fetched target tip.",
@@ -190,21 +179,21 @@ SETTING_SPECS: tuple[SettingSpec, ...] = (
         "ignore-not-rebased",
         REMOTE_POLICIES,
     ),
-    _spec(
+    SettingSpec(
         "branch.{branch}.gerTarget",
         "ger push",
         "Destination branch for this working branch. When unset, inferred from upstream.",
         SettingKind.TEXT,
         "",
     ),
-    _spec(
+    SettingSpec(
         "branch.{branch}.gerReviewers",
         "ger push",
         "Comma-separated accounts merged into ger push ref options.",
         SettingKind.TEXT,
         "",
     ),
-    _spec(
+    SettingSpec(
         "ger.reviewCheckout",
         "ger review",
         "Check out reviews in a separate worktree, or on a branch in the current checkout.",
@@ -212,7 +201,7 @@ SETTING_SPECS: tuple[SettingSpec, ...] = (
         "worktree",
         ("worktree", "branch"),
     ),
-    _spec(
+    SettingSpec(
         "ger.reviewWorktree",
         "ger review",
         "Path of the review worktree. Empty: <repository>-review beside the main worktree.",
@@ -226,18 +215,18 @@ SETTING_SPECS: tuple[SettingSpec, ...] = (
         "Require label:<verifiedLabel>+1 on the to-review query.",
         default="true",
     ),
-    _spec(
+    SettingSpec(
         "ger.inboxVerifiedLabel", "ger inbox", "CI label name used by the verified gate.", SettingKind.TEXT, "Verified"
     ),
-    _spec(
+    SettingSpec(
         "ger.inboxProjects",
         "ger inbox",
         "Default project list, comma-separated. Unset means every project on the host.",
         SettingKind.TEXT,
         "",
     ),
-    _spec("ger.inboxToReviewQuery", "ger inbox", "Replace the to-review query entirely.", SettingKind.TEXT, ""),
-    _spec("ger.inboxLimit", "ger inbox", "Default result limit, a positive integer.", SettingKind.INT, ""),
+    SettingSpec("ger.inboxToReviewQuery", "ger inbox", "Replace the to-review query entirely.", SettingKind.TEXT, ""),
+    SettingSpec("ger.inboxLimit", "ger inbox", "Default result limit, a positive integer.", SettingKind.INT, ""),
     _bool("ger.rebaseOntoRemote", "ger rebase", "Default for ger rebase --onto-remote.", default="false"),
     _bool(
         "ger.rebaseDropMergedEquivalent",
@@ -245,7 +234,7 @@ SETTING_SPECS: tuple[SettingSpec, ...] = (
         "Default for ger rebase --drop-merged-equivalent.",
         default="false",
     ),
-    _spec(
+    SettingSpec(
         "ger.attentionCursorTtl",
         "ger edit",
         "Max age of a usable attention cursor, such as 14d, 2w, or 48h.",
@@ -259,7 +248,7 @@ SETTING_SPECS: tuple[SettingSpec, ...] = (
         "Off means they only move.",
         default="true",
     ),
-    _spec(
+    SettingSpec(
         "ger.eventStream",
         "ger serve",
         "Follow Gerrit's event stream over ssh: auto tries once quietly, on keeps trying and says so, off never.",
@@ -267,21 +256,21 @@ SETTING_SPECS: tuple[SettingSpec, ...] = (
         "auto",
         ("auto", "on", "off"),
     ),
-    _spec(
+    SettingSpec(
         "ger.eventStreamHost",
         "ger serve",
         "ssh host of Gerrit. Empty: from the remote or ger.webUrl.",
         SettingKind.TEXT,
         "",
     ),
-    _spec(
+    SettingSpec(
         "ger.eventStreamPort",
         "ger serve",
         "ssh port of Gerrit. Empty: from the remote, else 29418.",
         SettingKind.INT,
         "",
     ),
-    _spec(
+    SettingSpec(
         "ger.eventStreamUser",
         "ger serve",
         "ssh user on Gerrit. Empty: from the remote, else ger.user.",
@@ -305,13 +294,9 @@ def canonical_bool(raw: str) -> str:
 
 
 def _display_value(spec: SettingSpec, stored: str | None) -> str:
-    if spec.kind is SettingKind.BOOL:
-        if stored is None:
-            return spec.default
-        return canonical_bool(stored)
     if stored is None:
         return spec.default
-    return stored
+    return canonical_bool(stored) if spec.kind is SettingKind.BOOL else stored
 
 
 def resolve_config_form(settings: Settings, *, branch: str | None = None) -> tuple[ConfigSection, ...]:

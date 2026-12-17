@@ -540,7 +540,6 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/ci/strategy.py": 1,
     "src/gerrit_workflow_tools/core/comments/chains.py": 1,
     "src/gerrit_workflow_tools/core/comments/write.py": 2,
-    "src/gerrit_workflow_tools/core/config/form.py": 1,
     "src/gerrit_workflow_tools/core/attention/edit_walk.py": 1,
     "src/gerrit_workflow_tools/core/extensions/registry.py": 2,
     "src/gerrit_workflow_tools/core/gerrit/cache/store.py": 1,
