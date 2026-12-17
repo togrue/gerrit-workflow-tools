@@ -193,77 +193,37 @@ def test_log_json_contract_required_keys_and_types(web_stack_repo: Path, monkeyp
         assert isinstance(item["comments_unresolved"], int)
 
 
-def test_determine_attention_no_reviewers_when_empty() -> None:
+_UNPUSHED = {"pushed": False, "patchset_status": PatchsetStatus.ABSENT, "verified": None, "code_review": None}
+_GREEN = {
+    "pushed": True,
+    "patchset_status": PatchsetStatus.ACTIVE,
+    "verified": 1,
+    "code_review": 2,
+    "submittable": True,
+}
+
+
+@pytest.mark.parametrize(
+    ("change_id", "fields", "expected"),
+    [
+        (None, _UNPUSHED, ["missing-change-id"]),
+        ("I" + "a" * 40, _UNPUSHED, ["not-pushed"]),
+        ("I" + "a" * 40, {**_GREEN, "reviewers": []}, ["no-reviewers"]),
+        ("I" + "a" * 40, {**_GREEN, "reviewers": [ReviewerAccount(slug="alice")]}, []),
+    ],
+    ids=["missing-change-id", "not-pushed", "no-reviewers", "reviewer-assigned"],
+)
+def test_determine_attention(change_id: str | None, fields: dict[str, Any], expected: list[str]) -> None:
     commit = LogCommit(
         sha="a" * 40,
         short_sha="abc1234",
         summary="subj",
-        change_id="I" + "a" * 40,
-        pushed=True,
+        change_id=change_id,
         abandoned=False,
-        patchset_status=PatchsetStatus.ACTIVE,
-        verified=1,
-        code_review=2,
         comments_unresolved=0,
-        submittable=True,
-        reviewers=[],
+        **fields,
     )
-    reasons = determine_attention(commit, chain_blocked=False)
-    assert "no-reviewers" in reasons
-
-
-def test_determine_attention_missing_change_id() -> None:
-    commit = LogCommit(
-        sha="a" * 40,
-        short_sha="abc1234",
-        summary="subj",
-        change_id=None,
-        pushed=False,
-        abandoned=False,
-        patchset_status=PatchsetStatus.ABSENT,
-        verified=None,
-        code_review=None,
-        comments_unresolved=0,
-    )
-    reasons = determine_attention(commit, chain_blocked=False)
-    assert reasons == ["missing-change-id"]
-
-
-def test_determine_attention_not_pushed_when_change_id_present() -> None:
-    commit = LogCommit(
-        sha="a" * 40,
-        short_sha="abc1234",
-        summary="subj",
-        change_id="I" + "a" * 40,
-        pushed=False,
-        abandoned=False,
-        patchset_status=PatchsetStatus.ABSENT,
-        verified=None,
-        code_review=None,
-        comments_unresolved=0,
-    )
-    reasons = determine_attention(commit, chain_blocked=False)
-    assert reasons == ["not-pushed"]
-    assert "missing-change-id" not in reasons
-
-
-def test_determine_attention_no_reviewers_absent_when_assigned() -> None:
-    commit = LogCommit(
-        sha="a" * 40,
-        short_sha="abc1234",
-        summary="subj",
-        change_id="I" + "a" * 40,
-        pushed=True,
-        abandoned=False,
-        patchset_status=PatchsetStatus.ACTIVE,
-        verified=1,
-        code_review=2,
-        comments_unresolved=0,
-        submittable=True,
-        reviewers=[ReviewerAccount(slug="alice")],
-    )
-    reasons = determine_attention(commit, chain_blocked=False)
-    assert "no-reviewers" not in reasons
+    assert determine_attention(commit, chain_blocked=False) == expected
 
 
 def test_log_no_reviewers_shown_in_attention(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
