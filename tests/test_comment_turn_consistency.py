@@ -145,7 +145,7 @@ def test_the_inbox_counts_a_chain_waiting_on_the_reviewer_as_not_needing_you(
 
 
 def test_the_walk_passes_a_commit_whose_comments_your_drafts_answer_and_says_to_push(stack_repo: Path) -> None:
-    from gerrit_workflow_tools.core.attention.edit_walk import resolve_first_edit_attention_sha
+    from gerrit_workflow_tools.core.attention.edit_walk import resolve_edit_attention_commit
     from gerrit_workflow_tools.core.attention.reasons import NoEditAttentionError
     from gerrit_workflow_tools.core.config.settings import Settings
     from gerrit_workflow_tools.core.run_context import RunContext
@@ -155,7 +155,7 @@ def test_the_walk_passes_a_commit_whose_comments_your_drafts_answer_and_says_to_
     store.set_drafts(keys[0], {"a.txt": [_comment("done", ME, "2026-11-09 12:00:00", in_reply_to="asked")]})
     run = RunContext.open(stack_repo, settings=Settings.from_cwd(stack_repo), gerrit=store)
     with pytest.raises(NoEditAttentionError) as ended:
-        resolve_first_edit_attention_sha(run)
+        resolve_edit_attention_commit(run, mode="first", branch=None)
     assert str(ended.value).splitlines()[1:] == ["1 commit has drafts to publish: ger push"]
 
 
@@ -174,7 +174,7 @@ def test_a_commit_held_back_only_by_comments_your_drafts_answer_waits_on_your_pu
 
 def test_the_walk_ends_naming_the_comments_it_passed_over(stack_repo: Path) -> None:
     """A comment waiting on the reviewer is no stop of the walk; its end says so."""
-    from gerrit_workflow_tools.core.attention.edit_walk import resolve_first_edit_attention_sha
+    from gerrit_workflow_tools.core.attention.edit_walk import resolve_edit_attention_commit
     from gerrit_workflow_tools.core.attention.reasons import NoEditAttentionError
     from gerrit_workflow_tools.core.config.settings import Settings
     from gerrit_workflow_tools.core.run_context import RunContext
@@ -191,7 +191,7 @@ def test_the_walk_ends_naming_the_comments_it_passed_over(stack_repo: Path) -> N
     )
     run = RunContext.open(stack_repo, settings=Settings.from_cwd(stack_repo), gerrit=store)
     with pytest.raises(NoEditAttentionError) as ended:
-        resolve_first_edit_attention_sha(run)
+        resolve_edit_attention_commit(run, mode="first", branch=None)
     assert str(ended.value).splitlines() == [
         "no commit needs edit attention (comments to answer, a failed build or a negative vote)",
         f"1 commit has comments waiting on a reply: ger show {rows[0].short_sha}",

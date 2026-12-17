@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from gerrit_workflow_tools.core.attention.edit_walk import resolve_first_edit_attention_sha
+from gerrit_workflow_tools.core.attention.edit_walk import resolve_edit_attention_commit
 from gerrit_workflow_tools.core.attention.reasons import (
     annotate_attention,
     commit_needs_edit_attention,
@@ -95,7 +95,9 @@ def test_first_attention_commit_ignores_merged_side_branches(merged_side_branch_
     store = ChangeStore(payloads, web_base="https://g.example")
 
     with pytest.raises(GitError, match="no commit needs edit attention"):
-        resolve_first_edit_attention_sha(RunContext.open(repo, settings=Settings.from_cwd(repo), gerrit=store))
+        resolve_edit_attention_commit(
+            RunContext.open(repo, settings=Settings.from_cwd(repo), gerrit=store), mode="first", branch=None
+        )
 
 
 def test_follow_merges_would_have_found_the_side_branch_commit(merged_side_branch_repo: Path) -> None:

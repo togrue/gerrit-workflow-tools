@@ -13,7 +13,7 @@ from gerrit_workflow_tools.cli.commands.edit import main as edit_main, main_rewo
 from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.attention.cursor import AttentionCursors
-from gerrit_workflow_tools.core.attention.edit_walk import resolve_first_edit_attention_sha
+from gerrit_workflow_tools.core.attention.edit_walk import resolve_edit_attention_commit
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.state import Worktree
@@ -57,10 +57,12 @@ def test_resolve_first_edit_attention_oldest_ci_failed(web_stack_repo: Path, mon
     if len(overrides) > 1:
         overrides[-1] = {"unresolved_comment_count": 3}
     details = build_details_by_change_id(rows, per_index_overrides=overrides)
-    sha = resolve_first_edit_attention_sha(
-        RunContext.open(web_stack_repo, settings=Settings.from_cwd(web_stack_repo), gerrit=ChangeStore(details))
+    target, _notes = resolve_edit_attention_commit(
+        RunContext.open(web_stack_repo, settings=Settings.from_cwd(web_stack_repo), gerrit=ChangeStore(details)),
+        mode="first",
+        branch=None,
     )
-    assert sha == rows[0].sha
+    assert target.sha == rows[0].sha
 
 
 def test_resolve_first_edit_attention_none_when_green(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -70,8 +72,10 @@ def test_resolve_first_edit_attention_none_when_green(stack_repo: Path, monkeypa
     rows = stack_rows_mb_to_head(stack_repo)
     details = build_details_by_change_id(rows)
     with pytest.raises(GitError, match="no commit needs edit attention"):
-        resolve_first_edit_attention_sha(
-            RunContext.open(stack_repo, settings=Settings.from_cwd(stack_repo), gerrit=ChangeStore(details))
+        resolve_edit_attention_commit(
+            RunContext.open(stack_repo, settings=Settings.from_cwd(stack_repo), gerrit=ChangeStore(details)),
+            mode="first",
+            branch=None,
         )
 
 
