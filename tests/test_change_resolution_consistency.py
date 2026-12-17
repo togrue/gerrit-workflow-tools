@@ -643,7 +643,7 @@ def test_push_prompt_completes_reviewers_on_the_push_branch_change(
 
     monkeypatch.setattr(sys, "stdin", _TtyStdin())
     monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.options_line_available", lambda: True)
-    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line", _prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options", _prompt)
     monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_save_reviewers", lambda: False)
     monkeypatch.setattr("builtins.input", lambda *_a: pytest.fail("the options line replaces the [Y/n/r] question"))
     pushed = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))

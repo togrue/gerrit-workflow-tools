@@ -563,7 +563,7 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/core/review/target.py": 1,
     "src/gerrit_workflow_tools/core/rewrite/reword.py": 1,
     "src/gerrit_workflow_tools/core/rewrite/step_outcome.py": 1,
-    "src/gerrit_workflow_tools/cli/push/confirm.py": 4,
+    "src/gerrit_workflow_tools/cli/push/confirm.py": 3,
     "src/gerrit_workflow_tools/cli/push/_input_line.py": 1,
     "src/gerrit_workflow_tools/cli/push/_input_prompt.py": 2,
     "src/gerrit_workflow_tools/cli/push/outcome.py": 1,

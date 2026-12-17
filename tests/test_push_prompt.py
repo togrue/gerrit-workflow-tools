@@ -51,7 +51,7 @@ def _answering(monkeypatch: pytest.MonkeyPatch, *answers: str) -> tuple[MagicMoc
         assert pending, "the prompt opened again with no answer left"
         return parse(pending.pop(0))
 
-    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line", _prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options", _prompt)
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     return mock_run, calls

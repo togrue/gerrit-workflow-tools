@@ -253,7 +253,7 @@ def _line_answers(monkeypatch: pytest.MonkeyPatch, answer: str | None) -> list[d
         calls.append(kw)
         return parse_push_options_line(str(kw["suffix"]) if answer is None else answer)
 
-    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line", _prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options", _prompt)
     return calls
 
 

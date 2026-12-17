@@ -935,7 +935,7 @@ def test_push_show_attributes_wip_no_arrow_when_reviewers_match(
 def test_push_interactive_reviewers_refspec(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr(
-        "gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line",
+        "gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options",
         lambda *_a, **_k: parse_push_options_line("bob"),
     )
     monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_save_reviewers", lambda: False)
@@ -947,7 +947,7 @@ def test_push_interactive_reviewers_refspec(stack_repo: Path, monkeypatch: pytes
 def test_push_interactive_reviewers_lazy_omits_percent_r(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr(
-        "gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line",
+        "gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options",
         lambda *_a, **_k: parse_push_options_line("bob lazy"),
     )
     monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_save_reviewers", lambda: False)
@@ -968,7 +968,7 @@ def test_push_confirm_reviewers_then_push_includes_percent_r(stack_repo: Path, m
 
     monkeypatch.setattr("builtins.input", _input)
     monkeypatch.setattr(
-        "gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line",
+        "gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options",
         lambda *_a, **_k: parse_push_options_line("alice"),
     )
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
@@ -989,7 +989,7 @@ def test_push_saves_typed_options_only_after_a_push(
     answers = iter(["r", confirm_answer])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
     monkeypatch.setattr(
-        "gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line",
+        "gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options",
         lambda *_a, **_k: parse_push_options_line("alice"),
     )
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
@@ -1016,7 +1016,7 @@ def _confirm_line_session(
             return parse_push_options_line(line)
         raise line
 
-    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line", _prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options", _prompt)
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     return mock_run, calls
@@ -1065,7 +1065,7 @@ def test_push_interactive_reviewers_overwrites_branch_and_cli(
     set_branch_config(stack_repo, branch, gerrit_reviewers="carol")
     monkeypatch.setattr(sys, "stdin", _StdinTTY())
     monkeypatch.setattr(
-        "gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line",
+        "gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options",
         lambda *_a, **_k: parse_push_options_line("bob"),
     )
     monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_save_reviewers", lambda: False)

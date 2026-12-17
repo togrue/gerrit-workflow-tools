@@ -14,11 +14,10 @@ from gerrit_workflow_tools.cli.common import ExitCode, require_prompt
 from gerrit_workflow_tools.cli.push._input_line import (
     KW_CHAIN_REVIEWERS,
     KW_PUBLISH_DRAFTS,
-    ParseResult,
     PushLineState,
     format_canonical,
 )
-from gerrit_workflow_tools.cli.push._input_prompt import LINE_HELP
+from gerrit_workflow_tools.cli.push._input_prompt import LINE_HELP, prompt_branch_push_options
 from gerrit_workflow_tools.cli.push.preview import print_dry_run, print_plan_status, print_push_preview
 from gerrit_workflow_tools.cli.terminal import ask_choice, confirm, prompt_toolkit_can_run
 from gerrit_workflow_tools.core.config.settings import Settings
@@ -80,39 +79,6 @@ def prompt_save_reviewers() -> bool:
     return confirm("Save reviewers to branch config?", default=False)
 
 
-def prompt_reviewers_line(  # noqa: PLR0913
-    cwd: Path | None = None,
-    branch: str | None = None,
-    *,
-    settings: Settings,
-    change_ref: str | None = None,
-    reviewer_flag_segments: list[str] | None = None,
-    session_strategy: ReviewerStrategy | None = None,
-    message: str = "Push options: ",
-    prefill: bool = True,
-    suffix: str = "",
-    text: str | None = None,
-) -> ParseResult:
-    """Open the highlighted push-options input line, prefilled from flags/registry unless *prefill* is off.
-
-    A *text* is the starting line instead, when the line opens again after help or a refused reviewer.
-    """
-    from gerrit_workflow_tools.cli.push._input_prompt import prompt_branch_push_options
-
-    return prompt_branch_push_options(
-        cwd,
-        branch,
-        settings=settings,
-        change_ref=change_ref,
-        reviewer_flag_segments=reviewer_flag_segments,
-        session_strategy=session_strategy,
-        message=message,
-        prefill=prefill,
-        suffix=suffix,
-        text=text,
-    )
-
-
 def _line_sets_options(state: PushLineState) -> bool:
     return bool(
         state.reviewers or state.topic or state.wip or state.private or state.strategy != ReviewerStrategy.PUSH.value
@@ -142,7 +108,7 @@ def apply_interactive_line(
     save: bool,
 ) -> PushPlan | None:
     """Revise *plan* from a push-options line. ``None`` means the line was not applied."""
-    res = prompt_reviewers_line(
+    res = prompt_branch_push_options(
         cwd,
         plan.branch,
         settings=settings,
@@ -193,7 +159,7 @@ def confirm_with_options_line(
     text: str | None = None
     while True:
         try:
-            res = prompt_reviewers_line(
+            res = prompt_branch_push_options(
                 run.cwd,
                 plan.branch,
                 settings=run.settings,
@@ -235,7 +201,7 @@ def prompt_initial_options(
     """``-i``: the push options line before the preview. ``None``: the line cancelled the push."""
     text: str | None = None
     while True:
-        res = prompt_reviewers_line(
+        res = prompt_branch_push_options(
             cwd,
             plan.branch,
             settings=settings,

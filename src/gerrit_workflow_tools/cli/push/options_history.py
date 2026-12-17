@@ -19,10 +19,6 @@ from gerrit_workflow_tools.core.push.plan import PushPlan
 _HISTORY_LIMIT = 20
 
 
-def _history_file(web_base: str, project: str) -> Path:
-    return push_options_history_path(web_base, project)
-
-
 def load_push_options_history(*, web_base: str | None, project: str | None) -> list[str]:
     """Return stored history lines for *web_base*+*project*, newest first.
 
@@ -32,7 +28,7 @@ def load_push_options_history(*, web_base: str | None, project: str | None) -> l
     if not web_base or not project:
         return []
     try:
-        raw = _history_file(web_base, project).read_text(encoding="utf-8")
+        raw = push_options_history_path(web_base, project).read_text(encoding="utf-8")
     except OSError:
         return []
     return [line for line in raw.splitlines() if line.strip()]
@@ -54,7 +50,7 @@ def prepend_push_options_history(
     canonical = format_canonical(parse(line).state, include_strategy=False).strip()
     recent = [entry for entry in load_push_options_history(web_base=web_base, project=project) if entry != canonical]
     updated = ([canonical, *recent] if canonical else recent)[:_HISTORY_LIMIT]
-    path = _history_file(web_base, project)
+    path = push_options_history_path(web_base, project)
     path.parent.mkdir(parents=True, exist_ok=True)
     with contextlib.suppress(OSError):
         path.write_text("\n".join(updated) + ("\n" if updated else ""), encoding="utf-8")
