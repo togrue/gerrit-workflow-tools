@@ -22,7 +22,6 @@ from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
 from gerrit_workflow_tools.core.gerrit.rest import (
     GerritApiError,
     encode_gerrit_path_segment,
-    pick_change_from_query_result,
 )
 
 
@@ -200,9 +199,6 @@ def test_query_single_change_multi_match_raises() -> None:
 
     with pytest.raises(GerritApiError, match="ambiguous"):
         query_single_change(client, f"p~main~{cid}")
-
-    with pytest.raises(GerritApiError, match="ambiguous"):
-        pick_change_from_query_result(rows)
 
 
 def test_case_sensitive_change_id_keys_in_batch() -> None:
@@ -393,8 +389,10 @@ def test_a_non_size_error_keeps_the_per_change_fallback() -> None:
 def test_ambiguous_query_says_when_the_list_is_cut_short() -> None:
     rows: list[dict[str, Any]] = [{"_number": n} for n in range(1, 26)]
     rows[-1]["_more_changes"] = True
+    client = MagicMock()
+    client.query_changes.return_value = rows
     with pytest.raises(GerritApiError) as raised:
-        pick_change_from_query_result(rows)
+        query_single_change(client, "12345")
     assert "(25+ matches): 1, 2, 3, 4, 5, ..." in str(raised.value)
 
 

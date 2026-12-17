@@ -19,7 +19,6 @@ from gerrit_workflow_tools.core.gerrit.rest import (
     GerritRest,
     GerritUnavailableError,
     parallel_map,
-    pick_change_from_query_result,
 )
 from gerrit_workflow_tools.core.stack.changeish import Changeish, parse
 
@@ -280,9 +279,11 @@ def query_single_change(client: GerritRest, ref: str) -> dict[str, Any] | None:
     ``None`` means Gerrit answered and has no such change. A failed query raises.
     """
     rows = client.query_changes(_batch_ref_query(parse(ref)), n=5, options=list(LOG_QUERY_OPTIONS))
-    if not rows:
-        return None
-    return pick_change_from_query_result(rows)
+    if len(rows) > 1:
+        shown = ", ".join(str(r.get("_number", "?")) for r in rows[:5]) + (", ..." if len(rows) > 5 else "")
+        more = "+" if rows[-1].get("_more_changes") else ""
+        raise GerritApiError(f"ambiguous change query ({len(rows)}{more} matches): {shown}")
+    return rows[0] if rows else None
 
 
 def change_freshness_key(payload: dict[str, Any]) -> str | None:
