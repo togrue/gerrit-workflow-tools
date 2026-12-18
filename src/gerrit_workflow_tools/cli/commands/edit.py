@@ -31,11 +31,7 @@ from gerrit_workflow_tools.cli.rebase.reword_run import message_from_editor, rew
 from gerrit_workflow_tools.cli.rebase.run import go_on_with_rebase, require_history_rewrite, run_interactive_rebase
 from gerrit_workflow_tools.cli.terminal import stdin_is_terminal
 from gerrit_workflow_tools.core.attention.cursor import AttentionCursors
-from gerrit_workflow_tools.core.attention.edit_walk import (
-    EditTarget,
-    resolve_edit_target,
-    resolve_first_edit_attention_sha,
-)
+from gerrit_workflow_tools.core.attention.edit_walk import EditTarget, resolve_edit_target
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 from gerrit_workflow_tools.core.git.run import git_out
 from gerrit_workflow_tools.core.git.state import rebase_underway
@@ -53,17 +49,21 @@ from gerrit_workflow_tools.render.wrap import say
 
 logger = logging.getLogger(__name__)
 
-# Re-export for tests and callers that imported from this module.
-__all__ = [
-    "main",
-    "main_reword",
-    "resolve_first_edit_attention_sha",
-]
+# The dispatcher (cli/main.py) reaches both entry points by their import path, a string.
+__all__ = ["main", "main_reword"]
+
+_DESCRIPTIONS = {
+    "edit": "Start an interactive rebase to edit, reword, or drop a commit in the current stack.",
+    "reword": (
+        "Reword a commit in the current stack: only messages change, no rebase, so uncommitted changes stay "
+        "and nothing can conflict. The message comes from -m / -F, else your editor (or use --edit / --drop)."
+    ),
+}
 
 
-def _build_parser(*, prog: str, description: str, default_action: Literal["edit", "reword"]) -> argparse.ArgumentParser:
+def _build_parser(default_action: Literal["edit", "reword"]) -> argparse.ArgumentParser:
     """Build and return the parser for ``ger edit`` / ``ger reword``."""
-    p = argparse.ArgumentParser(prog=prog, description=description)
+    p = argparse.ArgumentParser(prog=f"ger {default_action}", description=_DESCRIPTIONS[default_action])
     p.add_argument(
         "rev",
         nargs="?",
@@ -110,7 +110,6 @@ def _build_parser(*, prog: str, description: str, default_action: Literal["edit"
         g.add_argument(
             "--reword", dest="action_override", action="store_const", const="reword", help="Reword commit message."
         )
-        g.add_argument("--drop", dest="action_override", action="store_const", const="drop", help="Drop commit.")
     else:
         g.add_argument(
             "--edit",
@@ -119,39 +118,23 @@ def _build_parser(*, prog: str, description: str, default_action: Literal["edit"
             const="edit",
             help="Stop at commit to amend (interactive rebase edit).",
         )
-        g.add_argument("--drop", dest="action_override", action="store_const", const="drop", help="Drop commit.")
+    g.add_argument("--drop", dest="action_override", action="store_const", const="drop", help="Drop commit.")
     add_message_args(
         p
     ).description = "The new message for a reword, without an editor; a message without a Change-Id keeps the commit's."
-    add_verbose_and_debug_log_args(
-        p,
-    )
+    add_verbose_and_debug_log_args(p)
     add_color_args(p)
     return p
 
 
-_REWORD_DESCRIPTION = (
-    "Reword a commit in the current stack: only messages change, no rebase, so uncommitted changes stay "
-    "and nothing can conflict. The message comes from -m / -F, else your editor (or use --edit / --drop)."
-)
-
-
 def _build_parser_edit() -> argparse.ArgumentParser:
     """Build parser for ``ger edit`` (bash completion and tests)."""
-    return _build_parser(
-        prog="ger edit",
-        description="Start an interactive rebase to edit, reword, or drop a commit in the current stack.",
-        default_action="edit",
-    )
+    return _build_parser("edit")
 
 
 def _build_parser_reword() -> argparse.ArgumentParser:
     """Build parser for ``ger reword`` (bash completion and tests)."""
-    return _build_parser(
-        prog="ger reword",
-        description=_REWORD_DESCRIPTION,
-        default_action="reword",
-    )
+    return _build_parser("reword")
 
 
 def _validate_targeting_args(p: argparse.ArgumentParser, args: argparse.Namespace) -> None:
@@ -211,15 +194,10 @@ def _continue_stopped_rebase(run: RunContext, repo_dir: Path | None) -> int:
 
 
 def _run_interactive_stack_rebase(  # noqa: C901, PLR0912, PLR0915
-    argv: list[str] | None,
-    *,
-    prog: str,
-    description: str,
-    default_action: Literal["edit", "reword"],
-    gerrit: GerritRest | None = None,
+    argv: list[str] | None, *, default_action: Literal["edit", "reword"], gerrit: GerritRest | None = None
 ) -> int:
     """Shared implementation for ``ger edit`` and ``ger reword``."""
-    p = _build_parser(prog=prog, description=description, default_action=default_action)
+    p = _build_parser(default_action)
     args = p.parse_args(argv)
     run = init_cli_runtime(args, gerrit=gerrit)
     cwd, settings = run.cwd, run.settings
@@ -326,28 +304,12 @@ def _run_interactive_stack_rebase(  # noqa: C901, PLR0912, PLR0915
 
 def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> int:
     """CLI entry for ``ger edit``: interactive rebase to edit, reword, or drop a commit in the current stack."""
-    return run_cli_command(
-        lambda: _run_interactive_stack_rebase(
-            argv,
-            prog="ger edit",
-            description="Start an interactive rebase to edit, reword, or drop a commit in the current stack.",
-            default_action="edit",
-            gerrit=gerrit,
-        )
-    )
+    return run_cli_command(lambda: _run_interactive_stack_rebase(argv, default_action="edit", gerrit=gerrit))
 
 
 def main_reword(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> int:
     """CLI entry for ``ger reword``: interactive rebase with reword as the default action."""
-    return run_cli_command(
-        lambda: _run_interactive_stack_rebase(
-            argv,
-            prog="ger reword",
-            description=_REWORD_DESCRIPTION,
-            default_action="reword",
-            gerrit=gerrit,
-        )
-    )
+    return run_cli_command(lambda: _run_interactive_stack_rebase(argv, default_action="reword", gerrit=gerrit))
 
 
 if __name__ == "__main__":

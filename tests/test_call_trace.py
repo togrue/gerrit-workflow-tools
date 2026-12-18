@@ -67,24 +67,12 @@ def test_format_call_trace_summary_groups_and_sorts() -> None:
     assert "git config --list" in summary
 
 
-def test_format_call_trace_summary_aggregates_repeated_labels() -> None:
+@pytest.mark.parametrize("second", ["test~1", "test~2"], ids=["repeated-label", "other-change"])
+def test_format_call_trace_summary_aggregates_one_path_across_changes(second: str) -> None:
     set_call_trace_enabled(True)
     try:
         record_call("gerrit", "GET changes/test~1/reviewers/", 0.020)
-        record_call("gerrit", "GET changes/test~1/reviewers/", 0.015)
-        summary = format_call_trace_summary()
-    finally:
-        set_call_trace_enabled(False)
-        reset_call_trace()
-
-    assert "35ms x2  GET changes/{change}/reviewers/" in summary
-
-
-def test_format_call_trace_summary_normalizes_change_paths() -> None:
-    set_call_trace_enabled(True)
-    try:
-        record_call("gerrit", "GET changes/test~1/reviewers/", 0.020)
-        record_call("gerrit", "GET changes/test~2/reviewers/", 0.015)
+        record_call("gerrit", f"GET changes/{second}/reviewers/", 0.015)
         summary = format_call_trace_summary()
     finally:
         set_call_trace_enabled(False)

@@ -36,7 +36,7 @@ from gerrit_workflow_tools.core.rewrite.rebase_state import RebaseAction
 from gerrit_workflow_tools.core.rewrite.rebasing_stack import stopped_rebase
 from gerrit_workflow_tools.core.rewrite.refusal import review_here_refusal
 from gerrit_workflow_tools.core.rewrite.step_outcome import current_outcome
-from gerrit_workflow_tools.core.show import load_shown_commits, resolve_show_targets
+from gerrit_workflow_tools.core.show import load_shown_commits
 from gerrit_workflow_tools.core.stack.annotated import load_stack_overview
 from gerrit_workflow_tools.core.stack.fixups import fixup_targets
 from gerrit_workflow_tools.core.stack.local_stack import merge_commits, pinned_below
@@ -287,26 +287,17 @@ def show(ctx: Context, req: Request) -> dict[str, Any]:  # noqa: C901
     ``null`` where that cannot be told. ``markdown=1`` adds ``markdown``: what ``ger show --ai`` prints.
     ``files=1`` adds ``files``: what ``/diff`` answers for the commit, so a viewer asks once.
     """
-    selection = req.one("comments", "unresolved")
-    if selection not in COMMENT_SELECTIONS:
+    asked = req.one("comments", "unresolved")
+    selection = next((known for known in COMMENT_SELECTIONS if known == asked), None)
+    if selection is None:
         raise BadRequest(f"comments must be one of {', '.join(COMMENT_SELECTIONS)}")
-    revs = [safe_rev(rev) for rev in req.many("rev")]
-    branch = ctx.run.repo.working_branch
-    targets = resolve_show_targets(
-        ctx.cwd,
-        revs,
-        ctx.service.rest,
-        settings=ctx.settings,
-        stack=req.flag("stack"),
-        branch=branch,
-        changes=ctx.service.changes,
-    )
+    targets = ctx.show_targets([safe_rev(rev) for rev in req.many("rev")], stack=req.flag("stack"))
     if not targets:
         raise ChangeResolutionError("no commits to show")
     shown = load_shown_commits(
         targets,
         service=ctx.service,
-        comments=selection,  # type: ignore[arg-type]
+        comments=selection,
         context_padding=req.number("context"),
         fetch_ci_pipelines=req.flag("pipelines"),
         ci=ctx.ci() if req.flag("ci") else None,
@@ -319,13 +310,7 @@ def show(ctx: Context, req: Request) -> dict[str, Any]:  # noqa: C901
     staged = staged_review(ctx.run.worktree.repository_dir, ctx.cwd)
     commits = []
     for index, item in enumerate(shown):
-        payload = commit_json_payload(
-            item.commit,
-            is_local=item.target.is_local_commit,
-            resolution=item.target.resolution,
-            chains=item.chains,
-            ci_content=item.ci_contents,
-        )
+        payload = commit_json_payload(item)
         payload["short_sha"] = item.commit.short_sha
         payload["new_comment"] = new_comment_state(item.commit, is_local=item.target.is_local_commit)
         payload["own"] = item.commit.owner_account_id == me if item.commit.pushed and me is not None else None
@@ -344,7 +329,7 @@ def show(ctx: Context, req: Request) -> dict[str, Any]:  # noqa: C901
                 item.commit,
                 chains=item.chains,
                 ci_contents=item.ci_contents,
-                comments=selection,  # type: ignore[arg-type]
+                comments=selection,
             )
             payload["markdown"] = "".join(f"{line}\n" for line in lines)
         if req.flag("files"):
@@ -372,10 +357,7 @@ def agent_runbook(ctx: Context, req: Request) -> dict[str, Any]:
     ``rev`` (a commit id or Change-Id of the stack) narrows it to one commit. Fetches CI content.
     """
     only = req.one("rev")
-    branch = ctx.run.repo.working_branch
-    targets = resolve_show_targets(
-        ctx.cwd, [], ctx.service.rest, settings=ctx.settings, stack=True, branch=branch, changes=ctx.service.changes
-    )
+    targets = ctx.show_targets([], stack=True)
     shown = load_shown_commits(targets, service=ctx.service, context_padding=3, ci=ctx.ci()) if targets else []
     stops = plan_runbook(shown, load_holds(ctx.cwd), only=safe_rev(only) if only else None)
     return runbook_json(stops, branch=ctx.run.worktree.branch)

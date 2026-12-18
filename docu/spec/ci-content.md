@@ -118,7 +118,7 @@ Warnings are collapsed only when some error explains the failure. When the only 
 A log names files as the build agent saw them. Two steps make the same file read the same from any agent, so fingerprints compare and a finding can be opened:
 
 1. **In the log.** A path under a workspace directory the log itself names (Jenkins' `Building in workspace …`, `Running on … in …`) is made relative to it. Pure text, part of `find_ci_findings`, and what the store keeps.
-2. **Against the commit.** `CiContentService.fetch(..., commit=…)` resolves each path to a file of that commit (`git ls-tree`, once per commit): the longest tail of the logged path that is a tracked file. This covers `job@2`, container mounts, a checkout in a subdirectory, and paths logged relative to a subdirectory or by bare file name (when exactly one tracked file ends with it).
+2. **Against the commit.** `CiContentService.fetch_each` with the commit each group of links belongs to resolves each path to a file of that commit (`git ls-tree`, once per commit): the longest tail of the logged path that is a tracked file. This covers `job@2`, container mounts, a checkout in a subdirectory, and paths logged relative to a subdirectory or by bare file name (when exactly one tracked file ends with it).
 
 A file outside the repository is left as logged. So that a system header or an installed package is not taken for a file of ours, the directory a path is stripped of must be one several findings agree on, or the match must be more than a bare file name. When the commit is not in the local repository, only step 1 applies.
 

@@ -457,8 +457,6 @@ export class ChangeView extends WebView<ChangeVm> {
         return this.openCi();
       case "message":
         return this.applyMessage(message.text as string);
-      case "command":
-        return vscode.commands.executeCommand(message.command as string);
       case "conflict":
         return openConflict(this.model, message.path as string);
       default:

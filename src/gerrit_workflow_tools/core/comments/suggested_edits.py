@@ -90,14 +90,6 @@ class SuggestedEdit:
         }
 
 
-def _range_from_raw(raw: Any) -> CommentRange | None:
-    if not isinstance(raw, dict):
-        return None
-    values = [raw.get(key) for key in ("start_line", "start_character", "end_line", "end_character")]
-    ints = [v for v in values if isinstance(v, int)]
-    return CommentRange(*ints) if len(ints) == len(values) else None
-
-
 def fix_suggestions_from_raw(raw: Any) -> tuple[SuggestedEdit, ...]:
     """``CommentInfo.fix_suggestions`` as suggested edits; a malformed replacement is left out."""
     if not isinstance(raw, list):
@@ -108,7 +100,7 @@ def fix_suggestions_from_raw(raw: Any) -> tuple[SuggestedEdit, ...]:
             continue
         replacements: list[FixReplacement] = []
         for rep in item.get("replacements") or []:
-            rng = _range_from_raw(rep.get("range")) if isinstance(rep, dict) else None
+            rng = CommentRange.from_gerrit(rep.get("range")) if isinstance(rep, dict) else None
             path, text = (rep.get("path"), rep.get("replacement")) if isinstance(rep, dict) else (None, None)
             if rng is not None and isinstance(path, str) and isinstance(text, str):
                 replacements.append(FixReplacement(path=path, range=rng, replacement=text))

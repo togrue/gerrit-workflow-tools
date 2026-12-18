@@ -12,8 +12,6 @@ from __future__ import annotations
 import json
 import threading
 import time
-import urllib.error
-import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -24,6 +22,7 @@ from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.server.activity import follow_events
 from gerrit_workflow_tools.server.httpd import GerHttpServer
 from tests.event_fakes import Pushed, ScriptedEventSource
+from tests.helpers import http_json, serving
 from tests.serve_golden import World, comparable
 from tests.test_serve import V1
 
@@ -33,28 +32,12 @@ TOKEN = "t0ken"
 
 @pytest.fixture
 def served(serve_world: World) -> Iterator[GerHttpServer]:
-    server = GerHttpServer(serve_world.api, token=TOKEN)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    yield server
-    server.api.activity.close()
-    server.shutdown()
-    server.server_close()
-    thread.join(timeout=5)
+    with serving(GerHttpServer(serve_world.api, token=TOKEN)) as server:
+        yield server
 
 
 def _http(server: GerHttpServer, path: str, body: dict[str, Any] | None = None) -> tuple[int, Any]:
-    headers = {"Authorization": f"Bearer {TOKEN}"}
-    data = None
-    if body is not None:
-        headers["Content-Type"] = "application/json"
-        data = json.dumps(body).encode()
-    request = urllib.request.Request(server.url + path, headers=headers, data=data)
-    try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            return response.status, json.loads(response.read())
-    except urllib.error.HTTPError as error:
-        return error.code, json.loads(error.read())
+    return http_json(server, path, token=TOKEN, body=body, timeout=60)
 
 
 # --- Reads beside rewrites ------------------------------------------------------------------

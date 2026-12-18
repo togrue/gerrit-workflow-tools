@@ -2,12 +2,34 @@
 
 from __future__ import annotations
 
+import json
+import threading
+import urllib.error
+import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock, patch
 
 import pytest
 
-from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.git.run import _run_git, git, git_out
+from gerrit_workflow_tools.server.httpd import GerHttpServer
+
+
+class Tty:
+    """A ``sys.stdin`` stand-in that is a terminal."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+class NotTty:
+    """A ``sys.stdin`` stand-in that is not a terminal (a pipe or a file)."""
+
+    def isatty(self) -> bool:
+        return False
 
 
 def ref_exists(repo: Path, ref: str) -> bool:
@@ -78,3 +100,50 @@ def plain_git(cmd: object) -> list[str]:
         else:
             out.append(arg)
     return out
+
+
+@contextmanager
+def count_git() -> Iterator[MagicMock]:
+    """Every git subprocess run inside the block, recorded on the yielded mock; git still runs."""
+    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=_run_git) as run:
+        yield run
+
+
+@contextmanager
+def serving(server: GerHttpServer) -> Iterator[GerHttpServer]:
+    """*server* answering on a background thread; on exit it lets waiting clients go and stops."""
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield server
+    finally:
+        server.api.activity.close()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def http_json(
+    server: GerHttpServer,
+    path: str,
+    *,
+    token: str | None,
+    body: Any = None,
+    data: bytes | None = None,
+    host: str | None = None,
+    timeout: float = 10,
+) -> tuple[int, Any]:
+    """Status and JSON answer of one request to *server*; a *body* or raw *data* makes it a POST."""
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    if host:
+        headers["Host"] = host
+    if body is not None:
+        data = json.dumps(body).encode()
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(server.url + path, headers=headers, data=data)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.status, json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read())

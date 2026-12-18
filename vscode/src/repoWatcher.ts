@@ -13,7 +13,7 @@ export class RepoWatcher implements vscode.Disposable {
   private readonly quiet: Quiet;
 
   /** `changed` gets the time (ms) of the last change it is told about; the index counts while `rebasing()`. */
-  constructor(dirs: GitDirs, changed: (lastChange: number) => void, rebasing: () => boolean = () => false) {
+  constructor(dirs: GitDirs, changed: (lastChange: number) => void, rebasing: () => boolean) {
     this.quiet = new Quiet(changed);
     this.watchers = watches(dirs).map(({ base, pattern }) => {
       const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(base), pattern));

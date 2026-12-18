@@ -14,7 +14,7 @@ from pathlib import Path
 from gerrit_workflow_tools.core.config.keys import LEGACY_KEYS
 from gerrit_workflow_tools.core.config.settings import ConfigError, Settings
 from gerrit_workflow_tools.core.git.run import UnknownRevisionError, commit_sha_or_none, git
-from gerrit_workflow_tools.core.git.state import configured_upstream_abbrev
+from gerrit_workflow_tools.core.git.state import configured_upstream_abbrev, resolve_upstream_abbrev_ref
 
 
 logger = logging.getLogger(__name__)
@@ -126,12 +126,11 @@ def _divergence_one_by_one(cwd: Path | str | None, head: str, prefix: str) -> li
     ``<merge-base>..<head>`` and ``<merge-base>..<ref>``. A ref is named by ``%(refname:short)``, as on
     git 2.41+, also when it is a symbolic ref to another branch of the remote.
     """
-    head_p = git("rev-parse", "-q", "--verify", f"{head}^{{commit}}", cwd=cwd, check=False)
+    head_sha = commit_sha_or_none(cwd, head)
     fmt = "--format=%(refname) %(refname:short) %(objectname)"
     p = git("for-each-ref", fmt, prefix, cwd=cwd, check=False)
-    if head_p.returncode != 0 or p.returncode != 0:
+    if head_sha is None or p.returncode != 0:
         return []
-    head_sha = head_p.stdout.strip()
     # An ancestor of head is its own (only) merge base with head.
     merged = git("for-each-ref", "--format=%(refname)", f"--merged={head_sha}", prefix, cwd=cwd, check=False)
     ancestors = set(merged.stdout.split()) if merged.returncode == 0 else set()
@@ -202,8 +201,7 @@ def branch_created_from(cwd: Path | str | None, branch: str, *, settings: Settin
     name = source.strip().removeprefix("refs/remotes/")
     if not created or not name.startswith(f"{settings.gerrit_remote}/"):
         return None
-    found = git("rev-parse", "-q", "--verify", f"refs/remotes/{name}^{{commit}}", cwd=cwd, check=False)
-    return name if found.returncode == 0 else None
+    return name if commit_sha_or_none(cwd, f"refs/remotes/{name}") else None
 
 
 def _dedupe_preserve_order(values: list[str]) -> list[str]:
@@ -290,7 +288,7 @@ def upstream_choice(cwd: Path | str | None, branch: str, *, settings: Settings) 
 
     Fast: the reflog line costs one git call, the nearest branch one more (git 2.41).
     """
-    current = git("rev-parse", "--abbrev-ref", f"{branch}@{{upstream}}", cwd=cwd, check=False)
+    current = resolve_upstream_abbrev_ref(cwd, branch)
     suggested, why = branch_created_from(cwd, branch, settings=settings), "the branch was created from it"
     if suggested is None:
         nearest = infer_nearest_remote_tracking_branch(cwd, branch, settings=settings)
@@ -301,8 +299,8 @@ def upstream_choice(cwd: Path | str | None, branch: str, *, settings: Settings) 
     ordered = _dedupe_preserve_order([suggested or "", *recent, *_remote_tracking_ref_abbrevs(cwd)])
     return UpstreamChoice(
         branch=branch,
-        current=current.stdout.strip() if current.returncode == 0 else None,
-        gone=None if current.returncode == 0 else gone_upstream(cwd, branch, settings=settings),
+        current=current,
+        gone=None if current else gone_upstream(cwd, branch, settings=settings),
         suggested=suggested,
         why=why if suggested else None,
         candidates=ordered[:_CANDIDATE_LIMIT],

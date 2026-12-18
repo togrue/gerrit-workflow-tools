@@ -32,7 +32,6 @@ from gerrit_workflow_tools.core.reviewers.completion import (
 )
 
 
-_DEFAULT_STATUS_HINT = KEYWORDS_HINT
 _REQUEST_INTERVAL_SECONDS = 0.5
 
 _JobKind = Literal["warmup_plugin", "warmup_suggest", "complete", "validate"]
@@ -121,7 +120,7 @@ class ReviewerCatalog:
         """Build a catalog; Gerrit REST warmup runs in the background."""
         if cwd is None:
             return cls(client=None, status_note=None, candidates=reviewer_seeds, change_ref=None)
-        if not _gerrit_creds_configured(settings):
+        if not gerrit_credentials_configured(settings):
             return cls(
                 client=None,
                 status_note="Gerrit reviewer validation unavailable (missing ger.user + token/password).",
@@ -236,8 +235,8 @@ class ReviewerCatalog:
 
     def default_toolbar_hint(self) -> str:
         if self.status_note:
-            return f"{_DEFAULT_STATUS_HINT}  ·  {self.status_note}"
-        return _DEFAULT_STATUS_HINT
+            return f"{KEYWORDS_HINT}  ·  {self.status_note}"
+        return KEYWORDS_HINT
 
     def _enqueue_warmup(self) -> None:
         with self._lock:
@@ -466,7 +465,3 @@ class ReviewerCatalog:
         if len(rows) > 1:
             return "ambiguous"
         return "ok"
-
-
-def _gerrit_creds_configured(settings: Settings) -> bool:
-    return gerrit_credentials_configured(settings)

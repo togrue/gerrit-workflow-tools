@@ -26,7 +26,7 @@ from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 from gerrit_workflow_tools.core.review.inbox import review_turns, to_review_needs_you_as_reviewer
 from gerrit_workflow_tools.core.stack.annotated_targets import annotate_targets
 from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
-from gerrit_workflow_tools.core.stack.changeish import unresolved_change_message, unresolved_rev_message
+from gerrit_workflow_tools.core.stack.changeish import parse, unresolved_change_message, unresolved_rev_message
 from gerrit_workflow_tools.core.stack.local_stack import (
     Commit,
     CommitMeta,
@@ -60,17 +60,15 @@ class ShowCommitResolution:
         return self.resolution.selected.triplet
 
 
-def gerrit_rest_key(commit: LogCommit, resolution: object, service: GerritService) -> str | None:
+def gerrit_rest_key(commit: LogCommit, resolution: Resolution, service: GerritService) -> str | None:
     """Unambiguous REST key for *commit*: selected triplet, else push-branch triplet from Change-Id.
 
     Bare Change-Ids 404 on follow-up endpoints when the same id exists on multiple branches
     (Gerrit: "Multiple changes found"). Stack paths (``--stack``, git ranges) often have no
     ``resolution.selected``; narrow through :meth:`GerritService.cache_key` like reply does.
     """
-    selected = getattr(resolution, "selected", None)
-    if selected is not None:
-        triplet: str | None = selected.triplet
-        return triplet
+    if resolution.selected is not None:
+        return resolution.selected.triplet
     if not commit.change_id:
         return None
     return service.cache_key(commit.change_id)
@@ -99,10 +97,6 @@ def gerrit_commit_meta(change: ChangeView) -> CommitMeta | None:
     return CommitMeta(author_name=name, author_email=email or None, date=when, body=revision.message.rstrip("\n"))
 
 
-def _row_from_local_commit(cwd: Path | str, sha: str) -> Commit:
-    return read_commit_rows(cwd, "-1", sha)[0]
-
-
 def resolve_show_commit_row(  # noqa: PLR0913
     cwd: Path | str,
     arg: str | None,
@@ -125,7 +119,7 @@ def resolve_show_commit_row(  # noqa: PLR0913
     # A change with a commit on the local stack renders as that commit, however it was named;
     # a sibling on another branch is not that commit's change (resolve_changeish decides).
     if resolution.local_sha is not None:
-        row = resolution.local_row or _row_from_local_commit(cwd, resolution.local_sha)
+        row = resolution.local_row or read_commit_rows(cwd, "-1", resolution.local_sha)[0]
         return ShowCommitResolution(row=row, is_local_commit=True, resolution=resolution)
     if resolution.kind == "git-rev":
         raise ChangeResolutionError(unresolved_rev_message(raw_arg))
@@ -146,12 +140,9 @@ def resolve_range_endpoint_sha(  # noqa: PLR0913
     branch: str | None = None,
     changes: ChangeApi,
 ) -> str:
-    """Resolve a range endpoint changeish to a local commit SHA."""
-    raw = arg.strip()
-    if not raw:
-        raise ChangeResolutionError("empty range endpoint")
+    """Resolve a range endpoint changeish (never blank: :func:`parse_show_range`) to a local commit SHA."""
     resolution = resolve_changeish(
-        raw, client=client, cwd=cwd, settings=settings, branch=branch, explicit_target=True, changes=changes
+        arg, client=client, cwd=cwd, settings=settings, branch=branch, explicit_target=True, changes=changes
     )
     if resolution.local_sha:
         return resolution.local_sha
@@ -160,10 +151,7 @@ def resolve_range_endpoint_sha(  # noqa: PLR0913
     if resolution.selected is not None:
         change_id = resolution.selected.change_id
     elif resolution.kind == "change-id":
-        from gerrit_workflow_tools.core.stack.changeish import parse
-
-        parsed = parse(raw)
-        change_id = parsed.change_id
+        change_id = parse(arg).change_id
 
     if change_id:
         for commit in get_stack_snapshot(cwd, branch, settings=settings).carrying(change_id):
@@ -175,7 +163,7 @@ def resolve_range_endpoint_sha(  # noqa: PLR0913
                 if local is not None:
                     return local
 
-    raise ChangeResolutionError(f"range endpoint {raw!r} does not resolve to a local commit")
+    raise ChangeResolutionError(f"range endpoint {arg!r} does not resolve to a local commit")
 
 
 def parse_show_range(arg: str) -> tuple[str, str, str] | None:

@@ -7,11 +7,10 @@ Counts are calibrated on ``stack_repo`` (and a larger synthetic stack for scalin
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -21,13 +20,14 @@ from gerrit_workflow_tools.cli.commands.log import main as log_main
 from gerrit_workflow_tools.cli.commands.resolve import main as resolve_main
 from gerrit_workflow_tools.cli.commands.show import main as show_main
 from gerrit_workflow_tools.core.gerrit.rest import LIGHT_QUERY_OPTIONS, LOG_QUERY_OPTIONS
-from gerrit_workflow_tools.core.git.run import _run_git, git, git_out
+from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress
 from gerrit_workflow_tools.server.api import GerApi
 from tests.change_store import ChangeStore, RecordedCall
 from tests.cli_gerrit_mocks import at_older_patchsets, build_details_by_change_id, stack_rows_mb_to_head
 from tests.conftest import run_cli
 from tests.fixtures import configure_gerrit_target
+from tests.helpers import count_git
 from tests.test_serve import _gerrit, _get
 
 
@@ -70,17 +70,6 @@ def _assert_log_git_budget(run: MagicMock) -> None:
     assert counts.get("rev-parse --show-toplevel", 0) <= 1, counts
 
 
-def _configure_web(repo: Path) -> None:
-    git("config", "ger.webUrl", "https://g.example", cwd=repo)
-
-
-@contextmanager
-def _count_git() -> Iterator[MagicMock]:
-    """Wrap the git subprocess seam for the duration of one CLI invocation."""
-    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=_run_git) as run:
-        yield run
-
-
 def _make_linear_stack(root: Path, n: int) -> Path:
     """``main`` + ``feature`` with *n* Change-Id commits (oldest → newest)."""
     root.mkdir(parents=True, exist_ok=True)
@@ -99,7 +88,7 @@ def _make_linear_stack(root: Path, n: int) -> Path:
     git("update-ref", "refs/remotes/origin/main", "main", cwd=repo)
     configure_gerrit_target(repo, "main")
     git("config", "ger.project", "testproj", cwd=repo, check=False)
-    _configure_web(repo)
+    git("config", "ger.webUrl", "https://g.example", cwd=repo)
     return repo
 
 
@@ -109,7 +98,7 @@ def test_log_call_budget_on_stack_repo(web_stack_repo: Path, monkeypatch: pytest
     assert len(rows) >= 3
     store = ChangeStore(build_details_by_change_id(rows))
 
-    with _count_git() as run:
+    with count_git() as run:
         code, _out, err = run_cli(web_stack_repo, log_main, ["--color=never"], monkeypatch, gerrit=store)
 
     assert code in (0, 1), err
@@ -137,7 +126,7 @@ def test_log_git_and_rest_do_not_scale_with_stack_size(
         rows = stack_rows_mb_to_head(repo)
         assert len(rows) == n
         store = ChangeStore(build_details_by_change_id(rows))
-        with _count_git() as run:
+        with count_git() as run:
             code, _out, err = run_cli(repo, log_main, ["--color=never"], monkeypatch, gerrit=store)
         assert code in (0, 1), err
         counts.append((n, run.call_count, len(store.calls)))
@@ -162,7 +151,7 @@ def test_log_ahead_of_gerrit_does_not_scale_with_stack_size(
         repo = _make_linear_stack(tmp_path / f"n{n}", n)
         store = ChangeStore(build_details_by_change_id(stack_rows_mb_to_head(repo)))
         git("rebase", "--force-rebase", "main", cwd=repo, env={"GIT_COMMITTER_DATE": "2001-01-01T00:00:00"})
-        with _count_git() as run:
+        with count_git() as run:
             code, out, err = run_cli(repo, log_main, ["--color=never"], monkeypatch, gerrit=store)
         assert code in (0, 1), err
         assert "commit 1" in out
@@ -184,7 +173,7 @@ def test_log_during_a_rebase_does_not_scale_with_stack_size(tmp_path: Path, monk
         git("update-ref", "refs/remotes/origin/main", "main", cwd=repo)
         git("checkout", "-q", "feature", cwd=repo)
         git("rebase", "-q", "origin/main", cwd=repo, check=False)
-        with _count_git() as run:
+        with count_git() as run:
             code, out, err = run_cli(repo, log_main, ["--color=never"], monkeypatch, gerrit=store)
         assert code in (0, 1), err
         assert f"commit {n}" in out and "stopped on a conflict" in err
@@ -232,7 +221,7 @@ def test_log_rev_parse_does_not_scale_with_stack_size(
         repo = _make_linear_stack(tmp_path / f"n{n}", n)
         details = build_details_by_change_id(stack_rows_mb_to_head(repo))
         store = ChangeStore(gerrit_state(details, repo) if gerrit_state else details)
-        with _count_git() as run:
+        with count_git() as run:
             code, out, err = run_cli(repo, log_main, ["--color=never", *argv], monkeypatch, gerrit=store)
         assert code in (0, 1), err
         assert "commit 1" in out
@@ -250,7 +239,7 @@ def test_show_call_budget_on_head(web_stack_repo: Path, monkeypatch: pytest.Monk
         self_account_id=1000,
     )
 
-    with _count_git() as run:
+    with count_git() as run:
         code, _out, err = run_cli(web_stack_repo, show_main, ["HEAD", "--color=never"], monkeypatch, gerrit=store)
 
     assert code == 0, err
@@ -280,7 +269,7 @@ def test_resolve_call_budget_for_change_id(web_stack_repo: Path, monkeypatch: py
     assert cid
     store = ChangeStore(build_details_by_change_id(rows))
 
-    with _count_git() as run:
+    with count_git() as run:
         code, _out, err = run_cli(web_stack_repo, resolve_main, [cid, "--json"], monkeypatch, gerrit=store)
 
     assert code == 0, err
@@ -289,21 +278,20 @@ def test_resolve_call_budget_for_change_id(web_stack_repo: Path, monkeypatch: py
     assert run.call_count <= _RESOLVE_GIT_BUDGET, f"git subprocesses={run.call_count} budget={_RESOLVE_GIT_BUDGET}"
 
 
-def test_no_request_asks_gerrit_for_the_diffstat(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_no_request_asks_gerrit_for_the_diffstat(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every changes query says ``SKIP_DIFFSTAT``: nothing reads Gerrit's line counts.
 
     Without it Gerrit opens the commits of every row to count inserted and deleted lines.
     """
     from gerrit_workflow_tools.core.gerrit.rest import LOG_QUERY_OPTIONS
 
-    _configure_web(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     cid = rows[0].change_id
     assert cid
     store = ChangeStore(build_details_by_change_id(rows))
 
     for main, argv in ((log_main, ["--color=never"]), (show_main, ["HEAD", "--color=never"]), (resolve_main, [cid])):
-        code, _out, err = run_cli(stack_repo, main, argv, monkeypatch, gerrit=store)
+        code, _out, err = run_cli(web_stack_repo, main, argv, monkeypatch, gerrit=store)
         assert code in (0, 1), err
 
     queries = store.calls_to("query_changes")
@@ -327,7 +315,7 @@ def _fix_twice(
         (stack_repo / "a.txt").write_text(f"fix budget {attempt}\n", encoding="utf-8")
         git("add", "a.txt", cwd=stack_repo)
         before = len(store.calls)
-        with _count_git() as run:
+        with count_git() as run:
             code, _out, err = run_cli(stack_repo, fix_main, [target], monkeypatch, gerrit=store)
         assert code == 0, err
         assert run.call_count == calls, (
@@ -404,7 +392,7 @@ def test_edit_git_calls(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch, c
         build_details_by_change_id(rows, per_index_overrides=[{"unresolved_comment_count": 1}] * len(rows))
     )
 
-    with _count_git() as run:
+    with count_git() as run:
         code, _out, err = run_cli(web_stack_repo, edit_main, argv, monkeypatch, gerrit=store)
 
     assert code == 0, err
@@ -425,7 +413,7 @@ def test_show_next_attention_after_git_calls(web_stack_repo: Path, monkeypatch: 
         build_details_by_change_id(rows, per_index_overrides=[{"unresolved_comment_count": 1}] * len(rows))
     )
 
-    with _count_git() as run:
+    with count_git() as run:
         code, out, err = run_cli(
             web_stack_repo, show_main, ["--next-attention", "HEAD~3", "--color=never"], monkeypatch, gerrit=store
         )
@@ -443,13 +431,13 @@ def test_log_warm_second_run_zero_rest_calls(web_stack_repo: Path, monkeypatch: 
     rows = stack_rows_mb_to_head(web_stack_repo)
     store = ChangeStore(build_details_by_change_id(rows))
 
-    with _count_git() as run:
+    with count_git() as run:
         code, _out, err = run_cli(web_stack_repo, log_main, ["--color=never"], monkeypatch, gerrit=store)
     assert code in (0, 1), err
     after_first = len(store.calls)
     assert after_first >= 1, "cold run should populate cache via REST"
 
-    with _count_git() as run:
+    with count_git() as run:
         code, _out, err = run_cli(web_stack_repo, log_main, ["--color=never"], monkeypatch, gerrit=store)
     assert code in (0, 1), err
     assert len(store.calls) == after_first, (
@@ -473,7 +461,7 @@ def test_log_warm_second_run_no_reviewer_follow_ups(web_stack_repo: Path, monkey
 
 
 def test_log_after_the_trust_window_is_one_probe_and_then_nothing(
-    stack_repo: Path,
+    web_stack_repo: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Past the trust window an unchanged stack costs Gerrit one light query, naming the stack's changes.
@@ -484,8 +472,7 @@ def test_log_after_the_trust_window_is_one_probe_and_then_nothing(
     """
     import gerrit_workflow_tools.core.gerrit.cache.store as cache_mod
 
-    _configure_web(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     details = build_details_by_change_id(rows)
     for idx, payload in enumerate(details.values()):
         payload["updated"] = f"2024-01-01 10:00:{idx:02d}.000000000"
@@ -496,7 +483,7 @@ def test_log_after_the_trust_window_is_one_probe_and_then_nothing(
 
     def log_calls() -> list[RecordedCall]:
         before = len(store.calls)
-        code, _out, err = run_cli(stack_repo, log_main, ["--color=never"], monkeypatch, gerrit=store)
+        code, _out, err = run_cli(web_stack_repo, log_main, ["--color=never"], monkeypatch, gerrit=store)
         assert code in (0, 1), err
         return store.calls[before:]
 
@@ -513,7 +500,7 @@ def test_log_after_the_trust_window_is_one_probe_and_then_nothing(
 
 
 def test_show_asks_who_carries_the_change_id_once_and_needs_no_probe(
-    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Past the trust window ``ger show HEAD`` sends one changes query, and none when run again at once.
 
@@ -522,8 +509,7 @@ def test_show_asks_who_carries_the_change_id_once_and_needs_no_probe(
     """
     import gerrit_workflow_tools.core.gerrit.cache.store as cache_mod
 
-    _configure_web(stack_repo)
-    details = build_details_by_change_id(stack_rows_mb_to_head(stack_repo))
+    details = build_details_by_change_id(stack_rows_mb_to_head(web_stack_repo))
     for idx, payload in enumerate(details.values()):
         payload["updated"] = f"2024-01-01 10:00:{idx:02d}.000000000"
     store = ChangeStore(details)
@@ -532,7 +518,7 @@ def test_show_asks_who_carries_the_change_id_once_and_needs_no_probe(
 
     def queries(main: object, argv: list[str]) -> list[RecordedCall]:
         before = len(store.calls)
-        code, _out, err = run_cli(stack_repo, main, argv, monkeypatch, gerrit=store)  # type: ignore[arg-type]
+        code, _out, err = run_cli(web_stack_repo, main, argv, monkeypatch, gerrit=store)  # type: ignore[arg-type]
         assert code in (0, 1), err
         return [call for call in store.calls[before:] if call.method == "query_changes"]
 
@@ -580,7 +566,7 @@ def test_show_on_a_cold_cache_asks_for_the_change_once_in_full(
 def _poll(api: GerApi, store: ChangeStore, endpoint: str) -> tuple[int, list[RecordedCall]]:
     """One request of the editor's poll: its git subprocesses and what it asked Gerrit."""
     before = len(store.calls)
-    with _count_git() as run:
+    with count_git() as run:
         _get(api, endpoint)
     assert run.call_count <= _POLL_GIT_BUDGET, (
         f"{endpoint}: git subprocesses={run.call_count} budget={_POLL_GIT_BUDGET}; counts={_git_subcommand_counts(run)}"

@@ -13,10 +13,6 @@ from gerrit_workflow_tools.core.git.run import GitError, git_out
 from gerrit_workflow_tools.core.stack.changeish import CHANGE_ID_RE
 
 
-# Gerrit Change-Id line value: I + 40 hex digits, either case. The grammar itself lives in
-# core.stack.changeish; this alias keeps footer validation reading naturally at its call sites.
-CHANGE_ID_VALUE_RE = CHANGE_ID_RE
-
 # Footer line: the trailer key is case-insensitive (as git treats trailer keys), and the
 # value is captured verbatim so callers can tell a *malformed* Change-Id from a missing one.
 # Judging the value is validate_change_id_value's job, not the regex's.
@@ -35,7 +31,6 @@ class ChangeIdIssue:
     sha: str
     short_sha: str
     detail: str
-    severity: IssueSeverity
 
 
 @dataclass(frozen=True)
@@ -53,13 +48,6 @@ class ChangeIdIssueKind(str, Enum):
     MISSING = "missing"
     DUPLICATE = "duplicate"
     MALFORMED = "malformed"
-
-
-class IssueSeverity(str, Enum):
-    """Bounded severities for validation issues."""
-
-    ERROR = "error"
-    WARNING = "warning"
 
 
 class ChangeIdIssuesError(Exception):
@@ -171,18 +159,12 @@ def append_change_id_footer(msg: str, change_id: str) -> str:
     return f"{base}\n\nChange-Id: {change_id}\n"
 
 
-def generate_change_id_like_hook(committer_ident: str, refhash: str, message: str) -> str:
-    """Return ``I<sha1>`` using the Gerrit ``commit-msg`` hook input payload format."""
-    payload = f"{committer_ident}\n{refhash}\n{message}".encode()
-    blob_header = f"blob {len(payload)}\0".encode()
-    digest = hashlib.sha1(blob_header + payload).hexdigest()
-    return f"I{digest}"
-
-
 def generate_change_id_from_idents(committer_ident: str, first_parent: str | None, message: str) -> str:
-    """A Gerrit-style Change-Id from the commit-msg hook's inputs, already read from the commit (no git)."""
-    refhash = first_parent if first_parent else EMPTY_TREE_HASH
-    return generate_change_id_like_hook(committer_ident, refhash, message)
+    """A Gerrit-style Change-Id from the commit-msg hook's inputs, already read from the commit (no git):
+    ``I`` and the SHA-1 of the hook's payload as a git blob."""
+    payload = f"{committer_ident}\n{first_parent or EMPTY_TREE_HASH}\n{message}".encode()
+    blob_header = f"blob {len(payload)}\0".encode()
+    return f"I{hashlib.sha1(blob_header + payload).hexdigest()}"
 
 
 def validate_change_id_value(raw: str | None) -> tuple[bool, bool]:
@@ -192,16 +174,12 @@ def validate_change_id_value(raw: str | None) -> tuple[bool, bool]:
     s = raw.strip()
     if not s:
         return False, False
-    if CHANGE_ID_VALUE_RE.match(s):
+    if CHANGE_ID_RE.match(s):
         return True, False
     return False, True
 
 
-def classify_issues(
-    items: Iterable[ChangeIdRow],
-    *,
-    strict: bool = True,
-) -> list[ChangeIdIssue]:
+def classify_issues(items: Iterable[ChangeIdRow]) -> list[ChangeIdIssue]:
     """Scan commit Change-Ids for missing, malformed, or duplicate values, in *items* order."""
     issues: list[ChangeIdIssue] = []
     seen: dict[str, str] = {}
@@ -209,14 +187,12 @@ def classify_issues(
         full_sha, short_sha, cid = item.sha, item.short_sha, item.change_id
         ok, malformed = validate_change_id_value(cid)
         if malformed:
-            sev = IssueSeverity.ERROR if strict else IssueSeverity.WARNING
             issues.append(
                 ChangeIdIssue(
                     kind=ChangeIdIssueKind.MALFORMED,
                     sha=full_sha,
                     short_sha=short_sha,
                     detail=f"invalid Change-Id: {cid!r}",
-                    severity=sev,
                 )
             )
             continue
@@ -227,7 +203,6 @@ def classify_issues(
                     sha=full_sha,
                     short_sha=short_sha,
                     detail="no Change-Id in commit message",
-                    severity=IssueSeverity.ERROR,
                 )
             )
             continue
@@ -239,21 +214,15 @@ def classify_issues(
                     sha=full_sha,
                     short_sha=short_sha,
                     detail=f"duplicate Change-Id {c} (also on {seen[c]})",
-                    severity=IssueSeverity.ERROR,
                 )
             )
         else:
             seen[c] = short_sha
-    assert all(i.kind for i in issues), "each issue must set kind"
     return issues
 
 
-def first_change_id_boundary(
-    items: Sequence[ChangeIdRow],
-    *,
-    strict: bool = True,
-) -> tuple[int | None, str]:
-    """Return ``(block_index, reason)`` for the first Change-Id ERROR, or ``(None, …)``.
+def first_change_id_boundary(items: Sequence[ChangeIdRow]) -> tuple[int | None, str]:
+    """Return ``(block_index, reason)`` for the first Change-Id issue, or ``(None, …)``.
 
     Index is into *items* (oldest-first). Duplicate Change-Ids block at the second
     commit that reuses an id already seen earlier in the list.
@@ -262,10 +231,7 @@ def first_change_id_boundary(
     if not rows:
         return None, "no Change-Id issues"
     sha_to_idx = {row.sha: i for i, row in enumerate(rows)}
-    issues = classify_issues(rows, strict=strict)
-    for issue in issues:
-        if issue.severity != IssueSeverity.ERROR:
-            continue
+    for issue in classify_issues(rows):
         idx = sha_to_idx.get(issue.sha)
         if idx is not None:
             return idx, issue.detail

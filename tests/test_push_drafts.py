@@ -17,11 +17,7 @@ from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_rang
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import at_older_patchsets, build_details_by_change_id, web_edit
 from tests.conftest import run_cli
-
-
-class _Tty:
-    def isatty(self) -> bool:
-        return True
+from tests.helpers import Tty
 
 
 def _pushed(stack_repo: Path, *, updated: bool = True) -> tuple[ChangeStore, list[Commit], list[str]]:
@@ -79,7 +75,7 @@ def test_prompt_offers_to_publish_the_drafts(
         prompts.append(prompt)
         return answer
 
-    monkeypatch.setattr(sys, "stdin", _Tty())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr("builtins.input", _input)
     code, out, _err, refspec = _run_push(stack_repo, monkeypatch, [], store)
     assert code == ExitCode.OK
@@ -104,7 +100,7 @@ def test_guard_never_offers_to_publish(stack_repo: Path, monkeypatch: pytest.Mon
     _with_draft(store, keys[0])
     monkeypatch.setenv("GER_NO_PUBLISH", "1")
     prompts: list[str] = []
-    monkeypatch.setattr(sys, "stdin", _Tty())
+    monkeypatch.setattr(sys, "stdin", Tty())
 
     def _input(prompt: str = "") -> str:
         prompts.append(prompt)
@@ -130,7 +126,7 @@ def _answering(monkeypatch: pytest.MonkeyPatch, answer: str) -> list[str]:
         prompts.append(prompt)
         return answer
 
-    monkeypatch.setattr(sys, "stdin", _Tty())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr("builtins.input", _input)
     return prompts
 
@@ -232,7 +228,7 @@ def test_drafts_on_an_outdated_change_are_named(stack_repo: Path, monkeypatch: p
         prompts.append(prompt)
         return ""
 
-    monkeypatch.setattr(sys, "stdin", _Tty())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr("builtins.input", _input)
     code, out, _err, refspec = _run_push(stack_repo, monkeypatch, ["--force"], store)
     assert code == ExitCode.OK
@@ -244,7 +240,7 @@ def test_drafts_on_an_outdated_change_are_named(stack_repo: Path, monkeypatch: p
 
 def _line_answers(monkeypatch: pytest.MonkeyPatch, answer: str | None) -> list[dict[str, object]]:
     """Make the confirmation the push options line; *answer* is what is typed, ``None`` takes the starting line."""
-    monkeypatch.setattr(sys, "stdin", _Tty())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.options_line_available", lambda: True)
     monkeypatch.setattr("builtins.input", lambda *_a: pytest.fail("drafts use the push options line too"))
     calls: list[dict[str, object]] = []
@@ -253,7 +249,7 @@ def _line_answers(monkeypatch: pytest.MonkeyPatch, answer: str | None) -> list[d
         calls.append(kw)
         return parse_push_options_line(str(kw["suffix"]) if answer is None else answer)
 
-    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line", _prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options", _prompt)
     return calls
 
 

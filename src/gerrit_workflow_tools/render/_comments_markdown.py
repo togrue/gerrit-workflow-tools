@@ -77,7 +77,7 @@ def _fix_suggestions_markdown(edits: tuple[SuggestedEdit, ...]) -> list[str]:
     return [line for fix in fixes_markdown(edits) for line in (">", *(f"> {text}".rstrip() for text in fix))]
 
 
-def format_unresolved_section_markdown(  # noqa: C901
+def format_unresolved_section_markdown(
     chains: list[CommentChain],
     gerrit_url: str | None,
     *,
@@ -93,23 +93,12 @@ def format_unresolved_section_markdown(  # noqa: C901
             heading = "### Comments"
         return [heading, "", empty_comments_message(comments)]
 
-    unresolved = [chain for chain in chains if not chain.resolved]
-    resolved = [chain for chain in chains if chain.resolved]
     out: list[str] = []
-    if unresolved:
-        out.append("### Unresolved comments")
-        out.append("")
-        for i, chain in enumerate(unresolved):
-            out.extend(format_comment_chain_markdown(chain, gerrit_url, level=4))
-            if i < len(unresolved) - 1:
-                out.append("")
-    if resolved:
-        if out:
-            out.append("")
-        out.append("### Resolved comments")
-        out.append("")
-        for i, chain in enumerate(resolved):
-            out.extend(format_comment_chain_markdown(chain, gerrit_url, level=4))
-            if i < len(resolved) - 1:
-                out.append("")
+    for heading, resolved in (("### Unresolved comments", False), ("### Resolved comments", True)):
+        group = [chain for chain in chains if chain.resolved == resolved]
+        if not group:
+            continue
+        out += ["", heading, ""] if out else [heading, ""]
+        for i, chain in enumerate(group):
+            out += ([""] if i else []) + format_comment_chain_markdown(chain, gerrit_url, level=4)
     return out

@@ -8,7 +8,6 @@ import json
 import sys
 import threading
 import time
-import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -26,6 +25,7 @@ from gerrit_workflow_tools.server.api import GerApi
 from gerrit_workflow_tools.server.httpd import GerHttpServer
 from tests.change_store import ChangeStore
 from tests.event_fakes import HOLD, End, Pushed, ScriptedEventSource
+from tests.helpers import http_json, serving
 from tests.test_serve import V1, WEB, _gerrit, _get
 
 
@@ -151,23 +151,12 @@ def test_off_and_no_host_are_off_with_a_reason(tmp_path: Path) -> None:
 @pytest.fixture
 def served(stack_repo: Path) -> Iterator[GerHttpServer]:
     store, _keys, _rows = _gerrit(stack_repo)
-    server = GerHttpServer(GerApi(stack_repo, gerrit=store), token="t0ken")
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    yield server
-    server.api.activity.close()
-    server.shutdown()
-    server.server_close()
-    thread.join(timeout=5)
+    with serving(GerHttpServer(GerApi(stack_repo, gerrit=store), token="t0ken")) as server:
+        yield server
 
 
 def _http(server: GerHttpServer, path: str, token: str = "t0ken") -> tuple[int, dict[str, Any]]:
-    request = urllib.request.Request(server.url + path, headers={"Authorization": f"Bearer {token}"})
-    try:
-        with urllib.request.urlopen(request, timeout=10) as response:
-            return response.status, json.loads(response.read())
-    except urllib.error.HTTPError as error:
-        return error.code, json.loads(error.read())
+    return http_json(server, path, token=token)
 
 
 def test_activity_long_polls_without_holding_up_other_requests(served: GerHttpServer) -> None:

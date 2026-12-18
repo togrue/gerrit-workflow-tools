@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar, copy_context
 from dataclasses import dataclass, field
 from typing import Any, ParamSpec, TypeVar
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qsl, urlparse
 
 
 _ENABLED = False
@@ -163,25 +163,17 @@ def call_trace_json(entries: Sequence[CallTraceEntry], *, limit: int = TRACE_CAL
     return {**totals, "calls": calls, "calls_left_out": len(entries) - len(calls)}
 
 
-def gerrit_request_label(
-    method: str,
-    path: str,
-    *,
-    params: dict[str, str] | list[tuple[str, str]] | None,
-) -> str:
+def gerrit_request_label(method: str, path: str, *, params: list[tuple[str, str]]) -> str:
     """Compact label for a Gerrit REST request."""
 
     base = f"{method} {path}"
-    if not params:
-        return base
-    items = list(params.items()) if isinstance(params, dict) else list(params)
-    q_vals = [value for key, value in items if key == "q"]
+    q_vals = [value for key, value in params if key == "q"]
     if not q_vals:
         return base
     query = q_vals[0]
     ref_count = query.count(" OR ") + 1
-    n_vals = [value for key, value in items if key == "n"]
-    opt_vals = [value for key, value in items if key == "o"]
+    n_vals = [value for key, value in params if key == "n"]
+    opt_vals = [value for key, value in params if key == "o"]
     suffix = f" ({ref_count} refs)"
     if n_vals:
         suffix += f" n={n_vals[0]}"
@@ -194,16 +186,8 @@ def gerrit_request_label_from_url(method: str, url: str) -> str:
     """Compact label derived from a fully built Gerrit URL."""
 
     parsed = urlparse(url)
-    path = parsed.path
-    prefix = "/a/"
-    if path.startswith(prefix):
-        path = path[len(prefix) :]
-    query = parse_qs(parsed.query, keep_blank_values=True)
-    params: list[tuple[str, str]] = []
-    for key, values in query.items():
-        for value in values:
-            params.append((key, value))
-    return gerrit_request_label(method, path, params=params)
+    params = parse_qsl(parsed.query, keep_blank_values=True)
+    return gerrit_request_label(method, parsed.path.removeprefix("/a/"), params=params)
 
 
 def run_traced(trace_file: str, argv: Sequence[str], run: Callable[[], int]) -> int:
@@ -240,10 +224,15 @@ def _aggregate_label(kind: str, label: str) -> str:
     return _CHANGE_PATH_RE.sub(r"\1 changes/{change}/", label)
 
 
+def _entries(collected: Sequence[CallTraceEntry] | None) -> list[CallTraceEntry]:
+    """*collected*, else what ``--debug-log`` recorded."""
+    return list(collected) if collected is not None else [CallTraceEntry(*record) for record in _records]
+
+
 def format_call_trace_summary(collected: Sequence[CallTraceEntry] | None = None) -> str:
     """A human-readable timing report of *collected*, else of what ``--debug-log`` recorded; ``""`` when empty."""
 
-    entries = list(collected) if collected is not None else [CallTraceEntry(*record) for record in _records]
+    entries = _entries(collected)
     if not entries:
         return ""
     total = sum(entry.seconds for entry in entries)
@@ -268,7 +257,7 @@ def format_call_trace_summary(collected: Sequence[CallTraceEntry] | None = None)
 def call_totals(collected: Sequence[CallTraceEntry] | None = None) -> dict[str, tuple[int, float]]:
     """Calls of *collected*, else traced so far, by kind (``git``, ``gerrit``): how many and how long in all."""
 
-    entries = list(collected) if collected is not None else [CallTraceEntry(*record) for record in _records]
+    entries = _entries(collected)
     totals: dict[str, tuple[int, float]] = {}
     for kind, seconds in ((entry.kind, entry.seconds) for entry in entries):
         count, spent = totals.get(kind, (0, 0.0))

@@ -235,7 +235,6 @@ def resolve_push_reviewers(
         branch=branch,
         commits=rows,
         settings=settings,
-        web_base=settings.gerrit_web_url,
     )
     if scripted is not None:
         return scripted

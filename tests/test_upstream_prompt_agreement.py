@@ -24,11 +24,7 @@ from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.git.run import git
 from tests.change_store import ChangeStore
 from tests.conftest import run_cli
-
-
-class _StdinTTY:
-    def isatty(self) -> bool:
-        return True
+from tests.helpers import Tty
 
 
 _NEEDS_UPSTREAM: list[tuple[str, Callable[..., int], list[str]]] = [
@@ -44,7 +40,7 @@ _NEEDS_UPSTREAM: list[tuple[str, Callable[..., int], list[str]]] = [
 def _without_upstream(repo: Path, monkeypatch: pytest.MonkeyPatch, answer: str | None) -> list[str]:
     """Unset ``feature``'s upstream, fake a terminal, and answer the upstream prompt with *answer*."""
     git("branch", "--unset-upstream", "feature", cwd=repo)
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr("gerrit_workflow_tools.cli.upstream_interactive.prompt_toolkit_can_run", lambda: True)
     asked: list[str] = []
 

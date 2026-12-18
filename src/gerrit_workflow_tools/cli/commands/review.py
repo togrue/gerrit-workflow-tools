@@ -150,7 +150,7 @@ def _check_args(p: argparse.ArgumentParser, args: argparse.Namespace) -> None:  
 def _mode(args: argparse.Namespace, cwd: Path, settings: Settings) -> ReviewMode:
     """The checkout mode: the flag, ``ger.reviewCheckout``, or ask once and remember."""
     if args.mode is not None:
-        return args.mode  # type: ignore[no-any-return]
+        return args.mode
     if settings.review_checkout is not None:
         return settings.review_checkout  # type: ignore[return-value]
     if not may_prompt(args):

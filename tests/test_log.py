@@ -42,10 +42,6 @@ from tests.conftest import json_stdout, run_cli
 from tests.helpers import force_zero_change_trust_window, in_branch_history, write_rebase_head
 
 
-def _configure_repo(repo: Path) -> None:
-    git("config", "ger.webUrl", "https://g.example", cwd=repo)
-
-
 def test_log_help(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     code, out, _err = run_cli(stack_repo, log_main, ["--help"], monkeypatch, catch_sys_exit=True)
     assert code == 0
@@ -57,16 +53,6 @@ def test_log_help(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "--hyperlinks" in out
     assert "--verbose" in out or "-v" in out
     assert "--follow-merges" in out
-
-
-def test_log_url_flag_exits_zero(
-    web_stack_repo: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    rows = stack_rows_mb_to_head(web_stack_repo)
-    details = build_details_by_change_id(rows)
-    code, _out, err = run_cli(web_stack_repo, log_main, ["--url"], monkeypatch, gerrit=ChangeStore(details))
-    assert code in (0, 1), (code, err)
 
 
 def test_log_default_text_contains_commit_lines_and_summary(
@@ -197,77 +183,37 @@ def test_log_json_contract_required_keys_and_types(web_stack_repo: Path, monkeyp
         assert isinstance(item["comments_unresolved"], int)
 
 
-def test_determine_attention_no_reviewers_when_empty() -> None:
+_UNPUSHED = {"pushed": False, "patchset_status": PatchsetStatus.ABSENT, "verified": None, "code_review": None}
+_GREEN = {
+    "pushed": True,
+    "patchset_status": PatchsetStatus.ACTIVE,
+    "verified": 1,
+    "code_review": 2,
+    "submittable": True,
+}
+
+
+@pytest.mark.parametrize(
+    ("change_id", "fields", "expected"),
+    [
+        (None, _UNPUSHED, ["missing-change-id"]),
+        ("I" + "a" * 40, _UNPUSHED, ["not-pushed"]),
+        ("I" + "a" * 40, {**_GREEN, "reviewers": []}, ["no-reviewers"]),
+        ("I" + "a" * 40, {**_GREEN, "reviewers": [ReviewerAccount(slug="alice")]}, []),
+    ],
+    ids=["missing-change-id", "not-pushed", "no-reviewers", "reviewer-assigned"],
+)
+def test_determine_attention(change_id: str | None, fields: dict[str, Any], expected: list[str]) -> None:
     commit = LogCommit(
         sha="a" * 40,
         short_sha="abc1234",
         summary="subj",
-        change_id="I" + "a" * 40,
-        pushed=True,
+        change_id=change_id,
         abandoned=False,
-        patchset_status=PatchsetStatus.ACTIVE,
-        verified=1,
-        code_review=2,
         comments_unresolved=0,
-        submittable=True,
-        reviewers=[],
+        **fields,
     )
-    reasons = determine_attention(commit, chain_blocked=False)
-    assert "no-reviewers" in reasons
-
-
-def test_determine_attention_missing_change_id() -> None:
-    commit = LogCommit(
-        sha="a" * 40,
-        short_sha="abc1234",
-        summary="subj",
-        change_id=None,
-        pushed=False,
-        abandoned=False,
-        patchset_status=PatchsetStatus.ABSENT,
-        verified=None,
-        code_review=None,
-        comments_unresolved=0,
-    )
-    reasons = determine_attention(commit, chain_blocked=False)
-    assert reasons == ["missing-change-id"]
-
-
-def test_determine_attention_not_pushed_when_change_id_present() -> None:
-    commit = LogCommit(
-        sha="a" * 40,
-        short_sha="abc1234",
-        summary="subj",
-        change_id="I" + "a" * 40,
-        pushed=False,
-        abandoned=False,
-        patchset_status=PatchsetStatus.ABSENT,
-        verified=None,
-        code_review=None,
-        comments_unresolved=0,
-    )
-    reasons = determine_attention(commit, chain_blocked=False)
-    assert reasons == ["not-pushed"]
-    assert "missing-change-id" not in reasons
-
-
-def test_determine_attention_no_reviewers_absent_when_assigned() -> None:
-    commit = LogCommit(
-        sha="a" * 40,
-        short_sha="abc1234",
-        summary="subj",
-        change_id="I" + "a" * 40,
-        pushed=True,
-        abandoned=False,
-        patchset_status=PatchsetStatus.ACTIVE,
-        verified=1,
-        code_review=2,
-        comments_unresolved=0,
-        submittable=True,
-        reviewers=[ReviewerAccount(slug="alice")],
-    )
-    reasons = determine_attention(commit, chain_blocked=False)
-    assert "no-reviewers" not in reasons
+    assert determine_attention(commit, chain_blocked=False) == expected
 
 
 def test_log_no_reviewers_shown_in_attention(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -330,11 +276,14 @@ def test_log_missing_gerrit_url(stack_repo: Path, monkeypatch: pytest.MonkeyPatc
     assert "error" in err.lower()
 
 
-def test_log_show_change_id_on_continuation_line(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("flag", ["--show-change-id", "-vv"])
+def test_log_shows_change_id_on_continuation_line(
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch, flag: str
+) -> None:
     rows = stack_rows_mb_to_head(web_stack_repo)
     details = build_details_by_change_id(rows)
     code, out, err = run_cli(
-        web_stack_repo, log_main, ["--show-change-id", "--color=never"], monkeypatch, gerrit=ChangeStore(details)
+        web_stack_repo, log_main, [flag, "--color=never"], monkeypatch, gerrit=ChangeStore(details)
     )
     assert code == 0, err
     cid = rows[0].change_id
@@ -357,20 +306,6 @@ def test_log_no_show_change_id_overrides_the_config(web_stack_repo: Path, monkey
     )
     assert code == 0, err
     assert "Change-Id:" not in out
-
-
-def test_log_verbose_twice_shows_change_id(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    rows = stack_rows_mb_to_head(web_stack_repo)
-    details = build_details_by_change_id(rows)
-    code, out, err = run_cli(
-        web_stack_repo, log_main, ["-vv", "--color=never"], monkeypatch, gerrit=ChangeStore(details)
-    )
-    assert code == 0, err
-    cid = rows[0].change_id
-    assert cid
-    assert f"Change-Id: {cid}" in out
-    for line in _primary_log_lines(out):
-        assert cid not in line
 
 
 def test_log_verbose_shows_only_failing_checks_at_v(
@@ -478,7 +413,7 @@ def test_log_abandoned_strikes_summary(web_stack_repo: Path, monkeypatch: pytest
 
 
 def test_log_file_redirect_encodes_unicode(
-    stack_repo: Path,
+    web_stack_repo: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -489,15 +424,14 @@ def test_log_file_redirect_encodes_unicode(
     import io
     import sys
 
-    _configure_repo(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     overrides: list[dict] = [{}] * len(rows)
     overrides[-1] = {"status": "ABANDONED"}
     details = build_details_by_change_id(rows, per_index_overrides=overrides)
 
     out_path = tmp_path / "output-file.txt"
     err_buf = io.StringIO()
-    monkeypatch.chdir(stack_repo)
+    monkeypatch.chdir(web_stack_repo)
     monkeypatch.setattr(sys, "stderr", err_buf)
     with out_path.open("w", encoding="cp1252", errors="strict", newline="\n") as out_f:
         monkeypatch.setattr(sys, "stdout", out_f)
@@ -509,11 +443,17 @@ def test_log_file_redirect_encodes_unicode(
     assert rows[-1].subject in text
 
 
-def test_log_config_default_show_url(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    git("config", "ger.logShowUrl", "true", cwd=web_stack_repo)
+@pytest.mark.parametrize(("show_url", "argv"), [(None, ["--url"]), ("true", [])], ids=["flag", "config"])
+def test_log_shows_urls_by_flag_or_config(
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch, show_url: str | None, argv: list[str]
+) -> None:
+    if show_url:
+        git("config", "ger.logShowUrl", show_url, cwd=web_stack_repo)
     rows = stack_rows_mb_to_head(web_stack_repo)
     details = build_details_by_change_id(rows)
-    code, out, err = run_cli(web_stack_repo, log_main, ["--color=never"], monkeypatch, gerrit=ChangeStore(details))
+    code, out, err = run_cli(
+        web_stack_repo, log_main, ["--color=never", *argv], monkeypatch, gerrit=ChangeStore(details)
+    )
     assert code == 0, err
     assert "g.example" in out or "/+/" in out
 
@@ -576,8 +516,6 @@ def test_log_hyperlinks_verbose_uses_label(web_stack_repo: Path, monkeypatch: py
 
 def _install_log_git_mocks(
     monkeypatch: pytest.MonkeyPatch,
-    *,
-    head_branch: str,
 ) -> tuple[list[tuple[tuple[str, ...], Path]], list[tuple[tuple[str, ...], Path, bool]]]:
     git_out_calls: list[tuple[tuple[str, ...], Path]] = []
     git_calls: list[tuple[tuple[str, ...], Path, bool]] = []
@@ -603,93 +541,31 @@ def _install_log_git_mocks(
     return git_out_calls, git_calls
 
 
-def test_log_rev_range_default_branch_uses_branch_upstream_range(monkeypatch: pytest.MonkeyPatch) -> None:
-    cwd = Path("mock-repo")
-    git_out_calls, git_calls = _install_log_git_mocks(monkeypatch, head_branch="feat/x")
-
-    rev_range = resolve_rev_range(None, branch="feat/x")
-    assert rev_range == "feat/x@{upstream}..feat/x"
-
-    commit_data = commits_in_range(cwd, rev_range, first_parent=True)
-    assert commit_data == []
-
-    assert git_out_calls == []
-    assert [args for args, _cwd, _check in git_calls] == [
-        (
-            "log",
-            "--reverse",
-            "--first-parent",
-            "feat/x@{upstream}..feat/x",
-            "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e",
-        )
-    ]
-
-
-def test_log_rev_range_default_detached_head_uses_head_range(monkeypatch: pytest.MonkeyPatch) -> None:
-    cwd = Path("mock-repo")
-    git_out_calls, git_calls = _install_log_git_mocks(monkeypatch, head_branch="HEAD")
-
-    rev_range = resolve_rev_range(None, branch="HEAD")
-    assert rev_range == "@{upstream}..HEAD"
-
-    commit_data = commits_in_range(cwd, rev_range, first_parent=True)
-    assert commit_data == []
-
-    assert git_out_calls == []
-    assert [args for args, _cwd, _check in git_calls] == [
-        ("log", "--reverse", "--first-parent", "@{upstream}..HEAD", "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e")
-    ]
-
-
-def test_log_rev_range_single_branch_expands_to_branch_upstream_range(monkeypatch: pytest.MonkeyPatch) -> None:
-    cwd = Path("mock-repo")
-    git_out_calls, git_calls = _install_log_git_mocks(monkeypatch, head_branch="unused")
-
-    rev_range = resolve_rev_range("bak", branch="unused")
-    assert rev_range == "bak@{upstream}..bak"
-
-    commit_data = commits_in_range(cwd, rev_range, first_parent=True)
-    assert commit_data == []
-
-    assert git_out_calls == []
-    assert [args for args, _cwd, _check in git_calls] == [
-        ("log", "--reverse", "--first-parent", "bak@{upstream}..bak", "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e")
-    ]
-
-
-@pytest.mark.parametrize("arg_rev_range", ["a..b", "a...b"])
-def test_log_rev_range_explicit_ranges_are_forwarded_verbatim(
-    monkeypatch: pytest.MonkeyPatch,
-    arg_rev_range: str,
+@pytest.mark.parametrize(
+    ("arg", "branch", "first_parent", "rev_range"),
+    [
+        (None, "feat/x", True, "feat/x@{upstream}..feat/x"),
+        (None, "HEAD", True, "@{upstream}..HEAD"),
+        ("bak", "unused", True, "bak@{upstream}..bak"),
+        ("a..b", "unused", True, "a..b"),
+        ("a...b", "unused", True, "a...b"),
+        ("a..b", "unused", False, "a..b"),
+    ],
+    ids=["default-branch", "detached-head", "single-branch", "two-dot", "three-dot", "follow-merges"],
+)
+def test_log_rev_range_reaches_git_log(
+    monkeypatch: pytest.MonkeyPatch, arg: str | None, branch: str, first_parent: bool, rev_range: str
 ) -> None:
-    cwd = Path("mock-repo")
-    git_out_calls, git_calls = _install_log_git_mocks(monkeypatch, head_branch="unused")
+    """The range ``ger log`` resolves is what ``git log`` gets; ``--follow-merges`` drops ``--first-parent``."""
+    git_out_calls, git_calls = _install_log_git_mocks(monkeypatch)
 
-    rev_range = resolve_rev_range(arg_rev_range, branch="unused")
-    assert rev_range == arg_rev_range
-
-    commit_data = commits_in_range(cwd, rev_range, first_parent=True)
-    assert commit_data == []
+    assert resolve_rev_range(arg, branch=branch) == rev_range
+    assert commits_in_range(Path("mock-repo"), rev_range, first_parent=first_parent) == []
 
     assert git_out_calls == []
+    first_parent_flag = ["--first-parent"] if first_parent else []
     assert [args for args, _cwd, _check in git_calls] == [
-        ("log", "--reverse", "--first-parent", arg_rev_range, "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e")
-    ]
-
-
-def test_log_rev_range_follow_merges_omits_first_parent(monkeypatch: pytest.MonkeyPatch) -> None:
-    cwd = Path("mock-repo")
-    git_out_calls, git_calls = _install_log_git_mocks(monkeypatch, head_branch="unused")
-    _ = git_out_calls
-
-    rev_range = resolve_rev_range("a..b", branch="unused")
-    assert rev_range == "a..b"
-
-    commit_data = commits_in_range(cwd, rev_range, first_parent=False)
-    assert commit_data == []
-
-    assert [args for args, _cwd, _check in git_calls] == [
-        ("log", "--reverse", "a..b", "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e")
+        ("log", "--reverse", *first_parent_flag, rev_range, "--format=%H%x1e%h%x1e%T%x1e%P%x1e%s%x1e%B%x1e")
     ]
 
 
@@ -737,12 +613,13 @@ def test_load_commits_in_range_follow_merges_includes_side_branch(merged_side_br
     assert sum(1 for s in subjects if "side commit" in s) == 2
 
 
-def test_log_same_change_id_on_main_and_dev_shows_main_only(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_log_same_change_id_on_main_and_dev_shows_main_only(
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Triplet-scoped overlay: main stack sees the main change, not the dev duplicate."""
     from tests.cli_gerrit_mocks import change_info_for_sha
 
-    _configure_repo(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     assert rows
     target_row = rows[0]
     cid = target_row.change_id
@@ -766,7 +643,7 @@ def test_log_same_change_id_on_main_and_dev_shows_main_only(stack_repo: Path, mo
         str(main_detail["id"]): main_detail,
         str(dev_detail["id"]): dev_detail,
     }
-    code, out, err = run_cli(stack_repo, log_main, ["--json"], monkeypatch, gerrit=ChangeStore(details))
+    code, out, err = run_cli(web_stack_repo, log_main, ["--json"], monkeypatch, gerrit=ChangeStore(details))
     assert code in (0, 1), err
     data = json_stdout(out)
     matched = [item for item in data["commits"] if item.get("change_id") == cid]
@@ -961,12 +838,11 @@ def test_log_verbose_lists_reviewers_and_ccs(web_stack_repo: Path, monkeypatch: 
     ]
 
 
-def _ai_stack(stack_repo: Path) -> ChangeStore:
+def _ai_stack(web_stack_repo: Path) -> ChangeStore:
     """The four stack commits on Gerrit (ready, CI failed, comments, local code newer), then two never pushed."""
-    _configure_repo(stack_repo)
-    git("commit", "--allow-empty", "-m", "Wip: cache\n\nChange-Id: I" + "5" * 40, cwd=stack_repo)
-    git("commit", "--allow-empty", "-m", "No footer here", cwd=stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    git("commit", "--allow-empty", "-m", "Wip: cache\n\nChange-Id: I" + "5" * 40, cwd=web_stack_repo)
+    git("commit", "--allow-empty", "-m", "No footer here", cwd=web_stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     overrides: list[dict[str, Any]] = [
         {},
         {"verified": -1, "cr": 0, "submittable": False},
@@ -974,8 +850,10 @@ def _ai_stack(stack_repo: Path) -> ChangeStore:
         {"cr": 0, "submittable": False},
     ]
     details = build_details_by_change_id(rows[:4], per_index_overrides=overrides)
-    older = git_out("commit-tree", f"{rows[3].sha}^{{tree}}", "-p", f"{rows[3].sha}^^", "-m", "pushed", cwd=stack_repo)
-    in_branch_history(stack_repo, older)  # pushed from here, then rebased: newer, not diverged
+    older = git_out(
+        "commit-tree", f"{rows[3].sha}^{{tree}}", "-p", f"{rows[3].sha}^^", "-m", "pushed", cwd=web_stack_repo
+    )
+    in_branch_history(web_stack_repo, older)  # pushed from here, then rebased: newer, not diverged
     newer = details[f"testproj~main~{rows[3].change_id}"]
     newer["current_revision"], newer["revisions"] = older, {older: {"_number": 1}}
     checks = {f"testproj~main~{rows[1].change_id}": [{"state": "FAILED", "checker_name": "unit-tests"}]}

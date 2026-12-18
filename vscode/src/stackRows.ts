@@ -3,7 +3,7 @@
 // it, the end-to-end suite prints it. Pure: no `vscode`, no I/O.
 
 import { CodeChange, CommitStatus, MoveConflict, Overview, Rebase, RebaseAction, Reviewer, Stack, StackCommit, UpstreamChoice, UpstreamStop } from "./api";
-import { blockedMove, reasonWords, sentence, wouldConflict } from "./format";
+import { blockedMove, plural, reasonWords, sentence, signed, wouldConflict } from "./format";
 import { Waiting } from "./state";
 
 /** How a commit relates to what Gerrit has: its icon and its colour. */
@@ -70,10 +70,6 @@ export interface Badge {
   stale: boolean;
 }
 
-function signed(value: number): string {
-  return `${value > 0 ? "+" : ""}${value}`;
-}
-
 /** `Reviewers: alice, bob (cc: carol)`, or "" when nobody is on the change (or the source does not say). */
 export function reviewerWords(reviewers: readonly Reviewer[] | undefined): string {
   const named = (cc: boolean) => (reviewers ?? []).filter((r) => r.cc === cc).map((r) => r.name).join(", ");
@@ -110,7 +106,7 @@ export function badges(commit: Voted): (Badge | null)[] {
           icon: "comment-unresolved",
           tone: "warn",
           text: String(count),
-          title: `${count} unresolved comment${count === 1 ? "" : "s"}`,
+          title: plural(count, "unresolved comment"),
           stale: false,
         }
       : null,
@@ -374,7 +370,7 @@ export function upstreamRow(stack: Stack): StackInfo | undefined {
   const preview = what ? `Rebasing onto it, ${what}: ${stops}.` : up.preview ? "Every commit applies on it as it is now." : upstreamUnknown(up.reason);
   const command = `ger ${up.argv.join(" ")}`;
   return {
-    text: `${up.name} has ${up.behind} new commit${up.behind === 1 ? "" : "s"}`,
+    text: `${up.name} has ${plural(up.behind, "new commit")}`,
     detail: what ?? (up.preview && stack.commits.length ? UPSTREAM_WORDS.clean : undefined),
     icon: what ? "warning" : "arrow-down",
     tone: what ? "warn" : "plain",

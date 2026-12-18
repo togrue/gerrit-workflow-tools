@@ -289,6 +289,11 @@ class _ChangeIds:
         print(f"{said[0].upper()}{said[1:]}: your commits are as before.")
         return f"; {said}"
 
+    def not_sent(self, outcome: str) -> None:
+        """Take the Change-Ids back, then record *outcome* as the push's **step outcome**, naming HEAD as left."""
+        note = self.take_back()
+        record_outcome(self.cwd, "push", f"{outcome}{note}", ok=False)
+
 
 def _confirm_and_push(  # noqa: PLR0913
     run: RunContext,
@@ -304,16 +309,14 @@ def _confirm_and_push(  # noqa: PLR0913
     first_parent = not args.follow_merges
     if isinstance(prepared, PushRefusal):
         print_refusal(cwd, branch, prepared, first_parent=first_parent, settings=settings)
-        note = added.take_back()  # first: the outcome names HEAD as it is left
-        record_outcome(cwd, "push", f"refused: {prepared.message.removeprefix('error: ')}{note}", ok=False)
+        added.not_sent(f"refused: {prepared.message.removeprefix('error: ')}")
         return int(ExitCode.REFUSED)
     for warning in prepared.warnings:
         print(warning, file=sys.stderr)
     asked = prompt_initial_options(cwd, prepared, args, settings=settings) if args.i else prepared
     if asked is None:
         print("Push cancelled.", file=sys.stderr)
-        note = added.take_back()  # first: the outcome names HEAD as it is left
-        record_outcome(cwd, "push", f"push cancelled: nothing sent{note}", ok=False)
+        added.not_sent("push cancelled: nothing sent")
         return int(ExitCode.OK)
     plan = asked
     highlighter = branch_summary_highlighter(cwd, plan.branch, first_parent=first_parent, settings=settings)
@@ -324,8 +327,7 @@ def _confirm_and_push(  # noqa: PLR0913
     confirmed = confirm_gerrit_push(run, plan, args, summary_highlighter=highlighter)
     if isinstance(confirmed, int):
         if not args.dry_run:
-            note = added.take_back()  # first: the outcome names HEAD as it is left
-            record_outcome(cwd, "push", f"push cancelled: nothing sent{note}", ok=False)
+            added.not_sent("push cancelled: nothing sent")
         return confirmed
     added.sent = True
     code = finish_and_record(cwd, execute(run, confirmed), confirmed)

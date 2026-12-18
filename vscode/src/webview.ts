@@ -46,6 +46,9 @@ export abstract class WebView<Vm> implements vscode.WebviewViewProvider {
       // The page says when it can listen: what was rendered before that is rendered again.
       if (message?.type === "ready") {
         this.render();
+      } else if (message?.type === "command") {
+        // A button or a row that runs a command, with the arguments the row hands over.
+        void vscode.commands.executeCommand(message.command as string, ...((message.args as unknown[] | undefined) ?? []));
       } else if (typeof message?.type === "string") {
         void this.receive(message);
       }
@@ -58,8 +61,10 @@ export abstract class WebView<Vm> implements vscode.WebviewViewProvider {
 
   /** What the page draws. */
   abstract vm(): Vm;
-  /** Something the user did in the page. */
-  protected abstract receive(message: Message): unknown;
+  /** Something else the user did in the page than run a command. */
+  protected receive(_message: Message): unknown {
+    return undefined;
+  }
   /** The view's title and description, which VS Code draws outside the page. */
   protected decorate(_view: vscode.WebviewView): void {}
 

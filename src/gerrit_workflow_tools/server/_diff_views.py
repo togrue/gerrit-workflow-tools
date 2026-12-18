@@ -18,7 +18,6 @@ from gerrit_workflow_tools.core.git.commit_diff import COMMIT_MSG, EMPTY_TREE, f
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 from gerrit_workflow_tools.core.review.delta import last_reviewed_patch_set, load_review_delta
 from gerrit_workflow_tools.core.review.reviewed_files import ReviewedPathError, mark_reviewed, reviewed_files
-from gerrit_workflow_tools.core.show import resolve_show_targets
 from gerrit_workflow_tools.core.stack.change_id import split_change_id_footer
 from gerrit_workflow_tools.render.review_json import iso_utc
 from gerrit_workflow_tools.server._request import OBJECT_ID, BadRequest, Context, Request, safe_rev
@@ -77,10 +76,7 @@ def diff(ctx: Context, req: Request) -> dict[str, Any]:
         # A commit here, named by its id: a git rev, as resolving would find, and nothing about it
         # is Gerrit's. Its message and files show at once while Gerrit is away (Change view).
         return commit_files(ctx, rev, sha=sha, is_local=True)
-    branch = ctx.run.repo.working_branch
-    [target] = resolve_show_targets(
-        ctx.cwd, [rev], ctx.service.rest, settings=ctx.settings, branch=branch, changes=ctx.service.changes
-    )
+    [target] = ctx.show_targets([rev])
     return commit_files(ctx, rev, sha=target.row.sha, subject=target.row.subject, is_local=target.is_local_commit)
 
 

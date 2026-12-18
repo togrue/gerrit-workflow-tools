@@ -9,6 +9,7 @@ import shutil
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+from typing import TextIO
 
 
 ANSI_RESET = "\033[0m"
@@ -173,8 +174,16 @@ def _env_flag(env: Mapping[str, str], name: str) -> str:
     return env.get(name, "").strip().lower()
 
 
+def is_terminal(stream: TextIO) -> bool:
+    """Whether *stream* writes to a terminal: not for a pipe, a file, a closed stream or one without ``isatty``."""
+    try:
+        return bool(stream.isatty())
+    except (AttributeError, ValueError):
+        return False
+
+
 def _stdout_is_tty() -> bool:
-    return bool(getattr(sys.stdout, "isatty", lambda: False)())
+    return is_terminal(sys.stdout)
 
 
 def init_hyperlink_mode(*, hyperlinks: str = "auto") -> bool:

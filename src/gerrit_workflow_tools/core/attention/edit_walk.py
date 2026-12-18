@@ -22,23 +22,7 @@ from gerrit_workflow_tools.core.attention.reasons import (
     NoEditAttentionError,
     commit_needs_edit_attention,
     find_commit_by_change_id,
-    first_commit_needing_edit_attention,
 )
-
-
-# Re-export for CLI callers.
-__all__ = [
-    "CursorStatus",
-    "EditTarget",
-    "change_id_for_stack_sha",
-    "describe_cursor_status",
-    "load_edit_attention_stack",
-    "resolve_attention_query",
-    "resolve_edit_attention_commit",
-    "resolve_edit_target",
-    "resolve_first_edit_attention_sha",
-    "stack_log_commit",
-]
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.change_status import LogCommit
 from gerrit_workflow_tools.core.stack.local_stack import Commit, StackSnapshot, get_stack_snapshot
@@ -84,15 +68,6 @@ def load_edit_attention_stack(run: RunContext, *, rows: Sequence[Commit] | None 
     # A walk over unknown Gerrit state would report "nothing needs attention": not true, just unknown.
     stack_view.require_gerrit()
     return stack_view
-
-
-def resolve_first_edit_attention_sha(run: RunContext) -> str:
-    """Return full SHA of the oldest commit that needs edit attention."""
-    stack_view = load_edit_attention_stack(run)
-    target = first_commit_needing_edit_attention(stack_view.commits)
-    if target is None:
-        raise _nothing_to_edit(stack_view.commits)
-    return target.sha
 
 
 def resolve_edit_attention_commit(  # noqa: PLR0913

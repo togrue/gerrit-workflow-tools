@@ -122,7 +122,7 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
 
   let pausedLogged = false;
   const follower = new ShownCommitFollower(model, changeView);
-  const diffTabs = new DiffTabs(model, (line) => log.appendLine(line));
+  const diffTabs = new DiffTabs(model, logLine);
   model.onDidGetNewHeadline(async (headline) => {
     if (setting("notify", true) && (await ui().message("info", headline.text, {}, ["Open"])) === "Open") {
       await vscode.commands.executeCommand("ger.openHeadline");
@@ -136,10 +136,13 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
     }
     return OverviewView.target(arg, model) ?? stackView.target(arg as CommitArg) ?? changeView.target;
   };
-  const threadOf = (arg: unknown): CommentChain | undefined => {
-    const row = arg as ThreadArg | undefined;
-    return row?.kind === "thread" ? row.chain : undefined;
-  };
+  /** A command on the comment chain a row of the Change view stands for; nothing without one. */
+  const onChain =
+    (run: (chain: CommentChain) => unknown) =>
+    (arg: unknown): unknown => {
+      const row = arg as ThreadArg | undefined;
+      return row?.kind === "thread" ? run(row.chain) : undefined;
+    };
 
   /** `preserveFocus`: the keyboard stays where it is (walking the stack with the arrow keys). */
   const openChange = async (target: ChangeTarget | undefined, preserveFocus = false) => {
@@ -183,14 +186,12 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
     feedback(`Copied ${values.length === 1 ? `${noun} ${values[0].slice(0, 12)}…` : `${values.length} ${noun}s`}`);
   };
 
-  const setHold = async (arg: unknown, held: boolean) => {
-    const chain = threadOf(arg);
-    if (chain) {
+  const setHold = (held: boolean) =>
+    onChain(async (chain) => {
       await (await model.client()).hold(chain.root_id, held);
       feedback(held ? "Kept for you: the agent leaves this comment alone" : "Left to the agent");
       await changeView.open();
-    }
-  };
+    });
 
   const commands: Record<string, (...args: never[]) => unknown> = {
     "ger.refresh": async () => {
@@ -263,14 +264,8 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
     "ger.openLocation": (location: Location) => changeView.openLocation(location),
     "ger.nextComment": () => threads.step(1),
     "ger.prevComment": () => threads.step(-1),
-    "ger.reply": (arg: unknown) => {
-      const chain = threadOf(arg);
-      return chain ? threads.replyToChain(chain, false) : undefined;
-    },
-    "ger.replyDone": (arg: unknown) => {
-      const chain = threadOf(arg);
-      return chain ? threads.replyToChain(chain, true) : undefined;
-    },
+    "ger.reply": onChain((chain) => threads.replyToChain(chain, false)),
+    "ger.replyDone": onChain((chain) => threads.replyToChain(chain, true)),
     "ger.comment.saveDraft": (reply: vscode.CommentReply) => threads.saveNew(reply, "draft"),
     "ger.comment.saveLocalDraft": (reply: vscode.CommentReply) => threads.saveNew(reply, "local-draft"),
     "ger.comment.saveNote": (reply: vscode.CommentReply) => threads.saveNew(reply, "note"),
@@ -285,22 +280,16 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
     "ger.comment.discard": (comment: ThreadComment) => threads.discardInThread(comment),
     "ger.comment.escape": () => leaveCommentBox(),
     "ger.comment.close": () => closeComment(),
-    "ger.chain.edit": (arg: unknown) => {
-      const chain = threadOf(arg);
-      return chain ? threads.editChain(chain) : undefined;
-    },
-    "ger.chain.delete": (arg: unknown) => {
-      const chain = threadOf(arg);
-      return chain ? threads.discardChain(chain) : undefined;
-    },
+    "ger.chain.edit": onChain((chain) => threads.editChain(chain)),
+    "ger.chain.delete": onChain((chain) => threads.discardChain(chain)),
     "ger.thread.reply": (reply: vscode.CommentReply) => threads.replyInThread(reply),
     "ger.thread.cancel": (reply: vscode.CommentReply) => threads.cancelReply(reply),
     "ger.thread.markResolved": (thread: vscode.CommentThread) => threads.setResolved(thread, true),
     "ger.thread.markUnresolved": (thread: vscode.CommentThread) => threads.setResolved(thread, false),
     "ger.agentBrief": (arg: unknown) => handToAgent(model, targetOf(arg)),
     "ger.agentWalk": () => runAgent(model, undefined),
-    "ger.hold": (arg: unknown) => setHold(arg, true),
-    "ger.release": (arg: unknown) => setHold(arg, false),
+    "ger.hold": setHold(true),
+    "ger.release": setHold(false),
   };
   for (const [name, run] of Object.entries(commands)) {
     context.subscriptions.push(vscode.commands.registerCommand(name, run as (...args: unknown[]) => unknown));
@@ -312,7 +301,7 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
   };
 
   // Gerrit's event stream, when ger serve has one: a refresh on news, and only a slow poll.
-  const events = new EventFollower(model, () => void model.refresh({ background: true }), (line) => log.appendLine(line));
+  const events = new EventFollower(model, () => void model.refresh({ background: true }), logLine);
   const statusItem = statusBar(model, events, note);
   // Local git (a commit, a checkout, a rebase) is news Gerrit's events do not carry. Not news to notify about: you did it.
   const dirs = gitDirs(repo);
@@ -357,8 +346,4 @@ function start(context: vscode.ExtensionContext, log: vscode.OutputChannel, choi
   );
   void model.refresh();
   return { model, overviewView, stackView, changeView, threads, statusItem, events, diffTabs, useUi };
-}
-
-export function deactivate(): void {
-  // Disposing the model (a subscription) stops ger serve.
 }

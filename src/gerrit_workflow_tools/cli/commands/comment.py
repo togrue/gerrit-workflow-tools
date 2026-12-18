@@ -27,6 +27,7 @@ from gerrit_workflow_tools.core.comments.target import (
     target_for_commit,
 )
 from gerrit_workflow_tools.core.comments.write import (
+    ChangedComment,
     WrittenComment,
     default_state,
     discard_comment,
@@ -160,29 +161,10 @@ def _emit(payload: dict[str, object], text: str, *, as_json: bool) -> None:
         print(f"  {payload['url']}")
 
 
-def _discard(
-    cwd: Path, service: GerritService | None, target: CommentTarget, comment_id: str, *, as_json: bool
-) -> None:
-    """Delete your local comment, else your Gerrit draft, with *comment_id*; print what it said."""
-    gone = discard_comment(cwd, service, target, comment_id)
-    text = f'discarded {_LABELS[gone.state]} on {gone.where}: "{first_line(gone.message)}"'
-    _emit(changed_comment_json("discarded", gone), text, as_json=as_json)
-
-
-def _edit(  # noqa: PLR0913
-    cwd: Path,
-    service: GerritService | None,
-    target: CommentTarget,
-    comment_id: str,
-    message: str,
-    *,
-    resolved: bool,
-    as_json: bool,
-) -> None:
-    """Give your unpublished comment *comment_id* the text *message*; print what it says now."""
-    was = edit_comment(cwd, service, target, comment_id, message, unresolved=False if resolved else None)
-    text = f'updated {_LABELS[was.state]} on {was.where}: "{first_line(message)}"'
-    _emit(changed_comment_json("updated", was), text, as_json=as_json)
+def _emit_changed(action: str, changed: ChangedComment, message: str, *, as_json: bool) -> None:
+    """What ``--discard`` / ``--edit`` did (*action*) to your comment, quoting *message*: what it said, or says now."""
+    text = f'{action} {_LABELS[changed.state]} on {changed.where}: "{first_line(message)}"'
+    _emit(changed_comment_json(action, changed), text, as_json=as_json)
 
 
 def _service(run: RunContext, *, local_only: bool) -> GerritService | None:
@@ -226,10 +208,12 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
     service = _service(run, local_only=args.note or args.local or by_id is not None)
     target, away = _target(args, run, service)
     if args.discard is not None:
-        _discard(cwd, service, target, comment_id, as_json=args.json_)
+        gone = discard_comment(cwd, service, target, comment_id)
+        _emit_changed("discarded", gone, gone.message, as_json=args.json_)
         return int(ExitCode.OK)
     if args.edit is not None:
-        _edit(cwd, service, target, comment_id, message, resolved=args.resolved, as_json=args.json_)
+        was = edit_comment(cwd, service, target, comment_id, message, unresolved=False if args.resolved else None)
+        _emit_changed("updated", was, message, as_json=args.json_)
         return int(ExitCode.OK)
     location = _located(p, cwd, args.location or PATCHSET_LEVEL, target)
     written = write_comment(

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import threading
-import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -14,16 +13,14 @@ from gerrit_workflow_tools.server.api import GerApi
 from gerrit_workflow_tools.server.httpd import GerHttpServer
 from gerrit_workflow_tools.server.profile import MAX_LABEL, ServeProfile
 from tests.change_store import ChangeStore
+from tests.helpers import http_json, serving
 
 
 V1 = "/api/v1"
 
 
 def _get(server: GerHttpServer, path: str) -> int:
-    request = urllib.request.Request(server.url + path, headers={"Authorization": "Bearer t"})
-    with urllib.request.urlopen(request, timeout=10) as response:
-        response.read()
-        return int(response.status)
+    return http_json(server, path, token="t")[0]
 
 
 def _lines(path: Path) -> list[dict[str, Any]]:
@@ -35,15 +32,11 @@ def test_profile_writes_each_request_with_the_calls_it_made(stack_repo: Path, tm
     profile = ServeProfile(out)
     profile.start(stack_repo)
     server = GerHttpServer(GerApi(stack_repo, gerrit=ChangeStore({})), token="t", profile=profile)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
     try:
-        assert _get(server, f"{V1}/health?x=1") == 200
-        assert _get(server, f"{V1}/health") == 200
+        with serving(server):
+            assert _get(server, f"{V1}/health?x=1") == 200
+            assert _get(server, f"{V1}/health") == 200
     finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=5)
         profile.close()
 
     lines = _lines(out)
@@ -102,14 +95,10 @@ def test_a_job_the_request_starts_is_its_own_a_background_threads_call_is_not(
         return answer(*args)
 
     monkeypatch.setattr(api, "handle", handle)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
     try:
-        assert _get(server, f"{V1}/health") == 200
+        with serving(server):
+            assert _get(server, f"{V1}/health") == 200
     finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=5)
         profile.close()
 
     lines = _lines(out)
