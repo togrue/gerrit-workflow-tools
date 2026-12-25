@@ -489,7 +489,7 @@ _ger_vscode() {
 _ger() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
     if [ "${COMP_CWORD:-0}" -eq 1 ]; then
-        __gwt_flags "$cur" bash-completion cache change-id changeid checkout ci comment config edit fetch-api fix inbox log push rebase reply resolve restack review reword serve setup sha show stack vscode
+        __gwt_flags "$cur" bash-completion cache change-id changeid checkout ci comment config edit fetch-api fix inbox log push rebase reply resolve review reword serve setup sha show vscode
         return
     fi
     local sub="${COMP_WORDS[1]}"
@@ -507,7 +507,7 @@ _ger() {
         inbox) _ger_inbox ;;
         log) _ger_log ;;
         push) _ger_push ;;
-        rebase|restack|stack) _ger_rebase ;;
+        rebase) _ger_rebase ;;
         reply) _ger_reply ;;
         resolve) _ger_resolve ;;
         review) _ger_review ;;

@@ -28,7 +28,7 @@ Each command spec lists its **implementation module** (e.g. `cli/commands/log.py
 - **`GER_ASSUME_YES=1`** — answers every confirmation as `-y` does (`ger push`, `ger checkout`, `ger reply --publish`, `ger review --vote`), for agent sandboxes and scripts that have no terminal. It decides nothing a prompt would not ask: drafts still need `--publish-comments` to go out with a push, a diverged change still needs `--force`, and `GER_NO_PUBLISH` still blocks publishing.
 - **`GER_TRACE=<file>`** — appends one JSON line to `<file>` when a command returns: `{"kind": "cli", "t", "argv", "exit", "ms"}` and its git subprocesses and Gerrit requests, counted and timed, with the slowest of them (`call_trace.run_traced`; the shape of [`ger serve`'s trace header](spec/commands/serve.md#tracing-a-request)). Not for `ger serve`, which traces each request, nor `ger bash-completion`. A client that traces its own actions can write them to the same file, so a ger command it runs in a terminal is measured beside the action that started it. Git processes git starts itself (a rebase's) are not counted.
 - **`ger --version`** (`-V`) — prints `ger <version>` and exits `0`.
-- **Aliases** (not shown in `ger --help`): `changeid` → `change-id`; `restack` / `stack` → `rebase`.
+- **Alias** (not shown in `ger --help`): `changeid` → `change-id`.
 - **Per-command help:** `ger <command> --help` — options there override narrative spec if they differ (then fix the spec).
 
 ### Output formats

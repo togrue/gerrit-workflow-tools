@@ -45,7 +45,6 @@ def test_unknown_command_suggests_the_close_one(
     [
         ("log", "ger log"),
         ("inbox", "ger inbox"),
-        ("stack", "ger rebase"),
         ("changeid", "ger change-id"),
         ("reword", "ger reword"),
     ],
