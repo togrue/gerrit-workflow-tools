@@ -150,7 +150,7 @@ def _heading(section: InboxSection) -> str:
 
     *To review* says how many are your turn when some wait on their author for another round.
     """
-    chains = section.chains
+    chains = [*section.chains, *section.others]
     parts = [counted(len(chains), "chain")] if chains else []
     if section.waiting_on_author:
         parts.append(f"{len(section.waiting_on_you)} your turn")
@@ -173,6 +173,18 @@ def _review_hint(chain: ReviewChain) -> str:
     return f"next: ger review {change_label(chain.top.number)} --bottom, then --next"
 
 
+def _others_line(section: InboxSection) -> str:
+    """The chains :meth:`InboxSection.overview` left out, counted by what they wait for:
+    ``16 more waiting on others (--outgoing)``, ``4 more: 2 waiting on others, 1 submittable, 1 WIP (--outgoing)``."""
+    others, more = section.others, " more" if section.chains else ""
+    wip = sum(chain.work_in_progress for chain in others)
+    ready = sum(not c.work_in_progress and all(member.submittable for member in c.members) for c in others)
+    counts = ((len(others) - ready - wip, "waiting on others"), (ready, "submittable"), (wip, "WIP"))
+    parts = [(n, what) for n, what in counts if n]
+    said = f" {parts[0][1]}" if len(parts) == 1 else ": " + ", ".join(f"{n} {what}" for n, what in parts)
+    return color_text(f"{len(others)}{more}{said} (--outgoing)", ANSI_DIM)
+
+
 def _render_section(
     section: InboxSection, *, highlighter: SummaryHighlighter, show_url: bool, member_urls: bool
 ) -> None:
@@ -180,7 +192,7 @@ def _render_section(
     outgoing = section.name == OUTGOING
     print(_heading(section))
     if not chains:
-        print(color_text(_EMPTY[section.name], ANSI_DIM))
+        print(f"  {_others_line(section)}" if section.others else color_text(_EMPTY[section.name], ANSI_DIM))
         return
     rows = [_chain_cells(chain, outgoing=outgoing) for chain in chains]
     widths = [max(visible_len(row[i]) for row in rows) for i in range(len(rows[0]))]
@@ -195,6 +207,8 @@ def _render_section(
         )
         for line in lines:
             print(line)
+    if section.others:
+        print(f"\n  {_others_line(section)}")
     if not outgoing and (yours := section.waiting_on_you):
         print()
         say(_review_hint(max(yours, key=lambda chain: chain.unreviewed_age_seconds)), file=sys.stdout, dim=True)

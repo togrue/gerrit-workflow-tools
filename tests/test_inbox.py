@@ -597,6 +597,41 @@ def test_all_drops_the_project_filter(tmp_path: Path, monkeypatch: pytest.Monkey
     assert TO_REVIEW_QUERY not in store.queries()
 
 
+def _outgoing_store(*mine: dict[str, Any]) -> ChangeStore:
+    store = _store(*mine, stub=[])
+    store.stub_query(DEFAULT_OUTGOING_QUERY, list(mine))
+    return store
+
+
+def test_the_overview_lists_only_the_chains_that_need_you(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A bare `ger inbox` counts your other chains; `--outgoing`, `--ai` and `--json` list them all."""
+    failed = {**_mine(8, "p"), "subject": "failed one", "labels": {"Verified": {"value": -1, "all": [{"value": -1}]}}}
+    store = _outgoing_store(failed, _mine(9, "p"), _mine(10, "p"))
+
+    _code, out, _err = run_cli(tmp_path, inbox_main, ["--color=never"], monkeypatch, gerrit=store)
+    assert "━━ Outgoing  3 chains · 1 needs you" in out
+    assert "failed one" in out and "mine in p" not in out
+    assert out.endswith("\n\n  2 more waiting on others (--outgoing)\n")
+
+    for argv in (["--outgoing", "--color=never"], ["--ai"], ["--json"]):
+        _code, out, _err = run_cli(tmp_path, inbox_main, argv, monkeypatch, gerrit=store)
+        assert out.count("mine in p") >= 2 and "more waiting on others" not in out, argv
+
+
+def test_the_overview_says_what_the_other_chains_wait_for(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A change you can submit, or left as WIP, does not wait on others."""
+    submittable, wip = {**_mine(8, "p"), "submittable": True}, {**_mine(9, "p"), "work_in_progress": True}
+    store = _outgoing_store(submittable, wip, _mine(10, "p"))
+    _code, out, _err = run_cli(tmp_path, inbox_main, ["--color=never"], monkeypatch, gerrit=store)
+    assert out.endswith("0 need you\n  3: 1 waiting on others, 1 submittable, 1 WIP (--outgoing)\n")
+
+
+def test_the_overview_limit_caps_the_list_not_the_count(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    store = _outgoing_store(*[_mine(n, "p") for n in (8, 9, 10)])
+    _code, out, _err = run_cli(tmp_path, inbox_main, ["--limit", "1", "--color=never"], monkeypatch, gerrit=store)
+    assert "3 waiting on others (--outgoing)" in out
+
+
 def test_to_review_alone_does_not_ask_for_outgoing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store = _store(stub=[])
     code, out, err = run_cli(tmp_path, inbox_main, ["--to-review", "--color=never"], monkeypatch, gerrit=store)

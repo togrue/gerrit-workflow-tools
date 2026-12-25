@@ -114,6 +114,8 @@ Within *to review*, the chains whose turn is yours come first, by **unreviewed a
 
 ## Output (text)
 
+**A bare `ger inbox` is the overview.** It lists *to review* in full and, of your own chains, those that need you: failed CI, unresolved comments or a negative vote (`author_action`). One dim line counts the others by what they wait for: `16 more waiting on others (--outgoing)`, or `4 more: 2 waiting on others, 1 submittable, 1 WIP (--outgoing)` when some are yours to submit or to mark ready. The heading counts them all. `--outgoing` lists every chain, and so do `--json` and `--ai`, which leave nothing out.
+
 The inbox is an overview to start from, not a to-do list: each chain shows how far it has come, and the order says what is next. A chain's row is its **entry point** and its **progress**, never a subject; the changes are named in a tree below it, base first. Rendered by `render/inbox_text.py`.
 
 ```text
@@ -131,10 +133,12 @@ project: myproject
 
 next: ger review c4380 --bottom, then --next
 
-━━ Outgoing  1 chain · 1 needs you
+━━ Outgoing  3 chains · 1 needs you
   c4410  [!!!!!.....] 0/2  idle 2h
     ├ ! c4409  feat: quota headers  build failed
     └ . c4410  feat: quota docs
+
+  2 more waiting on others (--outgoing)
 ```
 
 Shown without colour. In a colour terminal the bar is solid cells (`█`) in the progress colours and each member's mark is a `●` in its colour.
