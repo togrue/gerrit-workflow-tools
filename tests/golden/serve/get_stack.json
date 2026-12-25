@@ -3,7 +3,6 @@
   "commits": [
     {
       "abandoned": false,
-      "adds_change_id": false,
       "attention_reasons": [],
       "blocks_chain": false,
       "change_id": "I1111111111111111111111111111111111111111",
@@ -64,7 +63,6 @@
     },
     {
       "abandoned": false,
-      "adds_change_id": false,
       "attention_reasons": [
         "unresolved-comments"
       ],
@@ -127,7 +125,6 @@
     },
     {
       "abandoned": false,
-      "adds_change_id": false,
       "attention_reasons": [
         "ci-failed"
       ],
@@ -198,7 +195,6 @@
     },
     {
       "abandoned": false,
-      "adds_change_id": false,
       "attention_reasons": [
         "ci-failed",
         "unresolved-comments"

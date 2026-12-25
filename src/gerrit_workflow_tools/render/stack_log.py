@@ -114,6 +114,18 @@ def footer_lines(lines: list[str], *, width: int | None) -> list[str]:
     return out
 
 
+def _what_has(step: NextStep) -> tuple[str, str]:
+    """``1a2b3c4 has`` or ``2 commits have``, and the pronoun to go on with."""
+    count = len(step.commits)
+    return (f"{step.commits[0].short_sha} has", "it") if count == 1 else (f"{count} commits have", "them")
+
+
+def _outdated_text(step: NextStep) -> str:
+    what, them = _what_has(step)
+    update = "ger checkout --update" if step.whole_stack else f"ger checkout change:{step.commits[0].number} --update"
+    return f"next: {what} a newer patchset on Gerrit: take {them} with `{update}`"
+
+
 def _step_text(step: NextStep, moved: UpstreamMoved | None) -> str:
     first = step.commits[0] if step.commits else None
     sha, n = (first.short_sha, first.number) if first else ("", None)
@@ -131,11 +143,11 @@ def _step_text(step: NextStep, moved: UpstreamMoved | None) -> str:
         case NextStepKind.DIVERGED:
             how = f"merge Gerrit's patchset into yours with `ger checkout change:{n} --update`"
             return f"next: {sha} diverged from Gerrit: {how}"
-        case NextStepKind.OUTDATED if step.whole_stack:
-            what, them = (f"{sha} has", "it") if count == 1 else (f"{count} commits have", "them")
-            return f"next: {what} a newer patchset on Gerrit: take {them} with `ger checkout --update`"
         case NextStepKind.OUTDATED:
-            return f"next: {sha} has a newer patchset on Gerrit: take it with `ger checkout change:{n} --update`"
+            return _outdated_text(step)
+        case NextStepKind.MISSING_CHANGE_ID:
+            what, them = _what_has(step)
+            return f"next: {what} no Change-Id: add {them} with `ger change-id --fix`"
         case NextStepKind.UPLOAD:
             return f"next: {count} {plural(count, 'commit')} to upload with `ger push`"
         case NextStepKind.WIP:

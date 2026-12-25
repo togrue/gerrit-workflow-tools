@@ -432,11 +432,11 @@ INTERFACE_BASELINE: dict[str, int] = {
     "core/gerrit": 68,  # Reachability: ger serve remembers a Gerrit away (owner decision 2026-12-04)
     "core/gerrit/cache": 6,
     "core/git": 54,  # COMMIT_MSG: owned here, shared with core/comments (owner decision 2026-12-03)
-    "core/push": 29,
+    "core/push": 28,
     "core/review": 59,
     "core/reviewers": 26,
-    "core/rewrite": 66,
-    "core/stack": 70,
+    "core/rewrite": 65,
+    "core/stack": 69,
     "render": 76,
     "server": 8,
 }
@@ -524,7 +524,6 @@ TOO_MANY_BASELINE = {
     "src/gerrit_workflow_tools/cli/commands/edit.py": 3,
     "src/gerrit_workflow_tools/cli/commands/fix.py": 4,
     "src/gerrit_workflow_tools/cli/commands/log.py": 1,
-    "src/gerrit_workflow_tools/cli/commands/push.py": 1,
     "src/gerrit_workflow_tools/cli/commands/rebase.py": 3,
     "src/gerrit_workflow_tools/cli/commands/reply.py": 2,
     "src/gerrit_workflow_tools/cli/commands/review.py": 4,

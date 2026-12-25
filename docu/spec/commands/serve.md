@@ -301,9 +301,7 @@ so it always counts as news.
 ### `GET /stack`
 
 The **annotated stack** of the working branch: `ger log --json`, plus per commit `short_sha`,
-`updated`, `is_head`, `abandoned`, `held_back` (at or above the **ready boundary**), `adds_change_id` (below
-it, with no valid Change-Id: `ger push` gives it one before it sends it, as a new change, so the
-local commit changes; only on the branch checked out, where the push does that),
+`updated`, `is_head`, `abandoned`, `held_back` (at or above the **ready boundary**),
 `needs_edit` (edit attention) and, for a commit whose Change-Id was narrowed to one of several
 changes, `resolution_note`. At the top, `branch` (`null` on a detached HEAD) and `head`, the
 commit `HEAD` is at: what `/stack/undo` takes as `head`. `summary` counts `commits`, `ready`,

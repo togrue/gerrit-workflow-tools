@@ -94,13 +94,6 @@ def move_head(cwd: Path | str, new_head: str, *, branch: str | None = None) -> N
         )
 
 
-def take_back(cwd: Path | str, before: str, after: str, *, why: str) -> bool:
-    """Put the checked-out branch back at *before* where it is still at *after*: a message-only rewrite
-    (:func:`add_missing_change_ids`) undone, the index and work tree untouched (the trees are the same).
-    ``False`` when the branch moved on meanwhile: it is left where it is."""
-    return git("update-ref", "-m", why, _head_ref(cwd), before, after, cwd=cwd, check=False).returncode == 0
-
-
 def reword_commit(  # noqa: PLR0913
     cwd: Path | str,
     rev: str,

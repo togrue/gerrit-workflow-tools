@@ -1492,7 +1492,7 @@ def test_push_names_the_ready_boundary_on_every_path(
 @pytest.mark.parametrize(
     ("footer", "fix"),
     [
-        ("", "`ger change-id --fix` adds one (ger push does, on the branch checked out here)"),
+        ("", "`ger change-id --fix` adds the missing Change-Ids"),
         ("\n\nChange-Id: Inot-a-valid-id", "`ger change-id --fix` gives it a new one"),
     ],
 )
@@ -1505,47 +1505,25 @@ def test_push_a_change_id_boundary_names_the_fix(
     code, out, _err = run_cli(stack_repo, push_main, ["--dry-run", "--all"], monkeypatch)
     assert code == 0
     assert f"... 1 commit held back by the ready boundary; {fix.format(short=short)}" in out
-    if not footer:
-        assert "ger push (without --dry-run) adds the missing Change-Ids first" in out
 
 
-def test_push_adds_the_missing_change_ids_and_pushes_those_commits(
+def test_push_changes_no_commit_and_holds_back_the_ones_without_a_change_id(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """No commit-msg hook (ger setup installs none): the push adds the Change-Id the hook would have."""
+    """Change-Ids are the commit-msg hook's to create, or `ger change-id --fix`'s when the user runs it."""
+    sendable = git("rev-parse", "HEAD", cwd=stack_repo).stdout.strip()
     git("commit", "--allow-empty", "-m", "no footer yet", cwd=stack_repo)
+    head = git("rev-parse", "HEAD", cwd=stack_repo).stdout.strip()
     mock_run = MagicMock(return_value=MagicMock(returncode=0, stdout="", stderr=""))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
+
     code, out, err = run_cli(stack_repo, push_main, ["--all", "-y"], monkeypatch)
-    assert code == 0, err
-    assert 'Adds a Change-Id to 1 commit, as a commit-msg hook would: "no footer yet" (kept only if you push)' in out
-    head = git("rev-parse", "HEAD", cwd=stack_repo).stdout.strip()
-    assert "Change-Id: I" in git("show", "-s", "--format=%B", "HEAD", cwd=stack_repo).stdout
-    pushes = [call.args[0] for call in mock_run.call_args_list if call.args[0][:2] == ["git", "push"]]
-    assert any(head in argv[-1] for argv in pushes), (pushes, "the push sends the commit with its new Change-Id")
-
-
-def test_a_push_not_sent_takes_the_change_ids_it_added_back(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """State 19 of the outside-the-happy-path run: a cancelled push had rewritten two commits for good."""
-    git("commit", "--allow-empty", "-m", "no footer yet", cwd=stack_repo)
-    head = git("rev-parse", "HEAD", cwd=stack_repo).stdout.strip()
-    mock_run = MagicMock(return_value=MagicMock(returncode=0, stdout="", stderr=""))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
-    monkeypatch.setattr(
-        "gerrit_workflow_tools.cli.commands.push.confirm_gerrit_push", lambda *_a, **_k: int(ExitCode.OK)
-    )
-
-    code, out, err = run_cli(stack_repo, push_main, ["--all"], monkeypatch)
 
     assert code == 0, err
-    assert "(kept only if you push)" in out
-    assert "The Change-Ids added to 1 commit are taken back: your commits are as before." in out
+    assert "... 1 commit held back by the ready boundary; `ger change-id --fix` adds the missing Change-Ids" in out
     assert git("rev-parse", "HEAD", cwd=stack_repo).stdout.strip() == head
-    assert not [call for call in mock_run.call_args_list if call.args[0][:2] == ["git", "push"]]
-    outcome = last_outcome(git_dir(stack_repo))
-    assert outcome is not None and (outcome.command, outcome.ok) == ("push", False)
-    assert outcome.text == "push cancelled: nothing sent; the Change-Ids added to 1 commit are taken back"
-    assert outcome.head == head  # recorded once the branch is back: the views show it while HEAD stays there
+    refspecs = [call.args[0][-1] for call in mock_run.call_args_list if call.args[0][:2] == ["git", "push"]]
+    assert any(sendable in refspec for refspec in refspecs) and not any(head in refspec for refspec in refspecs)
 
 
 def test_push_wip_from_above_the_ready_boundary_names_it_and_all(

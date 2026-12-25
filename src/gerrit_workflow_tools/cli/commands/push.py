@@ -5,8 +5,6 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from collections.abc import Callable
-from pathlib import Path
 
 from gerrit_workflow_tools.cli.args import (
     add_branch_arg,
@@ -25,10 +23,9 @@ from gerrit_workflow_tools.cli.terminal import assume_yes, confirm, stdin_is_ter
 from gerrit_workflow_tools.cli.upstream_interactive import require_branch_upstream
 from gerrit_workflow_tools.core.gerrit.comments import PUBLISH_GUARD_ENV, publish_blocked
 from gerrit_workflow_tools.core.gerrit.rest import GerritRest
-from gerrit_workflow_tools.core.git.run import commit_sha_or_none
 from gerrit_workflow_tools.core.git.state import checked_out_branch_name, ger_push_mode
 from gerrit_workflow_tools.core.git.upstream import gone_upstream, missing_upstream_error
-from gerrit_workflow_tools.core.push.checks import PushBoundary, add_change_ids_for_push, resolve_push_branch
+from gerrit_workflow_tools.core.push.checks import resolve_push_branch
 from gerrit_workflow_tools.core.push.plan import (
     PushPlan,
     PushRefusal,
@@ -40,11 +37,9 @@ from gerrit_workflow_tools.core.push.plan import (
 )
 from gerrit_workflow_tools.core.review.checkout import staged_review_refusal
 from gerrit_workflow_tools.core.reviewers.accounts import ReviewerStrategy
-from gerrit_workflow_tools.core.rewrite.reword import take_back
 from gerrit_workflow_tools.core.rewrite.step_outcome import record_outcome, refusal_recorded
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.usage import UsageError
-from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.render.style import ANSI_DIM_GRAY, color_text
 from gerrit_workflow_tools.render.summary_highlight import branch_summary_highlighter
 
@@ -211,112 +206,50 @@ def _handle_vanilla_push(run: RunContext, args: argparse.Namespace, *, branch: s
 
 
 def _push_gerrit(run: RunContext, args: argparse.Namespace, *, branch: str) -> int:
-    cwd, settings = run.cwd, run.settings
-    defaults = settings.push_defaults
+    defaults = run.settings.push_defaults
     first_parent = not args.follow_merges
 
-    def prepare_push() -> PushPlan | PushRefusal:
-        """The push as it stands; asked again once Change-Ids were added (new commits, --until resolved anew)."""
-        return prepare(
-            run,
-            branch,
-            all_commits=bool(args.all_),
-            until=args.until,
-            until_sha=args.until and resolve_in_stack(run, args.until, branch=branch).sha,
-            first_parent=first_parent,
-            reviewer_flags=tuple(args.reviewers),
-            strategy=args.reviewer_strategy,
-            topic=args.topic,
-            wip=bool(args.wip),
-            ready_for_review=bool(args.ready),
-            private=bool(args.private),
-            remove_private=bool(args.no_private),
-            no_rebase_check=bool(args.no_rebase_check),
-            show_attributes=defaults["show_attributes"],
-            update_last_pushed=defaults["last_pushed_branch"],
-            publish_comments=bool(args.publish_comments),
-            force=bool(args.force),
-            wip_from=args.wip_from and resolve_in_stack(run, args.wip_from, branch=branch).sha,
-            chain_reviewers=defaults["chain_reviewers"] and not args.no_chain_reviewers,
-        )
-
-    prepared = prepare_push()
-    # No commit-msg hook adds Change-Ids (ger setup installs none): the push adds the missing ones,
-    # as the hook would have at commit time, says so before its preview, and goes on with them. They
-    # stay only once the push is sent: a push not sent takes them back (`_ChangeIds.take_back`).
-    added = _ChangeIds(cwd)
-    if args.dry_run and prepared.boundary is not None and prepared.boundary.missing_change_id:
-        print("ger push (without --dry-run) adds the missing Change-Ids first, and pushes those commits too.")
-    elif added.add(branch, prepared.boundary):
-        prepared = prepare_push()
-    try:
-        return _confirm_and_push(run, args, prepared, prepare_push, added, branch=branch)
-    finally:
-        added.take_back()
+    prepared = prepare(
+        run,
+        branch,
+        all_commits=bool(args.all_),
+        until=args.until,
+        until_sha=args.until and resolve_in_stack(run, args.until, branch=branch).sha,
+        first_parent=first_parent,
+        reviewer_flags=tuple(args.reviewers),
+        strategy=args.reviewer_strategy,
+        topic=args.topic,
+        wip=bool(args.wip),
+        ready_for_review=bool(args.ready),
+        private=bool(args.private),
+        remove_private=bool(args.no_private),
+        no_rebase_check=bool(args.no_rebase_check),
+        show_attributes=defaults["show_attributes"],
+        update_last_pushed=defaults["last_pushed_branch"],
+        publish_comments=bool(args.publish_comments),
+        force=bool(args.force),
+        wip_from=args.wip_from and resolve_in_stack(run, args.wip_from, branch=branch).sha,
+        chain_reviewers=defaults["chain_reviewers"] and not args.no_chain_reviewers,
+    )
+    return _confirm_and_push(run, args, prepared, branch=branch)
 
 
-class _ChangeIds:
-    """The Change-Ids a push added for its preview: kept once it is sent, else taken back."""
-
-    def __init__(self, cwd: Path) -> None:
-        self.cwd = cwd
-        self.count = 0
-        self.before: str | None = None
-        self.after: str | None = None
-        self.sent = False
-
-    def add(self, branch: str, boundary: PushBoundary | None) -> bool:
-        before = commit_sha_or_none(self.cwd, "HEAD")
-        added = add_change_ids_for_push(self.cwd, branch, boundary)
-        if not added:
-            return False
-        self.count, self.before, self.after = len(added), before, commit_sha_or_none(self.cwd, "HEAD")
-        named = ", ".join(f'"{commit.subject}"' for commit in added)
-        print(
-            f"Adds a Change-Id to {counted(len(added), 'commit')}, as a commit-msg hook would: {named} "
-            "(kept only if you push)"
-        )
-        return True
-
-    def take_back(self) -> str:
-        """Put the branch back where it was, unless the push was sent; what a push not sent says of it."""
-        if self.sent or not (self.before and self.after):
-            return ""
-        before, self.before = self.before, None
-        if not take_back(self.cwd, before, self.after, why="ger push: not sent, Change-Ids taken back"):
-            return ""
-        said = f"the Change-Ids added to {counted(self.count, 'commit')} are taken back"
-        print(f"{said[0].upper()}{said[1:]}: your commits are as before.")
-        return f"; {said}"
-
-    def not_sent(self, outcome: str) -> None:
-        """Take the Change-Ids back, then record *outcome* as the push's **step outcome**, naming HEAD as left."""
-        note = self.take_back()
-        record_outcome(self.cwd, "push", f"{outcome}{note}", ok=False)
-
-
-def _confirm_and_push(  # noqa: PLR0913
-    run: RunContext,
-    args: argparse.Namespace,
-    prepared: PushPlan | PushRefusal,
-    prepare_push: Callable[[], PushPlan | PushRefusal],
-    added: _ChangeIds,
-    *,
-    branch: str,
+def _confirm_and_push(
+    run: RunContext, args: argparse.Namespace, prepared: PushPlan | PushRefusal, *, branch: str
 ) -> int:
     """The preview, the question and the push, each way it can end left as the **step outcome**."""
     cwd, settings = run.cwd, run.settings
     first_parent = not args.follow_merges
     if isinstance(prepared, PushRefusal):
         print_refusal(cwd, branch, prepared, first_parent=first_parent, settings=settings)
-        added.not_sent(f"refused: {prepared.message.removeprefix('error: ')}")
+        record_outcome(cwd, "push", f"refused: {prepared.message.removeprefix('error: ')}", ok=False)
         return int(ExitCode.REFUSED)
     for warning in prepared.warnings:
         print(warning, file=sys.stderr)
     asked = prompt_initial_options(cwd, prepared, args, settings=settings) if args.i else prepared
     if asked is None:
         print("Push cancelled.", file=sys.stderr)
-        added.not_sent("push cancelled: nothing sent")
+        record_outcome(cwd, "push", "push cancelled: nothing sent", ok=False)
         return int(ExitCode.OK)
     plan = asked
     highlighter = branch_summary_highlighter(cwd, plan.branch, first_parent=first_parent, settings=settings)
@@ -327,9 +260,8 @@ def _confirm_and_push(  # noqa: PLR0913
     confirmed = confirm_gerrit_push(run, plan, args, summary_highlighter=highlighter)
     if isinstance(confirmed, int):
         if not args.dry_run:
-            added.not_sent("push cancelled: nothing sent")
+            record_outcome(cwd, "push", "push cancelled: nothing sent", ok=False)
         return confirmed
-    added.sent = True
     code = finish_and_record(cwd, execute(run, confirmed), confirmed)
     if code == 0 and confirmed.options != prepared.options:
         from gerrit_workflow_tools.cli.push.options_history import remember_push_options
