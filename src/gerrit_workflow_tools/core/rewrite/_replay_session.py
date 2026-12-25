@@ -35,20 +35,28 @@ class ReplayStop:
     empty: bool = False
 
 
+@dataclass(frozen=True)
+class Replay:
+    """What a replay left: the tree after each pick that applied, and where it stopped (``None``: nowhere)."""
+
+    trees: tuple[str, ...]
+    stop: ReplayStop | None = None
+
+
 def replay_in_one(
     cwd: Path | str,
     onto: str,
     onto_tree: str,
     picks: Sequence[tuple[str, str]],
     started_empty: Callable[[int], bool],
-) -> tuple[bool, ReplayStop | None]:
+) -> Replay | None:
     """Replay *picks* (``(merge base, theirs)`` each, oldest first) onto *onto* (whose tree is *onto_tree*).
 
-    ``(True, None)`` when every pick applies, ``(True, stop)`` at the first that conflicts or
-    becomes empty without having *started_empty* (asked with its index; ``git rebase`` keeps
-    such a pick), ``(False, None)`` where git did not answer.
+    It stops at the first pick that conflicts or becomes empty without having *started_empty*
+    (asked with its index; ``git rebase`` keeps such a pick). ``None`` where git did not answer.
     """
-    answer: list[ReplayStop | None] = []
+    trees: list[str] = []
+    answer: list[Replay] = []
 
     def talk(pipe: GitPipe) -> None:
         tip, tip_tree = onto, onto_tree
@@ -62,13 +70,14 @@ def replay_in_one(
             if clean not in ("0", "1") or not tree or name is None:
                 return  # git exited without an answer: untold
             if clean == "0":
-                answer.append(ReplayStop(index, tuple(dict.fromkeys(files))))
+                answer.append(Replay(tuple(trees), ReplayStop(index, tuple(dict.fromkeys(files)))))
                 return
             if tree == tip_tree and not started_empty(index):
-                answer.append(ReplayStop(index, empty=True))
+                answer.append(Replay(tuple(trees), ReplayStop(index, empty=True)))
                 return
             tip = tip_tree = tree
-        answer.append(None)
+            trees.append(tree)
+        answer.append(Replay(tuple(trees)))
 
     git("merge-tree", "--stdin", "--name-only", "--no-messages", cwd=cwd, check=False, talk=talk)
-    return (True, answer[0]) if answer else (False, None)
+    return answer[0] if answer else None

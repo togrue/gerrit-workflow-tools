@@ -1067,6 +1067,7 @@ def test_a_conflict_the_preview_cannot_see_aborts_the_rebase(stack_repo: Path, m
     def unavailable(*_args: object) -> None:
         raise PreviewUnavailable("old git")
 
+    monkeypatch.setattr(reorder, "build_new_chain", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(reorder, "first_conflict", unavailable)
     (stack_repo / "a.txt").write_text("rewritten\n", encoding="utf-8")
     git("commit", "-qam", "Rewrite a.txt\n\nChange-Id: I" + "5" * 40, cwd=stack_repo)

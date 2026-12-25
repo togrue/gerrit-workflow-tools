@@ -22,7 +22,7 @@ cross-repository topics.
 
 | Operation | Path today |
 |-----------|-----------|
-| reorder, squash, drop (extension, `POST /stack/rewrite`) | `core/rewrite/reorder.py`: preview with `merge-tree` (`core/rewrite/preview.py`), then `git rebase -i` with a generated todo |
+| reorder, squash, drop (extension, `POST /stack/rewrite`) | `core/rewrite/reorder.py`: the new chain built in the object store (`core/rewrite/_new_chain.py`), then `git reset --keep`; `git rebase -i` with a generated todo where that cannot be done ([ADR-0016](../../adr/0016-rewrites-are-computed-in-the-object-store.md)) |
 | edit, drop (`ger edit`) | `cli/commands/edit.py`: `git rebase -i` with `cli/rebase/sequence_editor.py` patching one line |
 | reword (`ger reword`, `ger edit --reword`, the Change view, `POST /stack/reword`) | `core/rewrite/reword.py`: `commit-tree` per commit plus `update-ref`, no rebase |
 | rebase onto upstream | `cli/commands/rebase.py`: `git rebase -i` with `cli/rebase/enricher.py` |
@@ -33,8 +33,8 @@ cross-repository topics.
 Several routes for "replace the stack with a rewritten one". They live in one package,
 `core/rewrite/`, and their refusals are shared (`core/rewrite/refusal.py`,
 `rebase_refusal` in `core/rewrite/rebase_next_step.py`), but each route still builds and applies
-its own rewrite. The reorder preview simulates what the rebase will do; it is not the thing that
-runs, so the two can drift apart.
+its own rewrite. Reorder and reword land what they built; `ger edit` and `ger rebase` start a
+rebase, and what they preview is not the thing that runs.
 
 ## Phases
 

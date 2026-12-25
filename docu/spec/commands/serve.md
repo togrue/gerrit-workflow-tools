@@ -748,7 +748,9 @@ in the order wanted. A step is a commit id — the commit is kept — or `{sha, 
 | `fixup-take-message` | folded into the commit below it; this commit's message replaces the other |
 | `drop` | removed |
 
-The stack is rewritten with one non-interactive rebase. **Change-Ids** travel with their
+The new stack is built first and put on the branch in one step, or by a non-interactive rebase
+where only that can do it ([ADR-0016](../../adr/0016-rewrites-are-computed-in-the-object-store.md)).
+**Change-Ids** travel with their
 commits, so Gerrit sees the same changes in a new order after the next push. Folding never
 joins two messages — a message with two **Change-Id** footers is not a Gerrit change — so
 one of the two changes lives on and the other is left open on Gerrit for you to abandon, as
