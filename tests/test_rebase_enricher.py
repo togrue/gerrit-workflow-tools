@@ -244,10 +244,10 @@ def test_the_todo_says_what_ger_log_says_with_a_legend_and_the_ready_boundary(st
     rows = stack_rows_mb_to_head(stack_repo)
     store = _store(build_details_by_change_id(rows, per_index_overrides=[{}, {"cr": -2, "submittable": False}]))
     result = _enrich_todo(_make_todo(rows), RunContext.open(stack_repo, gerrit=store))
-    # -v: every hint, as the todo has them; the first column is the Change-Id prefix there.
+    # -v: every hint, as the todo has them; the first column is the change number there, counted up from 100.
     _code, log_out, _err = run_cli(stack_repo, log_main, ["--color", "never", "-v"], monkeypatch, gerrit=store)
     in_log = {line.split()[0]: line.rsplit("  # ", 1)[1] for line in log_out.splitlines() if "  # " in line}
-    in_log = {next(r.short_sha for r in rows if (r.change_id or "").startswith(k)): v for k, v in in_log.items()}
+    in_log = {rows[int(k.removeprefix("c")) - 100].short_sha: v for k, v in in_log.items()}
     in_todo = {line.split()[1]: line.rsplit("  # ", 1)[1] for line in result.splitlines() if line.startswith("pick ")}
     assert in_todo == in_log and "review issues" in in_todo[rows[1].short_sha]
     lines = result.splitlines()

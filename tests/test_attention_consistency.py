@@ -43,8 +43,8 @@ def test_log_show_and_ci_agree_on_every_commit_of_a_blocked_chain(
     assert _code == 0, err
     # A log row is ``sha tokens # subject  # hints``: the hints follow the subject.
     in_log = {line.split()[0]: _hint(line.split(" # ", 1)[1]) for line in log_out.splitlines()[: len(rows)]}
-    # The first column is the Change-Id prefix ``ger log`` prints for the local stack.
-    in_log = {next(r.short_sha for r in rows if (r.change_id or "").startswith(k)): v for k, v in in_log.items()}
+    # The first column is the change number: the fake Gerrit counts them up from 100.
+    in_log = {rows[int(k.removeprefix("c")) - 100].short_sha: v for k, v in in_log.items()}
     _code, ci_out, err = run_cli(repo, ci_main, ["--stack", "--color", "never"], monkeypatch, gerrit=store)
     assert _code == 0, err
     in_ci = {line.split()[1]: _hint(line) for line in ci_out.splitlines() if line.startswith("commit ")}
@@ -61,10 +61,9 @@ def test_show_names_the_blocker_and_its_json_agrees_with_log(
     blocked_stack: tuple[Path, ChangeStore], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo, store = blocked_stack
-    rows = stack_rows_mb_to_head(repo)
     _code, out, _err = run_cli(repo, show_main, ["HEAD", "--color", "never"], monkeypatch, gerrit=store)
     lines = out.splitlines()
-    assert f"chain blocked by {rows[0].short_sha} (awaiting review)" in lines
+    assert "chain blocked by c100 (awaiting review)" in lines
     assert not any(line.startswith("attention:") and "chain-blocked" in line for line in lines), "said once"
     _code, show_json, _err = run_cli(repo, show_main, ["HEAD", "--json"], monkeypatch, gerrit=store)
     _code, log_json, _err = run_cli(repo, log_main, ["--json"], monkeypatch, gerrit=store)

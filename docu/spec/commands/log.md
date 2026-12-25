@@ -52,9 +52,10 @@ Default: one primary line per commit, optional `# …` detail lines, trailing **
 **User guide (columns, tokens, examples):** [Reading-ger-log.md](../../Reading-ger-log.md). With hyperlinks on, each line gets a clickable `Open in gerrit` instead of the raw address. `--url` forces the URL column even when hyperlinks are off.
 
 Columns: commit label, patchset token (`p`/`n`/`o`/`-`), Verified, Code-Review, comment marker, subject, attention hint.
-The commit label is a **Change-Id prefix** (`I` + hex) that every command resolves back to that commit, when the
-default stack is shown outside a rebase; otherwise, and for a commit without a unique valid Change-Id, it is the
-SHA. All labels have one length: the longest short SHA, longer when the Change-Ids need it to differ.
+The commit label is the **change number** (`c2050`) of a commit that is on Gerrit, else the short SHA
+(`render/status_fmt.py:commit_name`); every command takes either back. Commits that share a change
+number (one Change-Id twice), and all of them while Gerrit cannot be asked, show their SHAs. The
+`next:` lines and `chain blocked by` name commits the same way.
 Only the most important attention hint is shown (most severe by `REASON_SEVERITY`, the first of equals);
 `-v` shows them all. Patchset tokens: [Reading-ger-log.md](../../Reading-ger-log.md#status-columns).
 
@@ -62,7 +63,7 @@ Only the most important attention hint is shown (most severe by `REASON_SEVERITY
 
 Each count names what it counts, and only counts above zero are shown: `on Gerrit` (open changes), `to upload` (what `ger push` would upload: commits below the **ready boundary** that Gerrit does not have, or is behind on; `StackOverview.to_upload`), `held back` (at or above the ready boundary), `merged`, `abandoned`, `failed CI`, `commits with comments` (commits, not threads; the row's hint counts the threads) and `WIP`.
 
-Below the summary, dim **next lines** (`StackOverview.next_steps` in core, put into words by `render/stack_log.py` `next_steps`) name the ger command for a state the stack is in, in this order: the upstream moved on after a fetch (`origin/main has 1 new commit; rebase onto it with `ger rebase origin/main``; when a commit would stop that rebase, `; "Refactor parser init" would conflict in a.txt` or `; "Refactor parser init" would become empty: its change is already upstream`; and `; 1 commit is already upstream and will be dropped` for what the rebase leaves out: previewed without touching the worktree, as `GET /stack` serves it), a merged commit (`ger rebase --onto-remote --drop-merged-equivalent`; once the upstream moved on, the one line above names the rebase instead, `ger rebase origin/main --drop-merged-equivalent`, its `argv`), an abandoned change (`1a2b3c4 is abandoned on Gerrit; restore it there or drop the commit (`ger edit --drop 1a2b3c4`)`), a **diverged** change (`ger checkout change:<n> --update`), changes with a newer patchset on Gerrit (`2 commits have a newer patchset on Gerrit: take them with `ger checkout --update``, which updates the whole local stack; `ger checkout change:<n> --update` for the lowest when the commits shown are not the checked-out branch's local stack: a revision range, a rebase underway, a detached HEAD; `next[].shas` lists every outdated commit in the first case, the lowest in the second), commits without a Change-Id, which `ger push` holds back (`2 commits have no Change-Id: add them with `ger change-id --fix``; on the checked-out branch's local stack only, which is what that command fixes), commits to upload (`1 commit to upload with `ger push``), WIP changes on Gerrit (`ger push --ready`, or `ger push --all --ready` when one sits above the ready boundary, where a plain push does not reach), and last the commit that blocks the chain: `chain blocked by 1a2b3c4 (awaiting review)`, or, held back only by comments your drafts answer, `chain waits on your push: 1a2b3c4 has 2 drafts to publish`. One line per state, none when there is nothing to do.
+Below the summary, dim **next lines** (`StackOverview.next_steps` in core, put into words by `render/stack_log.py` `next_steps`) name the ger command for a state the stack is in, in this order: the upstream moved on after a fetch (`origin/main has 1 new commit; rebase onto it with `ger rebase origin/main``; when a commit would stop that rebase, `; "Refactor parser init" would conflict in a.txt` or `; "Refactor parser init" would become empty: its change is already upstream`; and `; 1 commit is already upstream and will be dropped` for what the rebase leaves out: previewed without touching the worktree, as `GET /stack` serves it), a merged commit (`ger rebase --onto-remote --drop-merged-equivalent`; once the upstream moved on, the one line above names the rebase instead, `ger rebase origin/main --drop-merged-equivalent`, its `argv`), an abandoned change (`c2050 is abandoned on Gerrit; restore it there or drop the commit (`ger edit --drop c2050`)`), a **diverged** change (`ger checkout c<n> --update`), changes with a newer patchset on Gerrit (`2 commits have a newer patchset on Gerrit: take them with `ger checkout --update``, which updates the whole local stack; `ger checkout c<n> --update` for the lowest when the commits shown are not the checked-out branch's local stack: a revision range, a rebase underway, a detached HEAD; `next[].shas` lists every outdated commit in the first case, the lowest in the second), commits without a Change-Id, which `ger push` holds back (`2 commits have no Change-Id: add them with `ger change-id --fix``; on the checked-out branch's local stack only, which is what that command fixes), commits to upload (`1 commit to upload with `ger push``), WIP changes on Gerrit (`ger push --ready`, or `ger push --all --ready` when one sits above the ready boundary, where a plain push does not reach), and last the commit that blocks the chain: `chain blocked by c2050 (awaiting review)`, or, held back only by comments your drafts answer, `chain waits on your push: c2050 has 2 drafts to publish`. One line per state, none when there is nothing to do.
 
 **Chain blocked.** A commit that Gerrit will not submit holds back every change above it. That commit, the first one, carries why on its own row (`# awaiting review`, `# build failed`, `# review issues`, `# 2 unresolved comments`, `# WIP`, `# no reviewers`; `# not submittable` when none of its reasons says), the rows above it do not repeat it, and the last line names it. JSON keeps `chain-blocked` in each blocked commit's `attention_reasons`, and marks the blocker `blocks_chain: true`.
 
@@ -125,17 +126,17 @@ it is, with no note.
 
 ```text
 stack: testproj, branch main, 6 commits, ger push uploads nothing
-1. 63568e8 Refactor parser init — change 100, V+1, CR+2, submittable
-2. 10aa08b Extract command routing — change 101, V-1, build failed (unit-tests)
-3. 06da828 test! temporary experiment — change 102, V+1, CR+1, 2 unresolved comments
-4. f638488 Cleanup after experiment — change 103, ahead of gerrit
+1. 63568e8 Refactor parser init — c100, V+1, CR+2, submittable
+2. 10aa08b Extract command routing — c101, V-1, build failed (unit-tests)
+3. 06da828 test! temporary experiment — c102, V+1, CR+1, 2 unresolved comments
+4. f638488 Cleanup after experiment — c103, ahead of gerrit
 5. 4808c06 Wip: cache — not pushed
 6. 9692134 No footer here — missing Change-Id
 next: 9692134 has no Change-Id: add it with `ger change-id --fix`
-chain blocked by 10aa08b (build failed)
+chain blocked by c101 (build failed)
 ```
 
-The first line names the project, the push branch, the commit count and what `ger push` would upload, by line number (`ger push uploads 2: commits 4, 5`; `uploads nothing` when Gerrit already has every commit below the **ready boundary**). Each commit line is numbered oldest first: short SHA, subject, then only the facts that have a value: `change N`, the votes cast (`V+1`, `CR+2`: the text view's tokens), and the text view's trailing hints (`merged` among them), with the failed Checks named after `build failed`. The `next:` lines (`next_steps`) close it.
+The first line names the project, the push branch, the commit count and what `ger push` would upload, by line number (`ger push uploads 2: commits 4, 5`; `uploads nothing` when Gerrit already has every commit below the **ready boundary**). Each commit line is numbered oldest first: short SHA, subject, then only the facts that have a value: `cN`, the votes cast (`V+1`, `CR+2`: the text view's tokens), and the text view's trailing hints (`merged` among them), with the failed Checks named after `build failed`. The `next:` lines (`next_steps`) close it.
 
 ---
 

@@ -52,9 +52,7 @@ def test_log_on_a_terminal_cuts_subjects_so_rows_and_hints_fit(
     assert code == 0, err
     lines = out.splitlines()
     assert all(len(line) <= 80 for line in lines), "\n".join(line for line in lines if len(line) > 80)
-    long_row = next(
-        line for line in lines if line.startswith((stack_rows_mb_to_head(stack_repo)[-1].change_id or "")[:7])
-    )
+    long_row = next(line for line in lines if line.startswith(f"c{99 + len(stack_rows_mb_to_head(stack_repo))} "))
     assert "Teach the parser" in long_row
     assert "…" in long_row
     assert "# build failed" in out  # the hint is not pushed off the screen
@@ -82,11 +80,11 @@ def test_log_names_the_commit_that_blocks_the_chain_once(stack_repo: Path, monke
     rows = stack_rows_mb_to_head(stack_repo)
     store = _store(stack_repo, [{}, {"cr": 1, "submittable": False}, {"cr": -1, "submittable": False}, {}])
     lines = _plain_log(stack_repo, monkeypatch, store)
-    assert lines[1].startswith((rows[1].change_id or "")[:7]) and lines[1].endswith("# awaiting review")
+    assert lines[1].startswith("c101 ") and lines[1].endswith("# awaiting review")
     assert lines[2].endswith("# review issues")
     assert lines[3].endswith("# submittable")
     assert not any("chain blocked" in line for line in lines[: len(rows)])
-    assert lines[-1] == f"chain blocked by {rows[1].short_sha} (awaiting review)"
+    assert lines[-1] == "chain blocked by c101 (awaiting review)"
     _code, out, _err = run_cli(stack_repo, log_main, ["--json"], monkeypatch, gerrit=store)
     payload = json.loads(out)
     assert [c["blocks_chain"] for c in payload["commits"]] == [False, True, False, False]
@@ -126,7 +124,6 @@ def test_log_advises_on_an_abandoned_change_and_marks_a_merged_one(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     git("config", "ger.stopPattern", "^nothing-matches$", cwd=stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
     overrides: list[dict[str, Any]] = [
         {"status": "MERGED", "submittable": False},
         {"status": "ABANDONED", "submittable": False},
@@ -134,12 +131,9 @@ def test_log_advises_on_an_abandoned_change_and_marks_a_merged_one(
         {},
     ]
     lines = _plain_log(stack_repo, monkeypatch, _store(stack_repo, overrides))
-    assert lines[0].startswith((rows[0].change_id or "")[:7]) and lines[0].endswith("# merged")
+    assert lines[0].startswith("c100 ") and lines[0].endswith("# merged")
     assert "summary: 2 on Gerrit · 1 merged · 1 abandoned" in lines
-    drop = rows[1].short_sha
-    assert (
-        f"next: {drop} is abandoned on Gerrit; restore it there or drop the commit (`ger edit --drop {drop}`)" in lines
-    )
+    assert "next: c101 is abandoned on Gerrit; restore it there or drop the commit (`ger edit --drop c101`)" in lines
 
 
 def test_log_help_explains_every_status_token_it_can_print(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:

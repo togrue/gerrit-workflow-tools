@@ -29,16 +29,16 @@ The commit right below it is the one `ger push` stops at.
 <id> <ps> <ver> <cr> <com> # <subject>                    # <attention hint>
 ```
 
-`<id>` is the start of the commit's Change-Id (`I3f9a1c`). Every command takes it as the commit:
-`ger show I3f9a1c`, `ger edit I3f9a1c`. It is the SHA instead for a commit without a Change-Id (or
-sharing one), with a `REV_RANGE`, and during a rebase. Both kinds have the same length.
+`<id>` is the change number once the commit is on Gerrit (`c2050`), as in Gerrit's own pages, and the
+short SHA of a commit that is only local. Every command takes either: `ger show c2050`,
+`ger edit 9c2d4e1`. The lines below the rows name commits the same way.
 
 Example (columns spaced for readability; actual output aligns columns across rows):
 
 ```text
-I3f9a1c  p v+1 cr+2     # Add widget API            # submittable
-I8b0e4d  n v?  cr?      # Fix edge case in parser   # ahead of gerrit
-I51c7f0  p v-1 cr+1 com # Handle timeout            # build failed
+c2050    p v+1 cr+2     # Add widget API            # submittable
+c2051    n v?  cr?      # Fix edge case in parser   # ahead of gerrit
+c2052    p v-1 cr+1 com # Handle timeout            # build failed
 9c2d4e1  -              # No footer here            # missing Change-Id
 ```
 
@@ -132,7 +132,7 @@ important one is shown: the most severe (`error`, then `warning`, then `pending`
 | `diverged from Gerrit` | Ahead of Gerrit, but Gerrit's current patch set was uploaded from elsewhere (a web edit, another checkout) and is not in your history; JSON reason `diverged`. `ger push` refuses to replace it; `ger checkout <change> --update` merges it into your commit |
 | `outdated patchset` | Gerrit has a newer patch set than this commit |
 | `review issues` | A negative Code-Review vote |
-| `awaiting review` | Only on the commit that blocks the chain: it waits for votes, and the changes above it wait for it. The last line names it: `chain blocked by 1a2b3c4 (awaiting review)`; the rows above do not repeat it. When another reason is why (`build failed`, `review issues`, …), that hint is the one, and `not submittable` when none says |
+| `awaiting review` | Only on the commit that blocks the chain: it waits for votes, and the changes above it wait for it. The last line names it: `chain blocked by c2052 (awaiting review)`; the rows above do not repeat it. When another reason is why (`build failed`, `review issues`, …), that hint is the one, and `not submittable` when none says |
 | `merged` | The change is merged on Gerrit, or the upstream already contains the commit |
 | `WIP` | Change is work-in-progress on Gerrit; JSON reason `wip`. Replaces `no-reviewers` and `awaiting-review`. `ger push --ready` marks the changes ready again; the summary line counts them and says so |
 | `private` | Change is private on Gerrit. Information only, not an attention reason |
@@ -162,7 +162,7 @@ Configure patterns in [Configuration.md](Configuration.md).
 ```text
 summary: 4 on Gerrit · 1 to upload · 2 held back · 1 failed CI · 1 commit with comments
 next: 1 commit to upload with `ger push`
-chain blocked by 1a2b3c4 (build failed)
+chain blocked by c2052 (build failed)
 ```
 
 | Part | Meaning |

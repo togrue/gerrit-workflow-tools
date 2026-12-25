@@ -64,9 +64,8 @@ def test_log_default_text_contains_commit_lines_and_summary(
     assert code == 0, err
     assert "summary:" in out
     assert f"{len(rows)} on Gerrit" in out
-    for c in rows:
-        assert c.change_id
-        assert f"{c.change_id[: len(c.short_sha)]}  " in out
+    for number, c in enumerate(rows, 100):
+        assert f"c{number}  " in out
         assert c.subject in out
 
 
@@ -404,7 +403,7 @@ def test_log_abandoned_strikes_summary(web_stack_repo: Path, monkeypatch: pytest
     details = build_details_by_change_id(rows, per_index_overrides=overrides)
     code, out, err = run_cli(web_stack_repo, log_main, ["--color=never"], monkeypatch, gerrit=ChangeStore(details))
     assert code == 0, err
-    row = next(line for line in out.splitlines() if line.startswith((rows[-1].change_id or "")[:7]))
+    row = next(line for line in out.splitlines() if line.startswith(f"c{99 + len(rows)} "))
     assert f"# {rows[-1].subject}  " in row and row.endswith("# abandoned")
     assert "\u0336" not in out
     code, out, err = run_cli(web_stack_repo, log_main, ["--color=always"], monkeypatch, gerrit=ChangeStore(details))
@@ -772,9 +771,9 @@ def test_log_says_what_to_run_next_for_a_blocked_chain(stack_repo: Path, monkeyp
     details = build_details_by_change_id(rows, per_index_overrides=[{"cr": 1, "submittable": False}])
     _code, out, _err = run_cli(stack_repo, log_main, [], monkeypatch, gerrit=ChangeStore(details))
     lines = out.splitlines()
-    assert lines[0].startswith((rows[0].change_id or "")[:7]) and lines[0].endswith("# awaiting review")
+    assert lines[0].startswith("c100 ") and lines[0].endswith("# awaiting review")
     assert not any("chain blocked" in line for line in lines[1 : len(rows)])
-    assert f"chain blocked by {rows[0].short_sha} (awaiting review)" in lines
+    assert "chain blocked by c100 (awaiting review)" in lines
 
 
 def test_outdated_commits_of_the_stack_are_taken_with_one_checkout_update(
@@ -797,10 +796,7 @@ def test_outdated_commits_of_the_stack_are_taken_with_one_checkout_update(
     [step] = [s for s in json_stdout(out)["next"] if s["kind"] == "outdated-patchset"]
     assert step["shas"] == [rows[0].sha, rows[1].sha]
     _code, out, _err = run_cli(stack_repo, log_main, [f"{rows[0].sha}^..HEAD"], monkeypatch, gerrit=store)
-    assert (
-        f"next: {rows[0].short_sha} has a newer patchset on Gerrit: take it with `ger checkout change:100 --update`"
-        in out
-    )
+    assert "next: c100 has a newer patchset on Gerrit: take it with `ger checkout c100 --update`" in out
 
 
 def test_log_verbose_lists_reviewers_and_ccs(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -870,16 +866,16 @@ def test_log_ai_is_one_plain_line_per_commit(stack_repo: Path, monkeypatch: pyte
     assert lines[0] == "stack: testproj, branch main, 6 commits, ger push uploads nothing"
     sha = [row.short_sha for row in stack_rows_mb_to_head(stack_repo)]
     assert lines[1:7] == [
-        f"1. {sha[0]} Refactor parser init — change 100, V+1, CR+2, submittable",
-        f"2. {sha[1]} Extract command routing — change 101, V-1, build failed (unit-tests)",
-        f"3. {sha[2]} test! temporary experiment — change 102, V+1, CR+1, 2 unresolved comments",
-        f"4. {sha[3]} Cleanup after experiment — change 103, ahead of gerrit",
+        f"1. {sha[0]} Refactor parser init — c100, V+1, CR+2, submittable",
+        f"2. {sha[1]} Extract command routing — c101, V-1, build failed (unit-tests)",
+        f"3. {sha[2]} test! temporary experiment — c102, V+1, CR+1, 2 unresolved comments",
+        f"4. {sha[3]} Cleanup after experiment — c103, ahead of gerrit",
         f"5. {sha[4]} Wip: cache — not pushed",
         f"6. {sha[5]} No footer here — missing Change-Id",
     ]
     assert lines[7:] == [  # stack_log.next_steps, as the human view ends
         f"next: {sha[5]} has no Change-Id: add it with `ger change-id --fix`",
-        f"chain blocked by {sha[1]} (build failed)",
+        "chain blocked by c101 (build failed)",
     ]
     for empty in ("None", "null", "[]", "CR0", "V0", "0 unresolved", "http", "#"):
         assert empty not in out
@@ -912,9 +908,9 @@ def test_log_ai_names_merged_commits_every_failed_check_and_the_wip_next_step(
     assert "rebase is in progress" in err
     assert err == strip_ansi(err)
     lines = out.splitlines()
-    assert lines[1] == f"1. {rows[0].short_sha} Refactor parser init — change 100, V+1, CR+2, merged"
-    assert lines[2].endswith("— change 101, V-1, CR+2, build failed (unit-tests, lint)")
-    assert lines[3].startswith(f"3. {rows[2].short_sha} test! temporary experiment — change 102, V+1, CR+2, WIP")
+    assert lines[1] == f"1. {rows[0].short_sha} Refactor parser init — c100, V+1, CR+2, merged"
+    assert lines[2].endswith("— c101, V-1, CR+2, build failed (unit-tests, lint)")
+    assert lines[3].startswith(f"3. {rows[2].short_sha} test! temporary experiment — c102, V+1, CR+2, WIP")
     # The WIP change is the ``test!`` commit, above the ready boundary: only --all reaches it.
     wip_step = "next: 1 WIP change on Gerrit; ready them with `ger push --all --ready`"
     assert wip_step in lines

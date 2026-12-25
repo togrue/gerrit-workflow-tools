@@ -173,8 +173,7 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:  # noqa: 
         print("\n".join(lines))
     else:
         width = terminal_width()
-        on_stack = args.rev_range is None and progress is None  # the stack a Change-Id prefix resolves against
-        options = RowOptions(verbose_level, show_url, show_change_id, width, change_ids=on_stack)
+        options = RowOptions(verbose_level, show_url, show_change_id, width)
         for line in row_lines(commits, options, summary_highlighter=summary_highlighter, blocked=blocked):
             print(line)
         print()

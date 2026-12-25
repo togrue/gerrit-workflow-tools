@@ -12,21 +12,22 @@ from gerrit_workflow_tools.cli.commands.resolve import main as resolve_main
 from gerrit_workflow_tools.cli.commands.show import main as gshow_main
 from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.attention.reasons import Attention
-from gerrit_workflow_tools.core.config.settings import Settings
-from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_to_stack_sha
+from gerrit_workflow_tools.core.gerrit.change_resolution import resolve_stack_changeish
+from gerrit_workflow_tools.core.gerrit.patchset import resolve_change
 from gerrit_workflow_tools.core.git.run import git, git_out
+from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
-from gerrit_workflow_tools.core.stack.changeish import parse
+from gerrit_workflow_tools.core.stack.changeish import change_label, parse
 from gerrit_workflow_tools.render.status_fmt import log_labels, primary_attention_hint
 from tests.change_store import ChangeStore
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head
 from tests.conftest import json_stdout, run_cli
 
 
-def _commit(sha: str, change_id: str | None, *, short: str | None = None, reasons: tuple[str, ...] = ()) -> LogCommit:
+def _commit(sha: str, change_id: str | None, *, reasons: tuple[str, ...] = (), number: int | None = None) -> LogCommit:
     return LogCommit(
         sha=sha,
-        short_sha=short or sha[:7],
+        short_sha=sha[:7],
         summary="subj",
         change_id=change_id,
         pushed=True,
@@ -36,6 +37,7 @@ def _commit(sha: str, change_id: str | None, *, short: str | None = None, reason
         code_review=2,
         comments_unresolved=2 if Attention.UNRESOLVED_COMMENTS in reasons else 0,
         attention_reasons=list(reasons),
+        number=number,
     )
 
 
@@ -47,21 +49,14 @@ def test_a_change_id_prefix_is_its_own_kind(value: str, kind: str) -> None:
     assert parse(value).kind == kind
 
 
-def test_labels_are_change_id_prefixes_as_long_as_the_short_sha() -> None:
-    commits = [_commit("a" * 40, "I" + "1" * 40), _commit("b" * 40, None)]
-    assert log_labels(commits, change_ids=True) == {"a" * 40: "I111111", "b" * 40: "bbbbbbb"}
-    assert log_labels(commits, change_ids=False) == {"a" * 40: "aaaaaaa", "b" * 40: "bbbbbbb"}
+def test_a_change_on_gerrit_is_named_by_its_number_and_a_local_commit_by_its_sha() -> None:
+    commits = [_commit("a" * 40, None, number=2050), _commit("b" * 40, None)]
+    assert log_labels(commits) == {"a" * 40: "c2050  ", "b" * 40: "bbbbbbb"}
 
 
-def test_labels_grow_until_the_change_ids_differ_and_shas_follow() -> None:
-    commits = [_commit("a" * 40, "I" + "12345678" + "0" * 32), _commit("b" * 40, "I" + "12345679" + "0" * 32)]
-    assert log_labels(commits, change_ids=True) == {"a" * 40: "I12345678", "b" * 40: "I12345679"}
-
-
-def test_a_shared_change_id_shows_the_sha() -> None:
-    cid = "I" + "1" * 40
-    commits = [_commit("a" * 40, cid, short="aaaaaaaa"), _commit("b" * 40, cid)]
-    assert log_labels(commits, change_ids=True) == {"a" * 40: "aaaaaaaa", "b" * 40: "bbbbbbbb"}
+def test_a_shared_change_number_shows_the_shas() -> None:
+    commits = [_commit("a" * 40, None, number=2050), _commit("b" * 40, None, number=2050)]
+    assert log_labels(commits) == {"a" * 40: "aaaaaaa", "b" * 40: "bbbbbbb"}
 
 
 @pytest.mark.parametrize(
@@ -88,24 +83,27 @@ def test_every_log_label_resolves_to_its_commit_in_every_command(
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """What ``ger log`` prints in the first column, ``ger resolve``, ``ger show`` and the stack-rewriting
-    commands (``resolve_to_stack_sha``: fix, edit, reword, rebase) take back."""
+    commands (``resolve_stack_changeish``: fix, edit, reword, rebase) take back."""
     rows = stack_rows_mb_to_head(stack_repo)
     store = ChangeStore(build_details_by_change_id(rows))
+    service = RunContext.open(stack_repo, gerrit=store).gerrit
     labels = _log_labels(stack_repo, monkeypatch, store)
-    assert labels == [row.change_id[:7] for row in rows if row.change_id]
+    assert labels == [change_label(100 + i) for i in range(len(rows))]
     for label, row in zip(labels, rows, strict=True):
         for main_fn in (resolve_main, gshow_main):
             code, out, err = run_cli(stack_repo, main_fn, ["--json", label], monkeypatch, gerrit=store)
             assert code == 0, err
             assert json_stdout(out)["resolution"]["local_sha"] == row.sha
-        settings = Settings.from_cwd(stack_repo)
-        assert resolve_to_stack_sha(label, cwd=stack_repo, settings=settings, require_in_stack=True).sha == row.sha
+        assert resolve_stack_changeish(stack_repo, label, service=service, require_in_stack=True).sha == row.sha
+        assert (
+            f"c{resolve_change(service, stack_repo, label).view.number}" == label
+        )  # ger checkout --update, ger review
 
 
-def test_an_explicit_range_shows_shas(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    rows = stack_rows_mb_to_head(stack_repo)
-    store = ChangeStore(build_details_by_change_id(rows))
-    assert _log_labels(stack_repo, monkeypatch, store, "main..HEAD") == [row.short_sha for row in rows]
+def test_an_explicit_range_names_them_alike(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    store = ChangeStore(build_details_by_change_id(stack_rows_mb_to_head(stack_repo)))
+    labels = _log_labels(stack_repo, monkeypatch, store)
+    assert _log_labels(stack_repo, monkeypatch, store, "main..HEAD") == labels
 
 
 def test_an_ambiguous_prefix_is_refused_and_a_longer_one_resolves(

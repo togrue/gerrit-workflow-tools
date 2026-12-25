@@ -9,6 +9,7 @@ answered in a draft waits on your push: drafts to publish (``pending``), passed 
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -72,8 +73,8 @@ def test_log_show_walk_and_serve_agree_on_whose_turn(
     code, out, err = run_cli(repo, log_main, ["--color", "never"], monkeypatch, gerrit=store)
     assert code == 0, err
     in_log = {line.split()[0]: _hint(line) for line in out.splitlines() if " # " in line}
-    # The first column is the Change-Id prefix ``ger log`` prints for the local stack.
-    in_log = {next((r.short_sha for r in rows if (r.change_id or "").startswith(k)), k): v for k, v in in_log.items()}
+    # The first column is the change number: the fake Gerrit counts them up from 100.
+    in_log = {rows[int(k[1:]) - 100].short_sha if re.fullmatch(r"c\d+", k) else k: v for k, v in in_log.items()}
     assert "3 commits with comments" not in out
     assert "1 commit with comments · 1 commit with drafts to publish · 1 awaiting reply" in out
     assert in_log[rows[0].short_sha].startswith("1 comment waits on the reviewer")
@@ -163,12 +164,12 @@ def test_a_commit_held_back_only_by_comments_your_drafts_answer_waits_on_your_pu
     stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Not "blocked by 3 unresolved comments": you answered them; the push publishes the answers."""
-    store, keys, rows = _gerrit(stack_repo, [{"unresolved_comment_count": 1, "submittable": False}, {}, {}, {}])
+    store, keys, _rows = _gerrit(stack_repo, [{"unresolved_comment_count": 1, "submittable": False}, {}, {}, {}])
     store.set_comments(keys[0], {"a.txt": [_comment("asked", ALICE, "2026-11-09 10:00:00")]})
     store.set_drafts(keys[0], {"a.txt": [_comment("done", ME, "2026-11-09 12:00:00", in_reply_to="asked")]})
     code, out, err = run_cli(stack_repo, log_main, ["--color", "never"], monkeypatch, gerrit=store)
     assert code == 0, err
-    assert f"chain waits on your push: {rows[0].short_sha} has 1 draft to publish" in out
+    assert "chain waits on your push: c100 has 1 draft to publish" in out
     assert "chain blocked by" not in out
 
 

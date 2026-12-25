@@ -13,6 +13,7 @@ from gerrit_workflow_tools.core.attention.reasons import Attention
 from gerrit_workflow_tools.core.review.chain import ReviewChain, format_age
 from gerrit_workflow_tools.core.review.inbox import OUTGOING, InboxSection
 from gerrit_workflow_tools.core.stack.change_status import LogCommit
+from gerrit_workflow_tools.core.stack.changeish import change_label
 from gerrit_workflow_tools.core.words import counted, plural
 from gerrit_workflow_tools.render.status_fmt import (
     AUTHOR,
@@ -39,7 +40,7 @@ def _item(head: str, facts: Sequence[str]) -> str:
 
 def commit_facts(commit: LogCommit) -> list[str]:
     """What one annotated commit carries: change number, votes, ``ger log``'s hints (CI names with a failure)."""
-    facts = [f"change {commit.number}"] if commit.number else []
+    facts = [change_label(commit.number)] if commit.number else []
     facts += vote_words(commit.verified, commit.code_review)
     for key, text in attention_hints(commit):
         failures = commit.ci_failures if key == Attention.CI_FAILED else []
