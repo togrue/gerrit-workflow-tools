@@ -9,7 +9,7 @@ A rebase underway in the clone leads the headline; the caller hands it in
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
@@ -53,6 +53,16 @@ class InboxSection:
     ``--unready`` shows; ``None`` when not counted."""
     drafted: frozenset[int] = frozenset()
     """The section's changes that hold drafts of yours (asked with ``with_drafts``)."""
+    others: list[ReviewChain] = field(default_factory=list)
+    """Your own chains :meth:`overview` took out of :attr:`chains`: nothing there for you to act on."""
+
+    def overview(self) -> InboxSection:
+        """The section with only what needs you listed: *outgoing* without the chains that wait on
+        others, or for you to submit or to mark ready (:attr:`others`)."""
+        if self.name != OUTGOING:
+            return self
+        needing = [chain for chain in self.chains if author_action(chain)]
+        return replace(self, chains=needing, others=[chain for chain in self.chains if not author_action(chain)])
 
     @property
     def waiting_on_you(self) -> list[ReviewChain]:

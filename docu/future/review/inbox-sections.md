@@ -2,19 +2,13 @@
 
 | | |
 |--|--|
-| **Status** | Not started; the default output is decided, the rest are open questions |
+| **Status** | Open questions |
 | **Today** | [spec/commands/inbox.md](../../spec/commands/inbox.md) |
-
-## What a bare `ger inbox` prints
-
-Decided 2026-12-25: *To review* in full, then only the outgoing chains that need you, then one line
-that counts the rest (`16 more waiting on others (--outgoing)`). The chain key is the hyperlink; the
-URL gets its own line only where the terminal shows no hyperlinks.
 
 ## A "waiting on others" section
 
 Your own open chains are shown by `ger inbox --outgoing`, ordered by what needs you first
-(`load_inbox` in `core/review/inbox.py`); *To review* already tells chains that wait on their
+(`load_inbox` in `core/review/inbox.py`); a bare `ger inbox` only counts those that do not need you; *To review* already tells chains that wait on their
 author from those that are your turn (`InboxSection.waiting_on_author`). A separate section for
 your own chains that wait on someone else (reviewers, CI) is the part left.
 

@@ -134,9 +134,11 @@ def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:
         sections=(TO_REVIEW, OUTGOING) if args.section is None else (args.section,),
         with_drafts=output_format(args) == "human",
     )
+    out_fmt = output_format(args)
+    if out_fmt == "human" and args.section is None:
+        sections = [s.overview() for s in sections]
     if limit is not None:
         sections = [replace(s, chains=s.chains[: max(0, limit)]) for s in sections]
-    out_fmt = output_format(args)
     if out_fmt == "ai":
         print("\n".join(inbox_ai_lines(sections, projects=projects)))
     elif out_fmt == "json":
