@@ -21,14 +21,13 @@ from gerrit_workflow_tools.core.gerrit.stack_context import (
     build_triplet,
 )
 from gerrit_workflow_tools.core.git.run import GitError, UnknownRevisionError, git_out
-from gerrit_workflow_tools.core.git.state import am_underway, current_branch, rebase_underway
+from gerrit_workflow_tools.core.git.state import am_underway, rebase_underway
 from gerrit_workflow_tools.core.push.targets import NextPatchset, next_patchsets
 from gerrit_workflow_tools.core.push.unchanged import AbandonedChange, OutdatedChange, UnchangedChange
 from gerrit_workflow_tools.core.reviewers.after_push import chain_people
 from gerrit_workflow_tools.core.rewrite.rebase_next_step import FINISH
 from gerrit_workflow_tools.core.rewrite.rebase_state import AM_UNDERWAY
 from gerrit_workflow_tools.core.rewrite.remote_tip import git_or_none
-from gerrit_workflow_tools.core.rewrite.reword import add_missing_change_ids
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.change_id import parse_change_id_footer
 from gerrit_workflow_tools.core.stack.change_status import (
@@ -38,9 +37,8 @@ from gerrit_workflow_tools.core.stack.change_status import (
     patchset_status,
 )
 from gerrit_workflow_tools.core.stack.fixups import is_unsquashed_fixup
-from gerrit_workflow_tools.core.stack.local_stack import Commit, RewriteCommit, read_commit_rows
+from gerrit_workflow_tools.core.stack.local_stack import Commit, read_commit_rows
 from gerrit_workflow_tools.core.stack.ready import ReadyResult, compute_ready
-from gerrit_workflow_tools.core.stack.ready_strategy import lacks_change_id
 
 
 class PushBlocker(Enum):
@@ -282,8 +280,6 @@ class PushBoundary:
     """What gets them past it: ``--all`` for the stop pattern or a ready strategy, else a Change-Id fix."""
     all_lifts: bool = False
     """``--all`` pushes past it (:attr:`ReadyResult.all_lifts_boundary`)."""
-    missing_change_id: bool = False
-    """It is a commit with no Change-Id at all: ``ger push`` adds the missing ones (:func:`add_change_ids_for_push`)."""
 
     def beyond(self, until: str | None) -> str:
         """``: it is above …``: why a commit of the local stack is not among those a push sends."""
@@ -332,34 +328,18 @@ def push_boundary(cwd: Path, ready: ReadyResult, *, head: str) -> PushBoundary:
     count = git_or_none(cwd, "rev-list", "--count", f"{sha}..{head}") if sha else None
     # The boundary commit itself is held back too, and `sha..head` leaves it out.
     held = int(count) + 1 if count and count.isdigit() else 0
-    missing = sha is not None and not ready.all_lifts_boundary and _lacks_change_id(cwd, sha, subject or "")
-    fix = _boundary_fix(subject or "", ready, missing=missing) if sha else None
-    return PushBoundary(sha, ready.boundary_reason, short_sha, subject, held, fix, ready.all_lifts_boundary, missing)
+    fix = _boundary_fix(cwd, sha, subject or "", ready) if sha else None
+    return PushBoundary(sha, ready.boundary_reason, short_sha, subject, held, fix, ready.all_lifts_boundary)
 
 
-def _lacks_change_id(cwd: Path, sha: str, subject: str) -> bool:
-    """Whether *sha* is a commit ``ger push`` adds a Change-Id to (:func:`lacks_change_id`)."""
-    message = git_or_none(cwd, "show", "-s", "--format=%B", sha) or ""
-    return lacks_change_id(parse_change_id_footer(message), subject)
-
-
-def _boundary_fix(subject: str, ready: ReadyResult, *, missing: bool) -> str | None:
+def _boundary_fix(cwd: Path, sha: str, subject: str, ready: ReadyResult) -> str | None:
     """How the commits *ready* holds back get past its boundary: a Change-Id problem is fixed by
-    ``ger change-id --fix`` (no commit-msg hook needed), which ``ger push`` runs itself for a missing one."""
+    ``ger change-id --fix``, which the user starts: a push changes no commit."""
     if ready.all_lifts_boundary:
         return "`ger push --all` sends them as work-in-progress"
     if is_unsquashed_fixup(subject):  # its reason says what to do already
         return None
-    if missing:
-        return "`ger change-id --fix` adds one (ger push does, on the branch checked out here)"
+    message = git_or_none(cwd, "show", "-s", "--format=%B", sha) or ""
+    if parse_change_id_footer(message) is None:
+        return "`ger change-id --fix` adds the missing Change-Ids"
     return "`ger change-id --fix` gives it a new one"
-
-
-def add_change_ids_for_push(cwd: Path, branch: str, boundary: PushBoundary | None) -> list[RewriteCommit]:
-    """A push held back at a commit without a Change-Id: give every commit of the checked-out *branch*
-    that lacks one a Change-Id (:func:`add_missing_change_ids`, as ``ger change-id --fix``), so it can
-    go. Nothing for another reason, or another branch than the one checked out; the commits that got
-    one otherwise."""
-    if boundary is None or not boundary.missing_change_id or current_branch(cwd) != branch:
-        return []
-    return add_missing_change_ids(cwd, "HEAD")

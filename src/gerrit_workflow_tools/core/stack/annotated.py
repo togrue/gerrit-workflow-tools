@@ -39,7 +39,7 @@ from gerrit_workflow_tools.core.rewrite.upstream_moved import UpstreamMoved, mer
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus, local_log_commit
 from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range, upstream_tracking_tip_and_display
-from gerrit_workflow_tools.core.stack.ready_strategy import blocked_shas_for_stack, change_ids_push_adds
+from gerrit_workflow_tools.core.stack.ready_strategy import blocked_shas_for_stack
 
 
 @dataclass(frozen=True)
@@ -251,8 +251,6 @@ class StackOverview:
     whole_stack: bool = False
     """The commits are the local stack of the checked-out branch, no rebase underway: what
     ``ger checkout --update`` alone brings to Gerrit's current patchsets."""
-    adds_change_id: frozenset[str] = frozenset()
-    """Commits ``ger push`` gives a Change-Id before it sends them (``change_ids_push_adds``)."""
 
     @property
     def ready(self) -> int:
@@ -295,6 +293,9 @@ class StackOverview:
             # One command takes them all on the stack; elsewhere, one change at a time, the lowest first.
             taken = outdated if self.whole_stack else outdated[:1]
             steps.append(NextStep(NextStepKind.OUTDATED, tuple(taken), whole_stack=self.whole_stack))
+        lacking = [c for c in commits if Attention.MISSING_CHANGE_ID in c.attention_reasons]
+        if lacking and self.whole_stack:  # `ger change-id --fix` works on that stack alone
+            steps.append(NextStep(NextStepKind.MISSING_CHANGE_ID, tuple(lacking)))
         if upload := self.to_upload:
             steps.append(NextStep(NextStepKind.UPLOAD, tuple(upload)))
         if wip := [c for c in commits if c.pushed and Attention.WIP in c.attention_reasons]:
@@ -315,6 +316,7 @@ class NextStepKind(str, Enum):
     ABANDONED = "abandoned"
     DIVERGED = Attention.DIVERGED
     OUTDATED = Attention.OUTDATED_PATCHSET
+    MISSING_CHANGE_ID = Attention.MISSING_CHANGE_ID
     UPLOAD = "upload"
     """Commits ``ger push`` uploads (:attr:`StackOverview.to_upload`)."""
     WIP = Attention.WIP
@@ -350,8 +352,6 @@ def load_stack_overview(
     settings = run.settings
     progress = view.rebase.rebase if view.rebase else rebase_progress(run.cwd, repo_dir=run.worktree.repository_dir)
     on_stack = rev_range is None and progress is None
-    # On the branch checked out, `ger push` adds the missing Change-Ids: they hold nothing back.
-    adds = change_ids_push_adds(view.rows) if on_stack and run.worktree.branch else frozenset[str]()
     blocked = (
         blocked_shas_for_stack(
             run.repo.root,
@@ -360,7 +360,6 @@ def load_stack_overview(
             stop_pattern=settings.stop_pattern,
             settings=settings,
             web_base=settings.gerrit_web_url,
-            change_ids_added=bool(adds),
         )
         if view.rows
         else frozenset[str]()
@@ -368,4 +367,4 @@ def load_stack_overview(
     branch, whole = run.repo.working_branch, on_stack and run.worktree.branch is not None
     merged = merged_same(view.commits)
     moved = upstream_moved(run.cwd, branch, view.rows, settings=settings, merged=merged) if on_stack else None
-    return StackOverview(view, blocked, progress, moved, whole_stack=whole, adds_change_id=adds - blocked)
+    return StackOverview(view, blocked, progress, moved, whole_stack=whole)

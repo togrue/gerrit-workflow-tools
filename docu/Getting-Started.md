@@ -106,13 +106,10 @@ Without an upstream, `ger` asks for one on a terminal (it suggests what the bran
 
 ## 4. Change-Ids
 
-Gerrit requires a `Change-Id:` footer on each commit. `ger setup` installs no `commit-msg` hook, so
-a new commit has none until something adds it, and you need not do anything about it: `ger push`
-adds the missing ones on the branch checked out, as the hook would have, says so
-(`Adds a Change-Id to 2 commits, as a commit-msg hook would: … (kept only if you push)`) and
-pushes them; a push not sent (cancelled, refused) takes them back. An invalid or
-duplicate Change-Id still holds a push back; `ger change-id --fix` repairs those (and adds the
-missing ones without pushing), `ger change-id --check` lists every problem:
+Gerrit requires a `Change-Id:` footer on each commit. Creating it is the job of Gerrit's
+`commit-msg` hook; `ger setup` does not install one. `ger push` changes no commit: it holds back a
+commit without a Change-Id, everything above it too, and names the fix. `ger change-id --fix` adds
+the missing ones and repairs invalid or duplicate ones; `ger change-id --check` lists every problem:
 
 ```bash
 ger change-id --fix

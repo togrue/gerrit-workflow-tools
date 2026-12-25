@@ -718,11 +718,10 @@ def test_log_ready_count_agrees_with_the_push_boundary(stack_repo: Path, monkeyp
     _code, out, _err = run_cli(stack_repo, log_main, [], monkeypatch, gerrit=store)
     _code, push_out, _err = run_cli(stack_repo, push_main, ["--dry-run"], monkeypatch, gerrit=store)
 
-    # The ready boundary alone stops at the first: `ger push` gives both a Change-Id and sends them,
-    # so `ger log` says they go up (state 19 of the outside-the-happy-path run: the view said "held back").
     assert ready.pushable_count == len(rows) - 2
-    assert "held back" not in strip_ansi(out) and "2 to upload" in strip_ansi(out)
-    assert "adds the missing Change-Ids first, and pushes those commits too" in push_out
+    assert "held back" in strip_ansi(out)
+    assert "2 commits have no Change-Id: add them with `ger change-id --fix`" in " ".join(strip_ansi(out).split())
+    assert "`ger change-id --fix` adds the missing Change-Ids" in push_out
 
 
 def test_log_does_not_show_old_votes_on_a_rewritten_commit(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -878,7 +877,10 @@ def test_log_ai_is_one_plain_line_per_commit(stack_repo: Path, monkeypatch: pyte
         f"5. {sha[4]} Wip: cache — not pushed",
         f"6. {sha[5]} No footer here — missing Change-Id",
     ]
-    assert lines[7:] == [f"chain blocked by {sha[1]} (build failed)"]  # stack_log.next_steps, as the human view ends
+    assert lines[7:] == [  # stack_log.next_steps, as the human view ends
+        f"next: {sha[5]} has no Change-Id: add it with `ger change-id --fix`",
+        f"chain blocked by {sha[1]} (build failed)",
+    ]
     for empty in ("None", "null", "[]", "CR0", "V0", "0 unresolved", "http", "#"):
         assert empty not in out
 
