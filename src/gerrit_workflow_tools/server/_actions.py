@@ -33,8 +33,9 @@ from gerrit_workflow_tools.core.review.checkout import (
     open_review,
 )
 from gerrit_workflow_tools.core.review.target import related_chain_numbers, review_neighbour
-from gerrit_workflow_tools.core.rewrite.reorder import STEP_ACTIONS, StackStep, rewrite_stack, undo_rewrite
+from gerrit_workflow_tools.core.rewrite.reorder import STEP_ACTIONS, StackStep, rewrite_stack
 from gerrit_workflow_tools.core.rewrite.reword import reword_commit
+from gerrit_workflow_tools.core.rewrite.undo import undo_rewrite
 from gerrit_workflow_tools.core.show import gerrit_rest_key
 from gerrit_workflow_tools.core.stack.annotated import annotate
 from gerrit_workflow_tools.render.review_json import review_state_json

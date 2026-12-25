@@ -6,7 +6,7 @@ roadmap; split into topics 2026-11-30.
 | Topic | Status | What |
 |-------|--------|------|
 | [rewrite-engine.md](rewrite-engine.md) | Partial | One engine for every history edit: plan → simulate → apply → record; one *repo state* verdict |
-| [undo-and-oplog.md](undo-and-oplog.md) | Not started | Operation log, `ger undo`, `ger oplog` |
+| [undo-and-oplog.md](undo-and-oplog.md) | Partial | The extension's undo from the operation log |
 | [plan-then-execute.md](plan-then-execute.md) | Not started | Plan moves, squashes and drops, see the conflicts, execute once; `ger move`, `ger squash`, `ger drop` |
 | [sync-and-restack.md](sync-and-restack.md) | Partial | `ger sync`, restack after amend, adopt a newer remote patchset |
 | [absorb-split-insert.md](absorb-split-insert.md) | Not started | Absorb working-tree hunks, split a commit, insert a commit at a position |
@@ -28,7 +28,7 @@ cross-repository topics.
 | rebase onto upstream | `cli/commands/rebase.py`: `git rebase -i` with `cli/rebase/enricher.py` |
 | fix | `ger fix`: `git commit --fixup` after a fold check (`fixup_fold_conflict` in `core/rewrite/preview.py`), folded by a later autosquash or at once |
 | take a newer patchset | `core/checkout/` (`ger checkout` update/merge) |
-| undo | `POST /stack/undo`, only for the rewrite just made (reorder, squash, drop, reword), only from the extension |
+| undo | `ger undo` from the operation log (`core/rewrite/undo.py`); the extension's `POST /stack/undo` only for the rewrite just made |
 
 Several routes for "replace the stack with a rewritten one". They live in one package,
 `core/rewrite/`, and their refusals are shared (`core/rewrite/refusal.py`,

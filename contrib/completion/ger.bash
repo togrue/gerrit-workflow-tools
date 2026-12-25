@@ -267,6 +267,29 @@ _ger_log() {
     fi
 }
 
+_ger_oplog() {
+    local cur="${COMP_WORDS[COMP_CWORD]}"
+    local prev="${COMP_WORDS[COMP_CWORD-1]}"
+    if [[ "$cur" == -* ]]; then
+        __gwt_flags "$cur" -h --help --json --format --ai --color --hyperlinks --debug-log
+        return
+    fi
+    case "$prev" in
+        --color)
+            __gwt_flags "$cur" always auto never
+            return
+            ;;
+        --format)
+            __gwt_flags "$cur" human ai
+            return
+            ;;
+        --hyperlinks)
+            __gwt_flags "$cur" always auto never
+            return
+            ;;
+    esac
+}
+
 _ger_push() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
     local prev="${COMP_WORDS[COMP_CWORD-1]}"
@@ -476,6 +499,25 @@ _ger_show() {
     fi
 }
 
+_ger_undo() {
+    local cur="${COMP_WORDS[COMP_CWORD]}"
+    local prev="${COMP_WORDS[COMP_CWORD-1]}"
+    if [[ "$cur" == -* ]]; then
+        __gwt_flags "$cur" -h --help --color --hyperlinks --debug-log
+        return
+    fi
+    case "$prev" in
+        --color)
+            __gwt_flags "$cur" always auto never
+            return
+            ;;
+        --hyperlinks)
+            __gwt_flags "$cur" always auto never
+            return
+            ;;
+    esac
+}
+
 _ger_vscode() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
     local prev="${COMP_WORDS[COMP_CWORD-1]}"
@@ -489,7 +531,7 @@ _ger_vscode() {
 _ger() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
     if [ "${COMP_CWORD:-0}" -eq 1 ]; then
-        __gwt_flags "$cur" bash-completion cache change-id changeid checkout ci comment config edit fetch-api fix inbox log push rebase reply resolve review reword serve setup sha show vscode
+        __gwt_flags "$cur" bash-completion cache change-id changeid checkout ci comment config edit fetch-api fix inbox log oplog push rebase reply resolve review reword serve setup sha show undo vscode
         return
     fi
     local sub="${COMP_WORDS[1]}"
@@ -506,6 +548,7 @@ _ger() {
         fix) _ger_fix ;;
         inbox) _ger_inbox ;;
         log) _ger_log ;;
+        oplog) _ger_oplog ;;
         push) _ger_push ;;
         rebase) _ger_rebase ;;
         reply) _ger_reply ;;
@@ -516,6 +559,7 @@ _ger() {
         setup) _ger_setup ;;
         sha) _ger_sha ;;
         show) _ger_show ;;
+        undo) _ger_undo ;;
         vscode) _ger_vscode ;;
     esac
 }

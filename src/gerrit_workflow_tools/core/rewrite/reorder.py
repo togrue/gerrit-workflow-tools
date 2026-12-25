@@ -33,6 +33,7 @@ from gerrit_workflow_tools.core.git.run import commit_sha_or_none, git
 from gerrit_workflow_tools.core.git.state import checked_out_branch_name
 from gerrit_workflow_tools.core.git.tracked_changes import tracked_changes
 from gerrit_workflow_tools.core.rewrite._new_chain import build_new_chain
+from gerrit_workflow_tools.core.rewrite._operations import record_operation
 from gerrit_workflow_tools.core.rewrite.preview import PickConflict, PreviewUnavailable, first_conflict
 from gerrit_workflow_tools.core.rewrite.rebase_next_step import rebase_refusal
 from gerrit_workflow_tools.core.rewrite.rebase_state import unmerged_paths
@@ -251,7 +252,15 @@ def rewrite_stack(
             raise _does_not_apply(conflict.commit, conflict.files)
         stash_kept = _rebase(cwd, base, replayed, autostash=autostash)
     commits = list(get_stack_snapshot(cwd, settings=settings).commits)
+    new_head = commits[-1].sha if commits else commit_sha_or_none(cwd, "HEAD") or ""
+    record_operation(cwd, _in_words(resolved), checked_out_branch_name(cwd), head, new_head)
     return StackRewrite(commits, head, stash_kept=stash_kept)
+
+
+def _in_words(steps: Sequence[tuple[Commit, StepAction]]) -> str:
+    """What *steps* do to the stack, for the operation log: ``drop "a", fold "b"``, else ``reorder``."""
+    done = [("drop" if action == "drop" else "fold", c.subject) for c, action in steps if action != "pick"]
+    return ", ".join(f'{verb} "{subject}"' for verb, subject in done) or "reorder"
 
 
 def fold_fixup(cwd: Path | str, target: Commit, *, settings: Settings) -> tuple[StackRewrite, Commit]:
@@ -268,22 +277,6 @@ def fold_fixup(cwd: Path | str, target: Commit, *, settings: Settings) -> tuple[
     steps = [*order[: at + 1], StackStep(stack[-1].sha, "fixup"), *order[at + 1 :]]
     rewrite = rewrite_stack(cwd, steps, settings=settings, autostash=True)
     return rewrite, rewrite.commits[at]
-
-
-def undo_rewrite(cwd: Path | str, rewrite_head: str, previous_head: str) -> None:
-    """Put the branch back on *previous_head*, if it still is where the rewrite left it.
-
-    Refuses once anything was committed on top, and keeps uncommitted edits (``reset --keep``).
-    """
-    if commit_sha_or_none(cwd, "HEAD") != commit_sha_or_none(cwd, rewrite_head):
-        raise ReorderRefusal("the branch has moved since the rewrite; undo it by hand from the reflog")
-    if commit_sha_or_none(cwd, previous_head) is None:
-        raise ReorderRefusal(f"{previous_head[:12]} is not a commit here")
-    if rebase_refusal(cwd) or checked_out_branch_name(cwd) is None:
-        raise ReorderRefusal("a rebase or `git am` is in progress, or HEAD is detached; nothing was undone")
-    back = git("reset", "--keep", "-q", previous_head, cwd=cwd, check=False)
-    if back.returncode != 0:
-        raise ReorderRefusal("your uncommitted changes are in the way of the undo; nothing was changed")
 
 
 def main(argv: list[str] | None = None) -> int:

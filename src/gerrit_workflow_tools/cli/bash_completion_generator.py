@@ -28,6 +28,7 @@ from gerrit_workflow_tools.cli.commands import (
     setup as cli_setup,
     sha as cli_sha,
     show as cli_show,
+    undo as cli_undo,
     vscode as cli_vscode,
 )
 from gerrit_workflow_tools.cli.main import _ALIASES, _COMMANDS
@@ -141,6 +142,8 @@ def _parser_builders() -> dict[str, Callable[[], argparse.ArgumentParser]]:
         "setup": cli_setup._build_parser,
         "sha": cli_sha._build_parser,
         "show": cli_show._build_parser,
+        "undo": cli_undo._build_parser,
+        "oplog": cli_undo._build_parser_oplog,
         "vscode": cli_vscode._build_parser,
     }
 

@@ -27,7 +27,6 @@ from gerrit_workflow_tools.core.push.unchanged import AbandonedChange, OutdatedC
 from gerrit_workflow_tools.core.reviewers.after_push import chain_people
 from gerrit_workflow_tools.core.rewrite.rebase_next_step import FINISH
 from gerrit_workflow_tools.core.rewrite.rebase_state import AM_UNDERWAY
-from gerrit_workflow_tools.core.rewrite.remote_tip import git_or_none
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.change_id import parse_change_id_footer
 from gerrit_workflow_tools.core.stack.change_status import (
@@ -323,23 +322,24 @@ def push_ready(  # noqa: PLR0913
 def push_boundary(cwd: Path, ready: ReadyResult, *, head: str) -> PushBoundary:
     """Where *ready* stops, and how many commits stay behind there."""
     sha = ready.boundary_sha
-    short_sha = git_or_none(cwd, "rev-parse", "--short", sha) if sha else None
-    subject = git_or_none(cwd, "show", "-s", "--format=%s", sha) if sha else None
-    count = git_or_none(cwd, "rev-list", "--count", f"{sha}..{head}") if sha else None
+    if not sha:
+        return PushBoundary(sha, ready.boundary_reason, None, None, 0, None, ready.all_lifts_boundary)
+    commit = read_commit_rows(cwd, "--no-walk", sha)[0]
     # The boundary commit itself is held back too, and `sha..head` leaves it out.
-    held = int(count) + 1 if count and count.isdigit() else 0
-    fix = _boundary_fix(cwd, sha, subject or "", ready) if sha else None
-    return PushBoundary(sha, ready.boundary_reason, short_sha, subject, held, fix, ready.all_lifts_boundary)
+    held = int(git_out("rev-list", "--count", f"{sha}..{head}", cwd=cwd)) + 1
+    fix = _boundary_fix(commit, ready)
+    return PushBoundary(
+        sha, ready.boundary_reason, commit.short_sha, commit.subject, held, fix, ready.all_lifts_boundary
+    )
 
 
-def _boundary_fix(cwd: Path, sha: str, subject: str, ready: ReadyResult) -> str | None:
+def _boundary_fix(commit: Commit, ready: ReadyResult) -> str | None:
     """How the commits *ready* holds back get past its boundary: a Change-Id problem is fixed by
     ``ger change-id --fix``, which the user starts: a push changes no commit."""
     if ready.all_lifts_boundary:
         return "`ger push --all` sends them as work-in-progress"
-    if is_unsquashed_fixup(subject):  # its reason says what to do already
+    if is_unsquashed_fixup(commit.subject):  # its reason says what to do already
         return None
-    message = git_or_none(cwd, "show", "-s", "--format=%B", sha) or ""
-    if parse_change_id_footer(message) is None:
+    if parse_change_id_footer(commit.body) is None:
         return "`ger change-id --fix` adds the missing Change-Ids"
     return "`ger change-id --fix` gives it a new one"

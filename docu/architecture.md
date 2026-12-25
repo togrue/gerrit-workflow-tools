@@ -483,6 +483,7 @@ One module per ger command: parse its arguments, call core, render the answer. c
 | `cli/commands/edit.py` | `ger edit`, `ger reword` |
 | `cli/commands/fetch_api.py` | `ger fetch-api` (debug) |
 | `cli/commands/fix.py` | `ger fix` |
+| `cli/commands/undo.py` | `ger undo`, `ger oplog` |
 | `cli/commands/inbox.py` | `ger inbox` |
 | `cli/commands/log.py` | `ger log` |
 | `cli/commands/push.py` | `ger push` |
@@ -568,7 +569,9 @@ Rewriting the local stack: a rebase underway and its next step, reorder, fold an
 | `core/rewrite/rebasing_stack.py` | The **rebasing stack**: the local stack while a rebase is underway, each commit with its **rebase step** (`load_rebasing_stack`, `RebasingStack`, `RebaseStep`), and where the rebase stopped as `GET /stack` serves it, the stop `ger rebase --continue|--skip` refuses by (`stopped_rebase`) |
 | `core/rewrite/refusal.py` | Why rewriting the local stack, or a switch, cannot start: the one wording each rewrite shares (`history_rewrite_refusal`), its parts over what the index and work tree hold (`uncommitted_changes_refusal`, `submodule_refusal`, `CheckoutOverEdits`), what `ger review` would refuse here, said beforehand (`review_here_refusal`), a target whose change Gerrit already closed (`closed_change_refusal`, for `ger edit` / `reword` / `fix`), a target a merge pins (`pinned_target_refusal`, same three), and a merge a rebase would leave out (`merge_replay_refusal`, every ger-started rebase) |
 | `core/rewrite/remote_tip.py` | The fetched remote-tracking tip of the Gerrit target: what `ger rebase --onto-remote` rebases onto, and whether the stack is linear on it |
-| `core/rewrite/reorder.py` | Rewriting the local stack, all or nothing: `rewrite_stack` (reorder, fold, drop; `autostash`), `fold_fixup` (`ger fix --autosquash`), `undo_rewrite`, `ReorderRefusal`; also the sequence editor of the `git rebase -i` it falls back on |
+| `core/rewrite/reorder.py` | Rewriting the local stack, all or nothing: `rewrite_stack` (reorder, fold, drop; `autostash`), `fold_fixup` (`ger fix --autosquash`), `ReorderRefusal`; also the sequence editor of the `git rebase -i` it falls back on |
+| `core/rewrite/undo.py` | Taking a rewrite back: the one just made (`undo_rewrite`), or step by step what the **operation log** of a branch holds (`OperationLog`: `ger undo`, `ger oplog`) |
+| `core/rewrite/_operations.py` | The **operation log** itself, `refs/ger/oplog/`: written by every rewrite (`record_operation`), read per branch (`read_operations`, `Operation`) |
 | `core/rewrite/_new_chain.py` | The rewritten stack built as commits, worktree untouched, or the pick that conflicts (`build_new_chain`), and when only the rebase can do it ([ADR-0016](adr/0016-rewrites-are-computed-in-the-object-store.md)) |
 | `core/rewrite/_replay_session.py` | A replay of picks in one `git merge-tree --stdin` (git 2.49+), each pick written once the one before answered: `replay_in_one`, `answers_line_by_line`, `Replay`, `ReplayStop` |
 | `core/rewrite/reword.py` | Message-only rewrites, every tree kept: `rewrite_messages` (recreate commits with new messages), `move_head`, `reword_commit` (one stack commit, its **Change-Id** kept), `add_missing_change_ids` (`ger change-id --fix`) |

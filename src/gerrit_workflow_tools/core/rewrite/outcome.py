@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from gerrit_workflow_tools.core.config.settings import ConfigError
 from gerrit_workflow_tools.core.gerrit.change_view import ChangeView
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.git.run import git_out
+from gerrit_workflow_tools.core.git.run import commit_sha_or_none, git_out
+from gerrit_workflow_tools.core.rewrite._operations import record_operation
 from gerrit_workflow_tools.core.run_context import RunContext
 from gerrit_workflow_tools.core.stack.fixups import fixed_subject, is_unsquashed_fixup
 from gerrit_workflow_tools.core.stack.local_stack import Commit, commits_in_range, get_stack_snapshot, read_commit_rows
@@ -86,8 +87,11 @@ def _open_changes(run: RunContext, change_ids: Sequence[str]) -> dict[str, int] 
     return found
 
 
-def rewrite_outcome(run: RunContext, before: Sequence[Commit]) -> RewriteOutcome:
-    """What the rewrite that turned the local stack *before* into the stack now did."""
+def rewrite_outcome(run: RunContext, before: Sequence[Commit], *, record: str | None = None) -> RewriteOutcome:
+    """What the rewrite that turned the local stack *before* into the stack now did.
+
+    *record* names one that is not in the operation log yet, a rebase git ran: it is logged under that name.
+    """
     after = stack_before(run)
     was = {c.sha for c in before}
     rewritten = [c for c in after if c.sha not in was]
@@ -104,6 +108,10 @@ def rewrite_outcome(run: RunContext, before: Sequence[Commit]) -> RewriteOutcome
         below = [c for c in commits_in_range(run.cwd, f"{fork}..HEAD") if c.sha not in {a.sha for a in after}]
         upstream = [c for c in gone if any(_same(c, there) for there in below)]
         gone = [c for c in gone if c not in upstream]
+    if record and before:
+        head = after[-1].sha if after else commit_sha_or_none(run.cwd, "HEAD") or ""
+        what = f'{record} "{gone[0].subject}"' if record == "drop" and len(gone) == 1 else record
+        record_operation(run.cwd, what, run.repo.working_branch, before[-1].sha, head)
     ids = [c.valid_change_id for c in (*rewritten, *gone) if c.valid_change_id]
     open_changes = _open_changes(run, ids)
     known = open_changes or {}

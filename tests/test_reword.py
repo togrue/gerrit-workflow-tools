@@ -61,7 +61,7 @@ def test_m_rewords_keeping_the_change_id_and_says_how_to_take_it_back(
     store = _store(stack_repo)
     _load(stack_repo, store)  # the cache a `ger log` leaves: which changes are on Gerrit
     change_id = _message(stack_repo, "HEAD~1").splitlines()[-1]
-    old, tip = git_out("rev-parse", "--short", "HEAD~1", cwd=stack_repo), _shas(stack_repo)[0]
+    old = git_out("rev-parse", "--short", "HEAD~1", cwd=stack_repo)
 
     code, _out, err = _reword(stack_repo, ["-m", "Better subject", "-m", "A body.", "HEAD~1"], monkeypatch, store)
 
@@ -70,7 +70,7 @@ def test_m_rewords_keeping_the_change_id_and_says_how_to_take_it_back(
     new = git_out("rev-parse", "--short", "HEAD~1", cwd=stack_repo)
     assert err.splitlines() == [
         f"reworded {old} → {new} Better subject",
-        f"to take it back: git reset --keep {tip[:7]}",
+        "to take it back: ger undo",
         "reword finished: rewrote 2 of 4 commits, all now ahead of Gerrit",
         "next: `ger push` uploads the stack as it is now",
     ]

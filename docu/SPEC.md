@@ -22,7 +22,7 @@ Each command spec lists its **implementation module** (e.g. `cli/commands/log.py
 ### Global `ger` behavior
 
 - **Entry:** `ger <command> [options]` — see `cli/main.py` for the authoritative command list.
-- **`ger --help`** — lists every registered command once, in sections: *daily commands* (`log`, `show`, `edit` / `reword` on one line, `fix`, `inbox`, `push`, `rebase`, `reply`, `review`, `checkout`, `comment`, `ci`), *setup* (`setup`, `config`, `vscode`, `bash-completion`) and *scripting and agents* (`resolve`, `sha`, `change-id`, `fetch-api`, `serve`, `cache`); then the *common tasks* index (job → command) and notes on running without a terminal. The sections are `_SECTIONS` in `cli/main.py`.
+- **`ger --help`** — lists every registered command once, in sections: *daily commands* (`log`, `show`, `edit` / `reword` on one line, `fix`, `inbox`, `push`, `rebase`, `undo` / `oplog` on one line, `reply`, `review`, `checkout`, `comment`, `ci`), *setup* (`setup`, `config`, `vscode`, `bash-completion`) and *scripting and agents* (`resolve`, `sha`, `change-id`, `fetch-api`, `serve`, `cache`); then the *common tasks* index (job → command) and notes on running without a terminal. The sections are `_SECTIONS` in `cli/main.py`.
 - **`ger --refresh`** — sets `GER_CACHE_REFRESH=1` for the invoked command (bypass stale Gerrit cache reads). It may stand anywhere on the line (`ger log --refresh`), and every command that reads the Gerrit cache lists it in its `--help` (`cli.args.add_verbose_and_debug_log_args`; not `config`, `cache` or `fetch-api`, which have no cache to bypass, nor `setup`, `vscode` or `bash-completion`).
 - **Unknown command** — `error: unknown command …` with a suggestion (a close spelling, or the command for a word such as `status` → `log`, `_SYNONYMS` in `cli/main.py`), exit `2`. Bare `ger` prints the help and exits `2`.
 - **`GER_ASSUME_YES=1`** — answers every confirmation as `-y` does (`ger push`, `ger checkout`, `ger reply --publish`, `ger review --vote`), for agent sandboxes and scripts that have no terminal. It decides nothing a prompt would not ask: drafts still need `--publish-comments` to go out with a push, a diverged change still needs `--force`, and `GER_NO_PUBLISH` still blocks publishing.
@@ -94,6 +94,8 @@ Commands listed here are registered in `cli/main.py` today.
 | `ger reword` | [spec/commands/edit.md](spec/commands/edit.md) |
 | `ger fix` | [spec/commands/fix.md](spec/commands/fix.md) |
 | `ger rebase` | [spec/commands/rebase.md](spec/commands/rebase.md) |
+| `ger undo` | [spec/commands/undo.md](spec/commands/undo.md) |
+| `ger oplog` | [spec/commands/undo.md](spec/commands/undo.md#ger-oplog) |
 | `ger checkout` | [spec/commands/checkout.md](spec/commands/checkout.md) |
 | `ger resolve` | [spec/commands/resolve.md](spec/commands/resolve.md) |
 | `ger sha` | [spec/commands/sha-change-id.md](spec/commands/sha-change-id.md) |

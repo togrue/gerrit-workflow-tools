@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from gerrit_workflow_tools.core.gerrit.rest import GerritRest
 
 
-_Handler = Callable[[list[str] | None], int]
+_Handler = Callable[..., int]
 
 # Lazy import paths: only the invoked command module is loaded.
 _COMMANDS: dict[str, tuple[str, str]] = {
@@ -90,6 +90,14 @@ _COMMANDS: dict[str, tuple[str, str]] = {
         "Interactively configure ger.webUrl, user, and token in git config.",
         "gerrit_workflow_tools.cli.commands.setup:main",
     ),
+    "undo": (
+        "Take back the last rewrite of the stack (reorder, rebase, edit, reword, drop); again: the one before.",
+        "gerrit_workflow_tools.cli.commands.undo:main",
+    ),
+    "oplog": (
+        "List the rewrites ger made on this branch, newest first: what ger undo takes back.",
+        "gerrit_workflow_tools.cli.commands.undo:main_oplog",
+    ),
     "vscode": (
         "Install the VS Code extension that came with this ger.",
         "gerrit_workflow_tools.cli.commands.vscode:main",
@@ -117,6 +125,7 @@ _SECTIONS: tuple[tuple[str, tuple[tuple[str, ...], ...]], ...] = (
             ("inbox",),
             ("push",),
             ("rebase",),
+            ("undo", "oplog"),
             ("reply",),
             ("review",),
             ("checkout",),
@@ -136,9 +145,7 @@ _HANDLER_CACHE: dict[str, _Handler] = {}
 
 def run_show(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> int:
     """Run ``ger show`` for another command, passing the same Gerrit seam through."""
-    from gerrit_workflow_tools.cli.commands.show import main as show_main
-
-    return show_main(argv, gerrit=gerrit)
+    return _load_handler(_COMMANDS["show"][1])(argv, gerrit=gerrit)
 
 
 def _load_handler(import_path: str) -> _Handler:
@@ -176,6 +183,7 @@ _TASKS = (
     ("upload my stack", "ger push -y  (--wip-from REV: only the top WIP)"),
     ("change an older commit of the stack", "edit the files, ger fix REV -a, ger rebase --autosquash"),
     ("bottom merged / target moved on", "ger rebase --onto-remote --drop-merged-equivalent"),
+    ("take back a rewrite of the stack", "ger undo  (ger oplog lists them)"),
     ("take over newer patchsets from Gerrit", "ger checkout CHANGE --update (merges a local amend)"),
     ("answer a comment", "ger reply PATH:LINE -m TEXT | --done; sent by ger push or ger reply --publish"),
     ("post a note or vote", "ger reply --publish CHANGE --keep-drafts -m TEXT [--vote CR+1]"),

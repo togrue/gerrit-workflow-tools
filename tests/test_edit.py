@@ -11,6 +11,7 @@ import pytest
 
 from gerrit_workflow_tools.cli.commands.edit import main as edit_main, main_reword as reword_main
 from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
+from gerrit_workflow_tools.cli.commands.undo import main as undo_main
 from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.attention.cursor import AttentionCursors
 from gerrit_workflow_tools.core.attention.edit_walk import resolve_edit_attention_commit
@@ -480,8 +481,8 @@ def test_drop_says_what_it_dropped_and_how_to_get_it_back(
         rf"^dropped {rows[-1].short_sha} {re.escape(rows[-1].subject)}; its change \d+ stays open", err, re.M
     )
     assert "rebase finished: dropped 1 commit; the other 3 commits as they were\n" in err
-    undo = err.split("to get it back: ")[1].splitlines()[0].split()
-    git(*undo[1:], cwd=web_stack_repo)
+    assert "to get it back: ger undo\n" in err
+    assert run_cli(web_stack_repo, undo_main, [], monkeypatch)[0] == 0
     assert git_out("rev-parse", "HEAD", cwd=web_stack_repo) == before
 
 

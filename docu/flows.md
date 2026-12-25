@@ -59,7 +59,7 @@ extension does it).
 | Remove a comment you have not published | `ger comment --discard`, `ger reply CHAIN --discard` | *Delete Comment…* in its editor thread, the trash in the *Change* view, *Discard* in the comment box | `tests/test_comment.py`, `tests/test_serve.py` | ships |
 | Fold a fix into a stack commit | `ger fix CHANGEISH` | — | `tests/test_fix.py` | ships |
 | Reword a commit message | `ger reword REV` | the *Commit message* box in the *Change* view, *Apply*, with *Undo* | `tests/test_reword.py`, `tests/test_serve_stack_edit.py` | ships |
-| Reorder, squash, drop | `ger rebase` (interactive), `ger edit --drop REV` | drag and drop, *Squash*, *Drop*, with a conflict preview and *Undo* | `tests/test_serve.py` | partial: no non-interactive reorder or squash, no CLI preview or undo (a drop says how to get the commit back; [future](future/stack/README.md)) |
+| Reorder, squash, drop | `ger rebase` (interactive), `ger edit --drop REV`, `ger undo` | drag and drop, *Squash*, *Drop*, with a conflict preview and *Undo* | `tests/test_serve.py` | partial: no non-interactive reorder or squash, no CLI preview ([future](future/stack/README.md)) |
 | Push | `ger push` | *Push to Gerrit…* (runs in the terminal) | `tests/test_push.py` | ships |
 | Hand the stack to an agent | — | *Fix Stack with Agent…* (`GET /agent/runbook`) | `tests/test_serve.py` | **gap in the CLI** |
 | Keep a comment chain for yourself, away from the agent | — | *Keep for Me*, *Let the Agent Handle It* | `tests/test_serve.py` | **gap in the CLI** |

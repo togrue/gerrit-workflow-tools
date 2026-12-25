@@ -66,16 +66,16 @@ def test_skip_names_the_commit_it_dropped_its_open_change_and_the_way_back(
 
 
 def test_drop_and_skip_say_a_dropped_commit_the_same_way(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """One wording: ``ger edit --drop`` takes the whole rewrite back by reset, as nothing else changed."""
+    """One wording: ``ger edit --drop`` takes the whole rewrite back with ``ger undo``, as nothing else changed."""
     store = _pushed(stack_repo)
-    tip, experiment = _short(stack_repo, "HEAD"), _short(stack_repo, "HEAD~1")
+    experiment = _short(stack_repo, "HEAD~1")
 
     code, err = _run(stack_repo, edit_main, ["--drop", "HEAD~1"], store, monkeypatch)
 
     assert code == 0, err
     assert re.search(
         rf"^dropped {experiment} test! temporary experiment; its change \d+ stays open on Gerrit\n"
-        rf"to get it back: git reset --keep {tip}\n"
+        rf"to get it back: ger undo\n"
         r"rebase finished: dropped 1 commit; rewrote 1 of 3 commits, now ahead of Gerrit\n"
         r"next: `ger push` uploads the stack as it is now\n",
         err,

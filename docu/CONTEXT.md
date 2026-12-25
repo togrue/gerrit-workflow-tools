@@ -22,6 +22,10 @@ _Avoid_: live stack, stack as it was, rebase view
 What the last `ger rebase --continue/--skip/--abort`, `ger edit -n` or `ger push` said at its end — the one line of what happened (`rebase aborted: …`, `refused: …`, `push cancelled: …`) and the lines after it — left in the worktree's git dir for `ger serve` to serve. A client that ran the step in a terminal learns from it that the step is over and how it ended. One record, the newest; it is history once `HEAD` moves on.
 _Avoid_: last result, status message
 
+**Operation log**:
+The rewrites ger made of a branch's local stack (reorder, fold, drop, reword, edit, rebase), each with the head before and after, kept in git under `refs/ger/oplog/`. `ger undo` takes back the one that left the branch where it is.
+_Avoid_: history, journal
+
 **Ready boundary**:
 The first commit in the **local stack** that a ready-boundary strategy (or the configured stop pattern) marks as blocking. Everything below it is pushable; it and everything above are held back.
 _Avoid_: cutoff, watermark, stop commit
