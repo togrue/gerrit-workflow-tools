@@ -25,19 +25,6 @@ from gerrit_workflow_tools.core.stack.change_id import parse_change_id_footer, v
 logger = logging.getLogger(__name__)
 
 
-def _resolve_stack_branch(
-    cwd: Path | str | None,
-    branch: str | None,
-    *,
-    settings: Settings | None = None,
-) -> str:
-    """Local branch whose upstream defines the stack, including during rebase."""
-    if branch is not None:
-        return branch
-    snap = settings if settings is not None else Settings.from_cwd(cwd)
-    return resolve_branch_for_branch_config(cwd, settings=snap)
-
-
 def upstream_tracking_tip_and_display(
     cwd: Path | str | None,
     branch: str | None = None,
@@ -50,7 +37,7 @@ def upstream_tracking_tip_and_display(
     The local stack is ``<sha>..HEAD`` (same *sha* as the first element here).
     """
     snap = settings if settings is not None else Settings.from_cwd(cwd)
-    b = _resolve_stack_branch(cwd, branch, settings=snap)
+    b = resolve_branch_for_branch_config(cwd, branch, settings=snap)
     display = configured = configured_upstream_abbrev(snap, b)
     if not display:
         upstream_sym = f"{b}@{{upstream}}" if b != "HEAD" else "@{upstream}"

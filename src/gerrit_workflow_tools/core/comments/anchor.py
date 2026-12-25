@@ -14,7 +14,7 @@ from typing import Any
 
 from gerrit_workflow_tools.core.gerrit.rest import printable_path
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
-from gerrit_workflow_tools.core.git.commit_diff import COMMIT_MSG
+from gerrit_workflow_tools.core.git.commit_diff import COMMIT_MSG, file_text
 from gerrit_workflow_tools.core.git.run import git
 from gerrit_workflow_tools.core.git.state import repo_toplevel
 from gerrit_workflow_tools.core.words import counted
@@ -40,6 +40,15 @@ class CommentRange:
     start_character: int
     end_line: int
     end_character: int
+
+    @classmethod
+    def from_gerrit(cls, raw: object) -> CommentRange | None:
+        """Gerrit's ``range`` object; ``None`` when it is missing or not four whole numbers."""
+        if not isinstance(raw, dict):
+            return None
+        values = [raw.get(key) for key in ("start_line", "start_character", "end_line", "end_character")]
+        ints = [value for value in values if isinstance(value, int)]
+        return cls(*ints) if len(ints) == len(values) else None
 
     def as_gerrit(self) -> dict[str, int]:
         """The ``range`` object of a Gerrit ``CommentInput``."""
@@ -210,10 +219,8 @@ def repository_path(cwd: Path | str, location: CommentLocation) -> CommentLocati
 
 def file_lines(cwd: Path | str, sha: str, path: str) -> list[str] | None:
     """The lines of *path* in commit *sha*, or ``None`` when the commit has no such file."""
-    shown = git("show", f"{sha}:{path}", cwd=cwd, check=False)
-    if shown.returncode != 0:
-        return None
-    return shown.stdout.splitlines()
+    text = file_text(cwd, sha, path)
+    return text.splitlines() if text is not None else None
 
 
 def blob_of(cwd: Path | str, sha: str, path: str) -> str | None:

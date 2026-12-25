@@ -11,7 +11,7 @@ from __future__ import annotations
 import contextlib
 import shutil
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,8 +21,8 @@ from prompt_toolkit.buffer import Buffer
 from prompt_toolkit.completion import CompleteEvent, Completer, Completion
 from prompt_toolkit.document import Document
 from prompt_toolkit.filters import Condition
-from prompt_toolkit.formatted_text import FormattedText
-from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.formatted_text import FormattedText, StyleAndTextTuples
+from prompt_toolkit.key_binding import KeyBindings, KeyPressEvent
 from prompt_toolkit.lexers import Lexer
 from prompt_toolkit.validation import ValidationError, Validator
 
@@ -102,7 +102,7 @@ def _style_for(kind: SpanKind) -> str:
 class PushOptionsLexer(Lexer):
     """Color the buffer using spans from :func:`push_input_line.parse`."""
 
-    def lex_document(self, document: Document):  # type: ignore[override]
+    def lex_document(self, document: Document) -> Callable[[int], StyleAndTextTuples]:
         text = document.text
 
         def get_line(line_no: int) -> FormattedText:
@@ -131,7 +131,7 @@ def _fragments_from_spans(text: str, res: ParseResult) -> list[tuple[str, str]]:
 class PushOptionsValidator(Validator):
     """Block accept on hard parse errors; warnings pass through."""
 
-    def validate(self, document: Document) -> None:  # type: ignore[override]
+    def validate(self, document: Document) -> None:
         res = parse(document.text)
         for diag in res.diagnostics:
             if diag.severity == "error":
@@ -151,7 +151,7 @@ class PushOptionsCompleter(Completer):
         self._reviewer_seeds = ordered
         self._catalog = catalog
 
-    def get_completions(self, document: Document, _complete_event: CompleteEvent):  # type: ignore[override]
+    def get_completions(self, document: Document, _complete_event: CompleteEvent) -> Iterator[Completion]:
         word = document.get_word_before_cursor(WORD=True)
         raw_word = word.lstrip("-")
         candidates: list[tuple[str, str]] = [
@@ -205,34 +205,32 @@ def _history_bindings(cursor: HistoryCursor) -> KeyBindings:
         buffer.document = Document(text, cursor_position=len(text))
 
     @bindings.add("up", filter=_push_options_history_navigation)
-    def _history_up(event):  # type: ignore[no-untyped-def]
+    def _history_up(event: KeyPressEvent) -> None:
         _show(event.current_buffer, cursor.up(event.current_buffer.text))
 
     @bindings.add("down", filter=_push_options_history_navigation)
-    def _history_down(event):  # type: ignore[no-untyped-def]
+    def _history_down(event: KeyPressEvent) -> None:
         _show(event.current_buffer, cursor.down(event.current_buffer.text))
 
     return bindings
 
 
+def _first_of(messages: list[str], label: str, style: str) -> FormattedText:
+    """The toolbar line for *messages*: the first, *label*-led, and how many more there are."""
+    more = f" (+{len(messages) - 1} more)" if len(messages) > 1 else ""
+    return FormattedText([(style, f"{label}: {messages[0]}{more}")])
+
+
 def _bottom_toolbar(text: str, catalog: ReviewerCatalog | None = None) -> FormattedText | None:
     res = parse(text)
-    errors = [d for d in res.diagnostics if d.severity == "error"]
-    warnings = [d for d in res.diagnostics if d.severity == "warning"]
+    errors = [d.message for d in res.diagnostics if d.severity == "error"]
+    warnings = [d.message for d in res.diagnostics if d.severity == "warning"]
     if errors:
-        msg = errors[0].message
-        extra = f" (+{len(errors) - 1} more)" if len(errors) > 1 else ""
-        return FormattedText([("fg:ansired", f"error: {msg}{extra}")])
-    if catalog is not None:
-        validation = catalog.validate_state(res.state)
-        if validation.issues:
-            msg = validation.issues[0].message
-            extra = f" (+{len(validation.issues) - 1} more)" if len(validation.issues) > 1 else ""
-            return FormattedText([("fg:ansired", f"reviewer: {msg}{extra}")])
+        return _first_of(errors, "error", "fg:ansired")
+    if catalog is not None and (issues := catalog.validate_state(res.state).issues):
+        return _first_of([issue.message for issue in issues], "reviewer", "fg:ansired")
     if warnings:
-        msg = warnings[0].message
-        extra = f" (+{len(warnings) - 1} more)" if len(warnings) > 1 else ""
-        return FormattedText([("fg:ansiyellow", f"warning: {msg}{extra}")])
+        return _first_of(warnings, "warning", "fg:ansiyellow")
     hint = catalog.default_toolbar_hint() if catalog is not None else KEYWORDS_HINT
     return FormattedText([("fg:#808080", hint)])
 
@@ -285,7 +283,7 @@ def prompt_push_options_line(  # noqa: PLR0913
     bindings = _history_bindings(HistoryCursor(display_history, initial))
 
     @bindings.add("enter", filter=Condition(lambda: not preview_fits(get_app().output.get_size().rows)))
-    def _too_low(_event):  # type: ignore[no-untyped-def]
+    def _too_low(_event: KeyPressEvent) -> None:
         # Enter would send what is not on screen: said above the line, until the terminal is taller.
         run_in_terminal(lambda: print(prompt_room(get_app().output.get_size().rows).note, file=sys.stderr))
 

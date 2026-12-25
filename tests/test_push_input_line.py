@@ -62,29 +62,18 @@ def test_example_b_variants_all_yield_alice_bob_topic_abc(buf: str) -> None:
 # ---------- removal ----------
 
 
-def test_minus_reviewer_removes_from_list() -> None:
-    s = _state("alice bob -alice")
-    assert s.reviewers == ["bob"]
-
-
-def test_minus_wip_clears_flag() -> None:
-    s = _state("wip -wip")
-    assert s.wip is False
-
-
-def test_minus_topic_clears_topic() -> None:
-    s = _state("topic=abc -topic")
-    assert s.topic is None
-
-
-def test_minus_r_clears_reviewers() -> None:
-    s = _state("alice bob -r")
-    assert s.reviewers == []
-
-
-def test_minus_then_re_add() -> None:
-    s = _state("alice -alice alice")
-    assert s.reviewers == ["alice"]
+@pytest.mark.parametrize(
+    ("buf", "field", "expected"),
+    [
+        ("alice bob -alice", "reviewers", ["bob"]),
+        ("wip -wip", "wip", False),
+        ("topic=abc -topic", "topic", None),
+        ("alice bob -r", "reviewers", []),
+        ("alice -alice alice", "reviewers", ["alice"]),
+    ],
+)
+def test_minus_removes_what_came_before(buf: str, field: str, expected: object) -> None:
+    assert getattr(_state(buf), field) == expected
 
 
 # ---------- collisions / keyword precedence ----------
@@ -127,24 +116,9 @@ def test_unclosed_quote_errors() -> None:
     assert not res.valid_for_apply
 
 
-def test_empty_r_equals_errors() -> None:
-    sevs = _diag_severities("r=")
-    assert "error" in sevs
-
-
-def test_topic_without_value_errors() -> None:
-    sevs = _diag_severities("topic")
-    assert "error" in sevs
-
-
-def test_topic_followed_by_keyword_errors() -> None:
-    sevs = _diag_severities("topic wip")
-    assert "error" in sevs
-
-
-def test_unknown_key_errors() -> None:
-    sevs = _diag_severities("foo=bar")
-    assert "error" in sevs
+@pytest.mark.parametrize("buf", ["r=", "topic", "topic wip", "foo=bar"])
+def test_incomplete_or_unknown_keys_are_errors(buf: str) -> None:
+    assert "error" in _diag_severities(buf)
 
 
 def test_topic_redefined_warns() -> None:

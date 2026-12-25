@@ -6,6 +6,7 @@ import argparse
 import sys
 import tempfile
 from pathlib import Path
+from typing import TextIO
 
 from gerrit_workflow_tools.cli.args import add_color_args, add_verbose_and_debug_log_args
 from gerrit_workflow_tools.cli.common import ExitCode, init_cli_runtime, run_cli_command
@@ -45,11 +46,8 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _stream_is_tty(stream: object) -> bool:
-    isatty = getattr(stream, "isatty", None)
-    if not callable(isatty):
-        return False
-    return bool(isatty())
+def _stream_is_tty(stream: TextIO | None) -> bool:
+    return stream is not None and stream.isatty()  # None: no console at all (pythonw)
 
 
 def _format_parse_errors(errors: tuple[ParseError, ...]) -> str:

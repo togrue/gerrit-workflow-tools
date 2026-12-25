@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from gerrit_workflow_tools.core.config._listing import ConfigListing, read_config_listing
+from gerrit_workflow_tools.core.config.keys import FALSY
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import git
 
@@ -63,7 +64,7 @@ def _places(cwd: Path) -> _Places | None:
     known = git("var", "-l", cwd=cwd, check=False)
     lines = where.stdout.splitlines()
     # Without a system file git var names none, and none is needed.
-    no_system = os.environ.get("GIT_CONFIG_NOSYSTEM", "").strip().lower() not in ("", "0", "false", "no", "off")
+    no_system = os.environ.get("GIT_CONFIG_NOSYSTEM", "").strip().lower() not in {"", *FALSY}
     names = dict.fromkeys(("GIT_CONFIG_GLOBAL",) if no_system else ("GIT_CONFIG_SYSTEM", "GIT_CONFIG_GLOBAL"), 0)
     named: list[str] = []
     for line in known.stdout.splitlines():

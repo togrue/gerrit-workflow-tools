@@ -118,32 +118,17 @@ def test_history_cursor_without_entries_changes_nothing() -> None:
     assert cursor.down("abc") == "abc"
 
 
-def test_should_navigate_with_the_cursor_anywhere_in_the_line() -> None:
+@pytest.mark.parametrize(
+    ("completions", "at_end", "navigates"),
+    [(None, False, True), (None, True, True), ([], True, True), (["one", "two"], True, False)],
+    ids=["cursor-anywhere", "at-end", "no-completions-listed", "completions-showing"],
+)
+def test_should_navigate_push_options_history(completions: list[str] | None, at_end: bool, navigates: bool) -> None:
+    """Up and Down walk the history unless a completion menu is showing."""
     buffer = MagicMock()
-    buffer.complete_state = None
-    buffer.document.is_cursor_at_the_end = False
-    assert pip.should_navigate_push_options_history(buffer) is True
-
-
-def test_should_navigate_false_when_completions_active() -> None:
-    buffer = MagicMock()
-    buffer.complete_state = MagicMock(completions=["one", "two"])
-    buffer.document.is_cursor_at_the_end = True
-    assert pip.should_navigate_push_options_history(buffer) is False
-
-
-def test_should_navigate_true_at_end_without_completions() -> None:
-    buffer = MagicMock()
-    buffer.complete_state = None
-    buffer.document.is_cursor_at_the_end = True
-    assert pip.should_navigate_push_options_history(buffer) is True
-
-
-def test_should_navigate_true_when_complete_state_empty() -> None:
-    buffer = MagicMock()
-    buffer.complete_state = MagicMock(completions=[])
-    buffer.document.is_cursor_at_the_end = True
-    assert pip.should_navigate_push_options_history(buffer) is True
+    buffer.complete_state = None if completions is None else MagicMock(completions=completions)
+    buffer.document.is_cursor_at_the_end = at_end
+    assert pip.should_navigate_push_options_history(buffer) is navigates
 
 
 def test_a_starting_line_ends_in_a_space_so_typing_starts_a_new_word(

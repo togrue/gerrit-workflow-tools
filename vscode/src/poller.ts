@@ -25,7 +25,7 @@ export class Poller implements vscode.Disposable {
     private readonly refresh: () => void,
     private readonly events: EventFollower,
     /** Whether the timer should skip this tick: there is nothing a refresh could fix until the user acts. */
-    private readonly paused: () => boolean = () => false,
+    private readonly paused: () => boolean,
   ) {
     this.subscriptions = [
       // Coming back to the window is when the stack has most likely changed underneath.

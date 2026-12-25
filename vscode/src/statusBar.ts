@@ -3,6 +3,7 @@
 
 import * as vscode from "vscode";
 
+import { SECTION_TITLES } from "./chainRows";
 import { EventFollower } from "./events";
 import { headlineIcon, plural, rebaseItem, refreshMode } from "./format";
 import { Model } from "./model";
@@ -55,8 +56,7 @@ export function statusBar(model: Model, events: EventFollower, note: string | un
             ? new vscode.ThemeColor("statusBarItem.warningBackground")
             : undefined;
       for (const section of overview.sections ?? []) {
-        const title = section.name === "outgoing" ? "Outgoing" : "To review";
-        tooltip.appendMarkdown(`**${title}** — ${plural(section.chains.length, "chain")}`);
+        tooltip.appendMarkdown(`**${SECTION_TITLES[section.name] ?? section.name}** — ${plural(section.chains.length, "chain")}`);
         if (section.summary.ci_failures) {
           tooltip.appendMarkdown(`, ${section.summary.ci_failures} with failed CI`);
         }

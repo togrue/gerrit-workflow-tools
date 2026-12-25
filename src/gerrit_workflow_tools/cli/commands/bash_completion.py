@@ -66,38 +66,42 @@ def _has_marked_block(text: str) -> bool:
     return MARKER_START in text and MARKER_END in text
 
 
-def _install_completion_block(rc_path: Path, log) -> int:
+def _log(msg: str) -> None:
+    print(msg, file=sys.stderr)
+
+
+def _install_completion_block(rc_path: Path) -> int:
     try:
         script_path = completion_script_path()
     except FileNotFoundError as e:
         print(f"ger bash-completion: {e}", file=sys.stderr)
         return 1
-    log(f"Using completion script: {script_path.resolve().as_posix()}")
-    log(f"Target rc file: {rc_path.resolve().as_posix()}")
+    _log(f"Using completion script: {script_path.resolve().as_posix()}")
+    _log(f"Target rc file: {rc_path.resolve().as_posix()}")
     block = "".join(line + "\n" for line in _block_lines())
     existing = rc_path.read_text(encoding="utf-8") if rc_path.is_file() else ""
     if _has_marked_block(existing):
-        log("Marked gerrit-workflow-tools completion block already present; leaving file unchanged.")
+        _log("Marked gerrit-workflow-tools completion block already present; leaving file unchanged.")
         return 0
     if not rc_path.exists():
-        log(f"Creating {rc_path} (did not exist).")
+        _log(f"Creating {rc_path} (did not exist).")
     else:
-        log(f"Appending completion block to existing file ({rc_path.stat().st_size} bytes).")
+        _log(f"Appending completion block to existing file ({rc_path.stat().st_size} bytes).")
     with rc_path.open("a", encoding="utf-8") as f:
         if existing and not existing.endswith("\n"):
             f.write("\n")
-            log("Added missing newline before appended block.")
+            _log("Added missing newline before appended block.")
         f.write(block)
-    log("Wrote marked block:")
+    _log("Wrote marked block:")
     for ln in _block_lines():
         if ln:
-            log(f"  {ln}")
-    log("Done. Restart the shell or run: source " + _sh_quote_posix_path(rc_path.as_posix()))
+            _log(f"  {ln}")
+    _log("Done. Restart the shell or run: source " + _sh_quote_posix_path(rc_path.as_posix()))
     return 0
 
 
-def _uninstall_completion_block(rc_path: Path, log) -> int:
-    log(f"Reading rc file: {rc_path.resolve().as_posix()}")
+def _uninstall_completion_block(rc_path: Path) -> int:
+    _log(f"Reading rc file: {rc_path.resolve().as_posix()}")
     if not rc_path.is_file():
         print(f"ger bash-completion: rc file does not exist: {rc_path}", file=sys.stderr)
         return 1
@@ -109,10 +113,10 @@ def _uninstall_completion_block(rc_path: Path, log) -> int:
         )
         return 1
     after = _strip_marked_blocks(before)
-    log("Removing marked completion block from file.")
+    _log("Removing marked completion block from file.")
     rc_path.write_text(after, encoding="utf-8")
-    log(f"Updated file ({len(before)} → {len(after)} bytes).")
-    log("Done. Restart the shell for the change to take effect.")
+    _log(f"Updated file ({len(before)} → {len(after)} bytes).")
+    _log("Done. Restart the shell for the change to take effect.")
     return 0
 
 
@@ -161,13 +165,6 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
 
-    def log(msg: str) -> None:
-        print(msg, file=sys.stderr)
-
     if ns.install:
-        return _install_completion_block(rc_path, log)
-
-    if ns.uninstall:
-        return _uninstall_completion_block(rc_path, log)
-
-    return 0
+        return _install_completion_block(rc_path)
+    return _uninstall_completion_block(rc_path)

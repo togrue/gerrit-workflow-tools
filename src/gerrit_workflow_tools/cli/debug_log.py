@@ -10,7 +10,6 @@ from gerrit_workflow_tools.core.call_trace import set_call_trace_enabled
 
 _LOG = logging.getLogger("gerrit_workflow_tools")
 _CONFIGURED = False
-_DEBUG_LOG_ENABLED = False
 
 
 class _Formatter(logging.Formatter):
@@ -22,19 +21,13 @@ class _Formatter(logging.Formatter):
         return super().format(record)
 
 
-def configure_logging(verbosity: int | bool) -> None:
-    """Set package log level based on debug logging enablement.
-
-    False → WARNING (silent)
-    True  → DEBUG   (git subprocesses, outcomes, resolved refs/URLs, HTTP URLs/summaries,
-                          and the call trace with each response's size)
-    """
-    global _CONFIGURED, _DEBUG_LOG_ENABLED
-    v = int(verbosity)
-    _DEBUG_LOG_ENABLED = bool(v)
-    set_call_trace_enabled(_DEBUG_LOG_ENABLED)
-    level = logging.DEBUG if v >= 1 else logging.WARNING
-    _LOG.setLevel(level)
+def configure_logging(enabled: bool) -> None:
+    """Log the package's diagnostics to stderr at DEBUG when *enabled* (git subprocesses, outcomes,
+    resolved refs/URLs, HTTP URLs/summaries, and the call trace with each response's size); else
+    only warnings."""
+    global _CONFIGURED
+    set_call_trace_enabled(enabled)
+    _LOG.setLevel(logging.DEBUG if enabled else logging.WARNING)
     if not _CONFIGURED:
         h = logging.StreamHandler(sys.stderr)
         h.setFormatter(_Formatter("%(levelname)s: %(name)s: %(message)s"))

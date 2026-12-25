@@ -6,10 +6,9 @@ use it — ``core/gerrit/rest.py`` imports only ``core.config.settings`` and ``c
 ``change_resolution`` imports ``rest``, so the grammar cannot live in either without a cycle.
 
 :func:`parse` is **total**: every string yields a :class:`Changeish`, falling back to
-``git-rev`` the way the classifier always has. Callers that want a narrower reading ask for
-it (:meth:`Changeish.as_batch_ref`) and get ``None`` when the input is not that kind. Failing
-to be a triplet is not an error, so it is not raised as one — it used to surface as a
-:class:`GerritApiError`, which said something untrue about where the problem was.
+``git-rev``. Callers that want a narrower reading ask for it (:meth:`Changeish.as_batch_ref`)
+and get ``None`` when the input is not that kind. Failing to be a triplet is not an error, so
+it is not raised as one.
 
 Deciding what a changeish *means* — which Gerrit change it selects, which local commit it maps
 to — stays in :mod:`gerrit_workflow_tools.core.gerrit.change_resolution`. Turning one into a
@@ -36,8 +35,7 @@ ChangeishKind = Literal[
 ]
 
 # A Change-Id is ``I`` plus 40 hex digits, **either case** — as CONTEXT.md defines it. One
-# grammar, deliberately: this replaced four predicates that disagreed, one of which rejected
-# uppercase hex and so called a Change-Id valid for `ger push` invalid for `ger change-id`.
+# grammar, deliberately: copies of it disagreed, and one command then refused an id another took.
 CHANGE_ID_RE = re.compile(r"^[iI][0-9a-fA-F]{40}$")
 # A **Change-Id prefix** (``I`` plus 4 to 39 hex digits), what `ger log`'s first column shows: it
 # names the local stack commit whose Change-Id starts with it, else it is read as a git rev.
@@ -68,12 +66,7 @@ def _strip_prefix(s: str, prefixes: tuple[str, ...] | str) -> str:
 
 
 def _split_triplet(s: str) -> tuple[str, str, str] | None:
-    """Split ``project~branch~changeId`` when all three parts are present and the id is valid.
-
-    Both halves are checked here on purpose. The three splitters this replaced each checked
-    one half: one required non-empty parts but accepted any id, another validated the id but
-    accepted empty parts, a third checked neither.
-    """
+    """Split ``project~branch~changeId`` when all three parts are present and the id is valid."""
     if "~" not in s:
         return None
     parts = s.split("~")
@@ -113,7 +106,7 @@ class Changeish:
     branch: str | None = None
     number: str | None = None
     """Digits for ``change-ref`` and ``url``. For ``change-number`` this is whatever followed
-    the prefix, digits or not — validating it is the caller's job, as it always was. For a
+    the prefix, digits or not — validating it is the caller's job. For a
     ``git-rev`` written like a change number (``2050``, ``c2050``), the change it names when no
     commit has that name (:meth:`as_change`)."""
     query: str | None = None

@@ -20,7 +20,7 @@ from pathlib import Path
 
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import git
-from gerrit_workflow_tools.core.git.state import configured_upstream_abbrev
+from gerrit_workflow_tools.core.git.state import resolve_upstream_abbrev_ref
 from gerrit_workflow_tools.core.rewrite.preview import PickConflict, PickStop, PreviewUnavailable, replay_conflict
 from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
 from gerrit_workflow_tools.core.stack.local_stack import Commit
@@ -107,7 +107,7 @@ def upstream_moved(
     counted = git("rev-list", "--count", "--left-right", f"{local}...{upstream}", cwd=cwd, check=False)
     if counted.returncode != 0:
         return None
-    name = configured_upstream_abbrev(settings, branch) or _upstream_name(cwd, branch)
+    name = resolve_upstream_abbrev_ref(cwd, branch, settings=settings) or upstream
     behind = int(counted.stdout.split()[-1])
     drop = frozenset(c.sha for c in commits if c.sha in merged)
     if not behind or not commits:
@@ -142,9 +142,3 @@ def _replay(cwd: Path | str, onto: str, onto_tree: str, commits: Sequence[Commit
         return replay_conflict(cwd, onto, picks, onto_tree=onto_tree), True, None, dropped
     except PreviewUnavailable as error:
         return None, False, f"this git cannot simulate it ({error})", dropped
-
-
-def _upstream_name(cwd: Path | str, branch: str) -> str:
-    """The upstream's short name when the branch config does not spell it as a remote branch."""
-    named = git("rev-parse", "--abbrev-ref", f"{branch}@{{upstream}}", cwd=cwd, check=False)
-    return named.stdout.strip() or f"{branch}@{{upstream}}"

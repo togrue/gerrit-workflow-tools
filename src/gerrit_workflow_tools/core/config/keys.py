@@ -29,6 +29,7 @@ class ConfigScope(Enum):
 
 
 TRUTHY = frozenset({"1", "true", "yes", "on"})
+FALSY = frozenset({"0", "false", "no", "off"})
 DEFAULT_STOP_PATTERN = r"^(?:dropme!|todo\b|test!|wip\b)"
 DEFAULT_WARNING_PATTERN = r"(?:^[^\s]+$|(?i:\b(?:wip|todo)\b))"
 REMOTE_POLICIES = ("ignore-not-rebased", "warn-not-rebased", "error-not-rebased")

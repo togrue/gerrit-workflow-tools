@@ -76,14 +76,18 @@ def rewrite_messages(cwd: Path | str, rows: Sequence[RewriteCommit], messages: M
     return new_sha[rows[-1].sha]
 
 
+def _head_ref(cwd: Path | str, branch: str | None = None) -> str:
+    """The ref of the checked-out branch (*branch*, when the caller knows it), ``HEAD`` when detached."""
+    branch = branch or current_branch(cwd)
+    return "HEAD" if branch == "HEAD" else f"refs/heads/{branch}"
+
+
 def move_head(cwd: Path | str, new_head: str, *, branch: str | None = None) -> None:
     """Point the checked-out branch (or a detached ``HEAD``) at *new_head*. Raises :class:`GitError`.
 
     *branch* is the checked-out branch when the caller knows it already.
     """
-    branch = branch or current_branch(cwd)
-    ref = "HEAD" if branch == "HEAD" else f"refs/heads/{branch}"
-    moved = git("update-ref", ref, new_head, cwd=cwd, check=False)
+    moved = git("update-ref", _head_ref(cwd, branch), new_head, cwd=cwd, check=False)
     if moved.returncode != 0:
         raise GitError(
             "git update-ref failed", stderr=moved.stderr.strip() or moved.stdout.strip(), returncode=moved.returncode
@@ -94,9 +98,7 @@ def take_back(cwd: Path | str, before: str, after: str, *, why: str) -> bool:
     """Put the checked-out branch back at *before* where it is still at *after*: a message-only rewrite
     (:func:`add_missing_change_ids`) undone, the index and work tree untouched (the trees are the same).
     ``False`` when the branch moved on meanwhile: it is left where it is."""
-    branch = current_branch(cwd)
-    ref = "HEAD" if branch == "HEAD" else f"refs/heads/{branch}"
-    return git("update-ref", "-m", why, ref, before, after, cwd=cwd, check=False).returncode == 0
+    return git("update-ref", "-m", why, _head_ref(cwd), before, after, cwd=cwd, check=False).returncode == 0
 
 
 def reword_commit(  # noqa: PLR0913

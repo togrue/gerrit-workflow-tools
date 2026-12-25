@@ -112,50 +112,27 @@ def test_init_hyperlink_mode_always_and_never(monkeypatch: pytest.MonkeyPatch) -
     assert init_hyperlink_mode(hyperlinks="never") is False
 
 
-def test_init_hyperlink_mode_auto_non_tty(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("env", "tty", "expected"),
+    [
+        ({"WT_SESSION": "1"}, False, False),
+        ({"WT_SESSION": "1"}, True, True),
+        ({"TERM": "xterm-256color"}, True, False),
+        ({"FORCE_HYPERLINK": "1"}, True, True),
+        ({"FORCE_HYPERLINK": "1"}, False, False),
+        ({"WT_SESSION": "1", "NO_HYPERLINKS": "1"}, True, False),
+        ({"WT_SESSION": "1", "FORCE_HYPERLINK": "0"}, True, False),
+    ],
+    ids=["non-tty", "tty-capable", "tty-unknown", "force", "force-non-tty", "no-hyperlinks", "force-off"],
+)
+def test_init_hyperlink_mode_auto(
+    monkeypatch: pytest.MonkeyPatch, env: dict[str, str], tty: bool, expected: bool
+) -> None:
     _clear_hyperlink_env(monkeypatch)
-    monkeypatch.setenv("WT_SESSION", "1")
-    monkeypatch.setattr("gerrit_workflow_tools.render.style._stdout_is_tty", lambda: False)
-    assert init_hyperlink_mode(hyperlinks="auto") is False
-
-
-def test_init_hyperlink_mode_auto_tty_capable(monkeypatch: pytest.MonkeyPatch) -> None:
-    _clear_hyperlink_env(monkeypatch)
-    monkeypatch.setenv("WT_SESSION", "1")
-    monkeypatch.setattr("gerrit_workflow_tools.render.style._stdout_is_tty", lambda: True)
-    assert init_hyperlink_mode(hyperlinks="auto") is True
-
-
-def test_init_hyperlink_mode_auto_tty_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
-    _clear_hyperlink_env(monkeypatch)
-    monkeypatch.setenv("TERM", "xterm-256color")
-    monkeypatch.setattr("gerrit_workflow_tools.render.style._stdout_is_tty", lambda: True)
-    assert init_hyperlink_mode(hyperlinks="auto") is False
-
-
-def test_init_hyperlink_mode_force_hyperlink(monkeypatch: pytest.MonkeyPatch) -> None:
-    _clear_hyperlink_env(monkeypatch)
-    monkeypatch.setenv("FORCE_HYPERLINK", "1")
-    monkeypatch.setattr("gerrit_workflow_tools.render.style._stdout_is_tty", lambda: True)
-    assert init_hyperlink_mode(hyperlinks="auto") is True
-    monkeypatch.setattr("gerrit_workflow_tools.render.style._stdout_is_tty", lambda: False)
-    assert init_hyperlink_mode(hyperlinks="auto") is False
-
-
-def test_init_hyperlink_mode_no_hyperlinks(monkeypatch: pytest.MonkeyPatch) -> None:
-    _clear_hyperlink_env(monkeypatch)
-    monkeypatch.setenv("WT_SESSION", "1")
-    monkeypatch.setenv("NO_HYPERLINKS", "1")
-    monkeypatch.setattr("gerrit_workflow_tools.render.style._stdout_is_tty", lambda: True)
-    assert init_hyperlink_mode(hyperlinks="auto") is False
-
-
-def test_init_hyperlink_mode_force_off(monkeypatch: pytest.MonkeyPatch) -> None:
-    _clear_hyperlink_env(monkeypatch)
-    monkeypatch.setenv("WT_SESSION", "1")
-    monkeypatch.setenv("FORCE_HYPERLINK", "0")
-    monkeypatch.setattr("gerrit_workflow_tools.render.style._stdout_is_tty", lambda: True)
-    assert init_hyperlink_mode(hyperlinks="auto") is False
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr("gerrit_workflow_tools.render.style._stdout_is_tty", lambda: tty)
+    assert init_hyperlink_mode(hyperlinks="auto") is expected
 
 
 @pytest.mark.parametrize(

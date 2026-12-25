@@ -13,7 +13,7 @@ from gerrit_workflow_tools.core.attention.reasons import Attention
 from gerrit_workflow_tools.core.review.chain import ReviewChain, format_age
 from gerrit_workflow_tools.core.review.inbox import OUTGOING, InboxSection
 from gerrit_workflow_tools.core.stack.change_status import LogCommit
-from gerrit_workflow_tools.core.words import counted
+from gerrit_workflow_tools.core.words import counted, plural
 from gerrit_workflow_tools.render.status_fmt import (
     AUTHOR,
     REVIEWER,
@@ -53,7 +53,7 @@ def _uploads(commits: Sequence[LogCommit], upload: Sequence[LogCommit]) -> str:
         return "ger push uploads nothing"
     shas = {c.sha for c in upload}
     numbers = ", ".join(str(i) for i, c in enumerate(commits, 1) if c.sha in shas)
-    return f"ger push uploads {len(upload)}: {'commit' if len(upload) == 1 else 'commits'} {numbers}"
+    return f"ger push uploads {len(upload)}: {plural(len(upload), 'commit')} {numbers}"
 
 
 def stack_ai_lines(

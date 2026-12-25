@@ -7,7 +7,6 @@ as Gerrit magic-ref options (``%r=…,wip,topic=…``). Does not print or prompt
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 from urllib.parse import quote
@@ -39,54 +38,37 @@ class PushOptions:
     (:attr:`core.push.plan.PushPlan.chain_people`), over REST after the push."""
 
 
-def refspec_option_segments(  # noqa: PLR0913
-    *,
-    reviewers: Sequence[str],
-    strategy: ReviewerStrategy,
-    wip: bool,
-    private: bool,
-    topic: str | None,
-    publish_comments: bool | None = None,
-    ready: bool = False,
-    remove_private: bool = False,
-) -> list[str]:
+def refspec_option_segments(options: PushOptions) -> list[str]:
+    """The magic-ref options *options* ride on the ``refs/for`` refspec with: ``r=…``, ``wip``, ``topic=…``…"""
     parts: list[str] = []
-    if strategy == ReviewerStrategy.PUSH:
-        parts.extend(f"r={name}" for name in reviewers)
-    if wip:
+    if options.strategy == ReviewerStrategy.PUSH:
+        parts.extend(f"r={name}" for name in options.reviewers)
+    if options.wip:
         parts.append("wip")
-    if ready:
+    if options.ready:
         parts.append("ready")
-    if private:
+    if options.private:
         parts.append("private")
-    if remove_private:
+    if options.remove_private:
         parts.append("remove-private")
-    if topic:
-        parts.append(f"topic={quote(topic, safe='')}")
-    if publish_comments is not None:
-        parts.append("publish-comments" if publish_comments else "no-publish-comments")
+    if options.topic:
+        parts.append(f"topic={quote(options.topic, safe='')}")
+    if options.publish_comments is not None:
+        parts.append("publish-comments" if options.publish_comments else "no-publish-comments")
     return parts
 
 
 def push_refspec(tip: str, push_branch: str, options: PushOptions) -> str:
     ref = f"{tip}:refs/for/{push_branch}"
-    parts = refspec_option_segments(
-        reviewers=options.reviewers,
-        strategy=options.strategy,
-        wip=options.wip,
-        ready=options.ready,
-        private=options.private,
-        remove_private=options.remove_private,
-        topic=options.topic,
-        publish_comments=options.publish_comments,
-    )
-    if parts:
+    if parts := refspec_option_segments(options):
         ref += "%" + ",".join(parts)
     return ref
 
 
-def push_argv(plan: PushPlan) -> list[str]:
-    return ["git", "push", plan.remote, push_refspec(plan.tip_sha, plan.push_branch, plan.options)]
+def push_argv(plan: PushPlan, tip: str | None = None, options: PushOptions | None = None) -> list[str]:
+    """The ``git push`` of *plan*'s tip with its options; of *tip* or with *options* where given."""
+    refspec = push_refspec(tip or plan.tip_sha, plan.push_branch, options or plan.options)
+    return ["git", "push", plan.remote, refspec]
 
 
 def wip_commits(plan: PushPlan) -> tuple[Commit, ...]:
@@ -108,10 +90,9 @@ def push_argvs(plan: PushPlan) -> list[list[str]]:
         return [push_argv(plan)]
     as_wip = replace(plan.options, wip=True, ready=False)
     if len(wip) == len(plan.commits):
-        return [["git", "push", plan.remote, push_refspec(plan.tip_sha, plan.push_branch, as_wip)]]
+        return [push_argv(plan, options=as_wip)]
     ready_tip = plan.commits[len(plan.commits) - len(wip) - 1].sha
-    as_ready = replace(plan.options, wip=False)
     return [
-        ["git", "push", plan.remote, push_refspec(ready_tip, plan.push_branch, as_ready)],
-        ["git", "push", plan.remote, push_refspec(plan.tip_sha, plan.push_branch, as_wip)],
+        push_argv(plan, ready_tip, replace(plan.options, wip=False)),
+        push_argv(plan, options=as_wip),
     ]

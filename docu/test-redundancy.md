@@ -150,6 +150,16 @@ operator reaches what they pin (the Change-Id regex, a line that is not JSON). N
 mutated methods yet, so the 14 are not re-checked. The `test_gerrit_unavailable.py` MISPLACED
 verdict will recur: the test is kept on purpose, as above.
 
+**Acted on, 2026-12-17.** Each REMOVE and NO_KILLS candidate still in the suite was read against
+the cautions below. Three tests were deleted because another test checks the same thing: the
+`get_messages` path test in `test_gerrit_rest.py`, and in `test_show.py` the `--json`/`--ai`
+exclusion (pinned for every command by `test_output_formats.py`) and a smoke test that asserted only
+an exit code. A `ger log --url` test that also asserted only an exit code became a case of the
+URL test. Near-identical tests became parametrised tests, with the same cases. The rest were kept:
+most pin strings, patterns, call counts or a distinct staleness signal the operators cannot mutate,
+and the `test_change_store.py` candidates test the `ChangeStore` fake, not package code. Covered
+arcs did not drop.
+
 ## Before removing a test
 
 REMOVE means: no mutant from *this operator set* needs it. The operators change comparisons,

@@ -2,7 +2,7 @@
 
 import * as vscode from "vscode";
 
-import { GerApiError, GerClient, Headline, MoveConflict, Overview, Stack, UpstreamChoice, isStack } from "./api";
+import { GerClient, Headline, MoveConflict, Overview, Stack, UpstreamChoice, isStack } from "./api";
 import { Seen, blockedSwaps, chainsWithActivity, headlineNews, rememberSeen, swapKey } from "./format";
 import type { RowStatus } from "./changeLoad";
 import { IncompatibleServe } from "./compat";
@@ -41,9 +41,6 @@ export interface ChangeTarget {
 }
 
 export function describeError(error: unknown): string {
-  if (error instanceof GerApiError) {
-    return error.message;
-  }
   return error instanceof Error ? error.message : String(error);
 }
 

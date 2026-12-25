@@ -154,7 +154,7 @@ def show_commit_diff(cwd: Path | str | None, rev: str) -> ShownCommitDiff:
         check=False,
     )
     if shown.returncode != 0:
-        unknown = is_unknown_revision(shown.stderr) or "bad revision" in shown.stderr
+        unknown = is_unknown_revision(shown.stderr)
         raise (UnknownRevisionError if unknown else GitError)(
             f"unknown revision {rev!r}" if unknown else f"git show {rev} failed: {shown.stderr.strip()}",
             stderr=shown.stderr,

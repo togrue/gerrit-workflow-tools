@@ -40,34 +40,23 @@ def test_unknown_command_suggests_the_close_one(
     assert line in err.splitlines()
 
 
-def test_ger_log_help_delegates(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    code, out, _err = _run_ger(stack_repo, ["log", "--help"], monkeypatch, catch_sys_exit=True)
+@pytest.mark.parametrize(
+    ("command", "usage"),
+    [
+        ("log", "ger log"),
+        ("inbox", "ger inbox"),
+        ("stack", "ger rebase"),
+        ("changeid", "ger change-id"),
+        ("reword", "ger reword"),
+    ],
+)
+def test_ger_command_help_delegates(
+    command: str, usage: str, stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``ger <command> --help`` is that command's help, aliases included."""
+    code, out, _err = _run_ger(stack_repo, [command, "--help"], monkeypatch, catch_sys_exit=True)
     assert code == 0
-    assert "ger log" in out
-
-
-def test_ger_inbox_help_delegates(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    code, out, _err = _run_ger(stack_repo, ["inbox", "--help"], monkeypatch, catch_sys_exit=True)
-    assert code == 0
-    assert "ger inbox" in out
-
-
-def test_ger_stack_alias_delegates(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    code, out, _err = _run_ger(stack_repo, ["stack", "--help"], monkeypatch, catch_sys_exit=True)
-    assert code == 0
-    assert "ger rebase" in out
-
-
-def test_ger_changeid_alias_delegates(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    code, out, _err = _run_ger(stack_repo, ["changeid", "--help"], monkeypatch, catch_sys_exit=True)
-    assert code == 0
-    assert "ger change-id" in out
-
-
-def test_ger_reword_help_delegates(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    code, out, _err = _run_ger(stack_repo, ["reword", "--help"], monkeypatch, catch_sys_exit=True)
-    assert code == 0
-    assert "ger reword" in out
+    assert usage in out
 
 
 def _run_ger(

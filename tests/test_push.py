@@ -34,7 +34,7 @@ from tests.cli_gerrit_mocks import (
     web_edit,
 )
 from tests.conftest import run_cli
-from tests.helpers import in_branch_history, ref_exists, write_rebase_head
+from tests.helpers import NotTty, Tty, in_branch_history, ref_exists, write_rebase_head
 
 
 def _mock_gerrit_push_refspec(mock_run: MagicMock) -> str:
@@ -85,7 +85,7 @@ def test_push_prompts_for_missing_upstream_and_aborts(
 ) -> None:
     repo = stack_repo_unconfigured
     git("branch", "--unset-upstream", "feature", cwd=repo, check=False)
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(
         "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda _cwd, _branch, **_kw: None,
@@ -102,7 +102,7 @@ def test_push_sets_missing_upstream_then_continues(
     repo = stack_repo_unconfigured
     _add_self_origin_and_fetch(repo)
     git("branch", "--unset-upstream", "feature", cwd=repo, check=False)
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(
         "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda _cwd, _branch, **_kw: "origin/main",
@@ -118,7 +118,7 @@ def test_push_dry_run_never_writes_upstream(stack_repo_unconfigured: Path, monke
     repo = stack_repo_unconfigured
     _add_self_origin_and_fetch(repo)
     git("branch", "--unset-upstream", "feature", cwd=repo, check=False)
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(
         "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("--dry-run must not prompt for an upstream")),
@@ -140,7 +140,7 @@ def test_push_vanilla_upstream_runs_plain_git_push(
     git("branch", "--set-upstream-to=fork/main", "feature", cwd=repo)
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
     code, _out, _err = run_cli(repo, push_main, ["--yes"], monkeypatch)
     assert code == 0
     mock_run.assert_called_once_with(["git", "push"], repo)
@@ -180,7 +180,7 @@ def test_push_refuses_while_a_rebase_is_underway(stack_repo: Path, monkeypatch: 
 
 def test_push_detached_head_does_not_prompt_upstream(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     git("checkout", "--detach", "HEAD", cwd=stack_repo)
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(
         "gerrit_workflow_tools.cli.upstream_interactive.prompt_upstream_abbrev_interactive",
         lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("upstream prompt on detached HEAD")),
@@ -195,19 +195,9 @@ def test_push_branch_flag_unknown_branch_errors(stack_repo: Path, monkeypatch: p
     assert "no-such-branch" in err
 
 
-class _StdinNonTTY:
-    def isatty(self) -> bool:
-        return False
-
-
-class _StdinTTY:
-    def isatty(self) -> bool:
-        return True
-
-
 def test_push_treats_windows_nul_as_non_interactive(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """On Windows ``isatty()`` is true for ``NUL``, which is what ``</dev/null`` opens."""
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr("gerrit_workflow_tools.cli.terminal._is_windows_console", lambda _stream: False)
     monkeypatch.setattr("builtins.input", lambda _prompt="": pytest.fail("must not prompt"))
@@ -219,7 +209,7 @@ def test_push_treats_windows_nul_as_non_interactive(stack_repo: Path, monkeypatc
 
 
 def test_push_i_treats_windows_nul_as_non_interactive(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr("gerrit_workflow_tools.cli.terminal._is_windows_console", lambda _stream: False)
 
@@ -236,7 +226,7 @@ def test_push_end_of_input_at_the_prompt_cancels(
     def _input(_prompt: str = "") -> str:
         raise interrupt
 
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr("builtins.input", _input)
     mock_run = MagicMock()
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
@@ -249,7 +239,7 @@ def test_push_end_of_input_at_the_prompt_cancels(
 
 
 def test_push_noninteractive_stdin_requires_yes(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
     mock_run = MagicMock()
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, _out, err = run_cli(stack_repo, push_main, [], monkeypatch)
@@ -260,7 +250,7 @@ def test_push_noninteractive_stdin_requires_yes(stack_repo: Path, monkeypatch: p
 
 def test_push_cancel_at_prompt(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     git("config", "ger.lastPushedBranch", "true", cwd=stack_repo)
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     prompts: list[str] = []
 
     def _input(prompt: str = "") -> str:
@@ -299,7 +289,7 @@ def test_push_cancel_at_prompt(stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 def test_push_reviewers_append_to_refspec(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
     code, _out, _err = run_cli(
         stack_repo,
         push_main,
@@ -333,7 +323,7 @@ def test_push_dry_run_status_line_spells_out_topic_wip_and_private(
 
 
 def test_push_yes_lazy_without_rest_credentials_errors(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
     code, _out, err = run_cli(
         stack_repo,
         push_main,
@@ -361,7 +351,7 @@ def test_push_yes_lazy_no_new_changes_still_applies_rest(stack_repo: Path, monke
         )
     )
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
     code, out, _err = run_cli(
         stack_repo,
         push_main,
@@ -535,7 +525,7 @@ def test_push_with_nothing_to_send_or_set_says_so_without_asking(
     """No preview, no question, no ``-y`` needed off a terminal, and no ``git push`` Gerrit would refuse."""
     rows = commits_in_range(stack_repo, "main..feature")[:2]
     mock_run = _rejected_as_unchanged(monkeypatch)
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
     monkeypatch.setattr("builtins.input", lambda _prompt="": pytest.fail("must not prompt"))
 
     code, out, err = run_cli(
@@ -619,7 +609,7 @@ def test_push_that_only_sets_options_says_so_and_asks_to_set_them(
     rows = commits_in_range(stack_repo, "main..feature")[:2]
     store = ChangeStore(build_details_by_change_id(rows))
     mock_run = _rejected_as_unchanged(monkeypatch)
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     prompts: list[str] = []
 
     def _input(prompt: str = "") -> str:
@@ -742,7 +732,7 @@ def test_push_yes_overwrite_prints_per_commit_assignment_lines(
     details = build_details_by_change_id(rows, per_index_overrides=[reviewer_existing] * len(rows))
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
     code, out, _err = run_cli(
         stack_repo,
         push_main,
@@ -764,7 +754,7 @@ def test_push_reviewers_cli_overwrites_branch_and_dedupes(stack_repo: Path, monk
     set_branch_config(stack_repo, b, gerrit_reviewers="carol")
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
     code, _out, _err = run_cli(
         stack_repo,
         push_main,
@@ -933,9 +923,9 @@ def test_push_show_attributes_wip_no_arrow_when_reviewers_match(
 
 
 def test_push_interactive_reviewers_refspec(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(
-        "gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line",
+        "gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options",
         lambda *_a, **_k: parse_push_options_line("bob"),
     )
     monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_save_reviewers", lambda: False)
@@ -945,9 +935,9 @@ def test_push_interactive_reviewers_refspec(stack_repo: Path, monkeypatch: pytes
 
 
 def test_push_interactive_reviewers_lazy_omits_percent_r(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(
-        "gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line",
+        "gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options",
         lambda *_a, **_k: parse_push_options_line("bob lazy"),
     )
     monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_save_reviewers", lambda: False)
@@ -960,7 +950,7 @@ def test_push_interactive_reviewers_lazy_omits_percent_r(stack_repo: Path, monke
 
 def test_push_confirm_reviewers_then_push_includes_percent_r(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """After ``r`` at confirm, inline options drive push without a second strategy prompt."""
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     _answers = iter(["r", ""])  # reviewers path, then confirm push
 
     def _input(prompt: str = "") -> str:
@@ -968,7 +958,7 @@ def test_push_confirm_reviewers_then_push_includes_percent_r(stack_repo: Path, m
 
     monkeypatch.setattr("builtins.input", _input)
     monkeypatch.setattr(
-        "gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line",
+        "gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options",
         lambda *_a, **_k: parse_push_options_line("alice"),
     )
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
@@ -985,11 +975,11 @@ def test_push_saves_typed_options_only_after_a_push(
 ) -> None:
     git("config", "ger.webUrl", "https://g.example.test", cwd=stack_repo)
     git("config", "ger.project", "proj", cwd=stack_repo)
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     answers = iter(["r", confirm_answer])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
     monkeypatch.setattr(
-        "gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line",
+        "gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options",
         lambda *_a, **_k: parse_push_options_line("alice"),
     )
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
@@ -1005,7 +995,7 @@ def _confirm_line_session(
     monkeypatch: pytest.MonkeyPatch, line: str | type[BaseException]
 ) -> tuple[MagicMock, list[dict[str, object]]]:
     """Make the confirmation the options input line, answering *line* (or raising it); mock ``git push``."""
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.options_line_available", lambda: True)
     monkeypatch.setattr("builtins.input", lambda *_a: pytest.fail("the options line replaces the [Y/n/r] question"))
     calls: list[dict[str, object]] = []
@@ -1016,7 +1006,7 @@ def _confirm_line_session(
             return parse_push_options_line(line)
         raise line
 
-    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line", _prompt)
+    monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options", _prompt)
     mock_run = MagicMock(return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     return mock_run, calls
@@ -1063,9 +1053,9 @@ def test_push_interactive_reviewers_overwrites_branch_and_cli(
 ) -> None:
     branch = git_out("rev-parse", "--abbrev-ref", "HEAD", cwd=stack_repo)
     set_branch_config(stack_repo, branch, gerrit_reviewers="carol")
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(
-        "gerrit_workflow_tools.cli.push.confirm.prompt_reviewers_line",
+        "gerrit_workflow_tools.cli.push.confirm.prompt_branch_push_options",
         lambda *_a, **_k: parse_push_options_line("bob"),
     )
     monkeypatch.setattr("gerrit_workflow_tools.cli.push.confirm.prompt_save_reviewers", lambda: False)
@@ -1083,14 +1073,14 @@ def test_push_interactive_reviewers_overwrites_branch_and_cli(
 
 
 def test_push_interactive_requires_tty(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
     code, _out, err = run_cli(stack_repo, push_main, ["--dry-run", "-i"], monkeypatch)
     assert code == ExitCode.USAGE
     assert "tty" in err.lower()
 
 
 def test_push_interactive_forbidden_with_yes(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sys, "stdin", _StdinTTY())
+    monkeypatch.setattr(sys, "stdin", Tty())
     code, _out, err = run_cli(stack_repo, push_main, ["--dry-run", "-i", "--yes"], monkeypatch, catch_sys_exit=True)
     assert code == ExitCode.USAGE
     assert "-i" in err
@@ -1100,7 +1090,7 @@ def test_push_success_updates_last_push_branch(stack_repo: Path, monkeypatch: py
     git("config", "ger.lastPushedBranch", "true", cwd=stack_repo)
     expected_tip = compute_ready(stack_repo, stop_pattern=r"^test!").push_tip_sha
     assert expected_tip
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
     mock_run = MagicMock(return_value=MagicMock(returncode=0))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, _out, _err = run_cli(stack_repo, push_main, ["--yes"], monkeypatch)
@@ -1108,13 +1098,19 @@ def test_push_success_updates_last_push_branch(stack_repo: Path, monkeypatch: py
     assert git_out("rev-parse", "lastPush/feature", cwd=stack_repo) == expected_tip
 
 
-def test_push_skips_last_push_when_config_false(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    git("config", "ger.lastPushedBranch", "false", cwd=stack_repo)
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
-    mock_run = MagicMock(return_value=MagicMock(returncode=0))
+@pytest.mark.parametrize(
+    ("last_pushed_branch", "push_returncode"), [("false", 0), ("true", 1)], ids=["config-off", "failed-push"]
+)
+def test_push_leaves_last_push_alone(
+    stack_repo: Path, monkeypatch: pytest.MonkeyPatch, last_pushed_branch: str, push_returncode: int
+) -> None:
+    """No ``lastPush/<branch>`` when ger.lastPushedBranch is off, nor after a push that failed."""
+    git("config", "ger.lastPushedBranch", last_pushed_branch, cwd=stack_repo)
+    monkeypatch.setattr(sys, "stdin", NotTty())
+    mock_run = MagicMock(return_value=MagicMock(returncode=push_returncode))
     monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
     code, _out, _err = run_cli(stack_repo, push_main, ["--yes"], monkeypatch)
-    assert code == 0
+    assert code == push_returncode
     assert not ref_exists(stack_repo, "refs/heads/lastPush/feature")
 
 
@@ -1122,16 +1118,6 @@ def test_push_dry_run_does_not_create_last_push_branch(stack_repo: Path, monkeyp
     git("config", "ger.lastPushedBranch", "true", cwd=stack_repo)
     code, _out, _err = run_cli(stack_repo, push_main, ["--dry-run"], monkeypatch)
     assert code == 0
-    assert not ref_exists(stack_repo, "refs/heads/lastPush/feature")
-
-
-def test_push_failed_push_does_not_update_last_push(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    git("config", "ger.lastPushedBranch", "true", cwd=stack_repo)
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
-    mock_run = MagicMock(return_value=MagicMock(returncode=1))
-    monkeypatch.setattr("gerrit_workflow_tools.core.push.plan.run_git_push", mock_run)
-    code, _out, _err = run_cli(stack_repo, push_main, ["--yes"], monkeypatch)
-    assert code == 1
     assert not ref_exists(stack_repo, "refs/heads/lastPush/feature")
 
 
@@ -1371,7 +1357,7 @@ def test_push_wip_from_outside_the_push_is_a_usage_error(stack_repo: Path, monke
 def test_ger_assume_yes_stands_in_for_y_without_a_terminal(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """An agent sandbox sets GER_ASSUME_YES=1 once instead of retrying every push with -y."""
     mock_run = _push_calls(monkeypatch)
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
     monkeypatch.setenv("GER_ASSUME_YES", "1")
     code, _out, err = run_cli(stack_repo, push_main, [], monkeypatch)
     assert code == 0, err
@@ -1486,7 +1472,7 @@ def test_push_names_the_ready_boundary_on_every_path(
     """Before, a real push with nothing new said only "nothing to push"; --dry-run named the boundary."""
     rows = commits_in_range(stack_repo, "main..feature")
     mock_run = _rejected_as_unchanged(monkeypatch)
-    monkeypatch.setattr(sys, "stdin", _StdinNonTTY())
+    monkeypatch.setattr(sys, "stdin", NotTty())
     code, out, _err = run_cli(
         stack_repo, push_main, argv, monkeypatch, gerrit=ChangeStore(build_details_by_change_id(rows[:2]))
     )

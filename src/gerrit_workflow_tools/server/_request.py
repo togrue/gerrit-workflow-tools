@@ -13,6 +13,7 @@ from gerrit_workflow_tools.core.ci.service import CiContentService
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.service import GerritService
 from gerrit_workflow_tools.core.run_context import RunContext
+from gerrit_workflow_tools.core.show import ShowCommitResolution, resolve_show_targets
 from gerrit_workflow_tools.server.activity import Activity
 
 
@@ -104,6 +105,18 @@ class Context:
     def service(self) -> GerritService:
         """The request's Gerrit service."""
         return self.run.gerrit
+
+    def show_targets(self, revs: list[str], *, stack: bool = False) -> list[ShowCommitResolution]:
+        """What ``ger show`` would show for *revs* (with *stack*, the local stack first), on the working branch."""
+        return resolve_show_targets(
+            self.cwd,
+            revs,
+            self.service.rest,
+            settings=self.settings,
+            stack=stack,
+            branch=self.run.repo.working_branch,
+            changes=self.service.changes,
+        )
 
     def ci(self) -> CiContentService:
         """The CI content service for this repository and host."""

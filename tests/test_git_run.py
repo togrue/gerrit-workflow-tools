@@ -9,7 +9,8 @@ from unittest.mock import patch
 
 import pytest
 
-from gerrit_workflow_tools.core.git.run import GitError, _run_git, git, git_out
+from gerrit_workflow_tools.core.git.run import GitError, git, git_out
+from tests.helpers import count_git
 
 
 def test_git_output_is_decoded_as_utf8_whatever_the_locale(tmp_path: Path) -> None:
@@ -45,7 +46,7 @@ def test_every_call_runs_git(tmp_path: Path) -> None:
     git("init", "-b", "main", cwd=repo)
     git("commit", "--allow-empty", "-m", "one", cwd=repo)
 
-    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=_run_git) as run:
+    with count_git() as run:
         first = git_out("rev-parse", "HEAD", cwd=repo)
         git("commit", "--allow-empty", "-m", "two", cwd=repo)
         second = git_out("rev-parse", "HEAD", cwd=repo)

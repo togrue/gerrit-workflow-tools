@@ -47,11 +47,6 @@ _EXAMPLES = """examples:
   ger log --ai               one plain line per commit, for an agent"""
 
 
-# ---------------------------------------------------------------------------
-# Main
-# ---------------------------------------------------------------------------
-
-
 def _build_parser() -> argparse.ArgumentParser:
     """Build and return the command-line parser for ``ger log``."""
     parser = argparse.ArgumentParser(

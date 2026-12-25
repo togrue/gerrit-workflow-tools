@@ -117,12 +117,11 @@ def _converse(
     return subprocess.CompletedProcess(cmd, code, _as_text(rest), _as_text(b"".join(errors)))
 
 
-def _run_git(  # noqa: PLR0913
+def _run_git(
     *args: str,
     cwd: Path | str | None = None,
     env: dict[str, str] | None = None,
     input_text: str | None = None,
-    capture: bool = True,
     on_stderr: Callable[[str], None] | None = None,
     talk: Callable[[GitPipe], None] | None = None,
 ) -> subprocess.CompletedProcess[str]:
@@ -144,14 +143,14 @@ def _run_git(  # noqa: PLR0913
             # Git writes UTF-8 whatever the console code page says; text=True alone uses the locale.
             encoding="utf-8",
             errors="replace",
-            capture_output=capture,
+            capture_output=True,
             check=False,
         )
     else:
         # Bytes in: a text-mode pipe turns every LF of the input into CR LF on Windows, and git
         # would store that — in a commit message given to `commit-tree`, in a diff given to `patch-id`.
         raw = subprocess.run(
-            cmd, cwd=cwd, env=merged, input=input_text.encode("utf-8"), capture_output=capture, check=False
+            cmd, cwd=cwd, env=merged, input=input_text.encode("utf-8"), capture_output=True, check=False
         )
         result = subprocess.CompletedProcess(raw.args, raw.returncode, _as_text(raw.stdout), _as_text(raw.stderr))
     record_call(
@@ -196,10 +195,8 @@ def _read_lines(fd: int, on_line: Callable[[str], None]) -> None:
         on_line(rest)
 
 
-def _as_text(output: bytes | None) -> str:
+def _as_text(output: bytes) -> str:
     """Git's output as text mode reads it: UTF-8, with every line ending a line feed."""
-    if output is None:
-        return None  # type: ignore[return-value]  # not captured, as in text mode
     return output.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
 
 
@@ -224,7 +221,6 @@ def git(  # noqa: PLR0913
     env: dict[str, str] | None = None,
     check: bool = True,
     input: str | None = None,
-    capture: bool = True,
     on_stderr: Callable[[str], None] | None = None,
     talk: Callable[[GitPipe], None] | None = None,
 ) -> subprocess.CompletedProcess[str]:
@@ -233,12 +229,12 @@ def git(  # noqa: PLR0913
     Every call runs git: nothing here remembers an answer, so nothing has to guess when one
     went stale. What a run reads once it keeps itself (``core/repository.py``).
 
-    Pass *input* to feed stdin. Pass ``capture=False`` for a git that talks to the terminal
-    itself, such as ``rebase -i``; with *on_stderr* as well, its stderr goes there line by line.
+    Pass *input* to feed stdin. Pass *on_stderr* for a git that talks to the terminal itself,
+    such as ``rebase -i``: its stderr goes there line by line, its stdout to the terminal.
     Pass *talk* for a git that answers request by request: it writes each and reads the answer
     (:class:`GitPipe`) while git runs; what git writes after it is the result's stdout.
     """
-    p = _run_git(*args, cwd=cwd, env=env, input_text=input, capture=capture, on_stderr=on_stderr, talk=talk)
+    p = _run_git(*args, cwd=cwd, env=env, input_text=input, on_stderr=on_stderr, talk=talk)
     _raise_if_failed(args, p, check=check)
     return p
 

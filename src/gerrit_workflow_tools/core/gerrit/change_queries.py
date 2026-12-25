@@ -19,7 +19,6 @@ from gerrit_workflow_tools.core.gerrit.rest import (
     GerritRest,
     GerritUnavailableError,
     parallel_map,
-    pick_change_from_query_result,
 )
 from gerrit_workflow_tools.core.stack.changeish import Changeish, parse
 
@@ -95,9 +94,7 @@ def _chunk_to_query(chunk: list[str]) -> str:
             by_project.setdefault(parsed.project or "", {})[parsed.change_id or ""] = None
             continue
         num = parsed.as_batch_ref()
-        if num is None:
-            # Not a batch ref at all. Previously this raised GerritApiError, which the caller
-            # caught only to degrade the whole chunk to per-change queries.
+        if num is None:  # not a batch ref: its own query, ORed beside the groups
             other_exprs.append(_batch_ref_query(parsed))
         else:
             bare_ids[num] = None
@@ -207,9 +204,9 @@ def _query_batch_with_halving(
     """Run one batched OR query, halving the chunk when the server says it was too big.
 
     The byte budget is an estimate of a limit only the server knows, so a chunk can still be
-    refused. Answering that by querying every ref individually — what this used to do —
-    turns one oversized request into ``N`` sequential ones, which is slower than the batching
-    it replaces. Halving finds the size the server accepts in ``O(log n)`` requests instead.
+    refused. Querying every ref individually would turn one oversized request into ``N``
+    sequential ones, slower than the batching it replaces. Halving finds the size the server
+    accepts in ``O(log n)`` requests instead.
 
     Errors that are not about size keep the per-ref fallback: they are per-change problems
     (a deleted change, a permission gap) that splitting cannot fix. An unreachable Gerrit,
@@ -282,9 +279,11 @@ def query_single_change(client: GerritRest, ref: str) -> dict[str, Any] | None:
     ``None`` means Gerrit answered and has no such change. A failed query raises.
     """
     rows = client.query_changes(_batch_ref_query(parse(ref)), n=5, options=list(LOG_QUERY_OPTIONS))
-    if not rows:
-        return None
-    return pick_change_from_query_result(rows)
+    if len(rows) > 1:
+        shown = ", ".join(str(r.get("_number", "?")) for r in rows[:5]) + (", ..." if len(rows) > 5 else "")
+        more = "+" if rows[-1].get("_more_changes") else ""
+        raise GerritApiError(f"ambiguous change query ({len(rows)}{more} matches): {shown}")
+    return rows[0] if rows else None
 
 
 def change_freshness_key(payload: dict[str, Any]) -> str | None:

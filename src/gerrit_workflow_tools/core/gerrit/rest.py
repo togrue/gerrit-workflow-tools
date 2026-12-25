@@ -294,26 +294,6 @@ class GerritRest(Protocol):
         """Set or clear the private flag on a change."""
 
 
-def self_account_id(rest: GerritRest) -> int | None:
-    """The calling user's account id, or ``None`` when Gerrit will not say."""
-    try:
-        raw = rest.get_account("self").get("_account_id")
-    except GerritApiError:
-        return None
-    return raw if isinstance(raw, int) else None
-
-
-def pick_change_from_query_result(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Return the single change from *rows* or raise :class:`GerritApiError` if none or ambiguous."""
-    if not rows:
-        raise GerritApiError("no matching change")
-    if len(rows) > 1:
-        shown = ", ".join(str(r.get("_number", "?")) for r in rows[:5]) + (", ..." if len(rows) > 5 else "")
-        more = "+" if rows[-1].get("_more_changes") else ""
-        raise GerritApiError(f"ambiguous change query ({len(rows)}{more} matches): {shown}")
-    return rows[0]
-
-
 class WebUrlError(ConfigError):
     """``ger.webUrl`` is missing or unusable. *reason* names which, a word ``ger serve`` serves
     (``no-web-url``, ``insecure-http``) so a client can point at the setting; the message stays ger's.

@@ -46,11 +46,6 @@ def account_query_exact_lookup(reviewer: str) -> str:
     return s
 
 
-def account_query_username_prefix(prefix: str) -> str:
-    """Gerrit ``accounts/?q=`` query matching usernames starting with *prefix*."""
-    return f"username:{prefix}*"
-
-
 def slug_from_suggest_or_account_row(entry: Mapping[str, object]) -> str | None:
     """Normalize a row from ``suggest_reviewers`` or ``accounts/`` to a login slug."""
     nested = entry.get("account")
@@ -99,5 +94,5 @@ def fetch_reviewer_slugs_for_prefix(
     if change_id:
         rows = client.suggest_change_reviewers(change_id, query=token, n=n)
     else:
-        rows = client.query_accounts(account_query_username_prefix(token), n=min(n, 50))
+        rows = client.query_accounts(f"username:{token}*", n=min(n, 50))
     return sorted_slugs_from_account_rows(rows, must_start_with=key)

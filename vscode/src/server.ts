@@ -38,9 +38,9 @@ export class GerProcess {
     private readonly program: () => string[],
     private readonly log: (line: string) => void,
     /** Told what answered, once per start, when its API fits: the package versions are compared there. */
-    private readonly onServed: (health: Health) => void = () => undefined,
+    private readonly onServed: (health: Health) => void,
     /** Arguments after `serve`, read at each start: `--debug-log` while `ger.debugLog` is on. */
-    private readonly serveArgs: () => string[] = () => [],
+    private readonly serveArgs: () => string[],
   ) {}
 
   /** The client of the running service; starts the service when it is not running. */

@@ -732,7 +732,7 @@ Talking to Gerrit: the `GerritRest` seam over HTTP, `GerritService` with its tru
 | `core/gerrit/paths.py` | Cache DB path and host key |
 | `core/gerrit/project_id.py` | Gerrit project from config or remote URL |
 | `core/gerrit/_resolution.py` | The resolution model: `Resolution`, `SelectedChange`, `ChangeAmbiguousError`, resolution notes |
-| `core/gerrit/rest.py` | The `GerritRest` seam: the protocol, `GerritApiError` and `GerritUnavailableError` (Gerrit could not be asked at all), change-id path encoding, `parallel_map`, `self_account_id`, `strip_terminal_controls` (Gerrit text made safe to print; file paths kept as sent) and `printable_path` (a path escaped for printing) |
+| `core/gerrit/rest.py` | The `GerritRest` seam: the protocol, `GerritApiError` and `GerritUnavailableError` (Gerrit could not be asked at all), change-id path encoding, `parallel_map`, `strip_terminal_controls` (Gerrit text made safe to print; file paths kept as sent) and `printable_path` (a path escaped for printing) |
 | `core/gerrit/service.py` | `GerritService`: cache-aware batching, trust window, `fetch_gerrit_data`, `fetch_review_chains` |
 | `core/gerrit/setup.py` | The Gerrit connection a first run sets up, checked before `ger setup` saves it: the web URL's form (`web_url_problem`) and the plain-http opt-in (`needs_insecure_opt_in`), a run on the values as they would be saved (`run_with`) and who its credentials sign in as (`signed_in`, `SignedIn`) |
 | `core/gerrit/stack_context.py` | `StackContext` (project, target and push branch of a stack), resolving it, triplets. Kept per run (`Repository.stack`), never per process |
@@ -772,7 +772,7 @@ Output formatting shared by commands: commit rows, status words, comments, JSON 
 | `render/show_text.py` | `ger show`'s human text for one commit (`commit_lines`), the brief one of a multi-commit view (`brief_commit_lines`) and the line between them (`commit_separator`) |
 | `render/stack_log.py` | `ger log`'s text view: the rows with the ready boundary line (`row_lines`), the summary line (`summary_line`), the core's next steps in words (`next_steps`) and the rebase note (`rebase_note`) |
 | `render/status_fmt.py` | Plain status tokens (patchset, CR, verified, comments) for editable contexts, and the hint words for attention reasons (`attention_hints` for `ger log`, `member_hints` for `ger inbox`) |
-| `render/style.py` | ANSI color and hyperlink helpers, the run's color and hyperlink mode, UTF-8 stdio |
+| `render/style.py` | ANSI color and hyperlink helpers, the run's color and hyperlink mode, whether a stream is a terminal (`is_terminal`), UTF-8 stdio |
 | `render/suggested_fixes.py` | Gerrit fix suggestions written out below a comment, one shape for the terminal and Markdown (`shown_fixes`, `fix_rows`, `fixes_markdown`), and a comment's whole text with them (`comment_text`, what `ger serve` sends) |
 | `render/summary_highlight.py` | Subject highlighting from stop/warning patterns: the run's highlighter (`run_summary_highlighter`) and the one for a branch's stack |
 | `render/wrap.py` | Word wrap for terminal prose: `ger show`'s comment boxes and commit message, and every `next:` or closing line (`note_lines`; `say` prints one, wrapped on a terminal, one line when piped) |
@@ -789,7 +789,7 @@ Output formatting shared by commands: commit rows, status words, comments, JSON 
 | `server/_diff_views.py` | Read endpoints about what a change changed: diff (a commit, a patchset, the **review delta**, Gerrit against local), patchsets, file, and Gerrit's per-file *reviewed* flag (`/reviewed`, read and set, through `core/review/reviewed_files.py`) |
 | `server/httpd.py` | HTTP transport: loopback, bearer token, JSON bodies, `failure_response` (failure to status), a request's trace (`ACTION_HEADER` in, `TRACE_HEADER` out) |
 | `server/profile.py` | `ServeProfile`: `ger serve --profile`, one JSON line per request (received, ran, answered) and per git, Gerrit or CI call it made |
-| `server/_request.py` | `Request` (query, body, path captures), `Context`, `BadRequest`, `safe_rev` (client input never reaches git as an option) |
+| `server/_request.py` | `Request` (query, body, path captures), `Context` (with `show_targets`: what `ger show` would show for the request's revs), `BadRequest`, `safe_rev` (client input never reaches git as an option) |
 | `server/_stack_views.py` | Read endpoints about moving the local stack: stack moves (conflict preview), the upstream and which to offer |
 | `server/views.py` | Read endpoints: health, overview, stack (with rebase progress and how far the upstream moved), chain, show, review, agent runbook; `error_json` |
 | `server/_vote.py` | The vote: what it would send (`GET /vote`, with the votes on offer) and sending it (`POST /vote`), through core's `plan_vote` and `send_vote` |

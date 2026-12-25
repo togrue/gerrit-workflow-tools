@@ -514,10 +514,6 @@ export function isStack(local: Overview["local"] | undefined): local is Stack {
 export class GerClient {
   constructor(readonly hello: Hello) {}
 
-  get repo(): string {
-    return this.hello.repo;
-  }
-
   private url(path: string, params: Params = {}): string {
     const query = new URLSearchParams();
     for (const [name, value] of Object.entries(params)) {
@@ -564,10 +560,6 @@ export class GerClient {
     return this.call("GET", "/overview", { refresh });
   }
 
-  chain(number: number): Promise<Chain> {
-    return this.call("GET", `/chains/${number}`);
-  }
-
   async show(revs: string[], options: ShowOptions = {}, signal?: AbortSignal): Promise<ShownCommit[]> {
     const answer = await this.call<{ commits: ShownCommit[] }>("GET", "/show", { rev: revs, ...options }, undefined, signal);
     return answer.commits;
@@ -579,11 +571,6 @@ export class GerClient {
 
   patchsets(rev: string, signal?: AbortSignal): Promise<Patchsets> {
     return this.call("GET", "/patchsets", { rev }, undefined, signal);
-  }
-
-  /** What changed since the patchset you last reviewed. */
-  reviewDelta(rev: string): Promise<Diff> {
-    return this.call("GET", "/diff", { rev, since: "reviewed" });
   }
 
   async file(rev: string, path: string): Promise<string | null> {

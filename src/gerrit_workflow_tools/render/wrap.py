@@ -12,7 +12,7 @@ import shutil
 import sys
 from typing import TextIO
 
-from gerrit_workflow_tools.render.style import ANSI_DIM, color_text
+from gerrit_workflow_tools.render.style import ANSI_DIM, color_text, is_terminal
 
 
 # Stands in for a space inside a `command` while wrapping, so a command is never broken.
@@ -73,7 +73,7 @@ def note_lines(line: str, width: int | None) -> list[str]:
 
 def stream_columns(stream: TextIO) -> int | None:
     """The columns of the terminal *stream* writes to; ``None`` when it is piped or redirected."""
-    if not getattr(stream, "isatty", lambda: False)():
+    if not is_terminal(stream):
         return None
     try:
         return os.get_terminal_size(stream.fileno()).columns

@@ -6,12 +6,12 @@
 import * as vscode from "vscode";
 
 import { Comment, CommentChain, NewCommentState } from "./api";
-import { ownComment } from "./changeRows";
+import { ownComment, yourDraft } from "./changeRows";
 import { ChangeView } from "./changeView";
 import { FILE_SCHEME, repoPath } from "./diffTabs";
-import { commentLocation } from "./format";
+import { commentLocation, sentence } from "./format";
 import { Model, describeError } from "./model";
-import { ui } from "./ui";
+import { feedback, ui } from "./ui";
 
 const FILE_PROMPT: Record<NewCommentState, string> = {
   draft: "About the whole file. Saved as a draft on Gerrit, visible only to you until it is published.",
@@ -27,8 +27,6 @@ const SAVED: Record<NewCommentState, string> = {
 
 /** What an unpublished comment of yours is called. */
 const YOURS: Record<string, string> = { draft: "draft", "local-draft": "local draft", note: "private note" };
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A comment as its thread shows it. One you wrote and have not published can be edited in place. */
 export class ThreadComment implements vscode.Comment {
@@ -82,11 +80,6 @@ function mark(thread: vscode.CommentThread, chain: CommentChain, resolved: boole
     : chain.resolved_after_publish
       ? "Gerrit — your draft resolves this"
       : "Gerrit — your reply will resolve this";
-}
-
-/** Your unpublished reply in `chain`: a chain holds at most one. */
-function yourDraft(chain: CommentChain): Comment | undefined {
-  return chain.comments.slice(1).find((comment) => comment.state === "draft");
 }
 
 interface Anchor {
@@ -214,7 +207,7 @@ export class CommentThreads implements vscode.Disposable {
     }
     try {
       await (await this.model.client()).newComment(target.rev, commentLocation(file), text.trim(), state, this.view.diff?.commit);
-      ui().status(`$(check) ${SAVED[state]}`, 6000);
+      feedback(SAVED[state], { milliseconds: 6000 });
       await this.view.open();
     } catch (error) {
       void ui().message("error", `Comment not saved: ${describeError(error)}`, {}, []);
@@ -237,7 +230,7 @@ export class CommentThreads implements vscode.Disposable {
       await client.newComment(target.rev, location, text, state, this.view.diff?.commit);
       this.boxes.delete(reply.thread);
       reply.thread.dispose(); // the saved chain comes back with the reload, in its place
-      ui().status(`$(check) ${SAVED[state]}`, 6000);
+      feedback(SAVED[state], { milliseconds: 6000 });
       await this.view.open();
     } catch (error) {
       // The box stays open with the text, to try again or save it another way.
@@ -293,7 +286,7 @@ export class CommentThreads implements vscode.Disposable {
   async step(direction: 1 | -1): Promise<void> {
     const chains = this.view.unresolved();
     if (!chains.length) {
-      ui().status("$(pass) No unresolved comments on this change", 4000);
+      feedback("No unresolved comments on this change", { icon: "pass" });
       return;
     }
     this.cursor = (this.cursor + direction + chains.length) % chains.length;
@@ -407,7 +400,7 @@ export class CommentThreads implements vscode.Disposable {
       const saved = await client.reply(target.rev, anchorId, message.trim(), resolved);
       const what = saved.reply.action === "updated" ? "Draft updated" : "Draft saved";
       const how = resolved ? ", resolving the comment" : resolved === false && chain.resolved_after_publish ? ", leaving the comment unresolved" : "";
-      ui().status(`$(check) ${what}${how}. Publish it with ger push.`, 6000);
+      feedback(`${what}${how}. Publish it with ger push.`, { milliseconds: 6000 });
       await this.view.open();
       return true;
     } catch (error) {
@@ -469,7 +462,7 @@ export class CommentThreads implements vscode.Disposable {
     try {
       await (await this.model.client()).editComment(rev, own.comment_id ?? "", text);
       saved();
-      ui().status(`$(check) ${capital(YOURS[own.state] ?? "comment")} updated.`, 6000);
+      feedback(`${sentence(YOURS[own.state] ?? "comment")} updated.`, { milliseconds: 6000 });
       await this.view.open();
       return true;
     } catch (error) {
@@ -496,7 +489,7 @@ export class CommentThreads implements vscode.Disposable {
           this.editing.delete(comment);
         }
       }
-      ui().status(`$(check) ${capital(what)} deleted.`, 6000);
+      feedback(`${sentence(what)} deleted.`, { milliseconds: 6000 });
       await this.view.open();
       return true;
     } catch (error) {

@@ -9,14 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from gerrit_workflow_tools.cli.commands.edit import (
-    main as edit_main,
-    main_reword as reword_main,
-    resolve_first_edit_attention_sha,
-)
+from gerrit_workflow_tools.cli.commands.edit import main as edit_main, main_reword as reword_main
 from gerrit_workflow_tools.cli.commands.rebase import main as rebase_main
 from gerrit_workflow_tools.cli.common import ExitCode
 from gerrit_workflow_tools.core.attention.cursor import AttentionCursors
+from gerrit_workflow_tools.core.attention.edit_walk import resolve_edit_attention_commit
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import git, git_out
 from gerrit_workflow_tools.core.git.state import Worktree
@@ -29,10 +26,6 @@ from tests.helpers import plain_git, write_rebase_head
 
 def _cursors(repo: Path) -> AttentionCursors:
     return AttentionCursors.of(Worktree.from_cwd(repo))
-
-
-def _configure_repo(repo: Path) -> None:
-    git("config", "ger.webUrl", "https://g.example", cwd=repo)
 
 
 def test_edit_help(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -60,21 +53,24 @@ def test_resolve_first_edit_attention_oldest_ci_failed(web_stack_repo: Path, mon
     if len(overrides) > 1:
         overrides[-1] = {"unresolved_comment_count": 3}
     details = build_details_by_change_id(rows, per_index_overrides=overrides)
-    sha = resolve_first_edit_attention_sha(
-        RunContext.open(web_stack_repo, settings=Settings.from_cwd(web_stack_repo), gerrit=ChangeStore(details))
+    target, _notes = resolve_edit_attention_commit(
+        RunContext.open(web_stack_repo, settings=Settings.from_cwd(web_stack_repo), gerrit=ChangeStore(details)),
+        mode="first",
+        branch=None,
     )
-    assert sha == rows[0].sha
+    assert target.sha == rows[0].sha
 
 
-def test_resolve_first_edit_attention_none_when_green(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_resolve_first_edit_attention_none_when_green(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from gerrit_workflow_tools.core.git.run import GitError
 
-    _configure_repo(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     details = build_details_by_change_id(rows)
     with pytest.raises(GitError, match="no commit needs edit attention"):
-        resolve_first_edit_attention_sha(
-            RunContext.open(stack_repo, settings=Settings.from_cwd(stack_repo), gerrit=ChangeStore(details))
+        resolve_edit_attention_commit(
+            RunContext.open(web_stack_repo, settings=Settings.from_cwd(web_stack_repo), gerrit=ChangeStore(details)),
+            mode="first",
+            branch=None,
         )
 
 
@@ -223,15 +219,14 @@ def test_set_cursor_twice_records_one_history_entry(web_stack_repo: Path, monkey
     assert len(out.splitlines()) == 1
 
 
-def test_edit_says_where_it_stopped_and_what_comes_next(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_edit_says_where_it_stopped_and_what_comes_next(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A stop names the commit, the ger way on, and at a commit with attention how to see why and answer."""
-    _configure_repo(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     overrides: list[dict] = [{}] * len(rows)
     overrides[0] = {"unresolved_comment_count": 1, "verified": -1, "cr": -1}
     store = ChangeStore(build_details_by_change_id(rows, per_index_overrides=overrides))
 
-    code, _out, err = run_cli(stack_repo, edit_main, [rows[0].sha], monkeypatch, gerrit=store)
+    code, _out, err = run_cli(web_stack_repo, edit_main, [rows[0].sha], monkeypatch, gerrit=store)
 
     assert code == 0, err
     assert err.splitlines()[-3:] == [
@@ -338,46 +333,44 @@ def test_greword_next_ignores_show_after_edit(web_stack_repo: Path, monkeypatch:
 
 
 def test_edit_next_continues_a_stopped_rebase_then_stops_at_the_next_commit(
-    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress
 
-    _configure_repo(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     overrides: list[dict] = [{}] * len(rows)
     overrides[0] = {"unresolved_comment_count": 1}
     overrides[1] = {"verified": -1}
     store = ChangeStore(build_details_by_change_id(rows, per_index_overrides=overrides))
 
-    code, _out, err = run_cli(stack_repo, edit_main, ["--first-attention-commit"], monkeypatch, gerrit=store)
+    code, _out, err = run_cli(web_stack_repo, edit_main, ["--first-attention-commit"], monkeypatch, gerrit=store)
     assert code == 0, err
-    assert rebase_in_progress(stack_repo)
+    assert rebase_in_progress(web_stack_repo)
     assert (
         "next: amend it (`git commit --amend`), then `ger rebase --continue` to finish; "
         "`ger edit -n` finishes and goes on to the next commit needing attention\n"
     ) in err
 
-    code, _out, err = run_cli(stack_repo, edit_main, ["-n"], monkeypatch, gerrit=store)
+    code, _out, err = run_cli(web_stack_repo, edit_main, ["-n"], monkeypatch, gerrit=store)
     assert code == 0, err
     assert "continuing the rebase" in err
     assert "stopped at" in err
     assert rows[1].subject in err
-    assert rebase_in_progress(stack_repo)
-    cursor = _cursors(stack_repo).get("feature")
+    assert rebase_in_progress(web_stack_repo)
+    cursor = _cursors(web_stack_repo).get("feature")
     assert cursor is not None
     assert cursor.change_id == rows[1].change_id
 
 
-def test_edit_next_does_not_walk_when_continue_fails(stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_edit_next_does_not_walk_when_continue_fails(web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress
 
-    _configure_repo(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     overrides: list[dict] = [{}] * len(rows)
     overrides[0] = {"unresolved_comment_count": 1}
     overrides[1] = {"verified": -1}
     store = ChangeStore(build_details_by_change_id(rows, per_index_overrides=overrides))
-    code, _out, err = run_cli(stack_repo, edit_main, [rows[0].sha], monkeypatch, gerrit=store)
+    code, _out, err = run_cli(web_stack_repo, edit_main, [rows[0].sha], monkeypatch, gerrit=store)
     assert code == 0, err
 
     real_run = subprocess.run
@@ -392,29 +385,28 @@ def test_edit_next_does_not_walk_when_continue_fails(stack_repo: Path, monkeypat
         return real_run(cmd, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    code, _out, err = run_cli(stack_repo, edit_main, ["-n"], monkeypatch, gerrit=store)
+    code, _out, err = run_cli(web_stack_repo, edit_main, ["-n"], monkeypatch, gerrit=store)
 
     assert code == 1
     assert "continuing the rebase" in err
     assert "`ger edit -n` again" in err
     assert started == []
-    assert rebase_in_progress(stack_repo)
-    cursor = _cursors(stack_repo).get("feature")
+    assert rebase_in_progress(web_stack_repo)
+    cursor = _cursors(web_stack_repo).get("feature")
     assert cursor is not None
     assert cursor.change_id == rows[0].change_id
 
 
 def test_edit_next_stops_when_continue_leaves_the_rebase_running(
-    stack_repo: Path, monkeypatch: pytest.MonkeyPatch
+    web_stack_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from gerrit_workflow_tools.core.rewrite.rebase_state import rebase_in_progress
 
-    _configure_repo(stack_repo)
-    rows = stack_rows_mb_to_head(stack_repo)
+    rows = stack_rows_mb_to_head(web_stack_repo)
     overrides: list[dict] = [{}] * len(rows)
     overrides[0] = {"unresolved_comment_count": 1}
     store = ChangeStore(build_details_by_change_id(rows, per_index_overrides=overrides))
-    code, _out, _err = run_cli(stack_repo, edit_main, [rows[0].sha], monkeypatch, gerrit=store)
+    code, _out, _err = run_cli(web_stack_repo, edit_main, [rows[0].sha], monkeypatch, gerrit=store)
     assert code == 0
 
     real_run = subprocess.run
@@ -429,12 +421,12 @@ def test_edit_next_stops_when_continue_leaves_the_rebase_running(
         return real_run(cmd, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    code, _out, err = run_cli(stack_repo, edit_main, ["-n"], monkeypatch, gerrit=store)
+    code, _out, err = run_cli(web_stack_repo, edit_main, ["-n"], monkeypatch, gerrit=store)
 
     assert code == ExitCode.GIT
     assert "rebase is still in progress" in err
     assert started == []
-    assert rebase_in_progress(stack_repo)
+    assert rebase_in_progress(web_stack_repo)
 
 
 def test_the_walk_says_which_commit_it_chose_before_the_editor(

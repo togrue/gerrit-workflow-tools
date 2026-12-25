@@ -146,20 +146,22 @@ def _stack_bodies(repo: Path) -> list[str]:
 # --- Pure helpers ---
 
 
-def test_extract_valid_change_id_last_line_only():
-    cid = "I" + "b" * 40
-    assert extract_valid_change_id(f"title\n\nChange-Id: {cid}\n") == cid
-    assert extract_valid_change_id(f"title\n\nChange-Id: {cid}") == cid
-
-
-def test_extract_valid_change_id_not_on_last_line():
-    cid = "I" + "c" * 40
-    msg = f"title\n\nChange-Id: {cid}\n\nSigned-off-by: x\n"
-    assert extract_valid_change_id(msg) is None
-
-
-def test_extract_valid_change_id_missing():
-    assert extract_valid_change_id("only a subject") is None
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        (f"title\n\nChange-Id: {_cid('b')}\n", _cid("b")),
+        (f"title\n\nChange-Id: {_cid('b')}", _cid("b")),
+        (f"title\n\nChange-Id: {_cid('c')}\n\nSigned-off-by: x\n", None),
+        ("only a subject", None),
+        # Change-Ids are case-insensitive everywhere else (validate_change_id_value, change
+        # resolution, REST), so the footer parser must agree: uppercase hex, lowercase label.
+        ("title\n\nChange-Id: I" + "A" * 40, "I" + "A" * 40),
+        ("title\n\nchange-id: I" + "a" * 40, "I" + "a" * 40),
+    ],
+    ids=["last-line", "last-line-no-newline", "not-on-last-line", "missing", "uppercase-hex", "lowercase-label"],
+)
+def test_extract_valid_change_id(message: str, expected: str | None) -> None:
+    assert extract_valid_change_id(message) == expected
 
 
 def test_change_id_regex_full_line():
@@ -239,20 +241,20 @@ def test_gcid_vv_logs_git_subprocess(gcid_cli_repo, monkeypatch):
 # --- CLI: --start-at-remote (stack_repo: main + feature with 4 commits) ---
 
 
-def test_gcid_start_at_remote_lists_stack_oldest_first(stack_repo, monkeypatch):
-    code, out, err = run_cli(stack_repo, gcid_main, ["--start-at-remote"], monkeypatch)
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [
+        (["--start-at-remote"], [_cid("1"), _cid("2"), _cid("3"), _cid("4")]),
+        (["--start-at-remote", "HEAD~2"], [_cid("1"), _cid("2")]),
+    ],
+    ids=["whole-stack", "end-ref"],
+)
+def test_gcid_start_at_remote_lists_stack_oldest_first(stack_repo, monkeypatch, argv, expected):
+    code, out, err = run_cli(stack_repo, gcid_main, argv, monkeypatch)
     assert code == 0
     assert err == ""
     lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
-    assert lines == [_cid("1"), _cid("2"), _cid("3"), _cid("4")]
-
-
-def test_gcid_start_at_remote_end_ref(stack_repo, monkeypatch):
-    code, out, err = run_cli(stack_repo, gcid_main, ["--start-at-remote", "HEAD~2"], monkeypatch)
-    assert code == 0
-    assert err == ""
-    lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
-    assert lines == [_cid("1"), _cid("2")]
+    assert lines == expected
 
 
 def test_gcid_start_at_remote_range_ignores_left_endpoint(stack_repo, monkeypatch):
@@ -313,18 +315,16 @@ def test_gcid_check_rejects_change_id_arg(stack_repo, monkeypatch):
 # --- CLI: synthetic repos ---
 
 
-def test_gcid_missing_change_id_exits_missing_change_id(tmp_path, monkeypatch):
-    repo = _make_repo_no_change_id_footer(tmp_path / "r")
+@pytest.mark.parametrize(
+    "make_repo",
+    [_make_repo_no_change_id_footer, _make_repo_change_id_not_last_line],
+    ids=["no-footer", "not-last-line"],
+)
+def test_gcid_missing_change_id_exits_missing_change_id(tmp_path, monkeypatch, make_repo):
+    repo = make_repo(tmp_path / "r")
     code, out, err = run_cli(repo, gcid_main, ["HEAD"], monkeypatch)
     assert code == ExitCode.MISSING_CHANGE_ID
     assert out == ""
-    assert "no Change-Id" in err
-
-
-def test_gcid_change_id_not_last_line_exits_missing_change_id(tmp_path, monkeypatch):
-    repo = _make_repo_change_id_not_last_line(tmp_path / "r2")
-    code, _out, err = run_cli(repo, gcid_main, ["HEAD"], monkeypatch)
-    assert code == ExitCode.MISSING_CHANGE_ID
     assert "no Change-Id" in err
 
 
@@ -421,19 +421,6 @@ def test_gcid_fix_allows_dirty_tree(fix_repo, monkeypatch):
     assert "clean working tree" not in err
     assert err.count("Fixed ") == 2
     assert dirty.read_text() == "dirty\n"
-
-
-def test_extract_valid_change_id_accepts_uppercase_hex_and_lowercase_label() -> None:
-    """The footer parser must agree with the project's own definition of a valid Change-Id.
-
-    validate_change_id_value, change_resolution and the REST layer all treat Change-Ids
-    case-insensitively; the old footer parser did not, so ``ger change-id`` reported
-    "no Change-Id" for commits ``ger push`` considered perfectly valid.
-    """
-    upper = "I" + "A" * 40
-    assert extract_valid_change_id("title\n\nChange-Id: " + upper) == upper
-    lower_label = "I" + "a" * 40
-    assert extract_valid_change_id("title\n\nchange-id: " + lower_label) == lower_label
 
 
 def test_malformed_footer_is_extracted_raw_but_not_valid() -> None:

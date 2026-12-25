@@ -22,7 +22,6 @@ from gerrit_workflow_tools.core.gerrit.http_rest import HttpGerritRest
 from gerrit_workflow_tools.core.gerrit.rest import (
     GerritApiError,
     encode_gerrit_path_segment,
-    pick_change_from_query_result,
 )
 
 
@@ -46,25 +45,6 @@ def _change_row(
 def test_encode_gerrit_path_segment_does_not_double_encode() -> None:
     """Gerrit ChangeInfo.id values are already percent-encoded."""
     assert encode_gerrit_path_segment("tools%2FSomeProject~59446") == "tools%2FSomeProject~59446"
-    assert "%252F" not in encode_gerrit_path_segment("tools%2FSomeProject~59446")
-
-
-def test_get_messages_uses_single_encoded_project_path() -> None:
-    """Follow-ups pass Gerrit's compact id; REST paths must not double-encode."""
-    from gerrit_workflow_tools.core.gerrit.credentials import GerritAuth
-
-    client = HttpGerritRest("https://g.example", auth=GerritAuth(user="u", secret="s"))
-    paths: list[str] = []
-
-    def _capture(path: str, *, method: str = "GET", params=None, json_body=None) -> list[dict[str, Any]]:
-        del method, params, json_body
-        paths.append(path)
-        return []
-
-    client._request_json = _capture  # type: ignore[method-assign]
-    client.get_messages("tools%2FSomeProject~59446")
-
-    assert paths == ["changes/tools%2FSomeProject~59446/messages"]
 
 
 def test_get_change_requests_the_batch_row_options() -> None:
@@ -200,9 +180,6 @@ def test_query_single_change_multi_match_raises() -> None:
 
     with pytest.raises(GerritApiError, match="ambiguous"):
         query_single_change(client, f"p~main~{cid}")
-
-    with pytest.raises(GerritApiError, match="ambiguous"):
-        pick_change_from_query_result(rows)
 
 
 def test_case_sensitive_change_id_keys_in_batch() -> None:
@@ -393,8 +370,10 @@ def test_a_non_size_error_keeps_the_per_change_fallback() -> None:
 def test_ambiguous_query_says_when_the_list_is_cut_short() -> None:
     rows: list[dict[str, Any]] = [{"_number": n} for n in range(1, 26)]
     rows[-1]["_more_changes"] = True
+    client = MagicMock()
+    client.query_changes.return_value = rows
     with pytest.raises(GerritApiError) as raised:
-        pick_change_from_query_result(rows)
+        query_single_change(client, "12345")
     assert "(25+ matches): 1, 2, 3, 4, 5, ..." in str(raised.value)
 
 

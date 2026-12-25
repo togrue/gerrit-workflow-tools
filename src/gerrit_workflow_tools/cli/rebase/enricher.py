@@ -74,11 +74,6 @@ def _enriched_subject(commit: LogCommit) -> str:
     return f"# {subj}  {ps} {verified} {cr} {comments}{attention_suffix}"
 
 
-# ---------------------------------------------------------------------------
-# Commit metadata loading
-# ---------------------------------------------------------------------------
-
-
 def _load_commit_metadata(short_shas: list[str], cwd: Path) -> dict[str, Commit]:
     """Return ``{todo_short_sha: commit row}`` for each SHA in the list, in one ``git log``.
 
@@ -100,19 +95,9 @@ def _load_commit_metadata(short_shas: list[str], cwd: Path) -> dict[str, Commit]
     return result
 
 
-# ---------------------------------------------------------------------------
-# Editor resolution
-# ---------------------------------------------------------------------------
-
-
 def _resolve_editor(cwd: Path, *, settings: Settings | None = None) -> str:
     """Find the real editor; ``GREBASE_EDITOR`` wins, then the shared git editor lookup."""
     return resolve_git_editor(cwd, settings=settings, env_overrides=("GREBASE_EDITOR",))
-
-
-# ---------------------------------------------------------------------------
-# Rebase sequence enrichment
-# ---------------------------------------------------------------------------
 
 
 def _enrich_todo(text: str, run: RunContext) -> str:  # noqa: C901, PLR0912
@@ -128,7 +113,6 @@ def _enrich_todo(text: str, run: RunContext) -> str:  # noqa: C901, PLR0912
 
     lines = text.splitlines(keepends=True)
 
-    # Collect short SHAs for commit action lines.
     short_shas: list[str] = []
     for line in lines:
         stripped = line.lstrip()
@@ -141,11 +125,9 @@ def _enrich_todo(text: str, run: RunContext) -> str:  # noqa: C901, PLR0912
     if not short_shas:
         return text
 
-    # Expand short SHAs to full SHA + Change-Id in one git call.
     meta_map = _load_commit_metadata(short_shas, cwd)
 
-    # Build ordered input for fetch_gerrit_data.
-    # We preserve the todo order (oldest-first) so chain-blocked detection is correct.
+    # In todo order (oldest first), so chain-blocked detection is correct.
     commit_inputs = [meta_map[short_sha] for short_sha in short_shas if short_sha in meta_map]
 
     if not commit_inputs:
@@ -153,7 +135,6 @@ def _enrich_todo(text: str, run: RunContext) -> str:  # noqa: C901, PLR0912
 
     commits = annotate(commit_inputs, service=run.gerrit, cwd=cwd).require_gerrit()
 
-    # Build short_sha → LogCommit lookup.
     commit_by_sha: dict[str, LogCommit] = {c.short_sha: c for c in commits}
 
     drop_merged = os.environ.get("GREBASE_DROP_MERGED_EQUIVALENT", "").strip().lower() in (
@@ -163,7 +144,6 @@ def _enrich_todo(text: str, run: RunContext) -> str:  # noqa: C901, PLR0912
     )
 
     held_back = _held_back(run, commit_inputs)
-    # Rewrite lines.
     out: list[str] = []
     for line in lines:
         stripped = line.lstrip()
@@ -217,11 +197,6 @@ def _with_legend(lines: list[str], commits: list[LogCommit]) -> str:
     return "".join([*lines[: last + 1], legend, *lines[last + 1 :]])
 
 
-# ---------------------------------------------------------------------------
-# Main
-# ---------------------------------------------------------------------------
-
-
 def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> int:
     """Invoked as ``GIT_SEQUENCE_EDITOR``: enrich the rebase todo then open the real editor."""
     if os.environ.get("GREBASE_DEBUG_LOG"):
@@ -244,22 +219,17 @@ def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> 
         print(f"error: cannot read rebase todo: {e}", file=sys.stderr)
         return 1
 
-    # Attempt enrichment; on failure fall back to original text with a diagnostic comment.
-    error_header: str | None = None
     try:
         final_text = _enrich_todo(original_text, run)
         logger.debug("rebase_enricher: todo enriched successfully")
     except (GerritApiError, GitError, ValueError, OSError) as e:
         logger.debug("rebase_enricher: enrichment failed: %s", e)
-        final_text = original_text
-        error_header = (
+        # The original todo, the reason above its pick lines, where the user sees it on opening.
+        final_text = (
             f"# ger rebase: Gerrit enrichment failed — {e}\n"
             f"# ger rebase: Showing original todo without status annotations.\n"
+            f"\n{original_text}"
         )
-
-    if error_header:
-        # Prepend above the pick lines so the user sees it immediately on opening.
-        final_text = error_header + "\n" + final_text
 
     try:
         todo.write_text(final_text, encoding="utf-8")

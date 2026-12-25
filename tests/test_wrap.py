@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from gerrit_workflow_tools.core.comments.chain import CommentChain, ContextLine, InlineComment
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.render._comments_markdown import format_comment_chain_markdown
@@ -10,20 +12,17 @@ from gerrit_workflow_tools.render.style import strip_ansi
 from gerrit_workflow_tools.render.wrap import fit_header, wrap_lines
 
 
-def test_wrap_lines_breaks_on_words() -> None:
-    assert wrap_lines("one two three", 7) == ["one two", "three"]
-
-
-def test_wrap_lines_keeps_leading_indent_with_the_first_word() -> None:
-    assert wrap_lines("  hello world", 10) == ["  hello", "world"]
-
-
-def test_wrap_lines_slices_a_token_with_no_space() -> None:
-    assert wrap_lines("abcdefghij", 4) == ["abcd", "efgh", "ij"]
-
-
-def test_wrap_lines_preserves_existing_newlines() -> None:
-    assert wrap_lines("already\nfine", 20) == ["already", "fine"]
+@pytest.mark.parametrize(
+    ("text", "width", "expected"),
+    [
+        ("one two three", 7, ["one two", "three"]),
+        ("  hello world", 10, ["  hello", "world"]),  # the leading indent stays with the first word
+        ("abcdefghij", 4, ["abcd", "efgh", "ij"]),  # a token with no space is sliced
+        ("already\nfine", 20, ["already", "fine"]),  # existing newlines are kept
+    ],
+)
+def test_wrap_lines(text: str, width: int, expected: list[str]) -> None:
+    assert wrap_lines(text, width) == expected
 
 
 def test_fit_header_keeps_the_tail() -> None:

@@ -19,6 +19,7 @@ from typing import Any
 from gerrit_workflow_tools.core.gerrit.cache.store import GerritCache
 from gerrit_workflow_tools.core.gerrit.event_source import (
     CONNECT_TIMEOUT_SECONDS,
+    SUBSCRIBED_EVENTS,
     EventConnection,
     EventSource,
     EventSourceUnavailable,
@@ -27,24 +28,9 @@ from gerrit_workflow_tools.core.gerrit.event_source import (
 
 logger = logging.getLogger(__name__)
 
-# Events about one change; each carries a ``change`` attribute (cmd-stream-events).
-CHANGE_EVENTS = frozenset(
-    {
-        "patchset-created",
-        "comment-added",
-        "change-merged",
-        "change-abandoned",
-        "change-restored",
-        "change-deleted",
-        "reviewer-added",
-        "reviewer-deleted",
-        "vote-deleted",
-        "topic-changed",
-        "hashtags-changed",
-        "wip-state-changed",
-        "private-state-changed",
-    }
-)
+# Events about one change; each carries a ``change`` attribute (cmd-stream-events). The others
+# subscribed to are handled by name in apply_event.
+CHANGE_EVENTS = frozenset(SUBSCRIBED_EVENTS) - {"ref-updated", "dropped-output"}
 # The account attributes an event may carry: who did it, or whom it is about.
 _ACCOUNT_FIELDS: tuple[str, ...] = ("uploader", "author", "submitter", "abandoner", "restorer", "deleter")
 _ACCOUNT_FIELDS += ("editor", "changer", "reviewer", "adder", "remover")

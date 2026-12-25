@@ -18,7 +18,6 @@ from collections.abc import Iterator
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
 
 import pytest
 
@@ -33,7 +32,7 @@ from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.gerrit.patchset import changes_ref
 from gerrit_workflow_tools.core.gerrit.stack_context import ChangeResolutionError
 from gerrit_workflow_tools.core.git.commit_diff import commit_diff, show_commit_diff
-from gerrit_workflow_tools.core.git.run import UnknownRevisionError, _run_git, git, git_out
+from gerrit_workflow_tools.core.git.run import UnknownRevisionError, git, git_out
 from gerrit_workflow_tools.core.review.checkout import ReviewChainEndError
 from gerrit_workflow_tools.core.review.delta import patchset_delta_files
 from gerrit_workflow_tools.core.review.inbox import DEFAULT_OUTGOING_QUERY, build_to_review_query
@@ -49,6 +48,7 @@ from tests.change_store import ChangeStore
 from tests.ci_fakes import JENKINS, FakeCiHttp, jenkins_build
 from tests.cli_gerrit_mocks import build_details_by_change_id, stack_rows_mb_to_head, web_edit
 from tests.conftest import json_stdout, run_cli
+from tests.helpers import count_git, http_json, serving
 from tests.test_suggested_edits import BLOCK_COMMENT, FIX_COMMENT
 
 
@@ -273,7 +273,7 @@ def test_stack_says_how_far_the_upstream_moved_and_what_rebasing_onto_it_would_m
     assert json.loads(out)["upstream"] == stack["upstream"], "one model, two shells"
 
     # Every refresh simulates it again (attributes may have changed, ADR-0014), at the same cost.
-    with patch("gerrit_workflow_tools.core.git.run._run_git", wraps=_run_git) as run:
+    with count_git() as run:
         assert _get(api, "/stack")["upstream"] == stack["upstream"]
     simulated = [
         c.args[0] for c in run.call_args_list if c.args[0] in ("merge-tree", "commit-tree") or "--cherry-pick" in c.args
@@ -1266,13 +1266,8 @@ def test_a_stop_serves_what_continue_amends_in_apart_from_what_it_refuses_over(s
 @pytest.fixture
 def served(stack_repo: Path) -> Iterator[GerHttpServer]:
     store, _keys, _rows = _gerrit(stack_repo)
-    server = GerHttpServer(GerApi(stack_repo, gerrit=store), token="s3cret")
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    yield server
-    server.shutdown()
-    server.server_close()
-    thread.join(timeout=5)
+    with serving(GerHttpServer(GerApi(stack_repo, gerrit=store), token="s3cret")) as server:
+        yield server
 
 
 def _http(
@@ -1283,17 +1278,7 @@ def _http(
     host: str | None = None,
     data: bytes | None = None,
 ) -> tuple[int, dict[str, Any]]:
-    headers = {"Authorization": f"Bearer {token}"} if token else {}
-    if host:
-        headers["Host"] = host
-    if data is not None:
-        headers["Content-Type"] = "application/json"
-    request = urllib.request.Request(server.url + path, headers=headers, data=data)
-    try:
-        with urllib.request.urlopen(request, timeout=10) as response:
-            return response.status, json.loads(response.read())
-    except urllib.error.HTTPError as error:
-        return error.code, json.loads(error.read())
+    return http_json(server, path, token=token, host=host, data=data)
 
 
 def test_http_answers_only_with_the_token_on_a_loopback_host(served: GerHttpServer) -> None:

@@ -15,6 +15,7 @@ from gerrit_workflow_tools.core.review.chain import ChainMember, ReviewChain, fo
 from gerrit_workflow_tools.core.review.chain_progress import MemberProgress, chain_progress, member_progress
 from gerrit_workflow_tools.core.review.inbox import OUTGOING, TO_REVIEW, InboxSection, not_ready_why, section_summary
 from gerrit_workflow_tools.core.stack.changeish import change_label
+from gerrit_workflow_tools.core.words import counted
 from gerrit_workflow_tools.render.status_fmt import AUTHOR, REVIEWER, SECTION_HEADINGS, member_hints
 from gerrit_workflow_tools.render.style import (
     ANSI_BOLD,
@@ -150,7 +151,7 @@ def _heading(section: InboxSection) -> str:
     *To review* says how many are your turn when some wait on their author for another round.
     """
     chains = section.chains
-    parts = [f"{len(chains)} chain{'' if len(chains) == 1 else 's'}"] if chains else []
+    parts = [counted(len(chains), "chain")] if chains else []
     if section.waiting_on_author:
         parts.append(f"{len(section.waiting_on_you)} your turn")
     if section.name == OUTGOING and chains:
