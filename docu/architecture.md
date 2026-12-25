@@ -465,7 +465,7 @@ The command line: the dispatcher, the shared runtime and flags, one module per c
 | `cli/_registry_trust_prompt.py` | `settle_registry_trust`: before a command runs, asks whether untrusted project registries may run, or warns that they will not |
 | `cli/review_vote.py` | What `ger review --vote` lists and asks (`vote`): your drafts and the votes, per change; core plans and sends |
 | `cli/terminal.py` | Asking at the terminal: whether the CLI can ask (`stdin_is_terminal`, `prompt_toolkit_can_run`: Windows `NUL` is no console; `assume_yes`: `GER_ASSUME_YES`) and the plain questions every prompt's reply is parsed by (`ask_choice`, `confirm`) |
-| `cli/upstream_interactive.py` | Prompting for a missing upstream with `core/git/upstream.py`'s suggestion: `require_branch_upstream` up front, `ask_for_needed_upstream` from `run_cli_command` |
+| `cli/upstream_interactive.py` | Prompting for a missing upstream with `core/git/upstream.py`'s suggestion: `require_branch_upstream` up front, `ask_for_needed_upstream` from `run_cli_command`; `assume_suggested_upstream` for a command that only reads where nobody can be asked |
 
 ### Commands (`cli/commands/`)
 

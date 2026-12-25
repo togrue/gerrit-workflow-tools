@@ -101,7 +101,7 @@ def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None) -> 
 def _run(argv: list[str] | None, *, gerrit: GerritRest | None) -> int:  # noqa: C901
     parser = _build_parser()
     args = parser.parse_args(argv)
-    run = init_cli_runtime(args, gerrit=gerrit)
+    run = init_cli_runtime(args, gerrit=gerrit, reads_only=True)
     settings = run.settings
 
     gdef = settings.log_defaults
