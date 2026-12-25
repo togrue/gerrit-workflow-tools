@@ -17,7 +17,12 @@ from gerrit_workflow_tools.cli._registry_trust_prompt import settle_registry_tru
 from gerrit_workflow_tools.cli.args import output_format
 from gerrit_workflow_tools.cli.debug_log import configure_logging
 from gerrit_workflow_tools.cli.terminal import assume_yes, confirm, stdin_is_terminal
-from gerrit_workflow_tools.cli.upstream_interactive import ask_for_needed_upstream, with_suggested_upstream
+from gerrit_workflow_tools.cli.upstream_interactive import (
+    ask_for_needed_upstream,
+    assume_suggested_upstream,
+    git_config_environment,
+    with_suggested_upstream,
+)
 from gerrit_workflow_tools.core.attention.reasons import NoEditAttentionError
 from gerrit_workflow_tools.core.call_trace import format_call_trace_summary
 from gerrit_workflow_tools.core.ci.content import CiContentError
@@ -108,6 +113,9 @@ def failure_exit(error: BaseException) -> tuple[ExitCode, str] | None:
 _MAY_ASK_FOR_UPSTREAM: ContextVar[bool] = ContextVar("may_ask_for_upstream", default=False)
 """Whether the running command may ask for a missing upstream: set by :func:`init_cli_runtime` from its args."""
 
+_READS_ONLY: ContextVar[bool] = ContextVar("reads_only", default=False)
+"""Whether the running command only reads, so may go on with a suggested upstream (:func:`init_cli_runtime`)."""
+
 
 def run_cli_command(body: Callable[[], int]) -> int:
     """Run a command body, turning known failures into a message and an exit code.
@@ -123,25 +131,34 @@ def run_cli_command(body: Callable[[], int]) -> int:
 
     It is also the one place a missing upstream is asked for, however deep the need: on a
     :class:`NeedsUpstreamError` (raised reading the stack, before anything changed) the user
-    sets the upstream and *body* runs again from the start; declining exits ``REFUSED``.
+    sets the upstream and *body* runs again from the start; declining exits ``REFUSED``. Where
+    nobody can be asked, a command that only reads runs again with the suggested upstream assumed.
     """
-    scope = _MAY_ASK_FOR_UPSTREAM.set(False)
+    scope, reads_scope = _MAY_ASK_FOR_UPSTREAM.set(False), _READS_ONLY.set(False)
     asked: set[str] = set()
+    assumed: set[str] = set()
     try:
-        while True:
-            try:
-                return body()
-            except NeedsUpstreamError as error:
-                answer = ask_for_needed_upstream(error, asked) if _MAY_ASK_FOR_UPSTREAM.get() else None
-                if answer is None:
-                    return _report_failure(with_suggested_upstream(error))
-                if not answer:
-                    return int(ExitCode.REFUSED)
-            except Exception as error:
-                return _report_failure(error)
+        with git_config_environment():
+            return _run_with_upstream(body, asked, assumed)
     finally:
         _MAY_ASK_FOR_UPSTREAM.reset(scope)
+        _READS_ONLY.reset(reads_scope)
         print_call_trace_summary()
+
+
+def _run_with_upstream(body: Callable[[], int], asked: set[str], assumed: set[str]) -> int:
+    """*body*'s exit code, run again each time a missing upstream was set or assumed."""
+    while True:
+        try:
+            return body()
+        except NeedsUpstreamError as error:
+            answer = ask_for_needed_upstream(error, asked) if _MAY_ASK_FOR_UPSTREAM.get() else None
+            if answer is None and not (_READS_ONLY.get() and assume_suggested_upstream(error.branch, assumed)):
+                return _report_failure(with_suggested_upstream(error))
+            if answer is False:
+                return int(ExitCode.REFUSED)
+        except Exception as error:
+            return _report_failure(error)
 
 
 def print_call_trace_summary() -> None:
@@ -210,7 +227,11 @@ def refresh_requested() -> bool:
 
 
 def init_cli_runtime(
-    args: argparse.Namespace, *, repository: bool = True, gerrit: GerritRest | None = None
+    args: argparse.Namespace,
+    *,
+    repository: bool = True,
+    gerrit: GerritRest | None = None,
+    reads_only: bool = False,
 ) -> RunContext:
     """Configure logging/color from parsed *args*; return the **run context**.
 
@@ -222,7 +243,9 @@ def init_cli_runtime(
     point, from a single ``git config --list --show-scope``. Everything below receives it as an
     argument rather than reading configuration again. *gerrit* replaces the configured host
     (tests); ``ger --refresh`` reaches the run's service from here. Before the command runs, the
-    user is asked whether this project's untrusted ``registry.py`` files may run.
+    user is asked whether this project's untrusted ``registry.py`` files may run. *reads_only*: the
+    command changes nothing, so without a prompt it goes on with the suggested upstream when the
+    branch has none (:func:`run_cli_command`).
     """
 
     ensure_utf8_stdio()
@@ -234,6 +257,7 @@ def init_cli_runtime(
     init_terminal_width(plain=plain)
     settings = Settings.from_cwd(cwd)
     _MAY_ASK_FOR_UPSTREAM.set(may_prompt(args) and not getattr(args, "dry_run", False))
+    _READS_ONLY.set(reads_only and not may_prompt(args))
     if repository and not settings.in_repository:
         raise GitError("not a git repository; run ger inside a clone")
     refresh = refresh_requested() or bool(getattr(args, "refresh", False))

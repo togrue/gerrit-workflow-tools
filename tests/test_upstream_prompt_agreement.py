@@ -9,6 +9,7 @@ they ask on a terminal and go on, take a decline as ``REFUSED``, and never ask f
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -18,6 +19,7 @@ import pytest
 from gerrit_workflow_tools.cli.commands.ci import main as ci_main
 from gerrit_workflow_tools.cli.commands.comment import main as comment_main
 from gerrit_workflow_tools.cli.commands.log import main as log_main
+from gerrit_workflow_tools.cli.commands.push import main as push_main
 from gerrit_workflow_tools.cli.commands.reply import main as reply_main
 from gerrit_workflow_tools.cli.commands.show import main as show_main
 from gerrit_workflow_tools.cli.common import ExitCode
@@ -100,3 +102,37 @@ def test_no_terminal_reports_missing_upstream(stack_repo: Path, monkeypatch: pyt
     code, _out, err = run_cli(stack_repo, show_main, [], monkeypatch, gerrit=ChangeStore())
     assert code == ExitCode.NOT_FOUND
     assert "No Gerrit destination branch for branch 'feature'" in err
+
+
+@pytest.mark.parametrize(
+    ("main", "argv"),
+    [(log_main, []), (log_main, ["--json"]), (show_main, []), (show_main, ["--stack", "--ai"]), (ci_main, [])],
+)
+def test_reading_without_a_terminal_goes_on_with_the_suggested_upstream(
+    stack_repo: Path, monkeypatch: pytest.MonkeyPatch, main: Callable[..., int], argv: list[str]
+) -> None:
+    """Said on stderr, and nothing written: neither git's configuration nor this process's environment."""
+    _cut_from_main_without_upstream(stack_repo)
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "0")
+
+    _code, out, err = run_cli(stack_repo, main, argv, monkeypatch, gerrit=ChangeStore())
+
+    assert "note: feature has no upstream, shown against origin/main (nearest: " in err
+    assert "set it with `git branch --set-upstream-to=origin/main feature`" in err
+    assert out and "error" not in err
+    assert _upstream(stack_repo) is None
+    assert os.environ["GIT_CONFIG_COUNT"] == "0" and "GIT_CONFIG_KEY_0" not in os.environ
+
+
+@pytest.mark.parametrize(("main", "argv"), [(push_main, ["-y"]), (comment_main, ["-m", "note", "HEAD"])])
+def test_writing_without_a_terminal_never_assumes_an_upstream(
+    stack_repo: Path, monkeypatch: pytest.MonkeyPatch, main: Callable[..., int], argv: list[str]
+) -> None:
+    _cut_from_main_without_upstream(stack_repo)
+    code, _out, err = run_cli(stack_repo, main, argv, monkeypatch, gerrit=ChangeStore())
+    assert code != ExitCode.OK and "shown against" not in err
+
+
+def _cut_from_main_without_upstream(repo: Path) -> None:
+    git("branch", "--unset-upstream", "feature", cwd=repo)
+    git("update-ref", "-d", "refs/remotes/origin/feature", cwd=repo, check=False)

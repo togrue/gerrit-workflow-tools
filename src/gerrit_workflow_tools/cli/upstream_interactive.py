@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from gerrit_workflow_tools.cli.terminal import prompt_toolkit_can_run
@@ -127,18 +130,70 @@ def ask_for_needed_upstream(error: NeedsUpstreamError, asked: set[str]) -> bool 
     return ask_branch_upstream(cwd, branch, settings=Settings.from_cwd(cwd))
 
 
+def _suggestion(branch: str) -> tuple[str, str, str | None] | None:
+    """The upstream the prompt would offer *branch*, why, and the configured one that is gone, if any;
+    ``None`` with nothing to suggest."""
+    cwd = Path.cwd()
+    try:
+        choice = upstream_choice(cwd, branch, settings=Settings.from_cwd(cwd))
+    except (GitError, ConfigError):
+        return None
+    return (choice.suggested, choice.why or "", choice.gone) if choice.suggested else None
+
+
 def with_suggested_upstream(error: NeedsUpstreamError) -> NeedsUpstreamError:
     """*error* naming the concrete ``git branch --set-upstream-to=…`` when there is a remote branch to
     suggest (what the prompt would offer), for where nobody can be asked."""
-    if not isinstance(error, MissingUpstreamError):
+    found = _suggestion(error.branch) if isinstance(error, MissingUpstreamError) else None
+    if found is None or not isinstance(error, MissingUpstreamError):
         return error
-    cwd = Path.cwd()
-    try:
-        choice = upstream_choice(cwd, error.branch, settings=Settings.from_cwd(cwd))
-    except (GitError, ConfigError):
-        return error
-    if not choice.suggested:
-        return error
+    suggested, why, gone = found
     return missing_upstream_error(
-        error.branch, askable=error.askable, suggested=choice.suggested, why=choice.why, gone=choice.gone or error.gone
+        error.branch, askable=error.askable, suggested=suggested, why=why, gone=gone or error.gone
     )
+
+
+def assume_suggested_upstream(branch: str, assumed: set[str]) -> bool:
+    """Let this process read *branch* as if its upstream were the suggested one, and say so on stderr.
+
+    For a command that only reads, where nobody can be asked. Nothing is written: git takes the two
+    ``branch.<name>`` keys from its environment (``GIT_CONFIG_COUNT``), so every git call and the next
+    :class:`Settings` snapshot agree. *assumed* collects the branches; the caller puts the
+    environment back with :func:`git_config_environment`.
+
+    ``False``, and nothing assumed: a second time for a branch, one whose configured upstream is gone,
+    nothing to suggest, or the branch's own copy on the remote, above which nothing would be shown.
+    """
+    found = None if branch in assumed else _suggestion(branch)
+    if found is None:
+        return False
+    suggested, why, gone = found
+    remote, _, target = suggested.partition("/")
+    if gone or target == branch:
+        return False
+    assumed.add(branch)
+    count = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
+    for key, value in (("remote", remote), ("merge", f"refs/heads/{target}")):
+        os.environ[f"GIT_CONFIG_KEY_{count}"] = f"branch.{branch}.{key}"
+        os.environ[f"GIT_CONFIG_VALUE_{count}"] = value
+        count += 1
+    os.environ["GIT_CONFIG_COUNT"] = str(count)
+    sys.stdout.flush()
+    print(
+        f"note: {branch} has no upstream, shown against {suggested} ({why}); "
+        f"set it with `git branch --set-upstream-to={suggested} {branch}`",
+        file=sys.stderr,
+    )
+    return True
+
+
+@contextmanager
+def git_config_environment() -> Iterator[None]:
+    """Put git's environment configuration (``GIT_CONFIG_*``) back on leaving as it was on entering."""
+    before = {key: value for key, value in os.environ.items() if key.startswith("GIT_CONFIG_")}
+    try:
+        yield
+    finally:
+        for key in [key for key in os.environ if key.startswith("GIT_CONFIG_") and key not in before]:
+            del os.environ[key]
+        os.environ.update(before)

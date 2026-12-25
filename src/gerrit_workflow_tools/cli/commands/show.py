@@ -140,7 +140,7 @@ def main(argv: list[str] | None = None, *, gerrit: GerritRest | None = None, ci_
 def _run(argv: list[str] | None, *, gerrit: GerritRest | None, ci_http: CiHttp | None) -> int:
     p = _build_parser()
     args = p.parse_args(argv)
-    run = init_cli_runtime(args, gerrit=gerrit)
+    run = init_cli_runtime(args, gerrit=gerrit, reads_only=True)
     cwd, settings = run.cwd, run.settings
     branch = args.branch or run.repo.working_branch
     if (
