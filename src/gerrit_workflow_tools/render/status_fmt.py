@@ -8,6 +8,7 @@ from gerrit_workflow_tools.core.attention.reasons import Attention, Severity, at
 from gerrit_workflow_tools.core.review.chain import ChainMember
 from gerrit_workflow_tools.core.review.inbox import OUTGOING, TO_REVIEW
 from gerrit_workflow_tools.core.stack.change_status import LogCommit, PatchsetStatus
+from gerrit_workflow_tools.core.stack.changeish import change_label
 from gerrit_workflow_tools.core.words import counted
 
 
@@ -228,14 +229,14 @@ def blocking_text(commit: LogCommit) -> tuple[str, str]:
 
 
 def chain_blocked_text(blocker: LogCommit) -> str:
-    """``chain blocked by 1a2b3c4 (awaiting review)``: the line that closes a stack whose chain is blocked.
+    """``chain blocked by c2050 (awaiting review)``: the line that closes a stack whose chain is blocked.
 
     Held back only by comments your drafts answer, it waits on your push, which publishes them.
     """
     key, text = blocking_text(blocker)
     if key == Attention.DRAFTS_TO_PUBLISH:
-        return f"chain waits on your push: {blocker.short_sha} has {text}"
-    return f"chain blocked by {blocker.short_sha} ({text})"
+        return f"chain waits on your push: {commit_name(blocker)} has {text}"
+    return f"chain blocked by {commit_name(blocker)} ({text})"
 
 
 def attention_hints(commit: LogCommit) -> list[tuple[str, str]]:
@@ -325,22 +326,18 @@ def attention_text(commit: LogCommit) -> str:
     return ", ".join(parts)
 
 
-# Git abbreviates a SHA to at least 7 characters; a Change-Id label is as long, ``I`` included.
-_MIN_LABEL_LEN = 7
+def commit_name(commit: LogCommit) -> str:
+    """How ger names a commit on screen: its change number (``c2050``) once it is on Gerrit, else its short SHA.
 
-
-def log_labels(commits: Sequence[LogCommit], *, change_ids: bool) -> dict[str, str]:
-    """The first-column label per SHA: a **Change-Id prefix** when *change_ids*, else the SHA, all one length.
-
-    A prefix is as long as the longest short SHA, longer when needed to tell the commits' Change-Ids
-    apart, so each one resolves to its commit. A commit without a Change-Id, or sharing it with
-    another, shows its SHA instead, cut to that same length.
+    Every command takes either back.
     """
-    width = max([_MIN_LABEL_LEN, *(len(c.short_sha) for c in commits)])
-    ids = [c.change_id.lower() for c in commits if c.change_id] if change_ids else []
-    unique = {cid for cid in ids if ids.count(cid) == 1}
-    while width < 41 and len({cid[:width] for cid in unique}) < len(unique):
-        width += 1
-    return {
-        c.sha: c.change_id[:width] if c.change_id and c.change_id.lower() in unique else c.sha[:width] for c in commits
-    }
+    return change_label(commit.number) if commit.number else commit.short_sha
+
+
+def log_labels(commits: Sequence[LogCommit]) -> dict[str, str]:
+    """The first-column label per SHA (:func:`commit_name`), padded to one length. Commits that share a
+    change number (one Change-Id twice) show their SHAs: the number would name only one of them."""
+    numbers = [c.number for c in commits]
+    names = {c.sha: commit_name(c) if numbers.count(c.number) == 1 else c.short_sha for c in commits}
+    width = max(map(len, names.values()), default=0)
+    return {sha: name.ljust(width) for sha, name in names.items()}

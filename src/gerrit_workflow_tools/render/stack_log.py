@@ -21,7 +21,7 @@ from gerrit_workflow_tools.render.commit_row import (
     oneline_body,
     oneline_line,
 )
-from gerrit_workflow_tools.render.status_fmt import chain_blocked_text, log_labels
+from gerrit_workflow_tools.render.status_fmt import chain_blocked_text, commit_name, log_labels
 from gerrit_workflow_tools.render.style import (
     ANSI_BOLD,
     ANSI_CYAN,
@@ -51,9 +51,6 @@ class RowOptions:
     show_change_id: bool = False
     width: int | None = None
     """The terminal's columns: each subject is cut to fit its row in them. ``None``: nothing is cut."""
-    change_ids: bool = False
-    """The first column is a **Change-Id prefix**: set only when the rows are the local stack, the one a
-    prefix is resolved against."""
 
 
 # ---------------------------------------------------------------------------
@@ -115,34 +112,36 @@ def footer_lines(lines: list[str], *, width: int | None) -> list[str]:
 
 
 def _what_has(step: NextStep) -> tuple[str, str]:
-    """``1a2b3c4 has`` or ``2 commits have``, and the pronoun to go on with."""
+    """``c2050 has`` or ``2 commits have``, and the pronoun to go on with."""
     count = len(step.commits)
-    return (f"{step.commits[0].short_sha} has", "it") if count == 1 else (f"{count} commits have", "them")
+    return (f"{commit_name(step.commits[0])} has", "it") if count == 1 else (f"{count} commits have", "them")
 
 
 def _outdated_text(step: NextStep) -> str:
     what, them = _what_has(step)
-    update = "ger checkout --update" if step.whole_stack else f"ger checkout change:{step.commits[0].number} --update"
+    update = "ger checkout --update" if step.whole_stack else f"ger checkout {commit_name(step.commits[0])} --update"
     return f"next: {what} a newer patchset on Gerrit: take {them} with `{update}`"
 
 
 def _step_text(step: NextStep, moved: UpstreamMoved | None) -> str:
     first = step.commits[0] if step.commits else None
-    sha, n = (first.short_sha, first.number) if first else ("", None)
+    name = commit_name(first) if first else ""
     count = len(step.commits)
     match step.kind:
         case NextStepKind.UPSTREAM_MOVED:
             return f"next: {moved.advice() if moved else 'rebase onto the upstream'}"
         case NextStepKind.MERGED:
             return (
-                f"next: {sha} is merged on Gerrit; drop it and rebase onto the target with "
+                f"next: {name} is merged on Gerrit; drop it and rebase onto the target with "
                 "`ger rebase --onto-remote --drop-merged-equivalent`"
             )
         case NextStepKind.ABANDONED:
-            return f"next: {sha} is abandoned on Gerrit; restore it there or drop the commit (`ger edit --drop {sha}`)"
+            return (
+                f"next: {name} is abandoned on Gerrit; restore it there or drop the commit (`ger edit --drop {name}`)"
+            )
         case NextStepKind.DIVERGED:
-            how = f"merge Gerrit's patchset into yours with `ger checkout change:{n} --update`"
-            return f"next: {sha} diverged from Gerrit: {how}"
+            how = f"merge Gerrit's patchset into yours with `ger checkout {name} --update`"
+            return f"next: {name} diverged from Gerrit: {how}"
         case NextStepKind.OUTDATED:
             return _outdated_text(step)
         case NextStepKind.MISSING_CHANGE_ID:
@@ -191,7 +190,7 @@ def row_lines(
 
     Only the most important attention hint shows per row, every one with ``-v``.
     """
-    layout = RowLayout(labels=log_labels(visible, change_ids=options.change_ids), all_hints=options.verbose_level >= 1)
+    layout = RowLayout(labels=log_labels(visible), all_hints=options.verbose_level >= 1)
     if options.width:
         # One column spare: a row that ends in the last column wraps in some terminals.
         visible = fit_subjects(visible, options.width - 1, show_url=options.show_url, layout=layout)

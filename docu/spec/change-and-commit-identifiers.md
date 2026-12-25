@@ -50,7 +50,7 @@ no local commit, as it does for a Change-Id-only argument).
 |------|---------|----------------|------------|
 | **Git revision** | `HEAD`, `HEAD~2`, `a1b2c3d`, `feature/x`, `origin/main` | no (default) | local commit |
 | **Change-Id** | `I8f3c…` (`I` + 40 hex) | no (self-identifying) | Gerrit change(s) by footer id |
-| **Change-Id prefix** | `I8f3c2a1` (`I` + 4 to 39 hex), what `ger log`'s first column shows | no | the local stack commit whose Change-Id starts with it |
+| **Change-Id prefix** | `I8f3c2a1` (`I` + 4 to 39 hex) | no | the local stack commit whose Change-Id starts with it |
 | **Triplet** | `myproject~main~I8f3c…` | no (contains `~`) | exactly one Gerrit change |
 | **Change number** | `change:120045`, `#120045`; `c120045`, `120045` when no commit has that name | `change:` or `#`; none for `c120045` / `120045` | exactly one Gerrit change |
 | **Change ref** | `refs/changes/45/120045/3` | no (namespaced) | one Gerrit patch set |
@@ -66,7 +66,7 @@ See [§2.2](#22-disambiguation-rules).
 
 ### 1.1.1 How ger prints a change: `c120045`
 
-Every human output `ger` prints names a change as `c120045`: the inbox rows, the resolution
+Every human output `ger` prints names a change as `c120045`: the rows of `ger log` and the inbox, the resolution
 and sibling notes, `ger resolve`, the candidates of an ambiguity error. It is short enough for a
 dense row and is accepted back by every command that takes a changeish (`change_label` in
 `core/stack/changeish.py` writes it). `--json` keeps the plain number.

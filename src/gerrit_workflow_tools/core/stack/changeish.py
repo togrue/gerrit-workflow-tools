@@ -37,8 +37,8 @@ ChangeishKind = Literal[
 # A Change-Id is ``I`` plus 40 hex digits, **either case** — as CONTEXT.md defines it. One
 # grammar, deliberately: copies of it disagreed, and one command then refused an id another took.
 CHANGE_ID_RE = re.compile(r"^[iI][0-9a-fA-F]{40}$")
-# A **Change-Id prefix** (``I`` plus 4 to 39 hex digits), what `ger log`'s first column shows: it
-# names the local stack commit whose Change-Id starts with it, else it is read as a git rev.
+# A **Change-Id prefix** (``I`` plus 4 to 39 hex digits) names the local stack commit whose
+# Change-Id starts with it, else it is read as a git rev.
 _CHANGE_ID_PREFIX_RE = re.compile(r"^[iI][0-9a-fA-F]{4,39}$")
 
 _CHANGE_REF_RE = re.compile(r"^refs/changes/\d+/(\d+)/(\d+)$")
