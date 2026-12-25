@@ -2,8 +2,14 @@
 
 | | |
 |--|--|
-| **Status** | Open questions; nothing started |
+| **Status** | Not started; the default output is decided, the rest are open questions |
 | **Today** | [spec/commands/inbox.md](../../spec/commands/inbox.md) |
+
+## What a bare `ger inbox` prints
+
+Decided 2026-12-25: *To review* in full, then only the outgoing chains that need you, then one line
+that counts the rest (`16 more waiting on others (--outgoing)`). The chain key is the hyperlink; the
+URL gets its own line only where the terminal shows no hyperlinks.
 
 ## A "waiting on others" section
 

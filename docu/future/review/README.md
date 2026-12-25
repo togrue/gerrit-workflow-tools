@@ -9,7 +9,7 @@ Today: [spec/commands/inbox.md](../../spec/commands/inbox.md),
 | Topic | Status | What |
 |-------|--------|------|
 | [inbox-watermark.md](inbox-watermark.md) | Not started | What is new since you last looked, `--since-last` and friends |
-| [inbox-sections.md](inbox-sections.md) | Open questions | A "waiting on others" section, more options, chain keys, checking out a whole chain |
+| [inbox-sections.md](inbox-sections.md) | Not started | A shorter default output, a "waiting on others" section, more options, chain keys, checking out a whole chain |
 | [guided-reply.md](guided-reply.md) | Not started | `ger reply` walks the open chains; `ger edit` lists them at each stop |
 | [drafts.md](drafts.md) | Partial | Drafts-to-publish refinements, uploading local drafts, a local-draft count in `ger log` |
 | [orphaned-comments.md](orphaned-comments.md) | Not started | Local comments that lost their commit, usually after a squash |

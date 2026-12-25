@@ -37,6 +37,10 @@ computed in the object store; `git rebase` is the fallback for stops and conflic
 **Done when** the existing reorder, preview and e2e tests pass unchanged and a clean reorder
 starts no rebase. Lands as a refactor with no new features.
 
+**Performance** (owner, 2026-12-25, with the go-ahead for this engine): any slowdown the user waits
+for has to be justified. Time reorder, reword and the upstream rebase before and after, on a long
+stack and in a large repository, and state the numbers in the pull request.
+
 ## One repo state verdict
 
 One verdict in core: clean, dirty, rebase stopped (on which commit, which files), review

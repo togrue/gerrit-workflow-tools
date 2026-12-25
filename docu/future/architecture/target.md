@@ -19,7 +19,9 @@ serialise*. Neither builds an answer out of several core modules, as `server/vie
 ## 2. One contract, generated
 
 - `--json` and HTTP serialise the same result types.
-- The TypeScript types of `vscode/` are generated from them instead of being mirrored by hand.
+- The TypeScript types of `vscode/` are generated from the Python dataclasses instead of being
+  mirrored by hand (`vscode/src/api.ts`). The output is checked in, and CI fails when it differs
+  (decided 2026-12-25).
 - The contract is not presentation, so the JSON builders leave `render/`:
   `render/show_json.py`, `render/review_json.py`, and the JSON half of
   `render/agent_runbook.py`. After that, `render/` only formats text for a terminal.

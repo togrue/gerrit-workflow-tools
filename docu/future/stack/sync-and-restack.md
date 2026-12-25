@@ -13,14 +13,12 @@ rest, with the conflict preview *before* starting. Built on *simulate* with a ne
 
 Exists: the upstream conflict preview (`core/rewrite/upstream_moved.py`, shown in `ger log`,
 `GET /stack` and the *Local stack* view); `ger rebase --drop-merged-equivalent`, which drops by merged-with-the-same-code,
-not by Change-Id; the extension's *Rebase onto the Upstream*. `sync` is today an alias of
-`checkout` (`cli/main.py`). Missing: the fetch and the engine.
+not by Change-Id; the extension's *Rebase onto the Upstream*. Missing: the fetch and the engine.
 
 ## Restack after amend
 
 Amending a mid-stack commit outside `ger edit` leaves its descendants on the old version.
-Detect it by Change-Id and replay them. Built on plan + simulate. Not started (`restack` is an
-alias of `rebase`).
+Detect it by Change-Id and replay them. Built on plan + simulate. Not started.
 
 ## Adopt a newer remote patchset from the stack view
 

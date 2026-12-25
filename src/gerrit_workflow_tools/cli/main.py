@@ -101,8 +101,6 @@ _COMMANDS: dict[str, tuple[str, str]] = {
 # Alternate spellings; not listed in ``ger --help``.
 _ALIASES: dict[str, str] = {
     "changeid": "change-id",
-    "restack": "rebase",
-    "stack": "rebase",
 }
 
 # The sections of `ger --help`: daily work first, one-time setup and scripting after it.

@@ -10,8 +10,9 @@ From the walk of 2026-12-12. Typing commands into the integrated terminal is not
 Windows it ran into several problems. It also pulls the eye to the bottom panel after every click, and the user then
 amends there by hand because the view offers nothing else.
 
-- **No view action types into a terminal.** Each one is a request to `ger serve`, or, where
-  core does not serve it yet, `ger` started as a child process with no terminal.
+- **No view action types into a terminal.** Each one is a request to `ger serve`
+  (decided 2026-12-25): no child process as a stopgap, which would be a second way into core to
+  remove later. Only installing `ger` itself, where there is no service yet, starts a process.
 - **The output goes to the `ger` output channel**, as the server's own log does today. The view
   shows the outcome and the `next:` step in its own words (principle 8); the channel is for
   whoever wants the detail.
