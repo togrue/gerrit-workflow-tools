@@ -129,8 +129,8 @@ def run_interactive_rebase(  # noqa: PLR0913
     squash = [] if autosquash is None else ["--autosquash" if autosquash else "--no-autosquash"]
     code = _git_rebase(run.cwd, "-i", *squash, base, env=env)
     if not print_stop(run.cwd, walk_on, repo_dir=run.worktree.repository_dir) and code == 0:
-        previous = before[-1].short_sha if before else None  # HEAD before the rebase: the stack ends there
-        print_outcome(rewrite_outcome(run, before), walk_on=walk_on, undo=undo, previous_head=previous)
+        outcome = rewrite_outcome(run, before, record="drop" if undo == "undo" else "rebase")
+        print_outcome(outcome, walk_on=walk_on, undo=undo)
     return code
 
 
@@ -164,7 +164,7 @@ def go_on_with_rebase(run: RunContext, action: RebaseAction, *, walk_on: str | N
             print_dropped(dropped_commit(run, progress.current), undo="cherry-pick", still_underway=True, said=said)
         print_stop(cwd, walk_on, said=said, repo_dir=run.worktree.repository_dir)
     elif code == 0 and before is not None:
-        print_outcome(rewrite_outcome(run, before), walk_on=walk_on, undo="cherry-pick", said=said)
+        print_outcome(rewrite_outcome(run, before, record="rebase"), walk_on=walk_on, undo="cherry-pick", said=said)
     # The stop or the finish leads; what was dropped and the next step follow it.
     lead = next((line for line in said if line.startswith(("stopped", "rebase finished"))), None)
     if lead:
@@ -237,28 +237,27 @@ def print_stop(cwd: Path, walk_on: str | None, *, said: list[str] | None = None,
     return True
 
 
-Undo = Literal["cherry-pick", "reset"]
-"""How a dropped commit comes back: picked onto the branch, or the whole rewrite reset away (only a drop)."""
+Undo = Literal["cherry-pick", "undo"]
+"""How a dropped commit comes back: picked onto the branch, or the whole rewrite undone (only a drop)."""
 
 
 def print_dropped(
     dropped: DroppedCommit,
     *,
     undo: Undo,
-    previous_head: str | None = None,
     still_underway: bool = False,
     said: list[str] | None = None,
 ) -> None:
     """The two lines every ger command says of a commit it dropped: which one, and how to get it back.
 
-    No question asked: the drop is said and can be taken back. *undo* ``reset`` (``ger edit --drop``,
-    which changed nothing else) resets to *previous_head*; ``cherry-pick`` picks the commit back on top,
+    No question asked: the drop is said and can be taken back. *undo* ``undo`` (``ger edit --drop``,
+    which changed nothing else) is ``ger undo``; ``cherry-pick`` picks the commit back on top,
     once the rebase finished when it is *still_underway*.
     """
     change = f"; its change {dropped.change_number} stays open on Gerrit" if dropped.change_number else ""
     _told(said, f"dropped {dropped.short_sha} {dropped.subject}{change}")
-    if undo == "reset" and previous_head:
-        back = f"git reset --keep {previous_head}"
+    if undo == "undo":
+        back = "ger undo"
     elif still_underway:
         back = f"once the rebase is finished, git cherry-pick {dropped.short_sha} (or {ABORT} now)"
     else:
@@ -266,12 +265,11 @@ def print_dropped(
     _told(said, f"to get it back: {back}")
 
 
-def print_outcome(  # noqa: PLR0913
+def print_outcome(
     outcome: RewriteOutcome,
     *,
     walk_on: str | None,
     undo: Undo,
-    previous_head: str | None = None,
     done: str = "rebase finished",
     said: list[str] | None = None,
 ) -> None:
@@ -280,7 +278,7 @@ def print_outcome(  # noqa: PLR0913
     No ``next:`` during an attention walk (*walk_on*): the walk goes on to its next stop.
     """
     for dropped in outcome.dropped:
-        print_dropped(dropped, undo=undo, previous_head=previous_head, said=said)
+        print_dropped(dropped, undo=undo, said=said)
     _told(said, f"{done}: {outcome_text(outcome)}")
     if walk_on:
         return

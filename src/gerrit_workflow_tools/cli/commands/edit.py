@@ -283,7 +283,7 @@ def _run_interactive_stack_rebase(  # noqa: C901, PLR0912, PLR0915
         sequence_editor="gerrit_workflow_tools.cli.rebase.sequence_editor",
         env=env,
         walk_on=_WALK_ON if cursor_change_id and cursor_action != "set" else None,
-        undo="reset" if action == "drop" else "cherry-pick",  # a drop changed nothing else: reset takes it back
+        undo="undo" if action == "drop" else "cherry-pick",  # a drop changed nothing else: one undo takes it back
         before=snapshot.commits,
     )
     # A non-zero exit with a rebase underway is a conflict: the walk did reach this commit.

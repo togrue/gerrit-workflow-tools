@@ -16,6 +16,7 @@ from pathlib import Path
 from gerrit_workflow_tools.core.config.settings import Settings
 from gerrit_workflow_tools.core.git.run import GitError, commit_sha_or_none, git
 from gerrit_workflow_tools.core.git.state import current_branch
+from gerrit_workflow_tools.core.rewrite._operations import record_operation
 from gerrit_workflow_tools.core.rewrite.rebase_state import am_in_progress, rebase_in_progress
 from gerrit_workflow_tools.core.rewrite.reorder import ReorderRefusal, StackRewrite, refuse_unless_on_the_branch
 from gerrit_workflow_tools.core.stack.change_id import (
@@ -139,7 +140,9 @@ def reword_commit(  # noqa: PLR0913
     new_head = rewrite_messages(cwd, rows, {target.sha: f"{text}\n"})
     if new_head is None:
         raise ReorderRefusal(f"{target.short_sha} is not reachable from HEAD; the commit was left as it was")
-    move_head(cwd, new_head, branch=on_branch)
+    branch = on_branch or current_branch(cwd)
+    move_head(cwd, new_head, branch=branch)
+    record_operation(cwd, f'reword "{target.subject}"', branch, head, new_head)
     return StackRewrite(list(get_stack_snapshot(cwd, settings=settings).commits), head)
 
 
@@ -182,8 +185,10 @@ def add_missing_change_ids(cwd: Path, rev: str) -> list[RewriteCommit]:
         messages[commit.sha] = append_change_id_footer(base_msg, cid)
     new_head = rewrite_messages(cwd, rows, messages)
     if new_head is not None:
+        branch = current_branch(cwd)
         try:
-            move_head(cwd, new_head)
+            move_head(cwd, new_head, branch=branch)
         except GitError as error:
             raise GitError(f"--fix failed: {error.stderr or error}") from error
+        record_operation(cwd, "add Change-Ids", branch, rows[-1].sha, new_head)
     return needs_fix

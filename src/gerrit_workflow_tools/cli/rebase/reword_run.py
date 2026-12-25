@@ -57,7 +57,7 @@ def reword(run: RunContext, sha: str, message: str, *, stack: StackSnapshot | No
         print(f"the message of {old.short_sha} {old.subject} is unchanged: the stack is as it was", file=sys.stderr)
         return 0
     print(f"reworded {old.short_sha} → {now.short_sha} {now.subject}", file=sys.stderr)
-    print(f"to take it back: git reset --keep {before[-1].short_sha}", file=sys.stderr)
+    print("to take it back: ger undo", file=sys.stderr)
     ids = {c.valid_change_id for c in done.commits}
     for lost in sorted(c.valid_change_id for c in before if c.valid_change_id and c.valid_change_id not in ids):
         print(
@@ -66,5 +66,5 @@ def reword(run: RunContext, sha: str, message: str, *, stack: StackSnapshot | No
             "to keep updating it, or abandon it there.",
             file=sys.stderr,
         )
-    print_outcome(rewrite_outcome(run, before), walk_on=None, undo="reset", done="reword finished")
+    print_outcome(rewrite_outcome(run, before), walk_on=None, undo="undo", done="reword finished")
     return 0
