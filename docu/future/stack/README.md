@@ -7,6 +7,7 @@ roadmap; split into topics 2026-11-30.
 |-------|--------|------|
 | [rewrite-engine.md](rewrite-engine.md) | Partial | One engine for every history edit: plan → simulate → apply → record; one *repo state* verdict |
 | [undo-and-oplog.md](undo-and-oplog.md) | Not started | Operation log, `ger undo`, `ger oplog` |
+| [plan-then-execute.md](plan-then-execute.md) | Not started | Plan moves, squashes and drops, see the conflicts, execute once; `ger move`, `ger squash`, `ger drop` |
 | [sync-and-restack.md](sync-and-restack.md) | Partial | `ger sync`, restack after amend, adopt a newer remote patchset |
 | [absorb-split-insert.md](absorb-split-insert.md) | Not started | Absorb working-tree hunks, split a commit, insert a commit at a position |
 | [recorded-conflicts.md](recorded-conflicts.md) | Open question | A conflict recorded in the commit and resolved later, as Jujutsu does, instead of a stop |

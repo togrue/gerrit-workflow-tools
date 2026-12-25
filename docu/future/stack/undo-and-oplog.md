@@ -6,8 +6,14 @@
 | **Today** | `POST /stack/undo` ([spec/commands/serve.md](../../spec/commands/serve.md)): only the rewrite just made, only from the extension |
 | **Depends on** | [rewrite-engine.md](rewrite-engine.md) (the *record* step) |
 
-Every apply appends `{op, old head, new head, Change-Id → old/new sha}` to an operation log
-under `.git/ger/`. Any rewrite, from the CLI or the extension (reorder, rebase, edit, reword),
+Every apply appends `{op, branch, old head, new head, Change-Id → old/new sha}` to an operation
+log. Decided 2026-12-25: the log is kept **in git refs**, not in a file under `.git/ger/`. Each
+operation is a commit whose parents are the old and the new head, so `git gc` cannot remove a
+commit that undo still needs, and `git log` can read the log. The refs are shared by all worktrees,
+so undo looks only at operations on the current branch. How many operations are kept is open: each
+one keeps its old commits alive.
+
+Any rewrite, from the CLI or the extension (reorder, rebase, edit, reword),
 is then one step back:
 
 - `ger undo` takes back the last rewrite; `ger oplog` lists them.

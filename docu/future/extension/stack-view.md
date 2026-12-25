@@ -14,6 +14,7 @@ they can go before the engine (phase 0 in [stack/README.md](../stack/README.md#p
 | **Undo is always there**, not only in a toast that disappears | "Undo" button on the notification after a rewrite | A permanent *Undo last stack change* in the view title and `Ctrl+Z` while the view has focus, backed by the [operation log](../stack/undo-and-oplog.md) |
 | **No confirmation for what can be undone** | Drop asks in a modal dialog, and so does Skip during a rebase | Drop and Skip at once, offer undo. Keep modals for what cannot be taken back (push, vote, abandon on Gerrit) |
 | **The row moves at once** (optimistic update), and snaps back on refusal | The view waits under a progress indicator until the server answers | Reorder the rows locally, spinner on the moved row, revert and show the reason on refusal |
+| **Several moves, one rewrite** | Every drag rewrites the stack | Plan the order, then execute it ([stack/plan-then-execute.md](../stack/plan-then-execute.md)) |
 | **Keyboard first**: move like moving lines | Up/Down/Home/End and Enter work | `Alt+Up` / `Alt+Down` to move, `Delete` to drop, `F2` to reword |
 | **Several commits at once** | Multi-select moves a run of commits and copies their ids; squash and drop are hidden for several rows | Squash or drop a run of commits as one rewrite |
 | **Actions say where they happen** | Some titles name the place (*Edit Commit Here*, *Check Out to Work On*, *Leave Review Checkout*) | Every action that changes files names the place: *this checkout*, *review worktree* |
