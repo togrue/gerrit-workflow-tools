@@ -1,9 +1,11 @@
 """Rewriting the **local stack**: reorder, fold or drop its commits — or nothing at all.
 
-All or nothing: a rewrite that would conflict is refused before anything is touched (see
-:mod:`reorder_preview`), and one that conflicts anyway is aborted, so the branch is either
-as asked or exactly as it was. Runs ``git rebase -i`` with this module as the sequence editor
-(``python -m gerrit_workflow_tools.core.rewrite.reorder``), which only writes the prepared todo.
+All or nothing: the branch is either as asked or exactly as it was. The new stack is built in the
+object store (:mod:`~gerrit_workflow_tools.core.rewrite._new_chain`), so a rewrite that conflicts is
+refused before anything is touched, and one that applies is put on the branch in one step.
+Where that cannot be done (uncommitted changes to carry along, a hook the rebase runs, an older
+git), ``git rebase -i`` does it, aborted when it conflicts, with this module as the sequence
+editor (``python -m gerrit_workflow_tools.core.rewrite.reorder``), which only writes the prepared todo.
 
 A merge commit cannot be replayed by ``git rebase``: it and every commit below it stay where
 they are, and the rewrite starts on top of it. The commits the merge brings in are never walked.
@@ -30,6 +32,7 @@ from gerrit_workflow_tools.core.git.editor import module_editor_command
 from gerrit_workflow_tools.core.git.run import commit_sha_or_none, git
 from gerrit_workflow_tools.core.git.state import checked_out_branch_name
 from gerrit_workflow_tools.core.git.tracked_changes import tracked_changes
+from gerrit_workflow_tools.core.rewrite._new_chain import build_new_chain
 from gerrit_workflow_tools.core.rewrite.preview import PickConflict, PreviewUnavailable, first_conflict
 from gerrit_workflow_tools.core.rewrite.rebase_next_step import rebase_refusal
 from gerrit_workflow_tools.core.rewrite.rebase_state import unmerged_paths
@@ -93,7 +96,8 @@ def refuse_unless_on_the_branch(cwd: Path | str) -> None:
         raise ReorderRefusal("HEAD is detached; check out the branch whose stack you want to rewrite")
 
 
-def _refuse_unless_ready(cwd: Path | str, *, autostash: bool) -> None:
+def _refuse_unless_ready(cwd: Path | str, *, autostash: bool) -> bool:
+    """Whether there are uncommitted changes, which *autostash* lets through."""
     if refusal := rebase_refusal(cwd):
         raise ReorderRefusal(refusal)
     # Asked before uncommitted changes, and whatever autostash says: alone, a submodule change is
@@ -105,6 +109,7 @@ def _refuse_unless_ready(cwd: Path | str, *, autostash: bool) -> None:
         raise ReorderRefusal(refusal)
     if not autostash and (refusal := uncommitted_changes_refusal(cwd, changes)):
         raise UncommittedChanges(refusal)
+    return bool(changes.files or changes.replaced_submodules)
 
 
 def _resolve_steps(  # noqa: C901
@@ -176,34 +181,23 @@ def _stash_tip(cwd: Path | str) -> str:
     return git("rev-parse", "-q", "--verify", "refs/stash", cwd=cwd, check=False).stdout.strip()
 
 
-def rewrite_stack(
-    cwd: Path | str, steps: Sequence[StackStep], *, settings: Settings, autostash: bool = False
-) -> StackRewrite:
-    """Rewrite the local stack of the checked-out branch as *steps* say (oldest first).
+def _put_on_branch(cwd: Path | str, new_head: str) -> bool:
+    """Move the branch, the index and the files that differ to *new_head*; ``False``, nothing moved,
+    when git will not (an untracked file is in the way): the rebase then says why."""
+    env = {"GIT_REFLOG_ACTION": "ger rewrite"}
+    return (
+        git("reset", "--keep", "-q", "--no-recurse-submodules", new_head, cwd=cwd, env=env, check=False).returncode == 0
+    )
 
-    Raises :class:`ReorderRefusal`, with the branch untouched, when *steps* do not cover the
-    stack, the worktree is not clean (:class:`UncommittedChanges`), or a commit does not apply
-    in its new place. With *autostash*, uncommitted changes to tracked files are stashed for
-    the rewrite and put back after it, or after its refusal.
+
+def _rebase(cwd: Path | str, base: str, steps: Sequence[tuple[Commit, StepAction]], *, autostash: bool) -> bool:
+    """*steps* replayed onto *base* by ``git rebase -i``, aborted when it stops.
+
+    Returns whether the changes stashed for it are still in ``git stash``.
     """
-    refuse_unless_on_the_branch(cwd)
-    snapshot = get_stack_snapshot(cwd, settings=settings)
-    head = commit_sha_or_none(cwd, "HEAD") or ""
-    pinned = pinned_count(cwd, snapshot.commits)
-    resolved = _resolve_steps(snapshot.commits, steps, pinned)
-    if [(c.sha, action) for c, action in resolved] == [(c.sha, "pick") for c in snapshot.commits]:
-        return StackRewrite(list(snapshot.commits), head)
-    _refuse_unless_ready(cwd, autostash=autostash)
-    # Only what is above the newest merge is replayed, onto that merge; else the stack, where it sits.
-    base = rewrite_base(cwd, snapshot, pinned)
-    movable, replayed = snapshot.commits[pinned:], resolved[pinned:]
-    kept = [commit for commit, action in replayed if action != "drop"]
-    if conflict := _preview(cwd, base, kept, movable):
-        raise _does_not_apply(conflict.commit, conflict.files)
-
     with tempfile.TemporaryDirectory(prefix="ger-reorder-") as tmp:
         todo = Path(tmp) / "todo"
-        todo.write_text("".join(f"{_TODO_WORD[action]} {c.sha}\n" for c, action in replayed), encoding="utf-8")
+        todo.write_text("".join(f"{_TODO_WORD[action]} {c.sha}\n" for c, action in steps), encoding="utf-8")
         env = {
             "GIT_SEQUENCE_EDITOR": module_editor_command("gerrit_workflow_tools.core.rewrite.reorder"),
             "GIT_EDITOR": "true",
@@ -221,9 +215,41 @@ def rewrite_stack(
             raise ReorderRefusal(
                 f"git rebase failed: {_git_reason(done.stderr or done.stdout)}; the stack was left as it was"
             )
-        raise _does_not_apply(next((c for c, _ in replayed if c.sha == stopped_at), None), conflicted)
+        raise _does_not_apply(next((c for c, _ in steps if c.sha == stopped_at), None), conflicted)
     # Git leaves a stash that conflicts with the rewritten commits where it is, and says so only in words.
-    stash_kept = autostash and _stash_tip(cwd) != stash_before
+    return autostash and _stash_tip(cwd) != stash_before
+
+
+def rewrite_stack(
+    cwd: Path | str, steps: Sequence[StackStep], *, settings: Settings, autostash: bool = False
+) -> StackRewrite:
+    """Rewrite the local stack of the checked-out branch as *steps* say (oldest first).
+
+    Raises :class:`ReorderRefusal`, with the branch untouched, when *steps* do not cover the
+    stack, the worktree is not clean (:class:`UncommittedChanges`), or a commit does not apply
+    in its new place. With *autostash*, uncommitted changes to tracked files are stashed for
+    the rewrite and put back after it, or after its refusal.
+    """
+    refuse_unless_on_the_branch(cwd)
+    snapshot = get_stack_snapshot(cwd, settings=settings)
+    head = commit_sha_or_none(cwd, "HEAD") or ""
+    pinned = pinned_count(cwd, snapshot.commits)
+    resolved = _resolve_steps(snapshot.commits, steps, pinned)
+    if [(c.sha, action) for c, action in resolved] == [(c.sha, "pick") for c in snapshot.commits]:
+        return StackRewrite(list(snapshot.commits), head)
+    dirty = _refuse_unless_ready(cwd, autostash=autostash)
+    # Only what is above the newest merge is replayed, onto that merge; else the stack, where it sits.
+    base = rewrite_base(cwd, snapshot, pinned)
+    movable, replayed = snapshot.commits[pinned:], resolved[pinned:]
+    chain = None if dirty else build_new_chain(cwd, base, movable, replayed, settings=settings)
+    if isinstance(chain, PickConflict):
+        raise _does_not_apply(chain.commit, chain.files)
+    stash_kept = False
+    if chain is None or not _put_on_branch(cwd, chain):
+        kept = [commit for commit, action in replayed if action != "drop"]
+        if conflict := _preview(cwd, base, kept, movable):
+            raise _does_not_apply(conflict.commit, conflict.files)
+        stash_kept = _rebase(cwd, base, replayed, autostash=autostash)
     commits = list(get_stack_snapshot(cwd, settings=settings).commits)
     return StackRewrite(commits, head, stash_kept=stash_kept)
 

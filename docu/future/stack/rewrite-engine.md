@@ -2,7 +2,7 @@
 
 | | |
 |--|--|
-| **Status** | Partial: only reword builds the new chain in the object store and applies it with `update-ref` (`core/rewrite/reword.py`); the rewrite modules already share one package, `core/rewrite/` |
+| **Status** | Partial: reorder, fold and drop (`core/rewrite/reorder.py`) and reword (`core/rewrite/reword.py`) build the new chain in the object store and move the branch to it ([ADR-0016](../../adr/0016-rewrites-are-computed-in-the-object-store.md)). The rebase onto the upstream, `edit`, and one plan type for all of them are left |
 | **Today** | [stack/README.md § Where we are](README.md#where-we-are), [spec/commands/rebase.md](../../spec/commands/rebase.md), [spec/commands/edit.md](../../spec/commands/edit.md) |
 
 ## The engine
@@ -13,32 +13,27 @@ Every history edit becomes **plan → simulate → apply → record**:
    `fixup`, `fixup-take-message`, `drop`), extended with `edit` (stop here), `reword` (new
    message), `split`, and a new **base** (for rebasing onto upstream). One type for every
    operation.
-2. **Simulate**: the batched `merge-tree` + tree replay from `core/rewrite/preview.py`, generalised.
-   It builds the whole new chain in the object store (`commit-tree` per pick), worktree untouched.
-   Result: either the new head and an old → new commit map, or the first conflict. Today only
-   `reword.rewrite_messages` builds a real new chain, and it returns no map;
-   `preview.py` and `upstream_moved._replay` only find the first conflict.
-3. **Apply**:
-   - *Clean simulation, clean worktree:* `update-ref` the branch to the simulated head and
-     `read-tree -m -u` the worktree. No rebase runs, so nothing can half-fail, and **what was
-     previewed is exactly what lands**.
-   - *Conflict, or a step that stops (`edit`):* fall back to `git rebase -i` with the todo from
-     the same plan, so the user resolves in the usual place.
+2. **Simulate**: `core/rewrite/_new_chain.py` builds the whole new chain in the object store,
+   worktree untouched, or names the first conflict. Left: an old → new commit map in its answer,
+   a new base with the commits that are upstream already left out (`upstream_moved._replay` only
+   finds the first conflict), and new messages (`reword.rewrite_messages` is its own builder).
+3. **Apply**: a clean simulation is put on the branch with `git reset --keep`. A conflict of the
+   upstream rebase, or a step that stops (`edit`), falls back to `git rebase -i` with the todo from
+   the same plan, so the user resolves in the usual place. Left: carrying uncommitted changes
+   along without a rebase; a reorder that ends in the same tree need not touch them at all.
 4. **Record**: every apply appends to the operation log
    ([undo-and-oplog.md](undo-and-oplog.md)).
 
-`reorder.py`, `preview.py` and `reword.py` already sit together in `core/rewrite/`, but each
-builds and applies its own rewrite. The engine puts them, the edit sequence editor
+The engine puts `reorder.py`, `preview.py`, `reword.py`, the edit sequence editor
 (`cli/rebase/sequence_editor.py`) and the rebase todo generation (`cli/rebase/enricher.py`)
 behind one owner in `core/rewrite/`, which the module catalog and `tests/test_architecture.py`
-then pin. It needs an ADR: "rewrites are
-computed in the object store; `git rebase` is the fallback for stops and conflicts".
+then pin.
 
-**Done when** the existing reorder, preview and e2e tests pass unchanged and a clean reorder
-starts no rebase. Lands as a refactor with no new features.
+**Done when** a clean `ger rebase` onto the upstream starts no rebase either, and one builder makes
+every new chain. Lands as a refactor with no new features.
 
 **Performance** (owner, 2026-12-25, with the go-ahead for this engine): any slowdown the user waits
-for has to be justified. Time reorder, reword and the upstream rebase before and after, on a long
+for has to be justified. Time reword and the upstream rebase before and after, on a long
 stack and in a large repository, and state the numbers in the pull request.
 
 ## One repo state verdict

@@ -159,8 +159,8 @@ def replay_conflict(  # noqa: C901
             sha = picks[i].sha
             return trees[sha][0] == trees[sha][1] if sha in trees else _started_empty(cwd, picks[i])
 
-        told, stop = replay_in_one(cwd, onto, tip_tree, lines, started_empty)
-        if told:
+        if replay := replay_in_one(cwd, onto, tip_tree, lines, started_empty):
+            stop = replay.stop
             return None if stop is None else PickConflict(picks[stop.index], stop.files, _STOP[stop.empty])
     if trees:
         raise _NeedsCommits("this git replays commits only")
